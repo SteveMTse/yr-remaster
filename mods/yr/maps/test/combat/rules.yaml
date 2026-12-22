@@ -11,5 +11,23 @@ World:
 ^Infantry:
 	TakeCover:
 		DamageModifiers:
+			Prone0Percent: 100
+			Prone10Percent: 100
+			Prone20Percent: 100
+			Prone30Percent: 100
+			Prone40Percent: 100
 			Prone50Percent: 100
+			Prone60Percent: 100
 			Prone70Percent: 100
+			Prone80Percent: 100
+			Prone90Percent: 100
+			Prone110Percent: 100
+			Prone120Percent: 100
+			Prone130Percent: 100
+			Prone140Percent: 100
+			Prone150Percent: 100
+			Prone160Percent: 100
+			Prone170Percent: 100
+			Prone180Percent: 100
+			Prone190Percent: 100
+			Prone200Percent: 100

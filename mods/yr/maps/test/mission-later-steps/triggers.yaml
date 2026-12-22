@@ -1,0 +1,188 @@
+# The triggers of this map, written as the importer writes a mission's (docs/design/mission-player.md). The script of the
+# map springs each of them.
+World:
+	MissionTriggers:
+		Waypoints:
+			1: 40,10
+			2: 44,10
+			3: 44,16
+			4: 60,-10
+			5: 80,-30
+			6: 60,-40
+			7: 82,-50
+			8: 130,-80
+			9: 146,-86
+		Tags:
+			changes-script:
+				Triggers:
+					changes-script:
+						House: Red
+						Events:
+						Actions:
+							0: Reinforce
+								Team: changes-script
+			changes-in-circles:
+				Triggers:
+					changes-in-circles:
+						House: Green
+						Events:
+						Actions:
+							0: Reinforce
+								Team: changes-in-circles
+			calms-down:
+				Triggers:
+					calms-down:
+						House: Blue
+						Events:
+						Actions:
+							0: Reinforce
+								Team: calms-down
+			views-team:
+				Triggers:
+					views-team:
+						House: Teal
+						Events:
+						Actions:
+							0: Reinforce
+								Team: views-team
+			views-rider:
+				Triggers:
+					views-rider:
+						House: Teal
+						Events:
+						Actions:
+							0: Reinforce
+								Team: views-rider
+			shifts-rider:
+				Triggers:
+					shifts-rider:
+						House: Gold
+						Events:
+						Actions:
+							0: SetSuperweaponCharge
+								Power: ChronoSphereSpecial
+								Percent: 100
+							1: Reinforce
+								Team: shifts-rider
+			shifts:
+				Triggers:
+					shifts:
+						House: Gold
+						Events:
+						Actions:
+							0: Reinforce
+								Team: shifts
+	MissionHouses:
+		Houses:
+			Gold:
+	MissionTeams:
+		Scripts:
+			changes-script:
+				Steps:
+					0: MoveTo
+						Waypoint: 2
+					1: SetLocal
+						Variable: 1
+					2: ChangeScript
+						Script: changed
+					3: SetLocal
+						Variable: 2
+			changed:
+				Steps:
+					0: MoveTo
+						Waypoint: 3
+					1: SetLocal
+						Variable: 3
+			changes-in-circles:
+				Steps:
+					0: SetLocal
+						Variable: 4
+					1: ChangeScript
+						Script: changes-back
+			changes-back:
+				Steps:
+					0: SetLocal
+						Variable: 5
+					1: ChangeScript
+						Script: changes-in-circles
+			calms-down:
+				Steps:
+					0: Panic
+					1: CalmDown
+					2: SetLocal
+						Variable: 6
+			views-team:
+				Steps:
+					0: CenterCameraOnTeam
+						Speed: 1
+					1: SetLocal
+						Variable: 7
+			views-rider:
+				Steps:
+					0: Guard
+						Tenths: 1
+					1: CenterCameraOnTeam
+						Speed: 1
+					2: Guard
+						Tenths: 1
+					3: SetLocal
+						Variable: 8
+			shifts-rider:
+				Steps:
+					0: Guard
+						Tenths: 1
+					1: ChronoshiftToBuilding
+						Type: nahand
+						Which: Nearest
+					2: SetLocal
+						Variable: 9
+			shifts:
+				Steps:
+					0: ChronoshiftToBuilding
+						Type: gapile
+						Which: Nearest
+					1: SetLocal
+						Variable: 10
+					2: Guard
+						Tenths: 1
+					3: ChronoshiftToBuilding
+						Type: nahand
+						Which: Farthest
+					4: SetLocal
+						Variable: 11
+		Types:
+			changes-script:
+				House: Red
+				Members: e2
+				Script: changes-script
+				Waypoint: 1
+			changes-in-circles:
+				House: Green
+				Members: e2
+				Script: changes-in-circles
+				Waypoint: 4
+			calms-down:
+				House: Blue
+				Members: e1
+				Script: calms-down
+				Waypoint: 5
+			views-team:
+				House: Teal
+				Members: e2
+				Script: views-team
+				Waypoint: 6
+			views-rider:
+				House: Teal
+				Members: e1
+				Script: views-rider
+				Waypoint: 7
+			shifts-rider:
+				House: Gold
+				Members: e2
+				Script: shifts-rider
+				Waypoint: 9
+			shifts:
+				House: Gold
+				Members: amcv, amcv
+				Script: shifts
+				Waypoint: 8

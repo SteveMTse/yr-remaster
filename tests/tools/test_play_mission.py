@@ -57,6 +57,7 @@ DUMP: dict[str, Any] = {
         "SETS_ANOTHER": trigger({"action": "set-local", "local": 4}),
         "LOST": trigger(LOSE, events=({"event": "destroyed"},)),
     },
+    "missing": {},
 }
 
 

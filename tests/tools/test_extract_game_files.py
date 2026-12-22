@@ -181,7 +181,7 @@ def test_main_extracts_and_reports(
     assert (repo / "generated" / "extract" / "b.ini").read_bytes() == b"data"
 
 
-def test_the_default_files_are_those_that_a_missions_triggers_are_read_with() -> None:
-    assert {f"{file}{game}.ini" for file in ("rules", "art", "ai") for game in ("md", "")} <= set(
-        egf.GAME_FILES
-    )
+def test_the_default_files_are_those_that_a_mission_is_read_with() -> None:
+    read = {f"{file}{game}.ini" for file in ("rules", "art", "ai") for game in ("md", "")}
+    lists = {"soundmd.ini", "evamd.ini", "thememd.ini", "ra2md.csf"}
+    assert read | lists <= set(egf.GAME_FILES)

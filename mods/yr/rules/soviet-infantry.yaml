@@ -1,6 +1,11 @@
 dog:
 	Buildable:
 		Prerequisites: ~barracks, ~player.soviets
+	# Upstream takes the traits of its ranks from its dog; ours takes the ones that our template adds (D-151). The
+	# other sides' dogs inherit this one.
+	-GainsExperienceMultiplier@trainable:
+	-RevealsShroudMultiplier@VETERAN:
+	-RevealsShroudMultiplier@ELITE:
 	Armament:
 		Weapon: BadTeeth
 	RenderSprites:
@@ -95,3 +100,23 @@ boris:
 		Sequence: stand
 	WithInfantryBody:
 		DefaultAttackSequence: shoot
+
+# The cosmonaut, whom only the mission on the moon has: a rocketeer of the Soviets' with a laser. His name, numbers and
+# voice are the rocketeer's until the rules import replaces them with the original's.
+lunr:
+	Inherits: jumpjet
+	Buildable:
+		BuildPaletteOrder: 150
+		Prerequisites: ~disabled, ~barracks
+		Description: actor-lunr.description
+	Armament@primary:
+		Weapon: Lunarlaser
+	Armament@elite:
+		Weapon: Lunarlaser
+	SpawnActorOnDeath:
+		Actor: lunr.husk
+
+lunr.husk:
+	Inherits: jumpjet.husk
+	Tooltip:
+		Name: csf-name-lunr

@@ -17,6 +17,14 @@ crate.money:
 		Amount: 1000
 		UseCashTick: true
 
+# The crate with a unit that a mission puts down. The rules of the mission's map say which unit, through the importer.
+crate.unit:
+	Inherits: ^Crate
+	RenderSprites:
+		Image: crate
+	GiveUnitCrateAction:
+		Units: mtnk
+
 # What a spy who enters a Yuri tech centre gives its player, as upstream's proxies do for the other sides' tech centres.
 yuri.tech.infiltrated:
 	AlwaysVisible:

@@ -1,6 +1,6 @@
 # The people and animals that only the original's missions have, whose animations the art import writes, and their
-# trees, which Yuri's Revenge drew for its own three theaters alone. The missions' buildings are in
-# imported/civilians.yaml.
+# trees, which Yuri's Revenge drew for its own three theaters alone, and the Moon's rocks. The missions' buildings are
+# in imported/civilians.yaml.
 arnd:
 	Inherits: ^ImportedInfantry
 	Inherits@MC: ^MindControllable
@@ -43,6 +43,12 @@ dnoa:
 	Defaults:
 		Filename: dnoa.shp
 
+dnob:
+	Inherits: ^ImportedInfantry
+	Inherits@MC: ^MindControllable
+	Defaults:
+		Filename: dnob.shp
+
 tree31:
 	Inherits: ^Tree
 	idle:
@@ -69,3 +75,33 @@ tree33:
 			NEWURBAN: tree33.ubn
 			DESERT: tree33.des
 			LUNAR: tree33.lun
+
+lunrk1:
+	Inherits: ^Rock
+	idle:
+		Filename: lunrk1.lun
+
+lunrk2:
+	Inherits: ^Rock
+	idle:
+		Filename: lunrk2.lun
+
+lunrk3:
+	Inherits: ^Rock
+	idle:
+		Filename: lunrk3.lun
+
+lunrk4:
+	Inherits: ^Rock
+	idle:
+		Filename: lunrk4.lun
+
+lunrk5:
+	Inherits: ^Rock
+	idle:
+		Filename: lunrk5.lun
+
+lunrk6:
+	Inherits: ^Rock
+	idle:
+		Filename: lunrk6.lun

@@ -31,6 +31,9 @@ ENGINE_BUILD_DURATION = 60
 # faster.
 MAX_FACTORIES = 7
 HUNDRED_PERCENT = 100
+# The shares of a hit that our soldiers know to take lying down: every tenth up to the double of it.
+PRONE_STEP = 10
+MOST_PRONE_SHARE = 200
 # WAngle steps in a right angle: the original's pitches are fractions of one.
 QUARTER_TURN = 256
 # The lowest jumpjet height, in leptons, that ModEnc doesn't call void.
@@ -188,6 +191,26 @@ def percent(text: str) -> int:
     return (fixed(stripped) * 100 + FIXED_ONE // 2) // FIXED_ONE
 
 
+def count(text: str) -> str:
+    """Read how many of something there are: at least one."""
+    value = integer(text)
+    if value < 1:
+        raise ConversionError(f"not a count of at least 1: {text!r}")
+    return str(value)
+
+
+def prone_type(text: str) -> str:
+    """Read the share of a hit that a soldier takes lying down as the damage type that ours knows it by.
+
+    Our soldiers know every tenth from nothing to MOST_PRONE_SHARE percent (docs/design/blasts.md); a damage
+    type they don't know would count as the whole.
+    """
+    share = percent(text)
+    if share % PRONE_STEP != 0 or not 0 <= share <= MOST_PRONE_SHARE:
+        raise ConversionError(f"not a tenth from 0 to {MOST_PRONE_SHARE} %: {text!r}")
+    return f"Prone{share}Percent"
+
+
 def whole_percent(text: str) -> int:
     """Read a percentage the original writes as a whole number, ``N`` or ``N%``, from 0 to 100.
 
@@ -217,9 +240,55 @@ def reciprocal_percent(text: str) -> int:
     return result
 
 
+def rank_percent(text: str) -> int:
+    """Read a multiplier that a rank brings, as an OpenRA percentage: ``1.2`` as ``120``.
+
+    One that leaves nothing is refused, and with it the rank's bonus: a veteran who stood still, did no harm,
+    fired without pause or saw nothing would be no better a unit, so the original's rules can't mean that.
+    """
+    result = percent(text)
+    if result < 1:
+        raise ConversionError(f"not a multiplier above zero: {text!r}")
+    return result
+
+
 def reach_bonus(text: str) -> Fraction:
     """Read a number of cells the original adds to a weapon's reach, exactly."""
     return _decimal(text, "a reach bonus in cells")
+
+
+def promotion_ratio(text: str) -> Fraction:
+    """Read how many times its own cost a unit has to destroy for each rank, exactly."""
+    ratio = _decimal(text, "a multiple of a unit's cost")
+    if ratio <= 0:
+        raise ConversionError(f"not a multiple above zero: {text!r}")
+    return ratio
+
+
+def promotion_worth(cost: str, ratio: Fraction) -> str:
+    """Write the worth of what a unit of this cost has to destroy for each rank.
+
+    It is rounded up: what a unit destroys is worth whole credits, so it reaches the rounded worth exactly
+    when it reaches the original's.
+    """
+    worth = math.ceil(integer(cost) * ratio)
+    if worth < 1:
+        raise ConversionError(f"a unit that costs nothing would be promoted by anything: {cost!r}")
+    return str(worth)
+
+
+def sight_percent(cells: str, share: int) -> str:
+    """Write `share`, a percentage of a sight of `cells`, or the one that leads to MOST_SIGHT if that is less,
+    rounded down so as never to see further."""
+    seen = min(Fraction(fixed(cells), FIXED_ONE), Fraction(MOST_SIGHT))
+    if seen <= 0:
+        return str(share)
+    return str(min(share, math.floor(Fraction(MOST_SIGHT * HUNDRED_PERCENT) / seen)))
+
+
+def yes_percent(text: str) -> int:
+    """Read a flag that is set unless it says otherwise as the whole, or as nothing."""
+    return HUNDRED_PERCENT if ini_bool(text, default=True) else 0
 
 
 def range_bonus_percent(reach: str, bonus: Fraction) -> int:
@@ -283,6 +352,16 @@ def _decimal(text: str, what: str) -> Fraction:
     if match is None or not (match.group("whole") or match.group("fraction")):
         raise ConversionError(f"not {what}: {text!r}")
     return Fraction(stripped)
+
+
+def light(text: str) -> Fraction:
+    """Read what a lamp adds to the light on the ground, or takes from it if it is negative.
+
+    A comma counts as a point, as it does for the engine's importer of maps.
+    """
+    amount = text.strip().replace(",", ".")
+    size = _decimal(amount.removeprefix("-"), "an amount of light")
+    return -size if amount.startswith("-") else size
 
 
 def _round_half_up(value: Fraction) -> int:
@@ -527,6 +606,10 @@ def _minutes_yaml(text: str) -> str:
     return str(minutes_to_ticks(text))
 
 
+def _yes_percent_yaml(text: str) -> str:
+    return str(yes_percent(text))
+
+
 def _percent_yaml(text: str) -> str:
     return str(percent(text))
 
@@ -575,6 +658,14 @@ def _climb_rate_yaml(text: str) -> str:
     return str(climb_rate(text))
 
 
+def _rank_percent_yaml(text: str) -> str:
+    return str(rank_percent(text))
+
+
+def _light_yaml(text: str) -> str:
+    return f"{float(light(text)):g}"
+
+
 def _jumpjet_height_yaml(text: str) -> str:
     return str(jumpjet_height(text))
 
@@ -592,7 +683,11 @@ CONVERSIONS: dict[str, Callable[[str], str]] = {
     "armor": armor,
     "minutes": _minutes_yaml,
     "percent": _percent_yaml,
+    "count": count,
+    "yes_percent": _yes_percent_yaml,
+    "prone_type": prone_type,
     "reciprocal_percent": _reciprocal_percent_yaml,
+    "rank_percent": _rank_percent_yaml,
     "whole_percent": _whole_percent_yaml,
     "build_pace": _build_pace_yaml,
     "build_duration": _build_duration_yaml,
@@ -606,6 +701,7 @@ CONVERSIONS: dict[str, Callable[[str], str]] = {
     "lepton_rate": _lepton_rate_yaml,
     "climb_rate": _climb_rate_yaml,
     "jumpjet_height": _jumpjet_height_yaml,
+    "light": _light_yaml,
     "occupier_cargo": occupier_cargo,
     "omni_crush_classes": omni_crush_classes,
 }

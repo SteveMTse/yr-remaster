@@ -20,7 +20,7 @@ namespace OpenRA.Mods.YR.Missions
 	public sealed class PlannedBuilding
 	{
 		[FieldLoader.Ignore]
-		[MissionReference(MissionPart.Building)]
+		[MissionReference(MissionPart.Structure)]
 		public readonly string Type;
 
 		[FieldLoader.Require]
@@ -52,9 +52,6 @@ namespace OpenRA.Mods.YR.Missions
 		[Desc("The buildings that the house means to have, numbered from 0 in the order in which it puts them up: each a type",
 			"and its cell.")]
 		public readonly IReadOnlyList<PlannedBuilding> Base = null;
-
-		[Desc("Whether a person may play the house, so that it does nothing by itself.")]
-		public readonly bool IsPlayed = false;
 
 		[Desc("Whether the house's units, while nobody orders them about, go for enemies near them.")]
 		public readonly bool GuardsArea = false;

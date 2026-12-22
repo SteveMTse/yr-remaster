@@ -33,7 +33,7 @@ name follow the rules' entries, but for those the rules list already.
 | `teams` | by ID: `name`, `house` (a country), `script`, `members` as `[type, count]`, `waypoint`, `transport-waypoint`, `tag`, `max`, `priority`, `group` (its task force's where it has none of its own), `tech-level`, `veterancy`, `mind-control-decision`, and `flags`, the keys the map sets to yes |
 | `scripts` | by ID: `name` and `steps` |
 | `ai-triggers` | by ID: `name`, `enabled`, `teams` (one or two IDs), `house`, `tech-level` (see below), `condition`, `object`, `comparison`, `amount`, `weights` (at the start, least, most), `skirmish`, `side`, `base-defense`, `difficulties` |
-| `missing` | by kind (`teams`, `scripts`, `triggers`, `tags`, `task-forces`): the IDs the map refers to and doesn't hold, sorted |
+| `missing` | by kind, sorted: the IDs of `teams`, `scripts`, `triggers`, `tags` and `task-forces` which the map refers to and doesn't hold, and the `buildings` which it means by a number and neither its rules nor the game's describe |
 | `own-rules` | the names of the map's other sections, in order: rules the map changes for itself, which the assembly reads from the map |
 
 A field that names nothing is null: the map writes `<none>` or `None`, or leaves the key out. One that stands for every
@@ -55,6 +55,7 @@ with one key for each value that something reads. The kind says how the number i
 | --- | --- |
 | one of the rules' lists (`building`, `house`, `superweapon`, …) | the name at that position; a house may be -1, `"anyone"`; a value that is a name already stays as it is |
 | `team`, `trigger`, `tag` | the ID; one that the map doesn't hold is listed in `missing` too |
+| `script` | the ID. The number counts the game's own scripts and then the map's, but as they were when the maps were made: the game's list has gained seven since (D-212) |
 | `sound`, `speech`, `text`, `theme`, `type` | the name as written; a `type` may be a number, which stays one |
 | `waypoint` | its number; an action writes it in letters, A to Z, then AA |
 | `cell` | `[x, y]`; the map writes one number, a thousand times y plus x |

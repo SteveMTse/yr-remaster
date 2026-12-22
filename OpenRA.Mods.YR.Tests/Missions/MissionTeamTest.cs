@@ -11,6 +11,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using NUnit.Framework;
 using OpenRA.Mods.YR.Missions;
 
@@ -50,6 +51,19 @@ namespace OpenRA.Mods.YR.Tests
 			public override void OnAttacked(MissionTeam team, Actor member, Actor attacker)
 			{
 				Log.Add($"{member.ActorID} hit by {attacker.ActorID}");
+			}
+		}
+
+		// Hands its team to a script. The teams' copies share the list.
+		sealed class HandsOver : MissionStep
+		{
+			public readonly List<string> Log = new();
+			public MissionScriptInfo Script;
+
+			public override void Begin(MissionTeam team)
+			{
+				Log.Add("begin");
+				team.Follow(Script);
 			}
 		}
 
@@ -184,6 +198,39 @@ namespace OpenRA.Mods.YR.Tests
 		}
 
 		[Test]
+		public void ItGoesOnWithTheFirstStepOfAnotherScriptAndNotWithItsOwn()
+		{
+			var handsOver = new HandsOver { Script = MissionRules.Script("SetLocal Variable=2, SetLocal Variable=3") };
+			var team = Started(Team(MissionRules.Script(handsOver, MissionRules.Script("SetLocal Variable=1").Steps[0])));
+			Assert.That(mission.Locals[2], Is.False);
+
+			Tick(team, 1);
+			Assert.That(mission.Locals[2], Is.True);
+			Assert.That(mission.Locals[3], Is.False);
+
+			Tick(team, 1);
+			Assert.That(mission.Locals[3], Is.True);
+			Assert.That(team.IsOver, Is.False);
+
+			Tick(team, 1);
+			Assert.That(team.IsOver, Is.True);
+			Assert.That(mission.Locals[1], Is.False);
+		}
+
+		[Test]
+		public void ItTakesOneStepATickWhenAScriptHandsItToItselfInItsLastStep()
+		{
+			var handsOver = new HandsOver();
+			handsOver.Script = MissionRules.Script(handsOver);
+			var team = Started(Team(handsOver.Script));
+			Assert.That(handsOver.Log, Has.Count.EqualTo(1));
+
+			Tick(team, 3);
+			Assert.That(handsOver.Log, Has.Count.EqualTo(4));
+			Assert.That(team.IsOver, Is.False);
+		}
+
+		[Test]
 		public void ItIsOverWhenItsScriptJumpsPastItsEnd()
 		{
 			var team = Started(Team("JumpToLine Line=4, SetLocal Variable=1"));
@@ -193,11 +240,13 @@ namespace OpenRA.Mods.YR.Tests
 		}
 
 		[Test]
-		public void ItIsOverOnceItIsAnotherHousesEvenWithoutMembers()
+		public void ItIsNotOverOnceItIsAnotherHouses()
 		{
+			var house = (Player)RuntimeHelpers.GetUninitializedObject(typeof(Player));
 			var team = Team("Guard Tenths=1");
-			MissionRules.Script("ChangeHouse House=Red").Steps[0].Begin(team);
-			Assert.That(team.IsOver, Is.True);
+			team.GoOverTo(house);
+			Assert.That(team.Owner, Is.SameAs(house));
+			Assert.That(team.IsOver, Is.False);
 		}
 
 		[Test]
@@ -265,6 +314,22 @@ namespace OpenRA.Mods.YR.Tests
 		}
 
 		[Test]
+		public void ItKeepsTheTagThatItWasMadeWith()
+		{
+			mission = MissionRules.Play(MissionRules.Tag("t", "Once", MissionRules.Trigger("a", "Destroyed", "Nothing")));
+			var type = MissionRules.TeamType("e1", "Tag", "t");
+			var first = new MissionTeam(type, null, mission, null, null);
+			Assert.That(first.Tag, Is.SameAs(mission.Tags[0]));
+
+			mission.Raise(Occurrence.Destroyed);
+			mission.Tick();
+			var second = new MissionTeam(type, null, mission, null, null);
+			Assert.That(second.Tag, Is.SameAs(mission.Tags[0]));
+			Assert.That(first.Tag, Is.Not.SameAs(second.Tag));
+			Assert.That(Team("Guard Tenths=1").Tag, Is.Null);
+		}
+
+		[Test]
 		public void ItAsksAgainForWhomItLosesBeforeItStarts()
 		{
 			var team = Team("Guard Tenths=10", "e1, dog, dog");
@@ -314,6 +379,26 @@ namespace OpenRA.Mods.YR.Tests
 			team.Join(Third, "dog");
 			team.OnAttacked(Third, First);
 			Assert.That(step.Log, Is.EqualTo(new[] { "begin", "joined 3", "3 hit by 1" }));
+		}
+
+		[Test]
+		public void AMemberThatIsSetToWorkBeginsItsPartAgain()
+		{
+			var step = new Told();
+			var team = Started(Team(MissionRules.Script(step)));
+			team.SetToWork(Second);
+			Assert.That(step.Log, Is.EqualTo(new[] { "begin", "joined 2" }));
+			Assert.That(team.Members, Is.EqualTo(new[] { First, Second }));
+		}
+
+		[Test]
+		public void AMemberOfATeamThatIsOverHasNoPartAnyMore()
+		{
+			var step = new Told();
+			var team = Started(Team(MissionRules.Script(step)));
+			team.End();
+			team.SetToWork(Second);
+			Assert.That(step.Log, Is.EqualTo(new[] { "begin" }));
 		}
 
 		[Test]

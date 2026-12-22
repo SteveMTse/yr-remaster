@@ -12,11 +12,14 @@
 # read from that weapon's own section.
 # [[removal]] rows take `traits` away from an actor whose section sets the flag `ini` to
 # `removes_if`, false unless the row gives it. The first trait is the ability itself, and `lists` the
-# lists whose types have it unless the flag takes it away, which the harness checks our actors for.
+# lists whose types have it unless the flag takes it away, which the harness checks our actors for. A row
+# for an ability that no type has unless its flag gives it has no `lists` but a `default`, what the original
+# reads where a section leaves the flag out.
 # [[weapon]] rows set fields of the weapon itself, for sections that have a Warhead key.
 # [[damage_warhead]] rows set fields of the weapon's one damage warhead; the importer also
-# sets that warhead's Versus from the Verses of the INI warhead the weapon names, unless that
-# warhead sets a flag of `harmless_warhead_flags`.
+# sets that warhead's blast from the INI warhead the weapon names, unless that warhead sets a flag of
+# `harmless_warhead_flags`: its Versus, the share that a soldier takes lying down and, if `spread_warheads`
+# lists its type, its reach and falloff.
 # [[warhead_field]] rows set `field` of every warhead of the type `warhead` that a weapon the
 # [[weapon]] rows read carries, from the same section.
 # [[spawner]] rows name the trait field that takes the load a section names with two keys:
@@ -39,17 +42,22 @@
 # section a row names with `section`; a row's `with_trait` limits it to the actors that also
 # have that trait. A `trait` that ends in `@*` stands for every instance of it that the row's `actor` has.
 # [[general_types]] rows write the actors of ours for the types that [General]'s `keys` list into `field` of every
-# actor's `trait`, each as often as the key `counts` says at its place, and only those that have the trait `having`.
+# actor's `trait`, each as often as the key `counts` says at its place, and only those that have the trait `having`. As
+# with [[general]] rows, `section` may name another section, and `actor` the only one that takes the list.
+# A [[crew]] row names a key of [General] that holds one soldier's type, and the `actors` of ours that our crews list
+# for it. Where the key names another type, that one comes out of a building instead of each of them.
 # [[land_speed]] rows give the percentages that the land types' sections hold under `key` to the terrain types that each
 # of the `locomotors` lists.
-# [[general_weapon]] rows name a weapon of ours whose damage, and whose warhead's Verses, come
+# [[general_weapon]] rows name a weapon of ours whose damage, and whose warhead's blast, come
 # from the keys under `prefix` of [General] or of the section that `section` names, or whose damage the original's
 # engine fixes (`fixed_damage`). A section of the weapon's own name fills its other fields, not this warhead.
 # [[engine_weapon]] rows name a weapon of ours that the original has in its engine, and the
-# `warhead` that the engine fires it with, whose Verses, spread and falloff it takes.
+# `warhead` that the engine fires it with, whose blast it takes.
 # [[unit_weapon]] rows fill `weapon`, a weapon of ours named for what it does, with the values
 # of the weapon the section of `actor` names with the key `ini`, as the [[weapon]] and
 # [[damage_warhead]] rows fill a weapon of ours named as the original's.
+# [[shrapnel]] rows name a weapon of ours whose shots throw others from where they hit, and the weapon of ours, `thrown`,
+# that takes the values of the weapon thrown. An earlier row may fill the thrower.
 # [[gas]] rows name a gas particle by the rules key of the animation that spawns it and its `link` of that animation's
 # chain, 1 for the one the animation spawns and 2 for the one that leaves behind, and our two weapons for it: `weapon`,
 # whose SpawnGas warhead releases the puffs, and `pulse`, which each puff fires.
@@ -64,6 +72,10 @@ actor_lists = ["InfantryTypes", "VehicleTypes", "AircraftTypes", "BuildingTypes"
 # A berserk warhead's damage is how long it sends a unit berserk, scaled as damage is (D-120); a cell's
 # damage is a gas puff's on the cell it is over (D-123).
 damage_warheads = ["SpreadDamage", "TargetDamage", "Berserk", "CellDamage"]
+
+# The damage warheads of ours that reach beside what they hit: they take the spread of the original's, and how it
+# falls off (docs/design/blasts.md).
+spread_warheads = ["SpreadDamage", "Berserk"]
 
 # A warhead that sets one of these flags does no harm with its weapon's Damage, which means
 # something else: a control weapon's is how many units it holds (D-056). Such a weapon's damage
@@ -86,6 +98,14 @@ default = "0"
 [[actor]]
 ini = "Sight"
 trait = "RevealsShroud"
+field = "Range"
+conversion = "sight"
+default = "1"
+
+# What a building shows to those who are no friends of its owner (D-214).
+[[actor]]
+ini = "Sight"
+trait = "RevealsShroud@all"
 field = "Range"
 conversion = "sight"
 default = "1"
@@ -138,6 +158,37 @@ trait = "Power"
 field = "Amount"
 conversion = "integer"
 default = "0"
+
+# A lamp, which nobody sees by day or night: only the light that it casts on the ground around it.
+[[actor]]
+ini = "LightVisibility"
+trait = "TerrainLightSource"
+field = "Range"
+conversion = "leptons"
+
+[[actor]]
+ini = "LightIntensity"
+trait = "TerrainLightSource"
+field = "Intensity"
+conversion = "light"
+
+[[actor]]
+ini = "LightRedTint"
+trait = "TerrainLightSource"
+field = "RedTint"
+conversion = "light"
+
+[[actor]]
+ini = "LightGreenTint"
+trait = "TerrainLightSource"
+field = "GreenTint"
+conversion = "light"
+
+[[actor]]
+ini = "LightBlueTint"
+trait = "TerrainLightSource"
+field = "BlueTint"
+conversion = "light"
 
 # How much a harvester or a slave carries: Storage counts the bales of a load, as Capacity does.
 [[actor]]
@@ -334,6 +385,61 @@ ini = "BaseNormal"
 traits = ["GivesBuildableArea"]
 lists = ["BuildingTypes"]
 
+# The flags that say what kind of building one is (D-214). A mission's map may set them for a building of its own.
+# An engineer takes only what these flags let him take.
+[[removal]]
+ini = "Capturable"
+traits = ["Capturable", "CaptureNotification"]
+default = false
+
+[[flag_inherit]]
+ini = "Capturable"
+list = "BuildingTypes"
+inherits_if = true
+default = false
+key = "Inherits@capturable"
+template = "^CapturableBuilding"
+
+# Nothing that does damage is aimed at an immune building or harms it. A charge, an eraser and a trigger still
+# bring it down.
+[[flag_inherit]]
+ini = "Immune"
+list = "BuildingTypes"
+inherits_if = true
+default = false
+key = "Inherits@immune"
+template = "^ImmuneBuilding"
+
+# Nobody comes out of a building that has no crew, be it sold or destroyed.
+[[removal]]
+ini = "Crewed"
+traits = [
+	"SpawnActorsOnSell@allies", "SpawnActorsOnSell@soviets", "SpawnActorsOnSell@yuri", "SpawnSurvivors",
+]
+default = false
+
+[[removal]]
+ini = "RevealToAll"
+traits = ["RevealsShroud@all"]
+default = false
+
+# Who comes out of a building. A mission's map may name another for each side, and for the engineer.
+[[crew]]
+ini = "AlliedCrew"
+actors = ["e1"]
+
+[[crew]]
+ini = "SovietCrew"
+actors = ["e2"]
+
+[[crew]]
+ini = "ThirdCrew"
+actors = ["init"]
+
+[[crew]]
+ini = "Engineer"
+actors = ["engineer", "sengineer", "yengineer"]
+
 # A controller holds as many units as its control weapon's damage, or any number if the weapon has
 # InfiniteMindControl (D-056). One whose rules name no condition to count its units with takes
 # `condition`, where the import writes something that counts with it.
@@ -425,6 +531,10 @@ conversion = "whole_percent"
 [[general_weapon]]
 prefix = "Dominator"
 weapon = "DominatorBlast"
+
+[[general_weapon]]
+prefix = "Lightning"
+weapon = "LightningStorm"
 
 [[weapon]]
 ini = "ROF"
@@ -697,7 +807,6 @@ section = "SpecialWeapons"
 prefix = "MutateExplosion"
 weapon = "MutateExplosion"
 fixed_damage = true
-spread = true
 requires_flag = "MutateExplosion"
 
 # The psychic reveal's camera sees as far as [CombatDamage] says (D-095, D-096).
@@ -718,6 +827,15 @@ actor = "crate.money"
 trait = "GiveCashCrateAction"
 field = "Amount"
 conversion = "integer"
+
+# What a crate with a unit gives in a mission. Where the rules name none, the original draws one, and ours gives the
+# one that our own rules have.
+[[general_types]]
+section = "CrateRules"
+keys = ["UnitCrateType"]
+actor = "crate.unit"
+trait = "GiveUnitCrateAction"
+field = "Units"
 
 # The blast with which a mission's trigger hurts what is at a waypoint (docs/design/mission-player.md).
 [[engine_weapon]]
@@ -1105,3 +1223,104 @@ weapon = "IvanBomberE"
 actor = "ivan"
 ini = "Primary"
 weapon = "IvanDeath"
+
+# M5g: what goes off where something dies (docs/design/blasts.md): the weapon that its section names for it, or the
+# one that it fires.
+[[unit_weapon]]
+actor = "apoc"
+ini = "Primary"
+weapon = "ApocExplode"
+
+[[unit_weapon]]
+actor = "zep"
+ini = "Primary"
+weapon = "KirovExplode"
+
+[[unit_weapon]]
+actor = "caoild"
+ini = "DeathWeapon"
+weapon = "DerrickExplode"
+
+[[unit_weapon]]
+actor = "camisc01"
+ini = "DeathWeapon"
+weapon = "LargeBarrelExplode"
+
+[[unit_weapon]]
+actor = "camisc02"
+ini = "DeathWeapon"
+weapon = "SmallBarrelExplode"
+
+# M5g: prism beams and elite Tesla bolts go on from what they hit (docs/design/blasts.md, D-150).
+[[shrapnel]]
+weapon = "Comet"
+thrown = "PrismShard"
+
+[[shrapnel]]
+weapon = "SuperComet"
+thrown = "PrismShardE"
+
+[[shrapnel]]
+weapon = "PrismShardE"
+thrown = "PrismShard"
+
+[[shrapnel]]
+weapon = "ElectricBoltE"
+thrown = "TeslaLeap"
+
+[[shrapnel]]
+weapon = "TankBoltE"
+thrown = "TeslaLeap"
+
+# M5h: what promotes a unit, and what each rank brings it (docs/design/promotion.md, D-151). SCATTER has soldiers
+# run from a shot, which ours don't.
+[[promotion]]
+ratio = "VeteranRatio"
+experience = "GainsExperience"
+heals = "SELF_HEAL"
+healing = "ChangesHealth@ELITE"
+left_out = ["SCATTER"]
+
+[[rank_bonus]]
+ability = "FASTER"
+ini = "VeteranSpeed"
+trait = "SpeedMultiplier"
+conversion = "rank_percent"
+
+[[rank_bonus]]
+ability = "STRONGER"
+ini = "VeteranArmor"
+trait = "DamageMultiplier"
+conversion = "reciprocal_percent"
+
+[[rank_bonus]]
+ability = "FIREPOWER"
+ini = "VeteranCombat"
+trait = "FirepowerMultiplier"
+conversion = "rank_percent"
+
+[[rank_bonus]]
+ability = "ROF"
+ini = "VeteranROF"
+trait = "ReloadDelayMultiplier"
+conversion = "rank_percent"
+
+[[rank_bonus]]
+ability = "SIGHT"
+ini = "VeteranSight"
+trait = "RevealsShroudMultiplier"
+conversion = "rank_percent"
+sight = "Sight"
+
+[[general]]
+ini = "RepairRate"
+trait = "ChangesHealth@ELITE"
+field = "Delay"
+conversion = "minutes"
+
+[[actor]]
+ini = "Trainable"
+trait = "GainsExperienceMultiplier@trainable"
+field = "Modifier"
+conversion = "yes_percent"
+default = "yes"

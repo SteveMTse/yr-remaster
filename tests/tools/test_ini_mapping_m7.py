@@ -30,7 +30,7 @@ def test_a_missions_crate_with_money_pays_the_sum_that_the_original_gives_in_mis
 
 
 def test_nobody_sees_farther_than_the_original_has_them_see() -> None:
-    assert [row.conversion for row in MAPPING.actor_rows if row.ini == "Sight"] == ["sight"]
+    assert {row.conversion for row in MAPPING.actor_rows if row.ini == "Sight"} == {"sight"}
 
 
 def test_a_triggers_blast_takes_the_warhead_that_the_engine_fires_it_with() -> None:

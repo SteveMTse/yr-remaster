@@ -40,7 +40,7 @@ from output_paths import OutputPathError, check_output_path
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 GAME_FILES = (
-    *("rulesmd.ini", "artmd.ini", "aimd.ini", "soundmd.ini", "evamd.ini", "ra2md.csf"),
+    *("rulesmd.ini", "artmd.ini", "aimd.ini", "soundmd.ini", "evamd.ini", "thememd.ini", "ra2md.csf"),
     *("rules.ini", "art.ini", "ai.ini"),
 )
 

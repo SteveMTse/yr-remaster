@@ -57,6 +57,10 @@ Players:
 		Name: Green
 		Faction: russia
 		Color: 20A030
+	PlayerReference@Haven:
+		Name: Haven
+		Faction: america
+		Color: F0F0A0
 	PlayerReference@Hunter:
 		Name: Hunter
 		Faction: russia
@@ -486,6 +490,14 @@ Actors:
 		SubCell: 3
 		MissionUnit:
 			Posture: Sleep
+	RedsOwn: flakt
+		Owner: Red
+		Location: 100,-35
+		SubCell: 3
+	HavensOwn: flakt
+		Owner: Haven
+		Location: 104,-33
+		SubCell: 3
 	StandingYard: gacnst
 		Owner: Blue
 		Location: 80,-67

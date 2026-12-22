@@ -59,10 +59,21 @@ Players:
 		Faction: america
 		Color: 80A0FF
 		Allies: Tester
+	PlayerReference@Dominant:
+		Name: Dominant
+		Enemies: Blue
 	PlayerReference@Strider:
 		Name: Strider
 		Faction: america
 		Color: E08020
+	PlayerReference@Keeper:
+		Name: Keeper
+		Faction: america
+		Color: 60A060
+	PlayerReference@Giver:
+		Name: Giver
+		Faction: america
+		Color: 60C060
 	PlayerReference@Dim:
 		Name: Dim
 		Faction: america
@@ -111,12 +122,12 @@ Actors:
 	Captor: engineer
 		Owner: Red
 		Location: 124,-51
-	SeizedYard: gacnst
+	Secured: gapowr
 		Owner: Neutral
 		Location: 110,10
-	YardsCaptor: engineer
+	SecuredsCaptor: engineer
 		Owner: Red
-		Location: 110,17
+		Location: 110,15
 	Vault: gapowr
 		Owner: Blue
 		Location: 131,-56
@@ -252,7 +263,7 @@ Actors:
 		Location: 137,-38
 		MissionUnit:
 			Posture: Sleep
-	SoldiersSecondFoe: e2
+	SoldiersController: yuri
 		Owner: Red
 		Location: 137,-35
 		MissionUnit:
@@ -268,11 +279,20 @@ Actors:
 	SecondPlant: gapowr
 		Owner: Losing
 		Location: 144,-38
-	PlantsSecondFoe: e2
+	PlantsCaptor: engineer
 		Owner: Red
 		Location: 144,-34
+	HeldBunker: nabnkr
+		Owner: Creeps
+		Location: 148,-38
+	BunkersHolder: e2
+		Owner: Losing
+		Location: 148,-41
 		MissionUnit:
 			Posture: Sleep
+	BunkersCaptor: engineer
+		Owner: Red
+		Location: 148,-34
 	LastSoldier: e2
 		Owner: Fading
 		Location: 153,-42
@@ -335,6 +355,12 @@ Actors:
 	DoomedB: taxi
 		Owner: Blue
 		Location: 98,-22
+	DoomedLamp: ingalite
+		Owner: Blue
+		Location: 97,-24
+	DoomedPlant: immune.plant
+		Owner: Blue
+		Location: 93,-30
 	Witness: taxi
 		Owner: Blue
 		Location: 95,-21
@@ -360,6 +386,116 @@ Actors:
 	PeacefulTarget: taxi
 		Owner: Blue
 		Location: 126,-18
+	Controlled: taxi
+		Owner: Blue
+		Location: 150,-24
+	Decoy: taxi
+		Owner: Blue
+		Location: 146,-20
+	Controller: yuri
+		Owner: Red
+		Location: 150,-20
+		MissionUnit:
+			Posture: Sleep
+	TakersPlant: gapowr
+		Owner: Dominant
+		Location: 130,-111
+	TakersTower: yapsyt
+		Owner: Dominant
+		Location: 130,-105
+	Camper: camper
+		Owner: Friend
+		Location: 117,-105
+		Facing: 384
+	CampersTower: yapsyt
+		Owner: Dominant
+		Location: 120,-105
+	TaxisController: yuri
+		Owner: Red
+		Location: 168,-30
+		MissionUnit:
+			Posture: Sleep
+	YardsCaptor: engineer
+		Owner: Red
+		Location: 156,-64
+		MissionUnit:
+			Posture: Sleep
+	TakenCar: htk
+		Owner: Blue
+		Location: 102,-72
+		MissionUnit:
+			Posture: Sleep
+	TakenRider: e1
+		Owner: Blue
+		Location: 105,-72
+		MissionUnit:
+			Posture: Sleep
+	TakenCarsController: yuri
+		Owner: Red
+		Location: 102,-66
+		MissionUnit:
+			Posture: Sleep
+	GivenCar: htk
+		Owner: Red
+		Location: 72,38
+		MissionUnit:
+			Posture: Sleep
+	GivenRider: e1
+		Owner: Blue
+		Location: 75,38
+		MissionUnit:
+			Posture: Sleep
+	GivenRidersController: yuri
+		Owner: Red
+		Location: 72,43
+		MissionUnit:
+			Posture: Sleep
+	Raided: gapowr
+		Owner: Blue
+		Location: 136,-88
+	RutWalker: e2
+		Owner: Red
+		Location: 78,-6
+		MissionUnit:
+			Posture: Sleep
+	Dominator: yappet
+		Owner: Dominant
+		Location: 20,4
+	Dominated: taxi
+		Owner: Blue
+		Location: 36,2
+		MissionUnit:
+			Posture: Sleep
+	RedsPuppet: taxi
+		Owner: Blue
+		Location: 34,4
+		MissionUnit:
+			Posture: Sleep
+	RedsPuppeteer: yuri
+		Owner: Red
+		Location: 34,8
+		MissionUnit:
+			Posture: Sleep
+	DominantsPuppet: taxi
+		Owner: Blue
+		Location: 32,2
+		MissionUnit:
+			Posture: Sleep
+	DominantsPuppeteer: yuri
+		Owner: Dominant
+		Location: 28,2
+		MissionUnit:
+			Posture: Sleep
+	Rider: e1
+		Owner: Blue
+		Location: 160,-24
+		MissionUnit:
+			Posture: Sleep
+	Ride: htk
+		Owner: Blue
+		Location: 160,-21
+		MissionUnit:
+			Posture: Sleep
 	NearSecret: gapowr
 		Owner: Blue
 		Location: 45,20

@@ -78,9 +78,10 @@ reason = "a warhead without a share for any armour"
 subject = "TAP"
 """
 
-# The utility's answers by its last argument. With the import merged in, the gun has a range that the import
-# gave to the weapon it inherits.
-BY_HAND = {
+# The utility's answers by its last argument: without the values of the import, whose files the command names,
+# with them, and as the game loads them. With the import merged in, the gun has a range that the import gave
+# to the weapon it inherits.
+WITHOUT_VALUES = {
     "actors": {"tsoldier": {"nodes": {"Health": {"nodes": {"HP": {"value": "5"}}}}}},
     "weapons": {"tgun": {"nodes": {"Warhead@1Dam": {"value": "SpreadDamage"}}}},
 }
@@ -97,7 +98,11 @@ EFFECTIVE = {
         }
     },
 }
-ANSWERS = {"--rules-json": BY_HAND, "--with-imported": WITH_IMPORTED, "--effective-rules-json": EFFECTIVE}
+ANSWERS = {
+    "yr|weapons/imported/sounds.yaml": WITHOUT_VALUES,
+    "--with-imported": WITH_IMPORTED,
+    "--effective-rules-json": EFFECTIVE,
+}
 
 
 def run(
@@ -114,9 +119,10 @@ def run(
     (folder / "mapping.toml").write_text(MAPPING, encoding="utf-8")
     (folder / "explained.toml").write_text(EXPLAINED, encoding="utf-8")
     for argument, answer in (ANSWERS if answers is None else answers).items():
-        (folder / f"{argument}.json").write_text(json.dumps(answer), encoding="utf-8")
+        (folder / f"{argument.replace('/', ':')}.json").write_text(json.dumps(answer), encoding="utf-8")
     dotnet = folder / "dotnet"
-    dotnet.write_text('#!/bin/sh\nfor last; do :; done\ncat "$(dirname "$0")/$last.json"\n', encoding="utf-8")
+    script = 'for last; do :; done\ncat "$(dirname "$0")/$(echo "$last" | tr / :).json"\n'
+    dotnet.write_text(f"#!/bin/sh\n{script}", encoding="utf-8")
     dotnet.chmod(0o755)
     options = {
         "--rules": folder / "rulesmd.ini",
@@ -147,7 +153,9 @@ def test_the_command_compares_what_the_engine_prints(tmp_path: pathlib.Path, fro
     completed = run(tmp_path, dotnet_from_environment=from_environment)
     listing = tmp_path / "private" / "rules.md"
     assert (completed.returncode, completed.stderr) == (0, "")
-    assert completed.stdout == f"match: 2\nexplained: 5\nwrote {listing}\n"
+    # The soldier's hit points, the gun's delay, and that neither the game's rules nor ours let anybody build
+    # the soldier.
+    assert completed.stdout == f"match: 3\nexplained: 5\nwrote {listing}\n"
     assert "[TGUN] Range: left out" in listing.read_text(encoding="utf-8")
 
 

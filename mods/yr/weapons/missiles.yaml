@@ -1,3 +1,23 @@
+# A missile flies on into its target. The engine's go off within 298 units of it, which would cost them a part of their
+# damage or miss a soldier, now that a blast is measured as the original's is (docs/design/blasts.md, D-149). With less
+# than its own Speed for CloseEnough, a missile would ride along on a target that moves until its fuel is gone. With
+# less than half of what it and its target fly in a tick together, it could pass one that comes towards it. So each of
+# these has a little more than both. Those that the import has harm only what they hit go by its outline, and keep 298.
+MammothTusk:
+	Projectile: Missile
+		CloseEnough: 210
+
+# Upstream has it miss by a little, which would cost it a part of its damage.
+HoverMissile:
+	Projectile: Missile
+		CloseEnough: 230
+		Inaccuracy: 0
+
+SubTorpedo:
+	Projectile: Missile
+		CloseEnough: 120
+		AllowSnapping: true
+
 # The Guardian GI's deployed missile homes on ground and air targets as the IFV's does. The importer gives it
 # the original's numbers.
 MissileLauncher:

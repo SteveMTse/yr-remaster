@@ -28,7 +28,8 @@ namespace OpenRA.Mods.YR.Missions
 		readonly int mostTeams;
 		readonly int mostDefensiveTeams;
 
-		// Those that the triggers made, in the order in which they did.
+		// Those that the triggers made and that aren't over yet, in the order in which they did. How one ends counts for its
+		// trigger also if its script has given it to another house.
 		readonly List<(MissionTeam Team, MissionAITriggerInfo Trigger)> made = new();
 		int ticksLeft;
 
@@ -74,7 +75,7 @@ namespace OpenRA.Mods.YR.Missions
 				return;
 
 			ticksLeft = teamDelay;
-			if (made.Count >= mostTeams)
+			if (made.Count(m => IsOwn(m.Team)) >= mostTeams)
 				return;
 
 			var trigger = book.Draw(Holds, teams.Mission.State.Random);
@@ -95,10 +96,16 @@ namespace OpenRA.Mods.YR.Missions
 
 		bool Holds(MissionAITriggerInfo trigger)
 		{
-			if (trigger.DefendsBase && made.Count(m => m.Trigger.DefendsBase) >= mostDefensiveTeams)
+			if (trigger.DefendsBase && made.Count(m => m.Trigger.DefendsBase && IsOwn(m.Team)) >= mostDefensiveTeams)
 				return false;
 
 			return trigger.Teams.Any(CanMake) && IsMet(trigger);
+		}
+
+		/// <summary>Whether a team still is the house's. One that its script gave to another leaves room for the next.</summary>
+		bool IsOwn(MissionTeam team)
+		{
+			return team.Owner == house.Player;
 		}
 
 		/// <summary>Whether there are fewer teams of a type than the type allows, whichever houses made them.</summary>

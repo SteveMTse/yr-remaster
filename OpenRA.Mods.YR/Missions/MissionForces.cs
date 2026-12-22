@@ -17,7 +17,9 @@ namespace OpenRA.Mods.YR.Missions
 	[Flags]
 	public enum MissionForces
 	{
+		/// <summary>What nothing counts, such as a lamp.</summary>
 		None = 0,
+
 		Infantry = 1 << 0,
 		Vehicles = 1 << 1,
 		Ships = 1 << 2,

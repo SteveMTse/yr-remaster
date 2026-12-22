@@ -62,6 +62,22 @@ init:
 	Valued:
 		Cost: 150
 
+# Crews of the test's own, whatever the rules come to say of who has one (D-214).
+yagrnd:
+	SpawnSurvivors:
+		DeathTypes: ExplosionDeath, BulletDeath
+		Actors: init, init, init
+
+yarefn:
+	SpawnSurvivors:
+		DeathTypes: ExplosionDeath, BulletDeath
+		Actors: init, init, init
+
+napsis:
+	SpawnSurvivors:
+		DeathTypes: ExplosionDeath, BulletDeath
+		Actors: init, init, init
+
 # The conscripts the initiates shoot, each in an armor of the test's own that only one of the initiate's four weapons
 # harms (weapons.yaml): its blast in the open and from a battle fortress, the elite one, and the two a garrison
 # fires. They are drawn as conscripts, and no one trains them. Their base is an actor, not a template: the lobby

@@ -9,23 +9,35 @@
 ^LowBridge:
 	TargetableByArmor:
 
-# A vehicle the original never promotes (Trainable=no), so it has none of the experience upstream's vehicles gain
-# and nothing that experience grants.
-^UntrainableVehicle:
-	Inherits: ^Vehicle
-	-GainsExperience:
-	-FirepowerMultiplier@VETERAN:
-	-FirepowerMultiplier@ELITE:
-	-DamageMultiplier@VETERAN:
-	-DamageMultiplier@ELITE:
-	-SpeedMultiplier@VETERAN:
-	-SpeedMultiplier@ELITE:
-	-ReloadDelayMultiplier@VETERAN:
-	-ReloadDelayMultiplier@ELITE:
-	-ChangesHealth@ELITE:
-	-InaccuracyMultiplier@ELITE:
-	-WithDecoration@VETERAN:
-	-WithDecoration@ELITE:
+# A tree is a building to the engine. By this type, shrapnel tells it from a real one (docs/design/blasts.md, D-150).
+^Tree:
+	Targetable:
+		TargetTypes: Ground, Wall, DetonateAttack, Tree
+
+# What a unit has to destroy for each rank, and what each rank brings it, come from the import (docs/design/promotion.md,
+# D-151): the ranks stand at once and twice the worth that ExperienceModifier gives, and each multiplier and the healing
+# are placeholders it replaces. A type that the original doesn't train gains no experience, but keeps its ranks for a
+# mission or a spy to give. Upstream's better aim for the elite stays at nothing: the dog removes the trait.
+^GainsExperience:
+	GainsExperience:
+		Conditions:
+			-500:
+			-1000:
+			100: rank-veteran
+			200: rank-elite
+	GainsExperienceMultiplier@trainable:
+		Modifier: 100
+	RevealsShroudMultiplier@VETERAN:
+		RequiresCondition: rank-veteran && !rank-elite
+		Modifier: 100
+	RevealsShroudMultiplier@ELITE:
+		RequiresCondition: rank-elite
+		Modifier: 100
+	ChangesHealth@ELITE:
+		Step: 1
+		DamageCooldown: 0
+	InaccuracyMultiplier@ELITE:
+		Modifier: 100
 
 # Vehicles and ships cost less while their owner has a powered industrial plant. The multiplier is a placeholder the
 # importer replaces with the original's vehicle discount; 100 is none.
@@ -33,6 +45,10 @@
 	ProductionCostMultiplier@industrialplant:
 		Multiplier: 100
 		Prerequisites: industrialplant
+
+# In the original any building may use or give power, as a mission's map has some do that are else a part of the land.
+^CivBuilding:
+	Power:
 
 # A unit a chrono legionnaire's beam can hold and erase (D-048, D-049, D-052). While a beam holds it, it is frozen:
 # drawn see-through, unharmed by anything, and a target for nothing but the temporal weapon, whose target type it keeps.
@@ -101,6 +117,31 @@
 
 ^Infantry:
 	Inherits@erasable: ^Erasable
+	# The share of a hit that a soldier takes lying down. The import names one of these for each weapon, and refuses
+	# a share that isn't among them (docs/design/blasts.md, D-149).
+	TakeCover:
+		DamageModifiers:
+			Prone0Percent: 0
+			Prone10Percent: 10
+			Prone20Percent: 20
+			Prone30Percent: 30
+			Prone40Percent: 40
+			Prone50Percent: 50
+			Prone60Percent: 60
+			Prone70Percent: 70
+			Prone80Percent: 80
+			Prone90Percent: 90
+			Prone100Percent: 100
+			Prone110Percent: 110
+			Prone120Percent: 120
+			Prone130Percent: 130
+			Prone140Percent: 140
+			Prone150Percent: 150
+			Prone160Percent: 160
+			Prone170Percent: 170
+			Prone180Percent: 180
+			Prone190Percent: 190
+			Prone200Percent: 200
 	Inherits@berserk: ^Berserkable
 	# Its owner may send it into a grinder of theirs (docs/design/grinder.md).
 	Grindable:
@@ -312,6 +353,26 @@ sqd:
 		Condition: forceshield
 		Color: 2080FF
 
+# What the flags of a building's section say of it (D-214). An engineer can take this one.
+^CapturableBuilding:
+	Capturable:
+		Types: building
+		RequiresCondition: !chronodisable
+	CaptureNotification:
+
+# Nothing that does damage is aimed at this one or harms it, but a charge still brings it down, as an eraser and a
+# mission's trigger do.
+^ImmuneBuilding:
+	Targetable:
+		TargetTypes: C4
+
+# What this one sees, those see too who are no friends of its owner, unless a gap generator hides it.
+^RevealedToAll:
+	RevealsShroud@all:
+		Range: 4c0
+		ValidRelationships: Neutral, Enemy
+		RevealGeneratedShroud: false
+
 # The battle labs' force shield: it shields the buildings in a small area and blacks out its owner's power (D-038).
 # Its duration and area are upstream's iron curtain's and its blackout a spy's, placeholders until the rules import
 # reads the original's, whose blackout outlasts its shield; the import already replaces its charge time, and its name
@@ -349,6 +410,7 @@ sqd:
 # ordered, and its launcher's warheads, not its own death, do the damage: shot down, it explodes in the air and harms
 # nothing. Its health, armor and flight are placeholders the rules import replaces with the original's.
 ^BallisticMissile:
+	Inherits@light: ^LitVoxel
 	ScriptTriggers:
 	TargetableByArmor:
 	HiddenUnderFog:
@@ -357,12 +419,6 @@ sqd:
 		QuantizedFacings: 0
 		CameraPitch: 85
 		UseClassicPerspectiveFudge: false
-	RenderVoxels:
-		Scale: 11.7
-		LightYaw: 800
-		LightPitch: 150
-		LightAmbientColor: -0.5,-0.5,-0.5
-		LightDiffuseColor: 1.4,1.4,1.4
 	WithVoxelBody:
 	Interactable:
 	RejectsOrders:
@@ -405,3 +461,12 @@ sqd:
 	Targetable@MC:
 		TargetTypes: MindControlBuilding
 		RequiresCondition: !controlled
+
+# Lights a voxel as upstream lights those of its units and defences, whose templates hold much more than the light.
+^LitVoxel:
+	RenderVoxels:
+		Scale: 11.7
+		LightYaw: 800
+		LightPitch: 150
+		LightAmbientColor: -0.5,-0.5,-0.5
+		LightDiffuseColor: 1.4,1.4,1.4

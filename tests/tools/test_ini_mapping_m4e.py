@@ -47,13 +47,12 @@ def test_no_removal_row_takes_crushability() -> None:
     assert all("Crushable" not in row.traits for row in MAPPING.removal_rows)
 
 
-def test_the_mutators_blast_takes_its_spread_in_explosion_mode_only() -> None:
+def test_the_mutators_blast_is_imported_in_explosion_mode_only() -> None:
     row = r.GeneralWeaponRow(
         "MutateExplosion",
         "MutateExplosion",
         section="SpecialWeapons",
         fixed_damage=True,
-        spread=True,
         requires_flag="MutateExplosion",
     )
     assert row in MAPPING.general_weapon_rows
@@ -62,6 +61,10 @@ def test_the_mutators_blast_takes_its_spread_in_explosion_mode_only() -> None:
 def test_ivans_bomb_goes_off_as_the_combat_damage_section_says() -> None:
     for weapon in ("IvanBomber", "IvanBomberE"):
         assert r.GeneralWeaponRow("Ivan", weapon, section="CombatDamage") in MAPPING.general_weapon_rows
+
+
+def test_the_lightning_storm_takes_its_bolt_from_the_general_section() -> None:
+    assert r.GeneralWeaponRow("Lightning", "LightningStorm") in MAPPING.general_weapon_rows
 
 
 def test_the_reveals_camera_sees_as_far_as_the_combat_damage_section_says() -> None:

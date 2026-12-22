@@ -37,9 +37,8 @@ namespace OpenRA.Mods.RA2.Traits
 		readonly MindControllableInfo info;
 		Player creatorOwner;
 
-		// The changes of control under way. Each queues a change of owner, and after it a task that ends it; a change of
-		// owner while any is under way keeps the unit's link. A flag, cleared by the first of two such tasks in one tick,
-		// would let the second change of owner end the link.
+		// The changes under way that keep the unit's link. Each queues a change of owner, and after it a task that ends it. A
+		// flag, cleared by the first of two such tasks in one tick, would let the second change of owner end the link.
 		int controlChanges;
 
 		int token = Actor.InvalidConditionToken;
@@ -47,8 +46,8 @@ namespace OpenRA.Mods.RA2.Traits
 		public Actor Master { get; private set; }
 
 		/// <summary>
-		/// The owner that a change of control under way gives the unit at the frame's end: its new controller's owner,
-		/// or the player it goes back to when freed. Null while no such change is under way.
+		/// The owner that a change under way gives the unit at the frame's end: its new controller's owner, the player it
+		/// goes back to when freed, or whom it is given to under control. Null while no such change is under way.
 		/// </summary>
 		public Player PendingOwner { get; private set; }
 
@@ -121,6 +120,20 @@ namespace OpenRA.Mods.RA2.Traits
 			self.World.AddFrameEndTask(_ => EndControlChange());
 		}
 
+		/// <summary>
+		/// Has the unit change hands while its controller keeps hold of it, as when a mission's script gives it to somebody.
+		/// Once freed, it goes back to whose it was before the control.
+		/// </summary>
+		public void ChangeOwner(Actor self, Player newOwner)
+		{
+			controlChanges++;
+
+			PendingOwner = newOwner;
+			self.ChangeOwner(newOwner);
+
+			self.World.AddFrameEndTask(_ => EndControlChange());
+		}
+
 		void EndControlChange()
 		{
 			controlChanges--;
@@ -140,7 +153,8 @@ namespace OpenRA.Mods.RA2.Traits
 
 		void INotifyOwnerChanged.OnOwnerChanged(Actor self, Player oldOwner, Player newOwner)
 		{
-			if (controlChanges == 0)
+			// A transport that changes hands gives its passengers the new owner, also those whom somebody gave them before.
+			if (controlChanges == 0 && oldOwner != newOwner)
 				UnlinkMaster(self, Master);
 		}
 

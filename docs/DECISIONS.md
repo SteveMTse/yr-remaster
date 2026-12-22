@@ -2653,6 +2653,51 @@ at all and stops its units; a base builder of our own, a thousand lines for one 
 Consequences: a bot may have no miner deployed for a while and still build on. The test map `yuri-bot`
 plays it.
 
+## D-149 — A blast reaches, falls off and spares the lying as the game's files say (2026-12-21, M5)
+Context: upstream typed how far each blast reaches and how it falls off, and measures from a unit's
+outline, so every blast reached further than its rules said. Its soldiers knew three shares for lying
+down.
+Decision: the import fills the two steps of every warhead that spreads from `CellSpread` and
+`PercentAtMax`, and measures to where a unit stands or to a building's nearest cell, as the original
+does. A shot without a spread, or with one shorter than between two soldiers in a cell, does its whole
+damage to what it hits, which the outline still says. `ProneDamage` becomes one of twenty-one
+damage types that every soldier knows. Missiles with a spread fly on into their target, where the
+engine's go off up to 298 units short of it.
+Rejected: keeping the outlines and cutting every reach by as much, since units have several outlines
+and a reach below their size couldn't be written; distances from the centre of a building, whose corner
+a shot could then miss; and measuring a shot without a spread to where a unit stands, since a shell
+would miss a tank on the move, and a shot that a wall stops the wall.
+Consequences: a shot without a spread spares the soldier beside the one it hits. What is in the air
+counts its whole distance, where the original halves it. A new missile needs a `CloseEnough` that fits
+its speed and its targets' (`design/blasts.md`).
+
+## D-150 — Prism beams and elite Tesla bolts throw shrapnel (2026-12-21, M5)
+Context: the original's prism beam breaks up where it hits and goes on to what is around, and an elite
+Tesla bolt leaps on. Upstream gave the beam a wide blast, which harmed the firer's own side too, and the
+bolts nothing.
+Decision: a warhead of ours, `Shrapnel`, throws a number of shots of another weapon from where it hits:
+one at each unit or building in reach that is neither the firer's nor an ally's, the nearest first, the
+rest at random cells within two. A `[[shrapnel]]` row of the import gives the weapon thrown and the
+number. An elite beam's shards break up once more. A hit on a building or a wall throws none.
+Rejected: the engine's `FireCluster`, which fires at a fixed pattern of cells and looks for nobody.
+Consequences: a prism tank is no danger to its own side but for the shots left over, as in the original.
+What was just hit isn't shot at again, for which no source says how the original does it.
+
+## D-151 — A unit is promoted, and gains by it, as the game's files say (2026-12-21, M5)
+Context: upstream gave every unit one template: ranks at five and ten times its cost, and fixed
+bonuses at each, some the original doesn't have, and none to sight.
+Decision: the import fills each type's worth for a rank from its cost and `VeteranRatio`, and each
+rank's bonuses from its `VeteranAbilities` and `EliteAbilities` and the `[General]` keys for them,
+sight up to ten cells. An elite unit has what a veteran has. The healing rank comes from the same
+lists. A type that the original doesn't train gains no experience, but keeps its ranks for a mission
+or a spy to give. Upstream's better aim for the elite is gone.
+Rejected: removing the ranks from what isn't trained, which would also take away what a mission gives;
+a template for each set of abilities, which would still need each type's sight.
+Consequences: our template's numbers are placeholders. A share that would leave a rank's speed,
+damage, pause between shots or sight at nothing is refused and the rank brings no change by it, since
+a veteran can't be meant to stand still or go blind. Abilities that nothing of ours does are reported
+by the import (`design/promotion.md`).
+
 ## D-190 — The original's missions are data that one interpreter plays (2026-12-19, M7)
 Context: a mission of the original is a map whose triggers, teams, scripts and houses say
 what happens, nearly all of it in numbers. PLAN's step 5 of M7 has a local model translate
@@ -2872,3 +2917,196 @@ soldier of a side whose base is gone, without the mission saying so.
 Consequences: a side is out of buildings with its last own one. It isn't out of units while a house
 of its soldiers stands. The question is on the mission player's list of what to compare with the
 original.
+
+## D-210 — A trigger can darken a part of the map (2026-12-21, M8)
+Context: an action of the later campaigns has the player forget what they explored around a
+waypoint. The engine's shroud can explore some cells and forget all of them, but not forget some.
+Decision: engine patch 0080 lets `Shroud.ResetExploration` take the cells to forget, as
+`ExploreProjectedCells` takes those to explore.
+Rejected: having the mod forget everything and explore again what is to stay. What is explored can
+only be asked as it was when the shroud last ticked, so what other triggers show or darken in the
+same tick would be undone.
+Consequences: a dozen lines in the engine, and nothing changes for who forgets everything.
+
+## D-211 — A teleported unit first ends what it can't break off (2026-12-21, M8)
+Context: an action of the later campaigns has all of a house's units stand at a waypoint at once.
+Some of what a unit does can't be broken off, such as a step to the next cell or the way from a
+transport's hatch. Each of those sets where the unit is drawn, tick by tick, so that a unit that is
+moved meanwhile shows up at its old place again, after the way from a hatch for good.
+Decision: a unit drops its orders and jumps on the first tick on which it has nothing left to end:
+at once if it stands still, and at the end of its cell if it walks. Until then it takes no new
+orders, and its team's script waits. After half a minute it stays where it is.
+Rejected: moving everybody at once, for that reason; erasing the running step first, as the engine's
+own chronoshift does, which knows how to do so for a plain step only; and queueing the engine's
+`Teleport` behind what a unit does: whatever orders the unit about before that is over, such as its
+team when somebody shoots at it, takes the jump's place.
+Consequences: a house's units may arrive some ticks apart, and the later actions of the same trigger
+come before the jumps. For those that show or darken a part of the map that would matter, as a unit
+goes on lighting up its old place until it jumps, so they are done again once it is gone from there.
+
+## D-212 — A script's number counts the scripts as they were when the maps were made (2026-12-21, M8)
+Context: a step of a script can have its team go on with another script, which it knows by number.
+The number counts the game's own scripts first and then the map's. In the maps of the later
+campaigns every such number means a script seven places on: the game's list gained seven scripts
+after the maps were made, and nobody made up for it in the maps.
+Decision: the importer adds the seven, and writes the ID of the script that the maker of the map
+meant. Its name and the places that it leads to bear that out for each of them.
+Rejected: taking the number as the list is now. It would send those teams to another script, or to
+one of the game's own that has nothing to do with the mission. What the original does there we
+don't know; Wenbo can compare the two as he plays.
+Consequences: the seven is a number of ours that no file tells, so a mission that somebody else
+made for the game as it came out would need another.
+
+## D-213 — A crate gives the unit that the map names (2026-12-21, M8)
+Context: a trigger of the later campaigns puts down a crate with a unit. The original gives the
+type that the rules name for that (`UnitCrateType`), and draws one of those marked as fit for a
+crate where they name none.
+Decision: the importer reads the type that the rules name, which a mission's map may change, and a
+crate gives that. Where they name none, ours gives the one that our own rules have.
+Rejected: drawing one as well. That takes a list of the marked types, which the import would have
+to write, and a trait of our own to draw from it, and no mission needs either as long as its map
+names a type.
+Consequences: a mission whose map names none gives the same unit each time.
+
+## D-214 — A building's flags say who takes it, harms it, leaves it and sees it (2026-12-21, M8)
+Context: the original gives each type of building flags that say what it is: whether an engineer
+can take it (`Capturable`), whether weapons harm it (`Immune`), whether soldiers come out of it
+(`Crewed`), and whether everybody sees where it stands (`RevealToAll`). Ours said by hand which
+buildings can be taken, upstream's way, and who comes out of them (D-086), and had nothing of the
+other two. The rules of a mission's map may change each flag for its own buildings, and name other
+types for the soldiers.
+Decision: the importer reads all four, for the game's rules and for a map's, and takes a flag that
+is left out for a no, as the original does. An immune building keeps the target type `C4` alone, so
+nothing that does damage is aimed at it or harms it; a charge still brings it down, a chrono
+legionnaire erases it and a mission's trigger destroys it, as in the original. What a superweapon's
+building sees, those see too who are no friends of its owner, unless a gap generator hides it. How
+many soldiers come out of a building stays what our rules say (D-086); the game's rules say of which
+type they are. The engine has a sold building spend a share of its price on them, each at his own, so
+where another type stands in for ours the share changes by as much as what they cost, rounded up.
+Rejected: working out how many soldiers come out from the price of the building alone, as the
+original does, since D-086's lists and upstream's share say it already; and the ping on the radar
+with which the original tells the others of a superweapon's building, since the building's own
+notification does so.
+Consequences: a suicide attack, which the original lets harm an immune building, does nothing to
+ours, since its blast is made for the same targets as any other weapon's. No spy enters one and no
+Tesla trooper charges one, whose orders go by target types as well, but a disc drains one and Yuri
+Prime takes one that is open to that. `Immune` is read for buildings only. A map can't undo it: the
+import says so, for a building and for a type of the map's own that has its image. Nor can a map show
+everybody a building whose rules of ours lack the trait. And ours shows a superweapon's building from
+the moment that it stands, also one that a map places, where ModEnc speaks only of one that is built
+or captured.
+
+## D-215 — What another side takes is lost, what a trigger gives away isn't (2026-12-21, M8)
+Context: some of the original's triggers wait for the loss of a unit or a building. ModEnc says that
+a capture counts for two of the three events, and the maps of the missions wait that way for the
+moment in which a person of theirs falls under mind control. In the source of the first Red Alert
+the function that lets a capture happen springs what waits for somebody to come in, then what waits
+for the loss, and then changes the owner. The same maps have triggers give units to another house
+that something waits to be lost, and those missions would be over at once if that counted. In one of
+them a script gives a prisoner to a third house while somebody controls his mind, and once that
+somebody is dead he is to be the player's again.
+Decision: an engineer, mind control and the psychic dominator have the triggers that wait for the
+loss spring, after those that wait for the engineer, and the house counts the loss. Whoever rides in
+a transport that is taken so is taken with it. A change of house by a trigger's action or a script's
+step does neither, and leaves control as it is, also over somebody who rides along: the unit goes
+back to its first owner as that ends. Any other change of hands ends the control, as before (D-063).
+A unit that goes into a building for good, as an engineer or a spy does, is lost to the event that
+asks for any end (48), but not to the one that leaves this out (29), which is what its name says:
+the carrier infiltrated something.
+Rejected: what ours did before. It took no change of hands for a loss and a script's gift for the
+end of the control, and read event 29 as one for a building that no spy or engineer had come into,
+which no map bears out.
+Consequences: a building or a unit can be lost more than once, to each house that has it. A side
+that takes a house in the street that soldiers hold takes them from their side, and the house from
+nobody (D-206).
+
+## D-216 — The player commands a second house by an engine patch (2026-12-21, M8)
+Context: the original lets a map put further houses under the player's orders (`PlayerControl`).
+Their units obey like the player's own and stay their house's all the same: with its friends, in its
+colour, and counted for it by the triggers. A mission that hands the player somebody else's units
+can't be won without that. The engine asks for the owner itself wherever a player selects a unit or
+orders it about, and drops an order that doesn't come from the owner's client.
+Decision: engine patch 0081 lets a player of the map name its `Commander`, and has the selection,
+the control groups, the command bar, the order generators and, for the mouse style that selects and
+orders with one button, the units' own orders ask who commands a unit in place of who owns it. The
+importer names the player's own house as the commander of each house that the map marks so. In the
+mission player what holds for a person's units holds for those too, and no computer acts for such a
+house. Everything else stays with the player's own house, as it does in the source of the first Red
+Alert: the sidebar with its money and power, the radar and the sales.
+Rejected: giving those units to the player's own house, since the two may have different friends and
+the triggers count them apart. Handing each unit over for as long as the player has it selected,
+since a change of owner ends what the unit does, and springs triggers. Copies in the mod of the
+engine's classes that ask for the owner, since there are more than a dozen of them, each to be kept
+in step with the engine for the sake of a line.
+Consequences: the patch touches eighteen files. The player sees what such a house's units see only
+if the two houses are allies, which that source has so as well.
+
+## D-217 — A mission's teams take the player's units as any house's (2026-12-21, M8)
+Context: our teams left alone whatever the player had built, ordered about or taken over by mind
+control, so that no script would take a unit out of their hands. Nothing said that the original does
+so, and its missions go against it: they make teams of units that the player has trained or sent
+about, to have them flash while a hint speaks of them, to be told of their loss, or to sail off once
+their part is over. With our rule such a mission stops there. In the source of the first Red Alert,
+whether a unit may join a team hangs on the mission that it has, each of which allows it unless the
+game's rules say otherwise, and on the priority of the team that has it, and not on who commands it.
+An order of the player's takes it out of its team, and a team of the player's house looks for nobody
+more once it has been full.
+Decision: `MissionActor` no longer remembers what is left to the player. A team takes a unit
+whatever it is doing, also an engineer who is about to capture something. Of what a unit may be
+doing, only the postures of `MissionPosture.Unrecruited` keep it out of a team. A team of a house
+that the player commands takes nobody more once it has begun its script, as it does when it is full.
+Rejected: to spare the units that have an order just then. That source doesn't, and a hint for a
+soldier who is on his way would wait until he has arrived.
+Consequences: a script may call away a unit that the player is just using. Most have it flash or go
+on as it is.
+
+## D-218 — A team that comes again has its spent tag anew (2026-12-21, M8)
+Context: some of the original's missions have a team come again each time that it is lost, by a
+trigger that springs once, and end that by another. Ours had such a trigger spring for the first
+loss alone. In the source of the first Red Alert each team is given a trigger of its own as it is
+made. In the community's headers of Yuri's Revenge (YRpp, `TagClass::GetInstance`) a tag is found by
+its type, or made if there is none.
+Decision: a team gets its type's tag as it is, or made anew if it has sprung for the last time or is
+just doing so. What actions have done to a trigger before that holds for the one made in its place:
+one that is disabled or destroyed stays so, and one that is enabled does too.
+Rejected: a tag of its own for every team, as in the first game's source. One of the missions
+enables a trigger before the team comes that carries it, which would leave a trigger made with the
+team as the map has it, disabled. And what waits for a time would spring once for each team.
+Triggers made anew as the map has them: a mission that ends the coming of a team may do so in the
+moment in which none is there, and the next would bring the trigger back.
+Consequences: teams that are there at once share a tag. If it springs once, it does so for the first
+of them, and if it springs once for all of its carriers, it waits for the members of each. A trigger
+that brings back its own team has to be disabled, destroyed or left without that action to end it.
+
+## D-219 — Who builds a type goes by their own country and by the factory they have (2026-12-21, M8)
+Context: the original names the countries that may build a type, or that may not (`RequiredHouses`,
+`ForbiddenHouses`). With `Owner` it says which factories make it: each that has a country in common with
+the type ([ModEnc](https://modenc.renegadeprojects.com/Owner)). Ours went by other things. Upstream's
+buildings give the prerequisite of the country that built them, and keep it when somebody takes them, so
+that anyone made a country's special tank in its factory, and that country didn't in another's. M4 kept
+the Yuri side's soldiers from whoever captured their barracks (D-080). And M7's importer asked all three
+keys for the country that a mission's player stems from, which withheld from them whatever a captured
+factory makes, and some of their own types.
+Decision: the player gives the prerequisites for their side and for their country (`player.germany`). A
+country's own type asks for that and for its factory. The Yuri side's initiate, brute and virus ask for
+their barracks and what else they need, and no longer for the side, which reverses that part of D-080.
+The importer asks the first two keys for the player's country by its own name, as the original does
+([YRpp](https://github.com/Ares-Developers/YRpp/blob/master/HouseClass.h), `InRequiredHouses`), so a
+country that a map adds may build what the original forbids only to the game's own countries. The
+original's own missions agree: they name countries of their own in those two keys, and some give the
+player one that stems from the other side than what they are to build. Where a map has a type need
+something else, that list takes the place of all that the type's own stood for, its factory too: a
+factory that it names hides the type until it is there, and one that names a kind of building, or no
+factory, lets any of that kind make it. `Owner` isn't read, and a map that changes it has that printed.
+A map's own lists of what is of a kind (`PrerequisiteTech`) aren't read, and `FACTORY`, which nothing of
+ours gives, stops the import: no mission needs either, and the importer names what it leaves unread.
+Rejected: `ResetOnOwnerChange` on what the buildings give. A building that is placed from a captured
+yard has the yard's country, and never changes hands, so it would go on giving the prerequisite of a
+country that its owner isn't.
+Consequences: whoever captures a barracks or a factory makes in it what it makes, other than what ours
+keep for another side or country, such as a special or an engineer. A mission offers the player what its
+map lets them have. Ours let any building of a kind make a type that asks for that kind, and any factory
+of its kind one whose list names none, while the original asks of the factory a country in common with
+the type; in no mission does that let the player build a type in a factory that the original wouldn't
+let make it. The rules diff compares which countries may build each type by the game's rules and by ours
+(docs/design/fidelity-harness.md, "Who builds a type").

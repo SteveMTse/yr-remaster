@@ -39,7 +39,7 @@ namespace OpenRA.Mods.YR.Traits
 		[Desc("The cell of each of the map's waypoints, by its number.")]
 		public readonly Dictionary<int, CPos> Waypoints = new();
 
-		[Desc("How far around a waypoint a trigger shows the player the map.")]
+		[Desc("How far around a waypoint a trigger shows the player the map, or darkens it again.")]
 		public readonly WDist RevealRadius = WDist.FromCells(8);
 
 		[LocomotorReference]
@@ -193,6 +193,12 @@ namespace OpenRA.Mods.YR.Traits
 			return Info.Waypoints[number];
 		}
 
+		/// <summary>Shows the player some of the map, or darkens it.</summary>
+		public void ChangeExplored(Action<Shroud> change)
+		{
+			Teams.Teleports.ChangeExplored(() => change(Human.Shroud));
+		}
+
 		/// <summary>Tells the triggers that a house finished building or training something.</summary>
 		public void ReportBuilt(Actor built)
 		{
@@ -235,29 +241,29 @@ namespace OpenRA.Mods.YR.Traits
 
 		void WatchCells(MissionTag tag)
 		{
-			var cells = tag.Info.Cells;
+			var (id, cells) = (tag.Info.Id, tag.Info.Cells);
 
 			if ((tag.ListensTo & Occurrence.Entered) != Occurrence.None)
 				foreach (var cell in cells)
-					WatchCell(tag, cell, Occurrence.Entered);
+					WatchCell(id, cell, Occurrence.Entered);
 
 			if ((tag.ListensTo & Occurrence.RowCrossed) != Occurrence.None)
 				foreach (var cell in World.Map.AllCells.Where(c => cells.Any(t => t.Y == c.Y)))
-					WatchCell(tag, cell, Occurrence.RowCrossed);
+					WatchCell(id, cell, Occurrence.RowCrossed);
 
 			if ((tag.ListensTo & Occurrence.ColumnCrossed) != Occurrence.None)
 				foreach (var cell in World.Map.AllCells.Where(c => cells.Any(t => t.X == c.X)))
-					WatchCell(tag, cell, Occurrence.ColumnCrossed);
+					WatchCell(id, cell, Occurrence.ColumnCrossed);
 
 			if ((tag.ListensTo & Occurrence.Overflown) != Occurrence.None)
 				foreach (var cell in cells)
 					World.ActorMap.AddProximityTrigger(World.Map.CenterOfCell(cell), OverflightRange, WDist.Zero,
-						a => RaiseIfUnit(tag, a, true, Occurrence.Overflown), null);
+						a => RaiseIfUnit(id, a, true, Occurrence.Overflown), null);
 		}
 
 		// Each cell is watched by itself, so that a unit that stood on one as a trigger was enabled is still noticed on
 		// the next. What drives over a high bridge is on the bridge's own layer above the cell.
-		void WatchCell(MissionTag tag, CPos cell, Occurrence occurrence)
+		void WatchCell(string tag, CPos cell, Occurrence occurrence)
 		{
 			var cells = World.GetCustomMovementLayers().ElementAtOrDefault(CustomMovementLayerType.ElevatedBridge) == null
 				? new[] { cell }
@@ -266,13 +272,13 @@ namespace OpenRA.Mods.YR.Traits
 			World.ActorMap.AddCellTrigger(cells, a => RaiseIfUnit(tag, a, false, occurrence), null);
 		}
 
-		void RaiseIfUnit(MissionTag tag, Actor unit, bool flies, Occurrence occurrence)
+		void RaiseIfUnit(string tag, Actor unit, bool flies, Occurrence occurrence)
 		{
 			// On the first tick the actor map reports everyone who stood there as the mission began, and nobody came.
 			var force = unit.Info.TraitInfoOrDefault<MissionActorInfo>()?.Force ?? MissionForces.None;
 			if (World.WorldTick > 1 && (force & MissionForces.Units) != MissionForces.None
 				&& unit.OccupiesSpace is Aircraft == flies)
-				State.Raise(tag, new MissionMoment(occurrence, source: unit, sourceOwner: unit.Owner));
+				State.Raise(State.Tag(tag), new MissionMoment(occurrence, source: unit, sourceOwner: unit.Owner));
 		}
 	}
 }

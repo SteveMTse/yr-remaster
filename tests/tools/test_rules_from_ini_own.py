@@ -15,8 +15,12 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "
 import ini
 import rules_from_ini as r
 
-LISTS = 'actor_lists = ["BuildingTypes"]\ndamage_warheads = ["SpreadDamage"]\n'
+LISTS = 'actor_lists = ["BuildingTypes", "VehicleTypes"]\ndamage_warheads = ["SpreadDamage"]\n'
 ROW = '[[removal]]\nini = "BaseNormal"\ntraits = ["GivesBuildableArea"]\nlists = ["BuildingTypes"]\n'
+AREA_ROW = (
+    '[[flag_inherit]]\nini = "BaseNormal"\nlist = "BuildingTypes"\ninherits_if = true\ndefault = false\n'
+    'key = "Inherits@area"\ntemplate = "^Area"\n'
+)
 
 RULES = """[BuildingTypes]
 1=TPARENT
@@ -44,12 +48,14 @@ INDEX = json.dumps(
 PLAIN: r.OwnKeys = dict.fromkeys(("tparent", "tother"), (("GivesBuildableArea", None),))
 
 
-def _removals(rules: str, own: r.OwnKeys | None) -> tuple[dict[str, set[str]], r.ImportSummary]:
-    """Import `rules` and return each actor's written keys with the summary."""
+def _removals(
+    rules: str, own: r.OwnKeys | None, rows: str = ROW
+) -> tuple[dict[str, set[str]], r.ImportSummary]:
+    """Import `rules` by the mapping's `rows` and return each actor's written keys with the summary."""
     actors, weapons = r.index_from_json(INDEX)
     tree, _, summary = r.import_rules(
         ini.parse_ini(rules, "rulesmd.ini"),
-        r.load_mapping(LISTS + ROW),
+        r.load_mapping(LISTS + rows),
         actors,
         weapons,
         frozenset(),
@@ -124,6 +130,86 @@ def test_child_keeps_trait_under_removing_parent() -> None:
         "[TCHILD] BaseNormal: tchild loses GivesBuildableArea with a removal it inherits,"
         " which the import can't undo"
     ]
+
+
+def test_a_child_has_the_trait_back_from_its_flags_own_template() -> None:
+    """The template is merged after what the child inherits, so nothing is lost and nothing is told."""
+    rules = RULES.replace("[TCHILD]\nBaseNormal=no", "[TCHILD]\nBaseNormal=yes")
+    own: r.OwnKeys = {
+        **PLAIN,
+        "tchild": (("Inherits", "tparent"),),
+        "^Area": (("GivesBuildableArea", None),),
+    }
+    written, summary = _removals(rules, own, ROW + AREA_ROW)
+
+    assert written["tchild"] == {"Inherits@area"}
+    assert summary.kept == []
+
+
+@pytest.mark.parametrize(
+    ("removed", "area", "told"),
+    [
+        pytest.param(ROW, ["GivesBuildableArea"], [], id="all-of-it"),
+        pytest.param(
+            ROW,
+            ["GivesBuildableArea", "Capturable"],
+            [
+                "[TCHILD] BaseNormal: tchild takes ^Area from tparent, which the import can't undo",
+            ],
+            id="a-part-of-it",
+        ),
+        pytest.param(
+            "",
+            ["GivesBuildableArea"],
+            [
+                "[TCHILD] BaseNormal: tchild takes ^Area from tparent, which the import can't undo",
+            ],
+            id="none-of-it",
+        ),
+    ],
+)
+def test_a_child_takes_away_what_its_parents_template_brings(
+    removed: str, area: list[str], told: list[str]
+) -> None:
+    """Only what its own flag leaves of the template is told."""
+    rules = RULES.replace("[TPARENT]\nBaseNormal=no", "[TPARENT]\nBaseNormal=yes")
+    own: r.OwnKeys = {
+        **PLAIN,
+        "tchild": (("Inherits", "tparent"),),
+        "^Area": tuple((trait, None) for trait in area),
+    }
+    written, summary = _removals(rules, own, removed + AREA_ROW)
+
+    assert written["tparent"] == {"Inherits@area"}
+    assert ("-GivesBuildableArea" in written.get("tchild", set())) == bool(removed)
+    assert summary.kept == told
+
+
+def test_a_template_for_another_list_gives_a_child_nothing_back() -> None:
+    rules = RULES.replace("[TCHILD]\nBaseNormal=no", "[TCHILD]\nBaseNormal=yes")
+    own: r.OwnKeys = {
+        **PLAIN,
+        "tchild": (("Inherits", "tparent"),),
+        "^Area": (("GivesBuildableArea", None),),
+    }
+    template = AREA_ROW.replace("BuildingTypes", "VehicleTypes")
+    written, summary = _removals(f"{rules}\n[VehicleTypes]\n1=TCART\n", own, ROW + template)
+
+    assert "tchild" not in written
+    assert summary.kept == [
+        "[TCHILD] BaseNormal: tchild loses GivesBuildableArea with a removal it inherits, which the import"
+        " can't undo"
+    ]
+
+
+@pytest.mark.parametrize("flag", ["", "BaseNormal=maybe"])
+def test_a_child_whose_flag_says_nothing_may_lose_the_trait_with_its_parent(flag: str) -> None:
+    rules = RULES.replace("[TCHILD]\nBaseNormal=no", f"[TCHILD]\n{flag}")
+    own: r.OwnKeys = {**PLAIN, "tchild": (("Inherits", "tparent"),)}
+    written, summary = _removals(rules, own)
+
+    assert "tchild" not in written
+    assert summary.kept == []
 
 
 def test_parent_keeps_trait() -> None:

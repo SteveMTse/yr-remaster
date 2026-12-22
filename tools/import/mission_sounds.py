@@ -1,7 +1,8 @@
-"""The sounds and the speeches that a mission's triggers name, as the rules of its MissionSounds hold them
+"""The sounds, the speeches and the music that a mission's triggers name, as its rules hold them
 (docs/design/mission-player.md, "From the dump to `triggers.yaml`").
 
-The original lists both in files of the player's, `soundmd.ini` and `evamd.ini`, with a section for each.
+The original lists each in a file of the player's, `soundmd.ini`, `evamd.ini` and `thememd.ini`, with a
+section for every one.
 """
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ from dataclasses import dataclass
 from conversions import ConversionError, integer
 from ini import IniFile, IniSection
 from miniyaml import Node, Tree
+from music_from_ini import tracks_of
 
 SIDES = ("Allied", "Russian", "Yuri")  # whose announcer speaks, by the names of a speech's keys
 TICK_MS = 40
@@ -20,10 +22,11 @@ FULL_VOLUME = 100
 
 @dataclass(frozen=True)
 class SoundLists:
-    """The original's lists of sounds and of speeches, and the side whose announcer speaks."""
+    """The original's lists of sounds, of speeches and of music, and the side whose announcer speaks."""
 
     sounds: IniFile
     speeches: IniFile
+    themes: IniFile
     side: str
 
 
@@ -50,6 +53,13 @@ def speech_nodes(names: Iterable[str], speeches: IniFile, side: str) -> Tree:
         if section is not None and side in section:
             nodes[name] = _leaf(_file(section.require(side).text))
     return nodes
+
+
+def music_keys(names: Iterable[str], themes: IniFile) -> dict[str, str]:
+    """The key of each of these tracks in our list of music. One that the original's list doesn't hold, or
+    that has no file, is left out."""
+    keys = {track.name.casefold(): track.key for track in tracks_of(themes)[0]}
+    return {name: keys[name.casefold()] for name in names if name.casefold() in keys}
 
 
 def _sound(section: IniSection, defaults: IniSection | None) -> Node:

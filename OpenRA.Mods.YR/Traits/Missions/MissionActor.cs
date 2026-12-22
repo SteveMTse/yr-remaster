@@ -9,6 +9,9 @@
  */
 #endregion
 
+using System.Collections.Generic;
+using System.Linq;
+using OpenRA.Mods.Common.Activities;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.RA2.Traits;
 using OpenRA.Mods.YR.Activities;
@@ -23,15 +26,15 @@ namespace OpenRA.Mods.YR.Traits
 	public class MissionActorInfo : TraitInfo, NotBefore<GainsExperienceInfo>
 	{
 		[FieldLoader.Require]
-		[Desc("What the actor counts as: Infantry, Vehicles, Ships, Aircraft or Buildings.")]
+		[Desc("What the actor counts as: Infantry, Vehicles, Ships, Aircraft or Buildings, or None if it only carries a tag.")]
 		public readonly MissionForces Force = MissionForces.None;
 
 		public override object Create(ActorInitializer init) { return new MissionActor(init, this); }
 	}
 
-	public class MissionActor : INotifyCreated, INotifyDamage, INotifyKilled, INotifySold, INotifyActorDisposing,
-		INotifyOwnerChanged, INotifyCapture, INotifyInfiltrated, INotifyPassengerEntered, INotifySelected, INotifyTransform,
-		INotifyBurstComplete
+	public class MissionActor : INotifyCreated, INotifyDamage, INotifyKilled, INotifySold, INotifyRemovedFromWorld,
+		INotifyActorDisposing, INotifyOwnerChanged, INotifyCapture, INotifyInfiltrated, INotifyPassengerEntered,
+		INotifySelected, INotifyTransform, INotifyBurstComplete
 	{
 		readonly Actor self;
 		readonly MissionTriggers mission;
@@ -41,11 +44,10 @@ namespace OpenRA.Mods.YR.Traits
 		bool isRecruited;
 		MissionPosture posture;
 		IHealth health;
-		bool isLeftToPerson;
+		Cargo cargo;
 
-		// Whether it was so when an enemy's mind control took it from the player, to whom it goes back in the end.
-		bool wasLeftToPerson;
-		bool wasInfiltrated;
+		// Who took it by mind control, as long as they hold it.
+		Actor holder;
 
 		// Whose the census has it as, or null before it is counted and once it no longer is.
 		Player countedFor;
@@ -88,6 +90,11 @@ namespace OpenRA.Mods.YR.Traits
 		/// <summary>The team that the actor is in, or null.</summary>
 		public MissionTeam Team { get; private set; }
 
+		// Whoever the actor carries changes sides with it, as the frame ends.
+		IEnumerable<MissionActor> Aboard => cargo == null
+			? Enumerable.Empty<MissionActor>()
+			: cargo.Passengers.Select(p => p.TraitOrDefault<MissionActor>()).Where(p => p != null);
+
 		/// <summary>Gives the actor a tag in place of the one it carried, or none if <paramref name="tag"/> is null.</summary>
 		public void Carry(MissionTag tag)
 		{
@@ -104,7 +111,7 @@ namespace OpenRA.Mods.YR.Traits
 		/// <summary>Whether a team may take the actor.</summary>
 		public bool CanJoin(MissionTeam team)
 		{
-			if (!self.IsInWorld || self.IsDead || !isRecruited || isLeftToPerson || posture == null || !posture.IsRecruited)
+			if (!self.IsInWorld || self.IsDead || !isRecruited || posture == null || !posture.IsRecruited)
 				return false;
 
 			if (Team != null && (!Team.Info.LetsMembersGo || Team.Info.Priority >= team.Info.Priority))
@@ -135,26 +142,6 @@ namespace OpenRA.Mods.YR.Traits
 				posture?.TakeDefault();
 		}
 
-		/// <summary>
-		/// Has the actor leave its team, if it is in one, and none take it any more: a person has ordered it about, or built
-		/// it. That ends once it is another house's, but for one that an enemy's mind control takes and lets go again.
-		/// </summary>
-		public void LeaveToPerson()
-		{
-			LeaveTeam();
-			isLeftToPerson = true;
-		}
-
-		/// <summary>
-		/// Whether what the player has come to own is theirs to command and no team's: what they control the mind of is, and
-		/// what is freed from another's control is again what it was. What a trigger gives them is not, though somebody else
-		/// may still hold its mind.
-		/// </summary>
-		public static bool IsLeftToPerson(bool isMastered, bool isFreed, bool wasLeft)
-		{
-			return isMastered || (isFreed && wasLeft);
-		}
-
 		/// <summary>Has the actor leave its team and the map, and no other team take it on its way.</summary>
 		public void LeaveMap()
 		{
@@ -163,11 +150,70 @@ namespace OpenRA.Mods.YR.Traits
 			self.QueueActivity(false, new LeaveMap(self));
 		}
 
+		/// <summary>Has the actor die, or be gone if it has no health to lose, as a lamp.</summary>
+		public void Destroy()
+		{
+			if (health != null)
+			{
+				self.Kill(self, mission.Info.DeathTypes);
+				return;
+			}
+
+			BeGone(Occurrence.Destroyed, self, self.Owner);
+			self.Dispose();
+		}
+
+		/// <summary>Has the actor vanish, as a script has its team do. That is no loss, wherever the actor was going.</summary>
+		public void Vanish()
+		{
+			Carry(null);
+			self.Dispose();
+		}
+
+		/// <summary>
+		/// Gives the actor to a house with whom it carries, as a trigger or a script does. Whoever controls the mind of one of
+		/// them still does, and that one goes back to its first owner once they no longer do.
+		/// </summary>
+		public void GiveTo(Player house)
+		{
+			var control = self.TraitOrDefault<MindControllable>();
+			if (control != null)
+				control.ChangeOwner(self, house);
+			else
+				self.ChangeOwner(house);
+
+			foreach (var passenger in Aboard)
+				passenger.GiveTo(house);
+		}
+
+		/// <summary>
+		/// Counts the actor as lost to <paramref name="from"/>, whose it was, as another side takes it, and whom it carries as
+		/// lost to theirs. In the original an engineer or mind control has a trigger spring that waits for the loss, and what a
+		/// trigger gives away doesn't. A house in the street that soldiers hold is lost to nobody: it still counts for whose it
+		/// was before them, and goes back to that house once they are out.
+		/// </summary>
+		public void BeTaken(Player from, Actor by)
+		{
+			if (countedFor == null)
+				return;
+
+			if (HouseOf(from) == from)
+			{
+				mission.Census.Lose(from, Forces);
+				if (Hears(Occurrence.Taken))
+					mission.State.Raise(Tag, MomentOf(Occurrence.Taken, by, by.Owner, from));
+			}
+
+			foreach (var passenger in Aboard)
+				if (passenger.self.Owner != by.Owner)
+					passenger.BeTaken(passenger.self.Owner, by);
+		}
+
 		/// <summary>Tells the triggers of the actor's tag, if any, what <paramref name="source"/> did to it.</summary>
 		public void Raise(Occurrence occurrence, Actor source, Player sourceOwner)
 		{
 			if (Hears(occurrence))
-				mission.State.Raise(Tag, MomentOf(occurrence, source, sourceOwner));
+				mission.State.Raise(Tag, MomentOf(occurrence, source, sourceOwner, self.Owner));
 		}
 
 		/// <summary>
@@ -190,6 +236,7 @@ namespace OpenRA.Mods.YR.Traits
 		{
 			posture = self.TraitOrDefault<MissionPosture>();
 			health = self.TraitOrDefault<IHealth>();
+			cargo = self.TraitOrDefault<Cargo>();
 			if (mission == null)
 				return;
 
@@ -203,30 +250,36 @@ namespace OpenRA.Mods.YR.Traits
 
 		void INotifyOwnerChanged.OnOwnerChanged(Actor self, Player oldOwner, Player newOwner)
 		{
-			if (countedFor == null)
+			// One that has just turned into something else is no longer there to be taken.
+			if (countedFor == null || self.WillDispose)
 				return;
 
-			// Soldiers who hold a house in the street don't make it a building of their side's, which has to fall with the
-			// rest before the side has none left.
 			Uncount();
-			Count(self.TraitOrDefault<Garrisonable>()?.TakenFrom ?? newOwner);
-			LeaveTeam();
+			Count(HouseOf(newOwner));
 
-			// Whom the player's own units take over from another is theirs to order about, but not whom a trigger gives them.
-			// One that is freed, as by a controller of its own owner's, is what it was before.
-			var control = self.TraitOrDefault<MindControllable>();
-			var master = control?.Master;
-			var isFreed = control?.PendingOwner != null;
-			var isMastered = master?.Owner == newOwner;
-			if (oldOwner == mission.Human)
-				wasLeftToPerson = isLeftToPerson;
+			// What a trigger or a script gives away stays under control, and isn't taken once more.
+			var master = self.TraitOrDefault<MindControllable>()?.Master;
+			var isTaken = master != null && master != holder && master.Owner == newOwner;
+			if (isTaken || master == null)
+				holder = master;
 
-			isLeftToPerson = newOwner == mission.Human && IsLeftToPerson(isMastered, isFreed, wasLeftToPerson);
+			if (isTaken)
+				BeTaken(oldOwner, master);
 
-			// The actor's other traits have to hear of its new owner first.
-			var team = master?.TraitOrDefault<MissionActor>()?.Team;
-			if (team != null)
-				self.World.AddFrameEndTask(_ => team.Teams.TakeOver(team, self));
+			// One stays in a team that goes over to the new house as a whole.
+			var left = Team != null && Team.Owner != newOwner ? Team : null;
+			var joined = isTaken ? master.TraitOrDefault<MissionActor>()?.Team : null;
+			if (left == null && joined == null)
+				return;
+
+			// The actor's other traits have to hear of its new owner first, and the team's tag of an engineer who took it.
+			self.World.AddFrameEndTask(_ =>
+			{
+				if (left != null && left == Team)
+					LeaveTeam();
+
+				joined?.Teams.TakeOver(joined, self);
+			});
 		}
 
 		void INotifyDamage.Damaged(Actor self, AttackInfo e)
@@ -247,19 +300,27 @@ namespace OpenRA.Mods.YR.Traits
 			if (e.Attacker.Owner != self.Owner)
 				mission.Census.Lose(countedFor, Forces);
 
-			BeGone(e.Attacker, e.Attacker.Owner);
+			BeGone(Occurrence.Destroyed, e.Attacker, e.Attacker.Owner);
 		}
 
 		void INotifySold.Selling(Actor self) { }
 
 		void INotifySold.Sold(Actor self)
 		{
-			BeGone(null, null);
+			BeGone(Occurrence.Destroyed, null, null);
+		}
+
+		void INotifyRemovedFromWorld.RemovedFromWorld(Actor self)
+		{
+			// Nothing tells a unit that a building took it in for good. A passenger who vanishes with its transport is no
+			// longer in the world.
+			if (self.WillDispose && self.CurrentActivity is Enter)
+				BeGone(Occurrence.UsedUp, null, null);
 		}
 
 		void INotifyActorDisposing.Disposing(Actor self)
 		{
-			// Unless it was killed or sold, it left without being destroyed: into a building, or off the map.
+			// One that carries its tag until now was neither lost nor used up: it left the map, or a script took it away.
 			Uncount();
 			LeaveTeam();
 			Carry(null);
@@ -268,13 +329,13 @@ namespace OpenRA.Mods.YR.Traits
 		void INotifyCapture.OnCapture(
 			Actor self, Actor captor, Player oldOwner, Player newOwner, BitSet<CaptureType> captureTypes)
 		{
-			wasInfiltrated = true;
+			// As in Red Alert's source, what waits for somebody to come comes before what waits for the loss.
 			Raise(Occurrence.Entered, captor, newOwner);
+			BeTaken(oldOwner, captor);
 		}
 
 		void INotifyInfiltrated.Infiltrated(Actor self, Actor infiltrator, BitSet<TargetableType> types)
 		{
-			wasInfiltrated = true;
 			Raise(Occurrence.Entered, infiltrator, infiltrator.Owner);
 			Raise(Occurrence.SpiedOn, infiltrator, infiltrator.Owner);
 		}
@@ -308,9 +369,6 @@ namespace OpenRA.Mods.YR.Traits
 
 			successor.group = group;
 			successor.isRecruited = isRecruited;
-			successor.isLeftToPerson = isLeftToPerson;
-			successor.wasLeftToPerson = wasLeftToPerson;
-			successor.wasInfiltrated = wasInfiltrated;
 
 			var (tag, team) = (Tag, Team);
 			team?.Replace(self, toActor);
@@ -333,7 +391,7 @@ namespace OpenRA.Mods.YR.Traits
 			if (Team == null)
 				return;
 
-			if (Tag != null && Tag == TagOf(Team) && Team.Owner != mission.Human)
+			if (Tag != null && Tag == Team.Tag && !mission.Houses.IsPersons(Team.Owner))
 				Carry(null);
 
 			Team.Leave(self);
@@ -343,26 +401,19 @@ namespace OpenRA.Mods.YR.Traits
 		void TakeUpIn(MissionTeam team)
 		{
 			Team = team;
-			var tag = TagOf(team);
-			if (tag != null)
-				Carry(tag);
+			if (team.Tag != null)
+				Carry(team.Tag);
 
 			posture?.Take(team.Info.IgnoresAttacks ? Posture.Guard : Posture.AreaGuard);
 		}
 
-		MissionTag TagOf(MissionTeam team)
-		{
-			return team.Info.Tag != null ? mission.State.Tag(team.Info.Tag) : null;
-		}
-
-		MissionMoment MomentOf(Occurrence occurrence, Actor source, Player sourceOwner)
+		MissionMoment MomentOf(Occurrence occurrence, Actor source, Player sourceOwner, Player carrierOwner)
 		{
 			return new MissionMoment(occurrence, self, source, sourceOwner)
 			{
-				CarrierOwner = self.Owner,
+				CarrierOwner = carrierOwner,
 				CarrierHP = health?.HP ?? 0,
-				CarrierMaxHP = health?.MaxHP ?? 0,
-				WasInfiltrated = wasInfiltrated
+				CarrierMaxHP = health?.MaxHP ?? 0
 			};
 		}
 
@@ -372,7 +423,7 @@ namespace OpenRA.Mods.YR.Traits
 		}
 
 		// The tag keeps the actor among its carriers until its triggers have looked at the loss.
-		void BeGone(Actor source, Player sourceOwner)
+		void BeGone(Occurrence how, Actor source, Player sourceOwner)
 		{
 			Uncount();
 			Team?.Leave(self);
@@ -380,8 +431,15 @@ namespace OpenRA.Mods.YR.Traits
 			if (Tag == null)
 				return;
 
-			mission.State.Raise(Tag, MomentOf(Occurrence.Destroyed, source, sourceOwner));
+			mission.State.Raise(Tag, MomentOf(how, source, sourceOwner, self.Owner));
 			Tag = null;
+		}
+
+		// Soldiers who hold a house in the street don't make it a building of their side's, which would have to fall with the
+		// rest before the side has none left, and which the side would lose with it.
+		Player HouseOf(Player owner)
+		{
+			return self.TraitOrDefault<Garrisonable>()?.TakenFrom ?? owner;
 		}
 
 		void Count(Player owner)

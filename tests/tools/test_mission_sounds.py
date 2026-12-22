@@ -1,4 +1,4 @@
-"""Tests for tools/import/mission_sounds.py, on made-up lists of sounds and speeches."""
+"""Tests for tools/import/mission_sounds.py, on made-up lists of sounds, speeches and music."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "
 from conversions import ConversionError
 from ini import parse_ini
 from miniyaml import Node, Tree, render
-from mission_sounds import SIDES, sound_nodes, speech_nodes
+from mission_sounds import SIDES, music_keys, sound_nodes, speech_nodes
 
 SOUNDS = """[Defaults]
 Volume=70
@@ -188,3 +188,13 @@ def test_a_speech_is_the_file_of_the_side_s_announcer(side: str, file: str) -> N
 def test_a_speech_that_the_side_doesn_t_have_is_left_out() -> None:
     assert list(_speeches("TNone", "TAlliedOnly", "tready", "tready")) == ["tready"]
     assert list(_speeches("TNone", "TAlliedOnly", side="Allied")) == ["TAlliedOnly"]
+
+
+def test_a_track_is_known_by_the_key_in_our_list_whatever_the_case_of_its_name() -> None:
+    themes = parse_ini(
+        "[Themes]\n1=March\n2=Silent\n[March]\nSound=MarchGo\n[Stray]\nSound=stray\n", "themes.ini"
+    )
+    keys = music_keys(["march", "MARCH", "Silent", "Stray", "None"], themes)
+    assert keys == {"march": "marchgo", "MARCH": "marchgo"}, (
+        "one without a file or that isn't listed is no track"
+    )
