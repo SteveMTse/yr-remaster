@@ -35,7 +35,6 @@ namespace OpenRA.Mods.YR.Missions
 		/// <summary>The mission's tick in which the team was made.</summary>
 		public readonly int MadeAt;
 
-		readonly IReadOnlyList<MissionStep> steps;
 		readonly bool startsWhenFull;
 		readonly List<Actor> members = new();
 		readonly List<string> lacking;
@@ -43,6 +42,7 @@ namespace OpenRA.Mods.YR.Missions
 		// What each member was taken as, null for one beside those that the type asks for. It may be something else by now.
 		readonly Dictionary<Actor, string> types = new();
 
+		IReadOnlyList<MissionStep> steps;
 		MissionStep step;
 		int next;
 
@@ -133,6 +133,13 @@ namespace OpenRA.Mods.YR.Missions
 		public void JumpTo(int line)
 		{
 			next = line;
+		}
+
+		/// <summary>Has the team leave its script and go on with another, with the members that it has.</summary>
+		public void Follow(MissionScriptInfo script)
+		{
+			steps = script.Steps;
+			next = 0;
 		}
 
 		/// <summary>Counts what the team does as a success, for the AI trigger that had it made.</summary>
