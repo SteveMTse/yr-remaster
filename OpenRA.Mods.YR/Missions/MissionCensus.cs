@@ -9,8 +9,8 @@
  */
 #endregion
 
-using System;
 using System.Collections.Generic;
+using System.Numerics;
 
 namespace OpenRA.Mods.YR.Missions
 {
@@ -21,7 +21,7 @@ namespace OpenRA.Mods.YR.Missions
 	/// <typeparam name="THouse">What tells one house from another.</typeparam>
 	public sealed class MissionCensus<THouse>
 	{
-		static readonly int Kinds = Enum.GetValues(typeof(MissionForces)).Length - 1;
+		static readonly int Kinds = BitOperations.PopCount((uint)MissionForces.All);
 
 		readonly Dictionary<THouse, Tally> tallies = new();
 		readonly Dictionary<string, int> everyones = new();

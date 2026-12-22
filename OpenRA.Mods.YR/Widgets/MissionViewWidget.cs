@@ -21,8 +21,9 @@ using OpenRA.Widgets;
 namespace OpenRA.Mods.YR.Widgets
 {
 	/// <summary>
-	/// Moves the camera as a mission's glide goes, and takes the player's input while the mission plays a scene. It has to
-	/// be the last child of the widget that holds the world's controllers and the sidebar, to be asked before them.
+	/// Moves the camera as a mission's glide goes, keeps it to the part of the map that the mission shows, and takes the
+	/// player's input while the mission plays a scene. It has to be the last child of the widget that holds the world's
+	/// controllers and the sidebar, to be asked before them.
 	/// </summary>
 	public class MissionViewWidget : Widget
 	{
@@ -91,16 +92,27 @@ namespace OpenRA.Mods.YR.Widgets
 
 		public override void Draw()
 		{
-			if (view.Glide == null)
-				return;
+			if (view.Glide != null)
+				ShowGlide();
 
+			// The player's own scrolling is over by now: its widget is drawn before this one.
+			var center = worldRenderer.Viewport.CenterPosition;
+			var kept = MissionView.Within(view.Bounds, center);
+			if (kept != center)
+				worldRenderer.Viewport.Center(kept);
+		}
+
+		void ShowGlide()
+		{
 			if (shown != (view.Glide, view.Glide.Age))
 			{
 				shown = (view.Glide, view.Glide.Age);
 				shownSince = Game.RunTime;
 			}
 
-			var partOfTick = Math.Min(1, (Game.RunTime - shownSince) / (float)world.Timestep);
+			// A replay may run at another speed than the game did, or stand still, with a tick that takes no time.
+			var tick = Math.Max(1, world.IsReplay ? world.ReplayTimestep : world.Timestep);
+			var partOfTick = Math.Min(1, (Game.RunTime - shownSince) / (float)tick);
 			worldRenderer.Viewport.Center(view.Glide.PositionAfter(partOfTick));
 		}
 	}

@@ -115,7 +115,9 @@ namespace OpenRA.Mods.YR.Traits
 			if (!houses.TryGetValue(player, out var house))
 			{
 				var plan = Info.Houses.FirstOrDefault(h => h.Id == player.InternalName) ?? new MissionHouseInfo(player.InternalName);
-				houses.Add(player, house = new MissionHouse(player, plan, Info.Superweapons, teams));
+				var powers = player.PlayerActor.Trait<SupportPowerManager>().Powers;
+				house = new MissionHouse(player, plan, new HouseSuperweapons(player, powers, Info.Superweapons), teams);
+				houses.Add(player, house);
 			}
 
 			return house;

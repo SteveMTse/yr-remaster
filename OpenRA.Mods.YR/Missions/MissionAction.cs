@@ -17,7 +17,7 @@ namespace OpenRA.Mods.YR.Missions
 	/// </summary>
 	public abstract class MissionAction
 	{
-		/// <summary>Does it, for <paramref name="trigger"/>, which sprang at <paramref name="moment"/>.</summary>
-		public abstract void Run(MissionTrigger trigger, in MissionMoment moment);
+		/// <summary>Does it for <paramref name="trigger"/>, which sprang.</summary>
+		public abstract void Run(MissionTrigger trigger);
 	}
 }

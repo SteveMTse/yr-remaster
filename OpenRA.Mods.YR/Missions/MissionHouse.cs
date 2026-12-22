@@ -9,7 +9,6 @@
  */
 #endregion
 
-using System.Collections.Generic;
 using OpenRA.Mods.YR.Traits;
 
 namespace OpenRA.Mods.YR.Missions
@@ -22,13 +21,12 @@ namespace OpenRA.Mods.YR.Missions
 		public readonly HouseBuildings Buildings;
 		public readonly HouseSuperweapons Superweapons;
 
-		public MissionHouse(
-			Player player, MissionHouseInfo info, IReadOnlyDictionary<string, string> superweapons, MissionTeams teams)
+		public MissionHouse(Player player, MissionHouseInfo info, HouseSuperweapons superweapons, MissionTeams teams)
 		{
 			Player = player;
 			Info = info;
 			Buildings = new HouseBuildings(player, teams);
-			Superweapons = new HouseSuperweapons(player, superweapons);
+			Superweapons = superweapons;
 			Produces = info.Produces;
 		}
 
@@ -37,6 +35,9 @@ namespace OpenRA.Mods.YR.Missions
 
 		/// <summary>Whether it makes teams by itself, for the mission's AI triggers.</summary>
 		public bool MakesTeams { get; set; }
+
+		/// <summary>Whether a trigger sold its base, so that all that it has, or gets from then on, hunts for enemies.</summary>
+		public bool IsHunting { get; set; }
 
 		/// <summary>The cell that a trigger made its base's middle, or null for the middle of its buildings.</summary>
 		public CPos? BaseCenter { get; set; }

@@ -52,6 +52,41 @@ namespace OpenRA.Mods.YR.Tests
 		}
 
 		[Test]
+		public void SomethingThatHappensOnCellsIsForTheTagsThatLieThere()
+		{
+			var mission = Play(
+				Tag("on", "Once", Trigger("a", "BridgeDestroyed", "Nothing")).With("Cells", "3,4, 8,9"),
+				Tag("off", "Once", Trigger("b", "BridgeDestroyed", "Nothing")).With("Cells", "3,5"),
+				Tag("deaf", "Once", Trigger("c", "EnteredBy House=Anyone", "Nothing")).With("Cells", "8,9"));
+
+			mission.RaiseAt(new[] { new CPos(8, 8), new CPos(8, 9) }, new MissionMoment(Occurrence.BridgeDestroyed));
+			mission.Tick();
+			Assert.That(mission.Trigger("a").IsGone, Is.True);
+			Assert.That(mission.Trigger("b").IsGone, Is.False);
+			Assert.That(mission.Springs, Is.EqualTo(1));
+		}
+
+		[Test]
+		public void WhatATriggerBringsAboutIsLookedAtOnTheNextTick()
+		{
+			var mission = Play(
+				Tag("t", "Once", Trigger("a", "Destroyed", "Nothing")),
+				Tag("u", "Once", Trigger("b", "FirstDamaged", "Nothing")));
+			mission.Sprung += trigger =>
+			{
+				if (trigger.Info.Id == "a")
+					mission.Raise(mission.Tag("u"), new MissionMoment(Occurrence.Attacked));
+			};
+
+			mission.Raise(Occurrence.Destroyed);
+			mission.Tick();
+			Assert.That(mission.Springs, Is.EqualTo(1));
+
+			mission.Tick();
+			Assert.That(mission.Springs, Is.EqualTo(2));
+		}
+
+		[Test]
 		public void TheCountdownRunsOutOnce()
 		{
 			var mission = Play(
@@ -83,15 +118,15 @@ namespace OpenRA.Mods.YR.Tests
 		{
 			var info = Info(
 				Tag("t", "Always",
-					Trigger("a", "Destroyed", "SetLocal Variable=1", Node("Difficulties", "easy, normal")),
+					Trigger("a", "Destroyed", "SetLocal Variable=1", Node("Difficulties", "easy, medium")),
 					Trigger("b", "Destroyed", "SetLocal Variable=2", Node("Difficulties", "hard")),
 					Trigger("c", "Destroyed", "ForceTrigger Trigger=b, SetLocal Variable=3")));
 
-			var normal = Play(info, "normal");
-			normal.Raise(Occurrence.Destroyed);
-			normal.Tick();
-			Assert.That(normal.Trigger("b"), Is.Null);
-			Assert.That(new[] { normal.Locals[1], normal.Locals[2], normal.Locals[3] }, Is.EqualTo(new[] { true, false, true }));
+			var medium = Play(info, "medium");
+			medium.Raise(Occurrence.Destroyed);
+			medium.Tick();
+			Assert.That(medium.Trigger("b"), Is.Null);
+			Assert.That(new[] { medium.Locals[1], medium.Locals[2], medium.Locals[3] }, Is.EqualTo(new[] { true, false, true }));
 
 			var hard = Play(info, "hard");
 			hard.Raise(Occurrence.Destroyed);
@@ -109,6 +144,22 @@ namespace OpenRA.Mods.YR.Tests
 			Assert.That(mission.Globals[1], Is.True);
 			Assert.That(mission.Locals[1], Is.False);
 			Assert.That(mission.Locals[2], Is.True);
+		}
+
+		[TestCase("GlobalSet", true)]
+		[TestCase("GlobalClear", false)]
+		public void AnEventAsksForTheGlobalVariableOfItsNumber(string name, bool isOn)
+		{
+			var mission = Play(Tag("t", "Once", Trigger("a", $"{name} Variable=1", "Nothing")));
+			mission.Globals[1] = !isOn;
+			mission.Locals[1] = isOn;
+			mission.Tick();
+			Assert.That(mission.Springs, Is.Zero);
+
+			mission.Globals[1] = isOn;
+			mission.Locals[1] = !isOn;
+			mission.Tick();
+			Assert.That(mission.Springs, Is.EqualTo(1));
 		}
 
 		[Test]

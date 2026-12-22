@@ -102,12 +102,12 @@ Speeches:
 	Hello: hello.wav
 ";
 
-		static readonly string[] Players = { "Blue", "Red", "Gold", "Grey" };
+		static readonly MissionMap Map = MapOf(false, "Blue", "Red", "Gold", "Grey");
 
-		/// <summary>What the lint says of the mission on a map of 100 by 100 cells.</summary>
-		static string[] Errors(string triggers, string teams, string houses, string goals, params string[] players)
+		/// <summary>A map of 100 by 100 cells with a border around it, up to its cell 199,199.</summary>
+		static MissionMap MapOf(bool hasChronoScreen, params string[] players)
 		{
-			var map = new MissionMap
+			return new MissionMap
 			{
 				Players = players,
 				Actors = new Dictionary<string, (string Type, CPos Cell)>
@@ -116,20 +116,30 @@ Speeches:
 					{ "Tree0", ("tree", new CPos(11, 12)) },
 					{ "Waypoint4", ("waypoint", new CPos(10, 12)) }
 				},
+				HasCell = cell => cell.X < 200 && cell.Y < 200,
 				Contains = cell => cell.X < 100 && cell.Y < 100,
+				HasBridge = cell => cell == new CPos(10, 12),
 				ForcesOf = type => type switch
 				{
 					"tank" => MissionForces.Vehicles,
 					"plant" => MissionForces.Buildings,
 					_ => MissionForces.None
 				},
-				HasText = key => key == "goal-win" || key == "goal-help"
+				HasText = key => key == "goal-win" || key == "goal-help",
+				HasAnimation = name => name == "boom",
+				Difficulties = new[] { "easy", "hard" },
+				HasChronoScreen = hasChronoScreen
 			};
+		}
 
-			var errors = new List<string>();
-			CheckMissionTriggers.Check(errors.Add, map, Load<MissionTriggersInfo>(triggers), Load<MissionTeamsInfo>(teams),
-				Load<MissionHousesInfo>(houses), Load<MissionGoalsInfo>(goals), Load<MissionSoundsInfo>(Sounds));
-			return errors.ToArray();
+		/// <summary>What the lint says of a mission: each error, and each warning with a word before it.</summary>
+		static string[] Errors(MissionMap map, string triggers, string teams, string houses, string goals)
+		{
+			var said = new List<string>();
+			CheckMissionTriggers.Check(said.Add, warning => said.Add("Warning: " + warning), map,
+				Load<MissionTriggersInfo>(triggers), Load<MissionTeamsInfo>(teams), Load<MissionHousesInfo>(houses),
+				Load<MissionGoalsInfo>(goals), Load<MissionSoundsInfo>(Sounds));
+			return said.ToArray();
 		}
 
 		/// <summary>What it says once the one place in the mission's data that holds <paramref name="old"/> is changed.</summary>
@@ -139,16 +149,18 @@ Speeches:
 			Assert.That(texts.Sum(text => text.Split(old).Length - 1), Is.EqualTo(1));
 
 			var changedTexts = texts.Select(text => text.Replace(old, changed)).ToArray();
-			return Errors(changedTexts[0], changedTexts[1], changedTexts[2], changedTexts[3], Players);
+			return Errors(Map, changedTexts[0], changedTexts[1], changedTexts[2], changedTexts[3]);
 		}
 
 		[Test]
 		public void NothingIsSaidOfAMissionThatHasWhatItNames()
 		{
-			Assert.That(Errors(Triggers, Teams, Houses, Goals, Players), Is.Empty);
+			Assert.That(Errors(Map, Triggers, Teams, Houses, Goals), Is.Empty);
 		}
 
-		[TestCase("Cells: 10,12", "Cells: 10,12, 150,3", "Tag T1 is carried by the cell 150,3, which lies outside the map.")]
+		[TestCase("Cells: 10,12", "Cells: 10,12, 250,3", "Tag T1 is carried by the cell 250,3, which lies outside the map.")]
+		[TestCase("Cells: 10,12", "Cells: 10,12, 150,3",
+			"Warning: Tag T1 is carried by the cell 150,3, which lies in the map's border.")]
 		[TestCase("Actors: Unit0", "Actors: Unit0, Unit7", "Tag T1 is carried by the actor Unit7, which the map doesn't have.")]
 		[TestCase("Actors: Unit0", "Actors: Unit0, Tree0",
 			"Tag T1 is carried by the actor Tree0, a tree, which has no MissionActor.")]
@@ -183,6 +195,10 @@ Speeches:
 		[TestCase("House: Grey", "House: Green", "AI trigger W names the house Green in House, which the mission doesn't have.")]
 		[TestCase("Teams: G", "Teams: G, X", "AI trigger W names the team X in Teams, which the mission doesn't have.")]
 		[TestCase("Text: goal-win", "Text: goal-x", "Goal Win names the text goal-x in Text, which the mission doesn't have.")]
+		[TestCase("House: Blue", "Difficulties: easy, normal",
+			"Trigger A names the difficulty normal in Difficulties, which the mission doesn't have.")]
+		[TestCase("House: Grey", "Difficulties: hard, normal",
+			"AI trigger W names the difficulty normal in Difficulties, which the mission doesn't have.")]
 		[TestCase("GivenBy: A", "GivenBy: A, B", "Goal Help names the trigger B in GivenBy, which the mission doesn't have.")]
 		[TestCase("ReachedBy: A", "ReachedBy: B",
 			"Goal Help names the trigger B in ReachedBy, which the mission doesn't have.")]
@@ -197,6 +213,7 @@ Speeches:
 		[TestCase("PlaySpeech", "Speech: Hello", "Speech: Bye", null, "speech Bye in Speech")]
 		[TestCase("CreateBuilding", "Type: plant", "Type: tank", "Waypoint: 4", "building tank in Type")]
 		[TestCase("FlashBuildings", "Type: plant", "Type: tank", "Ticks: 5", "building tank in Type")]
+		[TestCase("PlayAnimation", "Animation: boom", "Animation: Boom", "Waypoint: 4", "animation Boom in Animation")]
 		public void WhatAnActionNamesMustBeThere(string action, string known, string unknown, string more, string named)
 		{
 			const string Place = "EnableTrigger\n\t\t\t\t\t\tTrigger: A";
@@ -207,6 +224,33 @@ Speeches:
 			{
 				$"Trigger A's action 0, {action}, names the {named}, which the mission doesn't have."
 			}));
+		}
+
+		[Test]
+		public void ABlastNeedsItsWeapon()
+		{
+			var triggers = Triggers.Replace("EnableTrigger\n\t\t\t\t\t\tTrigger: A", "Damage100\n\t\t\t\t\t\tWaypoint: 4");
+			Assert.That(Errors(Map, triggers, Teams, Houses, Goals),
+				Is.EqualTo(new[] { "Trigger A's action 0, Damage100, needs a BlastWeapon in MissionTriggers." }));
+			Assert.That(Errors(Map, "BlastWeapon: Blast" + triggers, Teams, Houses, Goals), Is.Empty);
+		}
+
+		[Test]
+		public void AChronoScreenNeedsTheWorldsTrait()
+		{
+			var triggers = Triggers.Replace("EnableTrigger\n\t\t\t\t\t\tTrigger: A", "ChronoScreen\n\t\t\t\t\t\tTicks: 4");
+			Assert.That(Errors(Map, triggers, Teams, Houses, Goals),
+				Is.EqualTo(new[] { "Trigger A's action 0, ChronoScreen, needs the world to have ChronoScreen." }));
+			Assert.That(Errors(MapOf(true, "Blue", "Red", "Gold", "Grey"), triggers, Teams, Houses, Goals), Is.Empty);
+		}
+
+		[Test]
+		public void ATagThatWaitsForABridgeToFallNeedsOneThatCan()
+		{
+			var triggers = Triggers.Replace("EnteredBy\n\t\t\t\t\t\tHouse: Red", "BridgeDestroyed");
+			Assert.That(Errors(Map, triggers, Teams, Houses, Goals), Is.Empty);
+			Assert.That(Errors(Map, triggers.Replace("Cells: 10,12", "Cells: 10,13"), Teams, Houses, Goals),
+				Is.EqualTo(new[] { "Warning: Tag T1 waits for a bridge to fall, and over its cells lies none that can." }));
 		}
 
 		[TestCase("BuildingExists", "plant", "tank", "building tank")]
@@ -252,12 +296,12 @@ Speeches:
 		public void ATeamThatComesToItsOwnWaypointNeedsOne()
 		{
 			var triggers = Triggers.Replace("EnableTrigger\n\t\t\t\t\t\tTrigger: A", "Reinforce\n\t\t\t\t\t\tTeam: G");
-			Assert.That(Errors(triggers, Teams, Houses, Goals, Players), Is.Empty);
+			Assert.That(Errors(Map, triggers, Teams, Houses, Goals), Is.Empty);
 
 			var teams = Teams.Replace("\t\tWaypoint: 5\n", "");
-			Assert.That(Errors(triggers, teams, Houses, Goals, Players),
+			Assert.That(Errors(Map, triggers, teams, Houses, Goals),
 				Is.EqualTo(new[] { "Trigger A's action 0, Reinforce, brings in the team G, which has no waypoint." }));
-			Assert.That(Errors(Triggers, teams, Houses, Goals, Players), Is.Empty);
+			Assert.That(Errors(Map, Triggers, teams, Houses, Goals), Is.Empty);
 		}
 
 		[TestCase("\t\t\t\tHouse: Blue\n", "")]
@@ -318,7 +362,7 @@ Speeches:
 		public void ErrorsComeInTheOrderOfTheRules()
 		{
 			var goals = Goals.Replace("goal-win", "goal-x");
-			Assert.That(Errors(Triggers, Teams, Houses, goals, "Blue", "Gold"), Is.EqualTo(new[]
+			Assert.That(Errors(MapOf(false, "Blue", "Gold"), Triggers, Teams, Houses, goals), Is.EqualTo(new[]
 			{
 				"Trigger A's event 0, EnteredBy, names the house Red in House, which the mission doesn't have.",
 				"The house Red isn't a player of the map.",

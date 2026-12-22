@@ -43,6 +43,12 @@ namespace OpenRA.Mods.YR.Tests
 			return new MiniYamlNode(key, new MiniYaml(value, nodes));
 		}
 
+		/// <summary>The same node with one field more.</summary>
+		public static MiniYamlNode With(this MiniYamlNode node, string key, string value)
+		{
+			return Node(node.Key, node.Value.Value, node.Value.Nodes.Append(Node(key, value)).ToArray());
+		}
+
 		/// <summary>The mission's data with these tags.</summary>
 		public static MissionTriggersInfo Info(params MiniYamlNode[] tags)
 		{
@@ -66,7 +72,7 @@ namespace OpenRA.Mods.YR.Tests
 			return Play(Info(tags));
 		}
 
-		public static MissionState Play(MissionTriggersInfo info, string difficulty = "normal", int seed = 1)
+		public static MissionState Play(MissionTriggersInfo info, string difficulty = "medium", int seed = 1)
 		{
 			return new MissionState(info, difficulty, new MersenneTwister(seed), null);
 		}
@@ -83,6 +89,12 @@ namespace OpenRA.Mods.YR.Tests
 			var script = new MissionScriptInfo("script");
 			typeof(MissionScriptInfo).GetField(nameof(MissionScriptInfo.Steps)).SetValue(script, steps);
 			return script;
+		}
+
+		/// <summary>Has a trigger wait for events that no rules can name.</summary>
+		public static void SetEvents(MissionTriggerInfo trigger, params MissionEvent[] events)
+		{
+			typeof(MissionTriggerInfo).GetField(nameof(MissionTriggerInfo.Events)).SetValue(trigger, events);
 		}
 
 		/// <summary>A type of team with these members, and one field more if <paramref name="field"/> names one.</summary>

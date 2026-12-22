@@ -19,6 +19,22 @@ namespace OpenRA.Mods.YR.Tests
 	[TestFixture]
 	public class MissionTriggerTest
 	{
+		/// <summary>How something stands that the test changes at will.</summary>
+		sealed class SwitchedEvent : MissionEvent
+		{
+			readonly bool[] isOn;
+
+			public SwitchedEvent(bool[] isOn)
+			{
+				this.isOn = isOn;
+			}
+
+			public override bool IsMet(MissionTrigger trigger, in MissionMoment moment)
+			{
+				return isOn[0];
+			}
+		}
+
 		[Test]
 		public void ItSpringsOnceEveryEventIsMet()
 		{
@@ -41,6 +57,25 @@ namespace OpenRA.Mods.YR.Tests
 			mission.Raise(Occurrence.Destroyed);
 			mission.Tick();
 			Assert.That(mission.Locals[1], Is.True);
+		}
+
+		[Test]
+		public void HowThingsStandHasToHoldAsItSprings()
+		{
+			var isOn = new[] { true };
+			var info = Info(Tag("t", "Once", Trigger("a", "Destroyed, FirstDamaged", "SetLocal Variable=1")));
+			SetEvents(info.Tags[0].Triggers[0], new SwitchedEvent(isOn), new DestroyedEvent());
+
+			var mission = Play(info);
+			mission.Tick();
+			isOn[0] = false;
+			mission.Raise(Occurrence.Destroyed);
+			mission.Tick();
+			Assert.That(mission.Springs, Is.Zero, "it held once, but not now");
+
+			isOn[0] = true;
+			mission.Tick();
+			Assert.That(mission.Springs, Is.EqualTo(1));
 		}
 
 		[Test]
@@ -115,6 +150,23 @@ namespace OpenRA.Mods.YR.Tests
 			mission.Raise(Occurrence.Destroyed);
 			mission.Tick();
 			Assert.That(mission.Locals[1], Is.True);
+		}
+
+		[Test]
+		public void OneThatIsEnabledAgainHasForgottenWhatItSaw()
+		{
+			var mission = Play(Tag("t", "Once", Trigger("a", "Destroyed, FirstDamaged", "SetLocal Variable=1")));
+			mission.Raise(Occurrence.Destroyed);
+			mission.Tick();
+			mission.Trigger("a").Disable();
+			mission.Trigger("a").Enable();
+			mission.Raise(Occurrence.Attacked);
+			mission.Tick();
+			Assert.That(mission.Springs, Is.Zero);
+
+			mission.Raise(Occurrence.Destroyed);
+			mission.Tick();
+			Assert.That(mission.Springs, Is.EqualTo(1));
 		}
 
 		[Test]

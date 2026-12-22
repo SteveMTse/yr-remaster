@@ -45,6 +45,8 @@
 # [[general_weapon]] rows name a weapon of ours whose damage, and whose warhead's Verses, come
 # from the keys under `prefix` of [General] or of the section that `section` names, or whose damage the original's
 # engine fixes (`fixed_damage`). A section of the weapon's own name fills its other fields, not this warhead.
+# [[engine_weapon]] rows name a weapon of ours that the original has in its engine, and the
+# `warhead` that the engine fires it with, whose Verses, spread and falloff it takes.
 # [[unit_weapon]] rows fill `weapon`, a weapon of ours named for what it does, with the values
 # of the weapon the section of `actor` names with the key `ini`, as the [[weapon]] and
 # [[damage_warhead]] rows fill a weapon of ours named as the original's.
@@ -85,7 +87,7 @@ default = "0"
 ini = "Sight"
 trait = "RevealsShroud"
 field = "Range"
-conversion = "cells"
+conversion = "sight"
 default = "1"
 
 [[actor]]
@@ -706,6 +708,21 @@ actor = "camera.psychicreveal"
 trait = "RevealsShroud"
 field = "Range"
 conversion = "cells"
+
+# What a crate with money pays in a mission, where the original gives this sum and never the one that its crates
+# draw in a skirmish (docs/design/mission-player.md).
+[[general]]
+section = "CrateRules"
+ini = "SoloCrateMoney"
+actor = "crate.money"
+trait = "GiveCashCrateAction"
+field = "Amount"
+conversion = "integer"
+
+# The blast with which a mission's trigger hurts what is at a waypoint (docs/design/mission-player.md).
+[[engine_weapon]]
+weapon = "MissionBlast"
+warhead = "HE"
 
 # How many cells off a unit looks for an enemy to fire at or to go for (D-092), which may be less than
 # its weapon reaches (https://modenc.renegadeprojects.com/GuardRange). A type whose section names none

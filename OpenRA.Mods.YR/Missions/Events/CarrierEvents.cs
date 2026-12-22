@@ -10,7 +10,6 @@
 #endregion
 
 using OpenRA.Mods.YR.Traits;
-using OpenRA.Traits;
 
 namespace OpenRA.Mods.YR.Missions
 {
@@ -41,10 +40,27 @@ namespace OpenRA.Mods.YR.Missions
 		public override Occurrence ListensTo => Occurrence.Entered | Occurrence.Overflown;
 	}
 
+	[Desc("A unit of the house came onto the row of cells that the tagged one lies in.")]
+	public sealed class CrossesHorizontalLineEvent : ByHouseEvent
+	{
+		public override Occurrence ListensTo => Occurrence.RowCrossed;
+	}
+
 	[Desc("A unit of the house came onto the column of cells that the tagged one lies in.")]
 	public sealed class CrossesVerticalLineEvent : ByHouseEvent
 	{
 		public override Occurrence ListensTo => Occurrence.ColumnCrossed;
+	}
+
+	[Desc("A spy got into a carrier.")]
+	public sealed class SpiedOnEvent : MissionEvent
+	{
+		public override Occurrence ListensTo => Occurrence.SpiedOn;
+
+		public override bool IsMet(MissionTrigger trigger, in MissionMoment moment)
+		{
+			return true;
+		}
 	}
 
 	[Desc("The house hit a carrier.")]
@@ -60,7 +76,7 @@ namespace OpenRA.Mods.YR.Missions
 
 		public override bool IsMet(MissionTrigger trigger, in MissionMoment moment)
 		{
-			return !moment.SourceOwner.IsAlliedWith(moment.Carrier.Owner);
+			return !moment.SourceOwner.IsAlliedWith(moment.CarrierOwner);
 		}
 	}
 
@@ -82,8 +98,7 @@ namespace OpenRA.Mods.YR.Missions
 
 		public override bool IsMet(MissionTrigger trigger, in MissionMoment moment)
 		{
-			var health = moment.Carrier.TraitOrDefault<IHealth>();
-			return health != null && health.HP <= health.MaxHP / 4;
+			return moment.CarrierHP <= moment.CarrierMaxHP / 4;
 		}
 	}
 
@@ -105,7 +120,7 @@ namespace OpenRA.Mods.YR.Missions
 
 		public override bool IsMet(MissionTrigger trigger, in MissionMoment moment)
 		{
-			return moment.SourceOwner != null && !moment.SourceOwner.IsAlliedWith(moment.Carrier.Owner);
+			return moment.SourceOwner != null && !moment.SourceOwner.IsAlliedWith(moment.CarrierOwner);
 		}
 	}
 
@@ -116,7 +131,7 @@ namespace OpenRA.Mods.YR.Missions
 
 		public override bool IsMet(MissionTrigger trigger, in MissionMoment moment)
 		{
-			return !moment.Carrier.Trait<MissionActor>().WasInfiltrated;
+			return !moment.WasInfiltrated;
 		}
 	}
 

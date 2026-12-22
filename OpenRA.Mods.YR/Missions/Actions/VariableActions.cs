@@ -22,7 +22,7 @@ namespace OpenRA.Mods.YR.Missions
 	[Desc("Turns a variable of this mission on.")]
 	public sealed class SetLocalAction : VariableAction
 	{
-		public override void Run(MissionTrigger trigger, in MissionMoment moment)
+		public override void Run(MissionTrigger trigger)
 		{
 			trigger.State.Locals[Variable] = true;
 		}
@@ -31,7 +31,7 @@ namespace OpenRA.Mods.YR.Missions
 	[Desc("Turns a variable of this mission off.")]
 	public sealed class ClearLocalAction : VariableAction
 	{
-		public override void Run(MissionTrigger trigger, in MissionMoment moment)
+		public override void Run(MissionTrigger trigger)
 		{
 			trigger.State.Locals[Variable] = false;
 		}
@@ -40,7 +40,7 @@ namespace OpenRA.Mods.YR.Missions
 	[Desc("Turns a variable that the campaign's missions share on.")]
 	public sealed class SetGlobalAction : VariableAction
 	{
-		public override void Run(MissionTrigger trigger, in MissionMoment moment)
+		public override void Run(MissionTrigger trigger)
 		{
 			trigger.State.Globals[Variable] = true;
 		}

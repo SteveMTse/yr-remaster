@@ -54,6 +54,13 @@ namespace OpenRA.Mods.YR.Traits
 		[Desc("The weapon of the blast that a trigger hurts with what is at a waypoint.")]
 		public readonly string BlastWeapon = null;
 
+		[WeaponReference]
+		[Desc("The weapon that a trigger blows something up with at a waypoint.")]
+		public readonly string ExplosionWeapon = null;
+
+		[Desc("The damage types of the kill when a trigger destroys an actor.")]
+		public readonly BitSet<DamageType> DeathTypes = default;
+
 		[PaletteReference]
 		[Desc("The palette of the animations that triggers play.")]
 		public readonly string AnimationPalette = "effect";
@@ -66,12 +73,18 @@ namespace OpenRA.Mods.YR.Traits
 		/// <summary>The blast's weapon, or null in a mission without one.</summary>
 		public WeaponInfo Blast { get; private set; }
 
+		/// <summary>The explosion's weapon, or null in a mission without one.</summary>
+		public WeaponInfo Explosion { get; private set; }
+
 		public override object Create(ActorInitializer init) { return new MissionTriggers(init.Self, this); }
 
 		void IRulesetLoaded<ActorInfo>.RulesetLoaded(Ruleset rules, ActorInfo info)
 		{
 			if (BlastWeapon != null)
 				Blast = rules.Weapons[BlastWeapon.ToLowerInvariant()];
+
+			if (ExplosionWeapon != null)
+				Explosion = rules.Weapons[ExplosionWeapon.ToLowerInvariant()];
 		}
 
 		static object LoadTags(MiniYaml yaml)
@@ -80,7 +93,8 @@ namespace OpenRA.Mods.YR.Traits
 		}
 	}
 
-	public class MissionTriggers : IWorldLoaded, ITick, IResolveOrder, INotifyOtherProduction, ISync
+	public class MissionTriggers : IWorldLoaded, INotifyGameLoading, INotifyGameLoaded, ITick, IResolveOrder,
+		INotifyOtherProduction, ISync
 	{
 		/// <summary>The order by which a selection, which only its own client sees, reaches every one.</summary>
 		public const string SelectedOrder = "MissionActorSelected";
@@ -118,6 +132,9 @@ namespace OpenRA.Mods.YR.Traits
 		public MissionView View { get; private set; }
 		public MissionSounds Sounds { get; private set; }
 
+		/// <summary>Whether a saved game is being loaded, which ends with what was selected being selected again.</summary>
+		public bool IsLoading { get; private set; }
+
 		[Sync]
 		public int Springs => State.Springs;
 
@@ -149,6 +166,16 @@ namespace OpenRA.Mods.YR.Traits
 			}
 		}
 
+		void INotifyGameLoading.GameLoading(World w)
+		{
+			IsLoading = true;
+		}
+
+		void INotifyGameLoaded.GameLoaded(World w)
+		{
+			IsLoading = false;
+		}
+
 		/// <summary>The house with this name in the map.</summary>
 		public Player House(string name)
 		{
@@ -175,7 +202,8 @@ namespace OpenRA.Mods.YR.Traits
 		/// <summary>Looks out for the moment when the player first sees what carries a tag.</summary>
 		public void AwaitDiscovery(MissionActor carrier)
 		{
-			undiscovered.Add(carrier);
+			if (!undiscovered.Contains(carrier))
+				undiscovered.Add(carrier);
 		}
 
 		void INotifyOtherProduction.UnitProducedByOther(
@@ -196,6 +224,10 @@ namespace OpenRA.Mods.YR.Traits
 				if (undiscovered[i].TryDiscover(Human))
 					undiscovered.RemoveAt(i);
 
+			// The player can also give the mission up.
+			if (Human.WinState != WinState.Undefined)
+				State.End();
+
 			State.Tick();
 			for (; notPlayedShown < State.NotPlayed.Count; notPlayedShown++)
 				TextNotificationsManager.Debug("Nothing plays {0} yet.", State.NotPlayed[notPlayedShown]);
@@ -203,39 +235,43 @@ namespace OpenRA.Mods.YR.Traits
 
 		void WatchCells(MissionTag tag)
 		{
-			const MissionForces Walkers = MissionForces.Infantry | MissionForces.Vehicles | MissionForces.Ships;
 			var cells = tag.Info.Cells;
 
 			if ((tag.ListensTo & Occurrence.Entered) != Occurrence.None)
 				foreach (var cell in cells)
-					WatchCell(tag, cell, Walkers, Occurrence.Entered);
+					WatchCell(tag, cell, Occurrence.Entered);
 
 			if ((tag.ListensTo & Occurrence.RowCrossed) != Occurrence.None)
 				foreach (var cell in World.Map.AllCells.Where(c => cells.Any(t => t.Y == c.Y)))
-					WatchCell(tag, cell, Walkers, Occurrence.RowCrossed);
+					WatchCell(tag, cell, Occurrence.RowCrossed);
 
 			if ((tag.ListensTo & Occurrence.ColumnCrossed) != Occurrence.None)
 				foreach (var cell in World.Map.AllCells.Where(c => cells.Any(t => t.X == c.X)))
-					WatchCell(tag, cell, Walkers, Occurrence.ColumnCrossed);
+					WatchCell(tag, cell, Occurrence.ColumnCrossed);
 
 			if ((tag.ListensTo & Occurrence.Overflown) != Occurrence.None)
 				foreach (var cell in cells)
 					World.ActorMap.AddProximityTrigger(World.Map.CenterOfCell(cell), OverflightRange, WDist.Zero,
-						a => RaiseIfUnit(tag, a, MissionForces.Aircraft, Occurrence.Overflown), null);
+						a => RaiseIfUnit(tag, a, true, Occurrence.Overflown), null);
 		}
 
 		// Each cell is watched by itself, so that a unit that stood on one as a trigger was enabled is still noticed on
-		// the next.
-		void WatchCell(MissionTag tag, CPos cell, MissionForces forces, Occurrence occurrence)
+		// the next. What drives over a high bridge is on the bridge's own layer above the cell.
+		void WatchCell(MissionTag tag, CPos cell, Occurrence occurrence)
 		{
-			World.ActorMap.AddCellTrigger(new[] { cell }, a => RaiseIfUnit(tag, a, forces, occurrence), null);
+			var cells = World.GetCustomMovementLayers().ElementAtOrDefault(CustomMovementLayerType.ElevatedBridge) == null
+				? new[] { cell }
+				: new[] { cell, new CPos(cell.X, cell.Y, CustomMovementLayerType.ElevatedBridge) };
+
+			World.ActorMap.AddCellTrigger(cells, a => RaiseIfUnit(tag, a, false, occurrence), null);
 		}
 
-		void RaiseIfUnit(MissionTag tag, Actor unit, MissionForces forces, Occurrence occurrence)
+		void RaiseIfUnit(MissionTag tag, Actor unit, bool flies, Occurrence occurrence)
 		{
 			// On the first tick the actor map reports everyone who stood there as the mission began, and nobody came.
-			var info = unit.Info.TraitInfoOrDefault<MissionActorInfo>();
-			if (World.WorldTick > 1 && info != null && (info.Force & forces) != MissionForces.None)
+			var force = unit.Info.TraitInfoOrDefault<MissionActorInfo>()?.Force ?? MissionForces.None;
+			if (World.WorldTick > 1 && (force & MissionForces.Units) != MissionForces.None
+				&& unit.OccupiesSpace is Aircraft == flies)
 				State.Raise(tag, new MissionMoment(occurrence, source: unit, sourceOwner: unit.Owner));
 		}
 	}

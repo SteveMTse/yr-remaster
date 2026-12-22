@@ -20,7 +20,7 @@ namespace OpenRA.Mods.YR.Missions
 		/// <summary>Until one of them does: the whole tag goes with it.</summary>
 		Once,
 
-		/// <summary>Until each carrier has had one spring, and only the last of them runs its actions.</summary>
+		/// <summary>As <see cref="Once"/>, but not before what they wait for has happened to every carrier.</summary>
 		OnceAll,
 
 		/// <summary>Each time their events are met.</summary>

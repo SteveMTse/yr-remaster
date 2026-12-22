@@ -91,9 +91,12 @@ namespace OpenRA.Mods.YR.Missions
 	/// <summary>An event that asks whether a house uses more power than it makes.</summary>
 	public abstract class PowerEvent : OfHouseEvent
 	{
+		PowerManager power;
+
 		protected bool IsLow(MissionTrigger trigger)
 		{
-			return Named(trigger).PlayerActor.Trait<PowerManager>().ExcessPower < 0;
+			power ??= Named(trigger).PlayerActor.Trait<PowerManager>();
+			return power.ExcessPower < 0;
 		}
 	}
 
@@ -157,9 +160,12 @@ namespace OpenRA.Mods.YR.Missions
 		[Desc("How many credits are enough for this not to be met.")]
 		public readonly int Credits = 0;
 
+		PlayerResources purse;
+
 		protected override bool IsMetBy(Player house, MissionTriggers mission, in MissionMoment moment)
 		{
-			return house.PlayerActor.Trait<PlayerResources>().GetCashAndResources() < Credits;
+			purse ??= house.PlayerActor.Trait<PlayerResources>();
+			return purse.GetCashAndResources() < Credits;
 		}
 	}
 

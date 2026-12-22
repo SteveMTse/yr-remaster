@@ -74,14 +74,8 @@ namespace OpenRA.Mods.YR.Missions
 				if (!trigger.Look(moment))
 					continue;
 
-				if (Info.Repeat == MissionRepeat.OnceAll && IsCarriedOnAfter(moment.Carrier))
-				{
-					trigger.StartOver();
-					continue;
-				}
-
 				sprang = true;
-				Spring(trigger, moment);
+				Spring(trigger);
 			}
 
 			if (sprang && Info.Repeat != MissionRepeat.Always)
@@ -92,34 +86,24 @@ namespace OpenRA.Mods.YR.Missions
 		/// Springs a trigger of the tag, whatever its events say and whether it is enabled or not; nothing if it is gone, or
 		/// if one of its own actions led back here.
 		/// </summary>
-		public void Force(MissionTrigger trigger, in MissionMoment moment)
+		public void Force(MissionTrigger trigger)
 		{
 			if (trigger.IsGone || trigger.IsRunning)
 				return;
 
-			Spring(trigger, moment);
+			Spring(trigger);
 			if (Info.Repeat != MissionRepeat.Always)
 				Destroy();
 		}
 
-		void Spring(MissionTrigger trigger, in MissionMoment moment)
+		void Spring(MissionTrigger trigger)
 		{
 			if (state.IsOver)
 				return;
 
 			state.ReportSprung(trigger);
-			trigger.Run(moment);
+			trigger.Run();
 			trigger.StartOver();
-		}
-
-		// The carrier that met the events has had its turn, and lets go of the tag.
-		bool IsCarriedOnAfter(Actor carrier)
-		{
-			if (carrier == null)
-				return false;
-
-			carriers.Remove(carrier);
-			return carriers.Count > 0;
 		}
 	}
 }

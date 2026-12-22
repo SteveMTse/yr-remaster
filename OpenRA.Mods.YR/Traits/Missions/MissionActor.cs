@@ -35,6 +35,8 @@ namespace OpenRA.Mods.YR.Traits
 		readonly bool wasPlaced;
 		readonly MissionUnitInit placed;
 		MissionPosture posture;
+		IHealth health;
+		bool wasInfiltrated;
 		bool isCounted;
 
 		public MissionActor(ActorInitializer init, MissionActorInfo info)
@@ -67,9 +69,6 @@ namespace OpenRA.Mods.YR.Traits
 
 		/// <summary>The team that the actor is in, or null.</summary>
 		public MissionTeam Team { get; private set; }
-
-		/// <summary>Whether a spy or an engineer ever got in.</summary>
-		public bool WasInfiltrated { get; private set; }
 
 		/// <summary>Gives the actor a tag in place of the one it carried, or none if <paramref name="tag"/> is null.</summary>
 		public void Carry(MissionTag tag)
@@ -124,7 +123,7 @@ namespace OpenRA.Mods.YR.Traits
 		public void Raise(Occurrence occurrence, Actor source, Player sourceOwner)
 		{
 			if (Hears(occurrence))
-				mission.State.Raise(Tag, new MissionMoment(occurrence, self, source, sourceOwner));
+				mission.State.Raise(Tag, MomentOf(occurrence, source, sourceOwner));
 		}
 
 		/// <summary>
@@ -146,6 +145,7 @@ namespace OpenRA.Mods.YR.Traits
 		void INotifyCreated.Created(Actor self)
 		{
 			posture = self.TraitOrDefault<MissionPosture>();
+			health = self.TraitOrDefault<IHealth>();
 			if (mission == null)
 				return;
 
@@ -204,13 +204,13 @@ namespace OpenRA.Mods.YR.Traits
 		void INotifyCapture.OnCapture(
 			Actor self, Actor captor, Player oldOwner, Player newOwner, BitSet<CaptureType> captureTypes)
 		{
-			WasInfiltrated = true;
+			wasInfiltrated = true;
 			Raise(Occurrence.Entered, captor, newOwner);
 		}
 
 		void INotifyInfiltrated.Infiltrated(Actor self, Actor infiltrator, BitSet<TargetableType> types)
 		{
-			WasInfiltrated = true;
+			wasInfiltrated = true;
 			Raise(Occurrence.Entered, infiltrator, infiltrator.Owner);
 			Raise(Occurrence.SpiedOn, infiltrator, infiltrator.Owner);
 		}
@@ -223,7 +223,7 @@ namespace OpenRA.Mods.YR.Traits
 		void INotifySelected.Selected(Actor self)
 		{
 			var world = self.World;
-			if (Hears(Occurrence.Selected) && world.LocalPlayer == mission.Human)
+			if (Hears(Occurrence.Selected) && !mission.IsLoading && world.LocalPlayer == mission.Human)
 				world.IssueOrder(new Order(MissionTriggers.SelectedOrder, world.WorldActor, Target.FromActor(self), false));
 		}
 
@@ -237,15 +237,19 @@ namespace OpenRA.Mods.YR.Traits
 			if (successor == null)
 				return;
 
-			if (Tag != null)
-				successor.Carry(Tag);
-
-			if (Team == null)
-				return;
-
-			Team.Replace(self, toActor);
-			successor.TakeUpIn(Team);
+			var (tag, team) = (Tag, Team);
+			team?.Replace(self, toActor);
 			Team = null;
+
+			// The engine selects the successor of a selected unit only now, which is no doing of the player's.
+			self.World.AddFrameEndTask(_ =>
+			{
+				if (tag != null)
+					successor.Carry(tag);
+
+				if (team != null)
+					successor.TakeUpIn(team);
+			});
 		}
 
 		void TakeUpIn(MissionTeam team)
@@ -263,6 +267,17 @@ namespace OpenRA.Mods.YR.Traits
 			return team.Info.Tag != null ? mission.State.Tag(team.Info.Tag) : null;
 		}
 
+		MissionMoment MomentOf(Occurrence occurrence, Actor source, Player sourceOwner)
+		{
+			return new MissionMoment(occurrence, self, source, sourceOwner)
+			{
+				CarrierOwner = self.Owner,
+				CarrierHP = health?.HP ?? 0,
+				CarrierMaxHP = health?.MaxHP ?? 0,
+				WasInfiltrated = wasInfiltrated
+			};
+		}
+
 		bool Hears(Occurrence occurrence)
 		{
 			return Tag != null && (Tag.ListensTo & occurrence) != Occurrence.None;
@@ -277,7 +292,7 @@ namespace OpenRA.Mods.YR.Traits
 			if (Tag == null)
 				return;
 
-			mission.State.Raise(Tag, new MissionMoment(Occurrence.Destroyed, self, source, sourceOwner));
+			mission.State.Raise(Tag, MomentOf(Occurrence.Destroyed, source, sourceOwner));
 			Tag = null;
 		}
 

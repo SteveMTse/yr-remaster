@@ -9,6 +9,7 @@
  */
 #endregion
 
+using System;
 using OpenRA.Graphics;
 using OpenRA.Mods.Common.Effects;
 using OpenRA.Mods.Common.Traits;
@@ -27,6 +28,13 @@ namespace OpenRA.Mods.YR.Traits
 		[Desc("How far the camera glides in a tick at speed 0. Each speed is faster by as much again.")]
 		public readonly WDist CameraSpeed = new(128);
 
+		[Desc("The part of the map that the player can look at until a trigger says another, as a map's Bounds. Empty for all",
+			"of it.")]
+		public readonly Rectangle Bounds = Rectangle.Empty;
+
+		[Desc("The waypoint that the player's view starts at. Without one it starts where the engine has it.")]
+		public readonly int? HomeWaypoint = null;
+
 		[Desc("The colour in which the radar shows the place that a trigger points out.")]
 		public readonly Color RadarEventColor = Color.White;
 
@@ -41,7 +49,7 @@ namespace OpenRA.Mods.YR.Traits
 	{
 		readonly MissionViewInfo info;
 		readonly World world;
-		readonly MissionState state;
+		readonly MissionTriggers mission;
 		Viewport viewport;
 		bool isInputLocked;
 		int blackoutTicks;
@@ -50,16 +58,23 @@ namespace OpenRA.Mods.YR.Traits
 		{
 			this.info = info;
 			world = self.World;
-			state = self.Trait<MissionTriggers>().State;
+			mission = self.Trait<MissionTriggers>();
+			Bounds = info.Bounds;
 		}
 
 		/// <summary>The move of the camera that is under way, or null.</summary>
 		public CameraGlide Glide { get; private set; }
 
 		/// <summary>Whether the player can only watch. A mission that is over can't keep anyone out.</summary>
-		public bool IsInputLocked => isInputLocked && !state.IsOver && !world.IsReplay;
+		public bool IsInputLocked => isInputLocked && !mission.State.IsOver && !world.IsReplay;
 
 		public bool IsRadarBlackedOut => blackoutTicks > 0;
+
+		/// <summary>The part of the map that the player can look at, as a map's bounds; empty for all of it.</summary>
+		public Rectangle Bounds { get; set; }
+
+		/// <summary>The group of the sidebar's tab that a trigger opened and the sidebar has yet to show, or null.</summary>
+		public string TabToOpen { get; set; }
 
 		/// <summary>The key of the text that stands beside the countdown, or null.</summary>
 		public string CountdownText { get; set; }
@@ -67,19 +82,37 @@ namespace OpenRA.Mods.YR.Traits
 		void IPostWorldLoaded.PostWorldLoaded(World w, WorldRenderer wr)
 		{
 			viewport = wr.Viewport;
+			if (info.HomeWaypoint is int home)
+				JumpTo(mission.Waypoint(home));
+
 			Game.LoadWidget(w, "MISSION_VIEW", Ui.Root.Get("WORLD_ROOT"), new WidgetArgs());
 		}
 
 		public void JumpTo(CPos cell)
 		{
 			Glide = null;
-			viewport.Center(world.Map.CenterOfCell(cell));
+			Show(world.Map.CenterOfCell(cell));
 		}
 
 		/// <summary>Sends the camera to a cell at one of the original's speeds, which count from 0.</summary>
 		public void GlideTo(CPos cell, int speed)
 		{
 			Glide = new CameraGlide(viewport.CenterPosition, world.Map.CenterOfCell(cell), info.CameraSpeed * (speed + 1));
+		}
+
+		/// <summary>The place nearest to another that the middle of the view may show, by a map's bounds.</summary>
+		public static WPos Within(Rectangle bounds, WPos place)
+		{
+			// The corners of an isometric map as the engine has them: see Map.SetBounds.
+			const int Column = 1448;
+			const int Row = 724;
+			if (bounds.IsEmpty)
+				return place;
+
+			return new WPos(
+				Math.Clamp(place.X, bounds.Left * Column, (bounds.Right - 1) * Column - 1),
+				Math.Clamp(place.Y, bounds.Top * Row, bounds.Bottom * Row - 1),
+				place.Z);
 		}
 
 		/// <summary>Has an actor flash for so many ticks.</summary>
@@ -124,8 +157,13 @@ namespace OpenRA.Mods.YR.Traits
 				return;
 
 			// No frame need fall into the last tick, so the widget can't be left to get there.
-			viewport.Center(Glide.PositionAfter(0));
+			Show(Glide.PositionAfter(0));
 			Glide = null;
+		}
+
+		void Show(WPos place)
+		{
+			viewport.Center(Within(Bounds, place));
 		}
 	}
 }

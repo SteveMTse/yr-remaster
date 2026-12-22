@@ -29,6 +29,7 @@ namespace OpenRA.Mods.YR.Missions
 		[Desc("Whether the trigger looks at its events from the start, or waits until an action enables it.")]
 		public readonly bool Enabled = true;
 
+		[MissionReference(MissionPart.Difficulty)]
 		[Desc("The difficulties that the trigger exists in. Empty for all.")]
 		public readonly HashSet<string> Difficulties = new();
 

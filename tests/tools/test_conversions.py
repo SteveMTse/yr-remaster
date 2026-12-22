@@ -76,10 +76,18 @@ def test_rounding_is_half_up_on_whole_leptons() -> None:
     assert c.cells_to_wdist(".0019531") == "0c0"
 
 
+@pytest.mark.parametrize(
+    ("cells", "wdist"), [("1.5", "1c512"), ("10", "10c0"), ("10.5", "10c0"), ("11", "10c0"), ("400", "10c0")]
+)
+def test_nobody_sees_farther_than_the_table_of_the_original(cells: str, wdist: str) -> None:
+    assert c.sight(cells) == wdist
+
+
 @pytest.mark.parametrize("text", ["50%", "-2", "x", ""])
 def test_cells_reject(text: str) -> None:
-    with pytest.raises(c.ConversionError):
-        c.cells_to_wdist(text)
+    for convert in (c.cells_to_wdist, c.sight):
+        with pytest.raises(c.ConversionError):
+            convert(text)
 
 
 @pytest.mark.parametrize(
@@ -246,6 +254,7 @@ def test_conversions_by_name() -> None:
     assert set(c.CONVERSIONS) == {
         "integer",
         "cells",
+        "sight",
         "frames",
         "build_limit",
         "guard_range",
@@ -548,6 +557,7 @@ def test_omni_crush_resistance_keeps_the_vehicle_class(text: str, classes: str) 
     [
         ("integer", "-50", "-50"),
         ("cells", "1.5", "1c512"),
+        ("sight", "11.5", "10c0"),
         ("frames", "20", "20"),
         ("speed", "6", "90"),
         ("leptons", "64", "256"),

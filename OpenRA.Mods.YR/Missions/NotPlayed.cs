@@ -32,7 +32,7 @@ namespace OpenRA.Mods.YR.Missions
 		[Desc("The name of the action, without `Action`.")]
 		public readonly string Name = null;
 
-		public override void Run(MissionTrigger trigger, in MissionMoment moment)
+		public override void Run(MissionTrigger trigger)
 		{
 			trigger.State.ReportNotPlayed(Name + "Action");
 		}

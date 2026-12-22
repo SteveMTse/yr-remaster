@@ -61,7 +61,7 @@ namespace OpenRA.Mods.YR.Traits
 		readonly MissionSoundsInfo info;
 		readonly Dictionary<string, MissionSoundInfo> sounds;
 		readonly List<PlacedSound> placed = new();
-		readonly Queue<string> speeches = new();
+		readonly SpeechQueue speeches = new();
 		ISound speech;
 
 		public MissionSounds(World world, MissionSoundsInfo info)
@@ -71,10 +71,10 @@ namespace OpenRA.Mods.YR.Traits
 			sounds = info.Sounds.ToDictionary(s => s.Id);
 		}
 
-		/// <summary>Has a speech spoken, after those that are waiting already.</summary>
+		/// <summary>Has a speech spoken after those that wait already, unless it is one of them or is just being spoken.</summary>
 		public void Say(string name)
 		{
-			speeches.Enqueue(info.Speeches[name]);
+			speeches.Add(info.Speeches[name]);
 		}
 
 		/// <summary>Plays a sound that belongs to no place.</summary>
@@ -108,8 +108,11 @@ namespace OpenRA.Mods.YR.Traits
 				if (sound.IsSilent && --sound.PauseTicks < 0)
 					PlayAgain(sound);
 
-			if (speeches.Count > 0 && (speech == null || speech.Complete))
-				speech = Game.Sound.Play(SoundType.UI, speeches.Dequeue());
+			if (speech != null && !speech.Complete)
+				return;
+
+			var next = speeches.Next();
+			speech = next != null ? Game.Sound.Play(SoundType.UI, next) : null;
 		}
 
 		void PlayAgain(PlacedSound sound)

@@ -104,6 +104,14 @@ namespace OpenRA.Mods.YR.Missions
 					Raise(tag, moment);
 		}
 
+		/// <summary>Raises something that happened on these cells with every tag on one of them that listens for it.</summary>
+		public void RaiseAt(IReadOnlyCollection<CPos> cells, in MissionMoment moment)
+		{
+			foreach (var tag in tags)
+				if ((tag.ListensTo & moment.Occurrence) != Occurrence.None && tag.Info.Cells.Any(cells.Contains))
+					Raise(tag, moment);
+		}
+
 		/// <summary>Ends the mission. The trigger whose actions run meanwhile still goes through the rest of them.</summary>
 		public void End()
 		{

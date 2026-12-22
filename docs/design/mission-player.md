@@ -34,9 +34,11 @@ skirmish traits away.
 | `MissionTeams` | the world | holds the team types and scripts; makes teams, moves them through their scripts and breaks them up |
 | `MissionHouses` | the world | holds every house's plan: its base, whether it produces, its AI triggers; builds and replaces what the plan asks for |
 | `MissionActor` | every unit and building | says what the actor counts as, keeps its tag and its team, and tells both what happens to it |
+| `MissionBridge` | every bridge that can fall | tells the tags on the cells beneath it as it does |
 | `MissionPosture` | every unit that moves | what the unit does while nobody orders it about |
 | `MissionGoals` | the world | gives the player the mission's goals, notes those that are reached, and ends the mission |
 | `MissionView` | the world | does with the player's screen what the mission asks: moves the camera, takes no input, darkens the radar, says what the countdown counts to |
+| `MissionSounds` | the world | holds the sounds and speeches that the mission names, and plays them |
 | `ChronoScreen` | the world | takes the colour out of the player's view and lets it come back |
 | `MissionObjectives`, `LuaScript` | the engine's | the player's objectives, and the mission's own script |
 
@@ -77,8 +79,12 @@ and a half times its value.
 | Repeat | What happens when a trigger of the tag springs |
 | --- | --- |
 | `Once` | its actions run, and the tag is gone with every trigger it holds, once those of them that are due in the same look have run theirs |
-| `OnceAll` | the carrier that met it lets go of the tag; the actions run, and the tag is gone, once none is left. Without a carrier it acts like `Once` |
+| `OnceAll` | as `Once`, but what happens to a carrier counts only once it has happened to each of those that still carry the tag |
 | `Always` | its actions run, and it forgets its events and starts over; the tag's other triggers go on as they were |
+
+In Red Alert's source a carrier lets go of such a tag as it meets the event, and the actions run once none is left. Ours
+keeps the carriers until the actions have run, since some of those are for them: to change hands, to be sold. Whoever is
+gone without having met the event isn't waited for, but springs nothing by that either.
 
 **Enabled.** A trigger that is disabled looks at nothing and remembers nothing. Enabling one that is enabled already
 changes nothing, and one that is gone can't be enabled. One that is forced runs its actions at once, whatever its events
@@ -86,12 +92,17 @@ say and whether it is enabled or not, and then its tag goes the way of its repea
 can't spring again inside them.
 
 **Whose.** Every trigger has a house. "Its credits", "no factory left" and the counts of what was lost speak of that
-house; an event with a house of its own speaks of that one, and -1 there is `Anyone`.
+house; an event with a house of its own speaks of that one. Where a house has to bring the event about, as in
+`EnteredBy`, -1 is `Anyone`; one that looks at a house, as `AllDestroyed` does, needs its name.
 
 **Difficulty.** A trigger that the mission's difficulty leaves out isn't there at all, and an action on it does nothing.
 
-**The countdown** runs from the moment its time is set. The timer's own actions stop it and have it run on; it runs out
-once.
+**The countdown** runs from the moment its time is set. The timer's own actions stop it and have it run on. It runs out
+once, and then stands, whatever starts it, until it is set again.
+
+**As it was then.** By the time that a trigger looks at an occurrence, the carrier may be dead, and have neither health
+nor owner. So whoever raises one says with it whose the carrier was, what health it had and whether a spy or an engineer
+had got in.
 
 ## The events
 
@@ -106,7 +117,8 @@ its fields are its values in `triggers.yaml`. M7 plays these; each later campaig
 | `MissionTimerExpired` | occurrence | the countdown reached zero |
 | `LocalSet`, `LocalClear`, `GlobalSet`, `GlobalClear` | variable check | `Variable` is set; isn't |
 | `EnteredBy`, `EnteredOrOverflownBy` | occurrence | a unit of `House` enters a cell with the tag, or a building with it: as passenger, captor, spy or occupant. The second counts aircraft over the cell |
-| `CrossesVerticalLine` | occurrence | a unit of `House` enters a cell on the column of the tagged one |
+| `CrossesVerticalLine`, `CrossesHorizontalLine` | occurrence | a unit of `House` enters a cell on the column of the tagged one; on its row |
+| `SpiedOn` | occurrence | a spy gets into a carrier |
 | `DiscoveredByPlayer` | occurrence | the player sees a carrier for the first time |
 | `SelectedByPlayer` | occurrence | the player selects a carrier. The selection is local, so it travels as an order |
 | `AttackedBy`, `AttackedByAnyone` | occurrence | `House` hits a carrier; someone who is no friend of its owner's does |
@@ -119,10 +131,14 @@ its fields are its values in `triggers.yaml`. M7 plays these; each later campaig
 | `BuildingBuilt` | occurrence | the trigger's house finished a building of `Type` |
 | `BuildingExists`, `BuildingGone` | state | the trigger's house has one of `Type`; has none |
 | `TypeExists`, `TypeGone` | state | at least `Count` of `Type` are in the world, whoever's; none is |
-| `BridgeDestroyed` | occurrence | the bridge over a cell with the tag falls |
+| `BridgeDestroyed` | occurrence | the part of a bridge that lies over a cell with the tag falls |
 
 An event that passes in a moment says in `ListensTo` what it is told of, and only then is the world asked: no cell is
 watched, and no actor awaited, that no trigger asks about.
+
+A bridge falls part by part, and what happens at its other end is nothing to the tag. The engine's high bridges belong
+to the terrain, so nothing can bring one down, and a trigger that waits for it never springs; the lint warns of it. A
+cell beneath one counts as entered by what drives over the bridge, too.
 
 ## The actions
 
@@ -159,6 +175,9 @@ trigger's.
 | `MediaActions.cs` | `ShowText` (`Text`), `PlaySpeech` (`Speech`), `PlaySound` (`Sound`), `PlaySoundAt` (`Sound`, `Waypoint`), `StopSoundsAt` (`Waypoint`) | to the player alone |
 | | `PlayMovie`, `PlayMovieInGame`, `PlayMoviePaused` (`Movie`) | nothing until M14 decides about movies |
 | `EffectActions.cs` | `PlayAnimation` (`Animation`, `Waypoint`), `Explosion` (`Weapon`, `Waypoint`), `Damage100` (`Waypoint`), `CreateCrate` (`Crate`, `Waypoint`), `ClearSmudges` | in the world |
+
+`SetTechLevelOf`, `ResizeView`, `FlashCameo`, `OpenSidebarTab`, `Explosion` and `ClearSmudges` have no class yet, and
+neither has the step `OccupyTankBunker`: a mission that asks for one isn't done (see "Not played yet").
 
 **Who may do what.** An action that changes the world runs the same on every machine. One that only the player notices
 (a sound, the camera, a flash) may look at the local player, and then may not touch the world or `SharedRandom`.
@@ -211,7 +230,8 @@ keeping its viewer from anything.
 - **The chronosphere's screen** is the engine's own effect, which our world has for nothing else.
 - **The radar points out** the place of a radar event with the ring that the engine has for such things. The original
   has a kind for each event and a look for each kind; ours all look alike, so the import drops the kind.
-- **Speeches** are spoken one after the other, as two at once would drown each other. **Sounds** play at once. One that
+- **Speeches** are spoken one after the other, as two at once would drown each other. One that waits already, or is just
+  being spoken, isn't taken again, as in Red Alert's source. **Sounds** play at once. One that
   the original loops goes on at its place, a file of its list after another with a pause in between, until
   `StopSoundsAt` names that place. One whose `Type` is `global` is as loud wherever the player looks, at a place or not.
   `MissionSounds` knows both by the original's names, and what the player's own lists say of each comes with the
@@ -342,30 +362,33 @@ What the plan leaves unsaid or the original does otherwise:
 The engine saves a mission by playing its orders again, so all of this must give the same result twice: whole numbers
 only, `World.SharedRandom`, and lists in the file's order. What a person does outside orders (selecting, moving the
 camera) is never read by a trigger except as an order. `MissionTriggers` adds the number of springs, the variables and
-the countdown to the sync hash.
+the countdown to the sync hash. What the engine selects by itself, as it loads a game or as a unit turns into another, is
+no selection of the player's, and no order goes out for it.
 
 ## Interfaces
 
 Namespace `OpenRA.Mods.YR.Missions`; the traits are in `OpenRA.Mods.YR.Traits`.
 
 - `MissionState`: the mission apart from the world. `Now`, `Random`, `Locals`, `Globals`, `Countdown`, `Tag(id)`,
-  `Trigger(id)` (null where the difficulty lacks it), `Raise(tag, moment)`, `RaiseWithAll(moment)`, `Tick()`; `Sprung`,
-  an event raised before a trigger's actions run; `End()`, `IsOver`.
+  `Trigger(id)` (null where the difficulty lacks it), `Raise(tag, moment)`, `RaiseAt(cells, moment)` with the tags on
+  those cells, `RaiseWithAll(moment)`, `Tick()`; `Sprung`, an event raised before a trigger's actions run; `End()`,
+  `IsOver`.
 - `MissionGoals`: `End(isWon)`. `MissionGoalBook` is its logic apart from the world: `Note(trigger)`, `Win()`,
   `FirstOpen`.
 - `MissionMoment`, a read-only structure: `Occurrence`, `Carrier` (the actor, or null for a cell), `Source` (who did it,
-  or null), `SourceOwner` (kept apart, as the source may be dead or have changed hands). The tick's look is
-  `Occurrence.None`.
+  or null), and what each of them was then: `SourceOwner`, `CarrierOwner`, `CarrierHP`, `CarrierMaxHP`,
+  `WasInfiltrated`. The tick's look is `Occurrence.None`.
 - `MissionEvent`: `ListensTo`, `IsCondition` (a variable check), `StartClock(state)`, `IsMet(trigger, in moment)`.
-- `MissionAction`: `Run(trigger, in moment)`.
-- `MissionTrigger`: `Info`, `Tag`, `State`, `Mission` (the trait), `Enable()`, `Disable()`, `Destroy()`, `Run(in
-  moment)`.
-- `MissionTag`: `Info`, its triggers, its carriers; `Attach(actor)`, `Detach(actor)`.
+- `MissionAction`: `Run(trigger)`.
+- `MissionTrigger`: `Info`, `Tag`, `State`, `Mission` (the trait), `Enable()`, `Disable()`, `Destroy()`, `Run()`.
+- `MissionTag`: `Info`, its triggers, its carriers; `Attach(actor)`, `Detach(actor)`, `Force(trigger)`.
 - `MissionTriggers`: `State`, `Census`, `Human` (the player's house), `House(name)`, `Means(name, player)`,
-  `Waypoint(number)`; the traits beside it, `Teams`, `Houses`, `Goals` and `View`, for the actions.
+  `Waypoint(number)`; the traits beside it, `Teams`, `Houses`, `Goals`, `View` and `Sounds`, for the actions.
 - `MissionView`: `JumpTo(cell)`, `GlideTo(cell, speed)`, `LockInput()`, `UnlockInput()`, `BlackOutRadar(ticks)`,
   `CountdownText`. `CameraGlide` is a move of the camera apart from the world: `Tick()`, `PositionAfter(part)`,
   `IsOver`. `ChronoScreen`: `Play(ticks)`.
+- `MissionSounds`: `Say(speech)`, `Play(sound)`, `PlayAt(sound, cell)`, `StopAt(cell)`. `SpeechQueue` is the order of the
+  speeches apart from the world: `Add(speech)`, `Next()`.
 - `MissionHouses`: `Of(player)`, `BaseCenter(player)` (null without a base), `Enemy(player)` (null without one).
 - `MissionHouse`, what `Of` gives: `Player`, `Info`, and what the triggers change: `Produces`, `MakesTeams`,
   `BaseCenter`, `PreferredTarget`.
@@ -494,6 +517,7 @@ their names or in what they hold:
 | `building`, `unit`, `infantry`, `aircraft`, `type` | `Type` | the type in lower case, as our rules name it; a number as it is |
 | `local`, `global` | `Variable` | the number |
 | `superweapon` | `Power` | the name as it is |
+| `animation` | `Animation` | the name in lower case, as our sequences name it |
 | `text` | `Text` | the key of the player's text, `csf_to_fluent.fluent_key` |
 | `frames` | `Ticks` | the number |
 | `time` | `Tenths` | the number |
@@ -609,6 +633,22 @@ while no class plays one. With `--allow-missing` it looks up in our sources whic
 as `NotPlayed`, with the class's name as its `Name`; the player prints each the first time it comes up. That list is the
 mission's remaining work.
 
+## The lint
+
+`CheckMissionTriggers` runs with the other checks of a map, for each whose world has `MissionTriggers`. An error is
+
+- a name that the mission doesn't have, in any field marked `[MissionReference]`: a house, trigger, tag, team, script,
+  waypoint, type, animation, sound, speech, text, superweapon, crate or difficulty;
+- a tag on a cell that the map doesn't have, or on an actor without `MissionActor`; a trigger of two tags;
+- a waypoint that lies elsewhere than the map's own, since two importers convert it;
+- a team without a waypoint that arrives at its own, and a jump to a line that the script doesn't have;
+- a blast without a `BlastWeapon`, the chronosphere's screen without `ChronoScreen`, and an AI trigger for a side that
+  `Sides` doesn't name;
+- whatever is `NotPlayed`.
+
+What can't come about but stops nothing is a warning: a tag on a cell in the map's border, and one that waits for a
+bridge to fall where none can.
+
 ## Importing a map
 
 `--import-mission MAP OUTPUT` is a subclass of the engine's importer for Tiberian Sun and Red Alert 2 maps, with a
@@ -642,7 +682,8 @@ importer, as its own comment asks, and ours a subclass of that.
 | Case | What happens | Checked by |
 | --- | --- | --- |
 | A carrier dies and something waits for "destroyed" and a variable | the death is remembered only if the variable was already set | unit test |
-| A carrier changes hands | it keeps its tag; `Destroyed` doesn't count it | unit test, test map |
+| A carrier changes hands | it keeps its tag; `Destroyed` doesn't count it | test map |
+| A carrier dies in the tick in which it is hit | the events are met by what it was as it was hit | unit test |
 | A trigger destroys the tag it belongs to | its actions run to the end | unit test |
 | A trigger forces itself, or two force each other | the second spring is left out | unit test |
 | A trigger or an action names something the mission hasn't got | the import leaves it out and says so; `CheckMissionTriggers`, a lint, refuses a name that nothing has | unit test |
@@ -669,8 +710,8 @@ importer, as its own comment asks, and ours a subclass of that.
 ## Tests
 
 The logic that asks the engine for nothing (the order of events, what is remembered, repeats, clocks, the countdown, the
-goals, the choice of an AI trigger, a script's lines) has unit tests with made-up events and actions. Three test maps
-with made-up data play the rest, `mission-triggers`, `mission-teams` and `mission-houses`, each with breaks that its
+goals, the choice of an AI trigger, a script's lines) has unit tests on made-up missions. Three test maps with made-up
+data play the rest, `mission-triggers`, `mission-teams` and `mission-houses`, each with breaks that its
 cases must catch. Then every mission is played to a win and to a loss.
 
 ## Open questions

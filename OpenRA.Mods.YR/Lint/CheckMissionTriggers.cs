@@ -14,6 +14,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using OpenRA.Mods.Common.Lint;
+using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.YR.Missions;
 using OpenRA.Mods.YR.Traits;
 using OpenRA.Traits;
@@ -29,14 +30,29 @@ namespace OpenRA.Mods.YR.Lint
 		/// <summary>The type and the cell of each actor placed on the map, by its name.</summary>
 		public IReadOnlyDictionary<string, (string Type, CPos Cell)> Actors { get; init; }
 
-		/// <summary>Whether a cell lies on the map.</summary>
+		/// <summary>Whether a cell lies on the map, be it in the border that nobody sees.</summary>
+		public Func<CPos, bool> HasCell { get; init; }
+
+		/// <summary>Whether a cell lies inside the border.</summary>
 		public Func<CPos, bool> Contains { get; init; }
+
+		/// <summary>Whether a bridge lies over a cell that tells the triggers when it falls.</summary>
+		public Func<CPos, bool> HasBridge { get; init; }
 
 		/// <summary>What an actor of this type counts as in a mission: None unless the rules give one such MissionActor.</summary>
 		public Func<string, MissionForces> ForcesOf { get; init; }
 
 		/// <summary>Whether the mod or the map has a text with this key.</summary>
 		public Func<string, bool> HasText { get; init; }
+
+		/// <summary>Whether the map's sequences have the animation.</summary>
+		public Func<string, bool> HasAnimation { get; init; }
+
+		/// <summary>The difficulties that the lobby offers.</summary>
+		public IReadOnlyCollection<string> Difficulties { get; init; }
+
+		/// <summary>Whether the world has ChronoScreen.</summary>
+		public bool HasChronoScreen { get; init; }
 	}
 
 	/// <summary>
@@ -60,6 +76,11 @@ namespace OpenRA.Mods.YR.Lint
 				actors.Add(kv.Key, (actor.Type.ToLowerInvariant(), actor.GetOrDefault<LocationInit>()?.Value ?? CPos.Zero));
 			}
 
+			var bridges = new HashSet<CPos>();
+			foreach (var (type, cell) in actors.Values)
+				if (map.Rules.Actors.TryGetValue(type, out var info) && info.HasTraitInfo<MissionBridgeInfo>())
+					bridges.UnionWith(info.TraitInfo<BuildingInfo>().Tiles(cell));
+
 			var culture = modData.Manifest.FluentCulture;
 			var modTexts = new FluentBundle(culture, modData.Manifest.FluentMessages, modData.DefaultFileSystem, _ => { });
 			var mapTexts = new FluentBundle(culture, TextFiles(map), map, _ => { });
@@ -68,14 +89,23 @@ namespace OpenRA.Mods.YR.Lint
 			{
 				Players = new MapPlayers(map.PlayerDefinitions).Players.Keys,
 				Actors = actors,
+				HasCell = map.Tiles.Contains,
 				Contains = map.Contains,
+				HasBridge = bridges.Contains,
 				ForcesOf = type => map.Rules.Actors.TryGetValue(type, out var info)
 					? info.TraitInfoOrDefault<MissionActorInfo>()?.Force ?? MissionForces.None
 					: MissionForces.None,
-				HasText = key => modTexts.HasMessage(key) || mapTexts.HasMessage(key)
+				HasText = key => modTexts.HasMessage(key) || mapTexts.HasMessage(key),
+				HasAnimation = name => map.Sequences.Images.Contains(name)
+					&& map.Sequences.HasSequence(name, PlayAnimationAction.Sequence),
+				Difficulties = world.TraitInfos<ScriptLobbyDropdownInfo>()
+					.Where(option => option.ID == triggers.DifficultyOption)
+					.SelectMany(option => option.Values.Keys)
+					.ToArray(),
+				HasChronoScreen = world.HasTraitInfo<ChronoScreenInfo>()
 			};
 
-			Check(emitError, missionMap, triggers, InfoOrEmpty<MissionTeamsInfo>(world),
+			Check(emitError, emitWarning, missionMap, triggers, InfoOrEmpty<MissionTeamsInfo>(world),
 				InfoOrEmpty<MissionHousesInfo>(world), InfoOrEmpty<MissionGoalsInfo>(world), InfoOrEmpty<MissionSoundsInfo>(world));
 		}
 
@@ -94,10 +124,12 @@ namespace OpenRA.Mods.YR.Lint
 		/// <summary>
 		/// Reports, in the order of the rules, each cell, actor, type and player that the data of a mission names and
 		/// <paramref name="map"/> doesn't have, each field marked with <see cref="MissionReferenceAttribute"/> that names
-		/// a part which the mission doesn't have, and whatever nothing plays yet.
+		/// a part which the mission doesn't have, and whatever nothing plays yet. Warns of what stops nothing, but can't
+		/// come about.
 		/// </summary>
-		public static void Check(Action<string> emitError, MissionMap map, MissionTriggersInfo triggers,
-			MissionTeamsInfo teams, MissionHousesInfo houses, MissionGoalsInfo goals, MissionSoundsInfo sounds)
+		public static void Check(Action<string> emitError, Action<string> emitWarning, MissionMap map,
+			MissionTriggersInfo triggers, MissionTeamsInfo teams, MissionHousesInfo houses, MissionGoalsInfo goals,
+			MissionSoundsInfo sounds)
 		{
 			var has = new Dictionary<MissionPart, Func<string, bool>>
 			{
@@ -109,16 +141,18 @@ namespace OpenRA.Mods.YR.Lint
 				{ MissionPart.Waypoint, triggers.Waypoints.Keys.Select(n => n.ToStringInvariant()).ToHashSet().Contains },
 				{ MissionPart.Superweapon, houses.Superweapons.ContainsKey },
 				{ MissionPart.Crate, triggers.Crates.ContainsKey },
+				{ MissionPart.Animation, map.HasAnimation },
 				{ MissionPart.Sound, sounds.Sounds.Select(s => s.Id).ToHashSet().Contains },
 				{ MissionPart.Speech, sounds.Speeches.ContainsKey },
 				{ MissionPart.Text, map.HasText },
+				{ MissionPart.Difficulty, map.Difficulties.Contains },
 				{ MissionPart.Actor, type => map.ForcesOf(type) != MissionForces.None },
 				{ MissionPart.Building, type => (map.ForcesOf(type) & MissionForces.Buildings) != MissionForces.None },
 				{ MissionPart.Unit, type => (map.ForcesOf(type) & MissionForces.Units) != MissionForces.None }
 			};
 
 			var comeNowhere = teams.Types.Where(t => t.Waypoint == null).Select(t => t.Id).ToHashSet();
-			var check = new MissionCheck(emitError, map, has, comeNowhere);
+			var check = new MissionCheck(emitError, emitWarning, map, has, comeNowhere, triggers.BlastWeapon != null);
 			check.Tags(triggers.Tags);
 			check.Waypoints(triggers.Waypoints);
 			foreach (var script in teams.Scripts)
@@ -142,19 +176,23 @@ namespace OpenRA.Mods.YR.Lint
 		sealed class MissionCheck
 		{
 			readonly Action<string> emitError;
+			readonly Action<string> emitWarning;
 			readonly MissionMap map;
 			readonly Dictionary<MissionPart, Func<string, bool>> has;
 
 			// The types of team without a waypoint of their own.
 			readonly HashSet<string> comeNowhere;
+			readonly bool hasBlast;
 
-			public MissionCheck(Action<string> emitError, MissionMap map, Dictionary<MissionPart, Func<string, bool>> has,
-				HashSet<string> comeNowhere)
+			public MissionCheck(Action<string> emitError, Action<string> emitWarning, MissionMap map,
+				Dictionary<MissionPart, Func<string, bool>> has, HashSet<string> comeNowhere, bool hasBlast)
 			{
 				this.emitError = emitError;
+				this.emitWarning = emitWarning;
 				this.map = map;
 				this.has = has;
 				this.comeNowhere = comeNowhere;
+				this.hasBlast = hasBlast;
 			}
 
 			public void Tags(IEnumerable<MissionTagInfo> tags)
@@ -176,8 +214,16 @@ namespace OpenRA.Mods.YR.Lint
 			void Carriers(MissionTagInfo tag)
 			{
 				foreach (var cell in tag.Cells)
-					if (!map.Contains(cell))
+				{
+					if (!map.HasCell(cell))
 						emitError($"Tag {tag.Id} is carried by the cell {cell}, which lies outside the map.");
+					else if (!map.Contains(cell))
+						emitWarning($"Tag {tag.Id} is carried by the cell {cell}, which lies in the map's border.");
+				}
+
+				var awaitsFall = tag.Triggers.SelectMany(t => t.Events).OfType<BridgeDestroyedEvent>().Any();
+				if (awaitsFall && !tag.Cells.Any(map.HasBridge))
+					emitWarning($"Tag {tag.Id} waits for a bridge to fall, and over its cells lies none that can.");
 
 				foreach (var name in tag.Actors)
 				{
@@ -205,6 +251,12 @@ namespace OpenRA.Mods.YR.Lint
 					NamedPart($"{place}'s action {i}", action, "Action", (action as NotPlayedAction)?.Name);
 					if (action is ReinforceAction reinforce && comeNowhere.Contains(reinforce.Team))
 						emitError($"{place}'s action {i}, Reinforce, brings in the team {reinforce.Team}, which has no waypoint.");
+
+					if (action is Damage100Action && !hasBlast)
+						emitError($"{place}'s action {i}, Damage100, needs a BlastWeapon in MissionTriggers.");
+
+					if (action is ChronoScreenAction && !map.HasChronoScreen)
+						emitError($"{place}'s action {i}, ChronoScreen, needs the world to have ChronoScreen.");
 				}
 			}
 

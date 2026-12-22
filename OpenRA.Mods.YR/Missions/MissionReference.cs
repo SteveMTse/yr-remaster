@@ -16,7 +16,10 @@ namespace OpenRA.Mods.YR.Missions
 	/// <summary>The things of a mission that its rules refer to by a name, an ID, a number or a key.</summary>
 	public enum MissionPart
 	{
-		House, Trigger, Tag, Team, Script, Waypoint, Superweapon, Crate, Sound, Speech, Text,
+		House, Trigger, Tag, Team, Script, Waypoint, Superweapon, Crate, Animation, Sound, Speech, Text,
+
+		/// <summary>One of the difficulties that the lobby offers for the mission.</summary>
+		Difficulty,
 
 		/// <summary>The type of an actor that takes part in missions, which has MissionActor.</summary>
 		Actor,
@@ -25,7 +28,10 @@ namespace OpenRA.Mods.YR.Missions
 		Building,
 
 		/// <summary>The type of such an actor that is none.</summary>
-		Unit
+		Unit,
+
+		/// <summary>A type whose level the mission may change, which every player's MissionTechLevels names.</summary>
+		TechLevel
 	}
 
 	/// <summary>

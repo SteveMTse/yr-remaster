@@ -23,7 +23,7 @@ namespace OpenRA.Mods.YR.Missions
 		[Desc("The house.")]
 		public readonly string House = null;
 
-		public sealed override void Run(MissionTrigger trigger, in MissionMoment moment)
+		public sealed override void Run(MissionTrigger trigger)
 		{
 			Act(trigger.Mission.House(House), trigger.Mission);
 		}
@@ -34,7 +34,7 @@ namespace OpenRA.Mods.YR.Missions
 	/// <summary>An action of the trigger's own house. It does nothing for a trigger that acts for nobody.</summary>
 	public abstract class OwnHouseAction : MissionAction
 	{
-		public sealed override void Run(MissionTrigger trigger, in MissionMoment moment)
+		public sealed override void Run(MissionTrigger trigger)
 		{
 			if (trigger.House != null)
 				Act(trigger.House, trigger.Mission);
@@ -57,6 +57,8 @@ namespace OpenRA.Mods.YR.Missions
 	{
 		protected override void Act(Player house, MissionTriggers mission)
 		{
+			// Those who worked in the buildings come out of them only later.
+			mission.Houses.Of(house).IsHunting = true;
 			foreach (var building in mission.Houses.Forces(house, MissionForces.Buildings).ToArray())
 				building.Actor.TraitOrDefault<Sellable>()?.Sell(building.Actor);
 
@@ -127,10 +129,10 @@ namespace OpenRA.Mods.YR.Missions
 
 		protected override void Act(Player house, MissionTriggers mission)
 		{
-			// What is aboard a transport or in a building shares that one's fate.
+			// What is aboard a transport or in a building shares that one's fate, and so lives on if that isn't destroyed.
 			foreach (var force in mission.Houses.Forces(house, Forces).ToArray())
 				if (force.Actor.IsInWorld)
-					force.Actor.Kill(force.Actor);
+					force.Actor.Kill(force.Actor, mission.Info.DeathTypes);
 		}
 	}
 
@@ -256,6 +258,24 @@ namespace OpenRA.Mods.YR.Missions
 		protected override void Act(Player house, MissionTriggers mission)
 		{
 			mission.Houses.Of(house).Superweapons.SetRecharge(Power, Ticks);
+		}
+	}
+
+	[Desc("Every house whose own level is as high can build a type from now on, and no other can.")]
+	public sealed class SetTechLevelOfAction : MissionAction
+	{
+		[FieldLoader.Require]
+		[MissionReference(MissionPart.TechLevel)]
+		[Desc("The type.")]
+		public readonly string Type = null;
+
+		[Desc("Its level. Below 0 nobody can build it.")]
+		public readonly int Level = 0;
+
+		public override void Run(MissionTrigger trigger)
+		{
+			foreach (var player in trigger.Mission.World.Players)
+				player.PlayerActor.Trait<MissionTechLevels>().Set(Type, Level);
 		}
 	}
 
