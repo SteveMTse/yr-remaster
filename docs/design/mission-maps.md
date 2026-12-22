@@ -156,7 +156,9 @@ read these names in full: a building's are written in the engine's code, a minef
 Chronosphere's is read as a prefix. So `CheckFootprintSequences` checks that every theater finds each tile that the
 engine looks up this way, naming the traits that draw it. It is a mod pass and a map pass rather than a sequences pass,
 which the engine runs once for each theater over the same names, and for a map's own sequences with the mod's rules: the
-mod's rules are checked once, in every theater, and a map's own rules and sequences in the map's theater.
+mod's rules are checked once, in every theater, and, for a map with actor rules or sequences of its own, the map's rules
+against the map's sequences, in the map's theater. `SequenceLint` holds what it shares with `CheckDeathAnimations`,
+which runs the same way.
 
 ## Civilian buildings
 

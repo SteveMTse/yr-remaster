@@ -15,7 +15,6 @@ using System.Linq;
 using OpenRA.Graphics;
 using OpenRA.Mods.Common.Lint;
 using OpenRA.Mods.Common.Traits;
-using OpenRA.Traits;
 
 namespace OpenRA.Mods.YR.Lint
 {
@@ -42,23 +41,16 @@ namespace OpenRA.Mods.YR.Lint
 		const string ChronoshiftImage = "FootprintImage";
 		const string ChronoshiftValidTile = "ValidFootprintSequence";
 
-		// The engine runs each sequences pass once for each tileset, with sequences whose names are the same in all of them,
-		// and again for a map's own sequences, with the mod's rules: each of its findings would come once for each tileset,
-		// and a map's sequences would be checked in tilesets that the map isn't played in. So the mod's rules and sequences
-		// are checked here once, in every tileset.
+		// The mod's actors may be played on a map of any tileset, a map's own on the map's alone (SequenceLint).
 		void ILintPass.Run(Action<string> emitError, Action<string> emitWarning, ModData modData)
 		{
-			var tilesets = modData.DefaultTerrainInfo.Keys.OrderBy(tileset => tileset, StringComparer.Ordinal).ToArray();
-			using (var sequences = new SequenceSet(modData.DefaultFileSystem, modData, tilesets[0], null))
-			{
-				Run(emitError, modData.DefaultRules, sequences, tilesets);
-			}
+			using (var sequences = SequenceLint.ModSequences(modData))
+				Run(emitError, modData.DefaultRules, sequences, SequenceLint.Tilesets(modData));
 		}
 
-		// A map with neither its own rules nor its own sequences plays with the mod's, which the pass above checks.
 		void ILintMapPass.Run(Action<string> emitError, Action<string> emitWarning, ModData modData, Map map)
 		{
-			if (map.RuleDefinitions != null || map.SequenceDefinitions != null)
+			if (SequenceLint.HasOwnActorRulesOrSequences(map))
 				Run(emitError, map.Rules, map.Sequences, new[] { map.Tileset });
 		}
 
@@ -80,15 +72,15 @@ namespace OpenRA.Mods.YR.Lint
 			{
 				foreach (var preview in actor.TraitInfos<FootprintPlaceBuildingPreviewInfo>())
 				{
-					yield return new TileLookup(Overlay, "build-valid", true, TraitName(preview));
-					yield return new TileLookup(Overlay, "build-invalid", false, TraitName(preview));
+					yield return new TileLookup(Overlay, "build-valid", true, LintText.TraitKey(preview));
+					yield return new TileLookup(Overlay, "build-invalid", false, LintText.TraitKey(preview));
 				}
 
 				foreach (var minelayer in actor.TraitInfos<MinelayerInfo>())
 				{
-					yield return new TileLookup(Overlay, minelayer.TileValidName, true, TraitName(minelayer));
-					yield return new TileLookup(Overlay, minelayer.TileUnknownName, true, TraitName(minelayer));
-					yield return new TileLookup(Overlay, minelayer.TileInvalidName, true, TraitName(minelayer));
+					yield return new TileLookup(Overlay, minelayer.TileValidName, true, LintText.TraitKey(minelayer));
+					yield return new TileLookup(Overlay, minelayer.TileUnknownName, true, LintText.TraitKey(minelayer));
+					yield return new TileLookup(Overlay, minelayer.TileInvalidName, true, LintText.TraitKey(minelayer));
 				}
 
 				foreach (var power in actor.TraitInfos<SupportPowerInfo>())
@@ -99,7 +91,7 @@ namespace OpenRA.Mods.YR.Lint
 
 					var image = (string)type.GetField(ChronoshiftImage).GetValue(power);
 					var sequence = (string)type.GetField(ChronoshiftValidTile).GetValue(power);
-					yield return new TileLookup(image, sequence, true, TraitName(power));
+					yield return new TileLookup(image, sequence, true, LintText.TraitKey(power));
 				}
 			}
 		}
@@ -151,13 +143,6 @@ namespace OpenRA.Mods.YR.Lint
 		static string OwnName(string sequence, string tileset)
 		{
 			return $"{sequence}-{tileset.ToLowerInvariant()}";
-		}
-
-		// As rules name a trait: by its class's name without the suffix that the engine adds.
-		static string TraitName(TraitInfo info)
-		{
-			var name = info.GetType().Name;
-			return name.Remove(name.Length - "Info".Length);
 		}
 
 		static string Drawers(IEnumerable<TileLookup> lookups)
