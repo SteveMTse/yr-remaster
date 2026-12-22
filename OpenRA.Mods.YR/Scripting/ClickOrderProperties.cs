@@ -27,20 +27,32 @@ namespace OpenRA.Mods.YR.Scripting
 			"that can target it, the one of highest priority, or the first of those of equal priority, or nil when none can.")]
 		public string ClickOrderFor(Actor target)
 		{
-			return Pick(Target.FromActor(target), out _)?.OrderID;
+			return Pick(Target.FromActor(target), TargetModifiers.None, out _)?.OrderID;
 		}
 
-		// A script's own orders draw no order line, and the psychic sensor goes by those lines (D-097): a test map gives
-		// a player's order here, resolved as the world resolves it. Every client's script gives the same order at the
-		// same tick, so the order never needs to cross the network.
-		[Desc("Gives this actor the order that a player's plain click on the given actor would give it, resolved as the",
-			"world resolves a player's order, and returns the order's name; nil, giving nothing, when no order can target",
-			"the actor or the actor refuses the order a player or a bot would give.")]
-		public string ClickOn(Actor target)
+		// A test map can't give the orders a player gives. A trait's answer to one, such as Bunkerable's to a move,
+		// would go untested, and so would what goes by an order's line, which a script's own order doesn't draw: the
+		// psychic sensor does (D-097). These give one here, resolved as the world resolves a player's. Every client's
+		// script gives the same order at the same tick, so the order never needs to cross the network.
+		[Desc("Gives this actor the order that a player's click on the given actor would give it, resolved as the world",
+			"resolves a player's order, and returns the order's name; nil, giving nothing, when no order can target the",
+			"actor or the actor refuses the order a player or a bot would give. A queued click, made with the key that",
+			"queues orders held, waits for the orders before it.")]
+		public string ClickOn(Actor target, bool queued = false)
 		{
-			var clicked = Target.FromActor(target);
-			var targeter = Pick(clicked, out var issuer);
-			var order = targeter != null ? issuer.IssueOrder(Self, targeter, clicked, false) : null;
+			return Click(Target.FromActor(target), queued);
+		}
+
+		[Desc("Gives this actor the order that a player's click on the given cell would give it, as ClickOn does.")]
+		public string ClickAt(CPos cell, bool queued = false)
+		{
+			return Click(Target.FromCell(Self.World, cell), queued);
+		}
+
+		string Click(in Target target, bool queued)
+		{
+			var targeter = Pick(target, queued ? TargetModifiers.ForceQueue : TargetModifiers.None, out var issuer);
+			var order = targeter != null ? issuer.IssueOrder(Self, targeter, target, queued) : null;
 			if (order == null || !Self.AcceptsOrder(order.OrderString))
 				return null;
 
@@ -49,7 +61,7 @@ namespace OpenRA.Mods.YR.Scripting
 		}
 
 		// Of the orders that can target the target, the one of highest priority, or the first of those of equal priority.
-		IOrderTargeter Pick(in Target target, out IIssueOrder pickedIssuer)
+		IOrderTargeter Pick(in Target target, TargetModifiers clickModifiers, out IIssueOrder pickedIssuer)
 		{
 			IOrderTargeter picked = null;
 			pickedIssuer = null;
@@ -60,7 +72,7 @@ namespace OpenRA.Mods.YR.Scripting
 					if (picked != null && order.OrderPriority <= picked.OrderPriority)
 						continue;
 
-					var modifiers = TargetModifiers.None;
+					var modifiers = clickModifiers;
 					string cursor = null;
 					if (order.CanTarget(Self, target, ref modifiers, ref cursor))
 					{
@@ -71,6 +83,17 @@ namespace OpenRA.Mods.YR.Scripting
 			}
 
 			return picked;
+		}
+
+		// The script's Stop only cancels the actor's activities, and a turreted attack goes on firing at its target: a
+		// player's stop key gives the order to which the attack traits answer by dropping their targets too.
+		[Desc("Gives this actor the order that a player's stop key gives, resolved as the world resolves a player's",
+			"order: its activities end and its attacks drop their targets. Nothing, when the actor refuses the order.")]
+		public void PressStop()
+		{
+			var order = new Order("Stop", Self, false);
+			if (Self.AcceptsOrder(order.OrderString))
+				Self.ResolveOrder(order);
 		}
 
 		// Scripts' orders bypass the check the world makes of every order a player or a bot gives, so a test map asks it

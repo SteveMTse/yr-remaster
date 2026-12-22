@@ -240,6 +240,7 @@ def test_the_committed_removals_name_the_lists_that_have_each_ability() -> None:
         "Warpable": ("InfantryTypes", "VehicleTypes", "BuildingTypes"),
         "ImmuneToPsionics": ("InfantryTypes", "VehicleTypes"),
         "BaseNormal": ("BuildingTypes",),
+        "Bunkerable": ("VehicleTypes",),
     }
 
 
@@ -2195,10 +2196,15 @@ def test_a_missile_without_combat_damage_keeps_the_versus() -> None:
     _, weapon_tree, summary = _import_missile_rules(rules)
     assert weapon_tree["V3Rocket"]["Warhead@1Dam"][1] == {"Damage": "260"}
     assert weapon_tree["V3RocketE"]["Warhead@1Dam"][1] == {"Damage": "330"}
-    # The reveal's camera reads [CombatDamage] too and reports its absence; the missiles' weapons say nothing.
+    # The reveal's camera and the tank bunker's bonuses read [CombatDamage] too, and report its absence for
+    # their own traits; the missiles' weapons say nothing.
     combat_damage = [entry for entry in summary.kept if "CombatDamage" in entry]
+    missing = "[CombatDamage]: missing, so "
     assert combat_damage == [
-        "[CombatDamage]: missing, so camera.psychicreveal's RevealsShroud keeps its hand-written Range"
+        missing + "camera.psychicreveal's RevealsShroud keeps its hand-written Range",
+        missing + "every FirepowerMultiplier@bunkered keeps its hand-written Modifier",
+        missing + "every ReloadDelayMultiplier@bunkered keeps its hand-written Modifier",
+        missing + "every RangeMultiplier@bunkered keeps its hand-written Modifier",
     ]
     assert not any("Warhead" in entry for entry in summary.kept)
 

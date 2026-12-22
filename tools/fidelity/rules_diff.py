@@ -17,7 +17,7 @@ from ini import IniFile
 from left_out import left_out_keys
 from miniyaml import Node
 from rules_from_ini import Mapping, OwnKeys, by_folded_name, import_footprints, import_rules, listed_types
-from unused import WARHEAD_KEY, undiscounted, unused_keys
+from unused import WARHEAD_KEY, undiscounted, unused_keys, weapon_sections
 
 # One entry of the importer's summary: `[Section] Key=...` or `[Section] Key: ...`, `[Section]` followed by
 # prose, whose first word is not a key, or `actor: ...`.
@@ -59,14 +59,22 @@ def diff_rules(
         mapping,
         actors=actors,
         weapons=weapons,
+        unit_weapons=summary.unit_weapons,
         loaded_actors=loaded_actors,
         loaded_weapons=loaded_weapons,
         effective=effective,
     )
-    findings += unused_keys(rules, mapping, actors=actors, weapons=weapons, used=summary.used)
+    findings += unused_keys(
+        rules,
+        mapping,
+        actors=actors,
+        weapons=weapons,
+        unit_weapons=summary.unit_weapons,
+        used=summary.used,
+    )
     findings += undiscounted(mapping, summary.undiscounted)
     findings += unmatched_types(rules, mapping, actors)
-    findings += unmatched_weapons(rules, weapons)
+    findings += unmatched_weapons(rules, weapons, summary.unit_weapons)
     findings += unconverted(summary.kept)
     return findings
 
@@ -81,14 +89,17 @@ def unmatched_types(rules: IniFile, mapping: Mapping, actors: dict[str, Node]) -
     ]
 
 
-def unmatched_weapons(rules: IniFile, weapons: dict[str, Node]) -> list[Finding]:
+def unmatched_weapons(
+    rules: IniFile, weapons: dict[str, Node], unit_weapons: dict[str, tuple[str, ...]]
+) -> list[Finding]:
     """An `unmatched` finding, subject the section and key `Warhead`, for each weapon of the game's rules
-    (a section with a Warhead key, as the importer reads them) that has no weapon of ours."""
-    folded = by_folded_name(weapons, "weapon")
+    (a section with a Warhead key, as the importer reads them) that fills no weapon of ours, whether of its
+    name or of another (`ImportSummary.unit_weapons`)."""
+    ours = {section.name for _, section in weapon_sections(rules, weapons, unit_weapons)}
     return [
         Finding(Verdict.UNMATCHED, subject=section.name, key=WARHEAD_KEY)
         for section in rules.sections()
-        if WARHEAD_KEY in section and folded.get(section.name.casefold()) is None
+        if WARHEAD_KEY in section and section.name not in ours
     ]
 
 

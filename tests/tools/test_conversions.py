@@ -98,6 +98,36 @@ def test_whole_percent(text: str, value: int) -> None:
     assert c.whole_percent(text) == value
 
 
+@pytest.mark.parametrize(
+    ("text", "value"),
+    [
+        ("1", 100),
+        ("2", 50),
+        ("4", 25),
+        ("0.5", 200),
+        (".25", 400),
+        ("1.25", 80),
+        ("1.5", 67),
+        ("3", 33),
+        ("8", 13),
+        (" 2 ", 50),
+        ("200", 1),
+    ],
+)
+def test_reciprocal_percent(text: str, value: int) -> None:
+    assert c.reciprocal_percent(text) == value
+
+
+@pytest.mark.parametrize("text", ["0", "0.0", "-2", "", "x", "50%", "201"])
+def test_reciprocal_percent_rejects(text: str) -> None:
+    with pytest.raises(c.ConversionError):
+        c.reciprocal_percent(text)
+
+
+def test_reciprocal_percent_is_a_mapping_conversion() -> None:
+    assert c.CONVERSIONS["reciprocal_percent"]("2") == "50"
+
+
 @pytest.mark.parametrize("text", ["101", "-1", "0.5", ".5", "150%", "-5%", "", "x"])
 def test_whole_percent_rejects(text: str) -> None:
     with pytest.raises(c.ConversionError):
@@ -210,6 +240,7 @@ def test_conversions_by_name() -> None:
         "armor",
         "minutes",
         "percent",
+        "reciprocal_percent",
         "whole_percent",
         "csf_key",
         "actor_name",

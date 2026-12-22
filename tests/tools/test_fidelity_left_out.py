@@ -86,6 +86,7 @@ def left_out_of_a_tank(
         MAPPING,
         actors={"TTank": node(**(loaded if by_hand is None else by_hand))},
         weapons={},
+        unit_weapons={},
         loaded_actors={"TTank": node(**loaded)},
         loaded_weapons={},
         effective=EffectiveRules(actors={"ttank": ours}, weapons={}),
@@ -172,6 +173,7 @@ def test_a_row_is_compared_for_its_own_lists_alone() -> None:
         MAPPING,
         actors=actors,
         weapons={},
+        unit_weapons={},
         loaded_actors=actors,
         loaded_weapons={},
         effective=EffectiveRules(actors={"thall": {"StoresResources": {"Capacity": "9"}}}, weapons={}),
@@ -204,6 +206,7 @@ def test_a_missing_flag_leaves_a_type_its_ability(
         MAPPING,
         actors={"ttank": node()},
         weapons={},
+        unit_weapons={},
         loaded_actors={"ttank": node()},
         loaded_weapons={},
         effective=EffectiveRules(actors={"ttank": ours}, weapons={}),
@@ -220,6 +223,7 @@ def test_a_flag_that_takes_an_ability_away_asks_nothing_of_the_actor_without_it(
         MAPPING,
         actors={"ttank": node(Erasable=node())},
         weapons={},
+        unit_weapons={},
         loaded_actors={"ttank": node()},
         loaded_weapons={},
         effective=EffectiveRules(actors={"ttank": {}}, weapons={}),
@@ -251,6 +255,7 @@ def test_a_flag_that_keeps_an_ability_is_compared_too(
         MAPPING,
         actors={"ttank": node(**by_hand)},
         weapons={},
+        unit_weapons={},
         loaded_actors={"ttank": node()},
         loaded_weapons={},
         effective=EffectiveRules(actors={"ttank": ours}, weapons={}),
@@ -269,6 +274,7 @@ def test_an_actor_or_weapon_the_engine_lacks_is_the_comparisons_to_report() -> N
         MAPPING,
         actors=actors,
         weapons=weapons,
+        unit_weapons={},
         loaded_actors=actors,
         loaded_weapons=weapons,
         effective=EffectiveRules(actors={}, weapons={}),
@@ -287,6 +293,7 @@ def test_a_weapons_fields_and_its_one_damage_warheads_compare() -> None:
         MAPPING,
         actors={},
         weapons=weapons,
+        unit_weapons={},
         loaded_actors={},
         loaded_weapons=weapons,
         effective=EffectiveRules(actors={}, weapons={"tgun": ours}),
@@ -306,6 +313,7 @@ def test_a_weapons_field_without_a_default_is_a_finding_only_when_our_rules_set_
         MAPPING,
         actors={},
         weapons={"tgun": node()},
+        unit_weapons={},
         loaded_actors={},
         loaded_weapons={"tgun": node(ReloadDelay=node("9")) if is_set else node()},
         effective=EffectiveRules(
@@ -328,8 +336,27 @@ def test_the_damage_of_a_weapon_with_two_damage_warheads_is_not_compared() -> No
         MAPPING,
         actors={},
         weapons=weapons,
+        unit_weapons={},
         loaded_actors={},
         loaded_weapons=weapons,
         effective=EffectiveRules(actors={}, weapons={"tgun": EffectiveWeapon(fields={}, warheads=loaded)}),
     )
     assert findings == []
+
+
+def test_a_weapon_filled_under_a_name_of_ours_is_asked_too() -> None:
+    """The magnet's wave, which a [[unit_weapon]] row fills from [TSHAKE], whose section leaves ROF out."""
+    rules = parse_ini("[TSHAKE]\nBurst=1\nWarhead=TAP\n", "rulesmd.ini")
+    waves = {"ShakeWave": node(ReloadDelay=node("9"))}
+    ours = EffectiveWeapon(fields={"ReloadDelay": "9"}, warheads={})
+    findings = left_out_keys(
+        rules,
+        MAPPING,
+        actors={},
+        weapons=waves,
+        unit_weapons={"tshake": ("ShakeWave",)},
+        loaded_actors={},
+        loaded_weapons=waves,
+        effective=EffectiveRules(actors={}, weapons={"shakewave": ours}),
+    )
+    assert [(f.verdict, f.subject, f.key) for f in findings] == [(Verdict.LEFT_OUT, "ShakeWave", "ROF")]

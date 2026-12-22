@@ -72,6 +72,7 @@ def unused_keys(
     *,
     actors: dict[str, Node],
     weapons: dict[str, Node],
+    unit_weapons: dict[str, tuple[str, ...]],
     used: set[tuple[str, str]],
 ) -> list[Finding]:
     """A finding for each key that the import left unused, by `used`, its record of sections and keys.
@@ -85,7 +86,7 @@ def unused_keys(
     """
     unapplied: list[Finding] = []
     unmapped: list[Finding] = []
-    for kind in _kinds(rules, mapping, actors, weapons):
+    for kind in _kinds(rules, mapping, actors, weapons, unit_weapons):
         counts: dict[str, tuple[str, int]] = {}
         for subject, section in kind.sections.values():
             for key in _unused(section, used):
@@ -112,12 +113,19 @@ def undiscounted(mapping: Mapping, actors: Iterable[str]) -> list[Finding]:
     ]
 
 
-def weapon_sections(rules: IniFile, weapons: dict[str, Node]) -> Iterator[tuple[str, IniSection]]:
-    """Each weapon section of the rules (one with a Warhead key) that has a weapon of ours, and its name."""
+def weapon_sections(
+    rules: IniFile, weapons: dict[str, Node], unit_weapons: dict[str, tuple[str, ...]]
+) -> Iterator[tuple[str, IniSection]]:
+    """Each weapon section of the rules (one with a Warhead key) with each weapon of ours that it fills: the
+    one of its name, then those of names of their own (`ImportSummary.unit_weapons`)."""
     folded = by_folded_name(weapons, "weapon")
     for section in rules.sections():
-        weapon_key = folded.get(section.name.casefold())
-        if weapon_key is not None and WARHEAD_KEY in section:
+        if WARHEAD_KEY not in section:
+            continue
+        low = section.name.casefold()
+        if low in folded:
+            yield folded[low], section
+        for weapon_key in unit_weapons.get(low, ()):
             yield weapon_key, section
 
 
@@ -155,7 +163,11 @@ def _unapplied(subject: str, path: str, section: IniSection, key: str) -> Findin
 
 
 def _kinds(
-    rules: IniFile, mapping: Mapping, actors: dict[str, Node], weapons: dict[str, Node]
+    rules: IniFile,
+    mapping: Mapping,
+    actors: dict[str, Node],
+    weapons: dict[str, Node],
+    unit_weapons: dict[str, tuple[str, ...]],
 ) -> list[_Kind]:
     """The four kinds of section the diff answers for, with the sections of the types and weapons of ours."""
     types: dict[str, tuple[str, IniSection]] = {}
@@ -167,7 +179,7 @@ def _kinds(
 
     ours: dict[str, tuple[str, IniSection]] = {}
     warheads: dict[str, tuple[str, IniSection]] = {}
-    for weapon_key, section in weapon_sections(rules, weapons):
+    for weapon_key, section in weapon_sections(rules, weapons, unit_weapons):
         ours.setdefault(section.name, (weapon_key, section))
         _add_named(warheads, rules, section, WARHEAD_KEY, weapon_key)
 

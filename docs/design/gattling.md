@@ -55,16 +55,14 @@ does, and runs the original's rules in every tick:
 - **Rising and falling.** In a tick in which any attack of the actor aims at a target, the rate
   rises by `RateUp`, to at most the last stage's end; in any other tick it falls by `RateDown`, to
   at least zero. An attack that is paused or disabled doesn't count: the engine's attack can aim
-  while paused, but it doesn't fire. One frame of the original is one tick, as in every other time the importer
-  converts.
+  while paused, but it doesn't fire. One frame of the original is one tick, as in every other
+  time the importer converts.
 - **The stage** is the number of stage ends the rate has reached, not counting the last, which is
   only the most it reaches: zero for the first stage. The trait grants its `Condition` once for each
   stage past the first, so the armaments of stage N require `<condition> == N - 1`.
 - **Elite.** While `EliteCondition` holds, the elite stage ends apply. The rate stays what it was
   when the unit is promoted; it is cut to the new last stage's end if that is lower, and the stage
   is worked out again.
-- **Its carrier's aim.** A unit that a carrier's attack fires from, as a tank bunker fires its
-  vehicle's armaments, aims when that attack aims (M4f's tank bunker).
 - **Paused** (`PauseOnCondition`), the rate and the stage stay as they are; a temporal beam's hold
   pauses it, so a held gattling neither spins up nor slows down (D-052).
 - **Disabled** (`RequiresCondition`), the rate drops to zero and the stage to the first.
@@ -108,7 +106,7 @@ warheads, and the weapon rows then give it the original's numbers, as they give 
 | It changes hands while firing, taken by mind control | The rate stays and falls once it stops firing | The trait ignores owners | `controlled-mid-fire` |
 | A temporal beam holds it while it fires | The rate and stage stay until the hold ends | Paused on the frozen condition | `held-keeps-rate` |
 | The cannon's power falls low | It stops firing, and its rate falls | Its attack pauses on low power | `cannon-low-power` |
-| It fires from a tank bunker | It spins up as in the open | Its carrier's aim counts | with the bunker's map |
+| It fires from a tank bunker | It spins up as in the open | The bunker leaves it in the world to fire with its own attack (D-104) | `gattling-inside`, on the bunker's map |
 | It dies, or is sold | Nothing of the rate outlives it | The trait goes with the actor | none |
 | Its rules give stage ends that don't rise, or no stages | The rules don't load | `Gattling` checks them | unit tests |
 
@@ -134,9 +132,8 @@ warheads, and the weapon rows then give it the original's numbers, as they give 
   `OpenRA.Mods.YR.Tests/GattlingRateTests.cs`.
 - **`Gattling`** (`OpenRA.Mods.YR/Traits/Gattling.cs`): `PausableConditionalTrait`, with
   `Condition`, `RateUp`, `RateDown`, `Stages`, `EliteStages` and `EliteCondition`. It reads its own
-  attacks' `IsAiming`, cached when it is created, and its carrier's while it is aboard one
-  (`INotifyEnteredCargo`, `INotifyExitedCargo`). Stage ends that don't rise, or none, fail the rules'
-  loading. In the freeze lint's list, paused by the frozen condition (D-052).
+  attacks' `IsAiming`, cached when it is created. Stage ends that don't rise, or none, fail the
+  rules' loading. In the freeze lint's list, paused by the frozen condition (D-052).
 - **`GattlingProperties`** (`OpenRA.Mods.YR/Scripting/GattlingProperties.cs`): `GattlingStage`, the
   stage counted from one, for test maps and missions.
 - **`[[gattling]]`** (`tools/import/ini_mapping.toml`, `tools/import/rules_from_ini.py`): the row's

@@ -72,7 +72,14 @@ def unused(
     rules = parse_ini(ini, "rulesmd.ini")
     weapons = weapons or {}
     _, _, summary = import_rules(rules, mapping, actors, weapons, frozenset())
-    return unused_keys(rules, mapping, actors=actors, weapons=weapons, used=summary.used)
+    return unused_keys(
+        rules,
+        mapping,
+        actors=actors,
+        weapons=weapons,
+        unit_weapons=summary.unit_weapons,
+        used=summary.used,
+    )
 
 
 def unapplied(findings: list[Finding]) -> list[tuple[str, str, str]]:
@@ -363,9 +370,35 @@ def test_a_weapons_own_key_is_unapplied_when_the_record_lacks_it() -> None:
         mapping_of(WEAPON_ROWS),
         actors={},
         weapons={"tgun": weapon(Dam="SpreadDamage")},
+        unit_weapons={},
         used={("tgun", "warhead")},
     )
     assert unapplied(findings) == [("tgun", "ReloadDelay", "ROF")]
+
+
+UNIT_WEAPON = """\
+[[unit_weapon]]
+actor = "tmagnet"
+ini = "Secondary"
+weapon = "ShakeWave"
+"""
+
+
+def test_a_weapon_filled_under_a_name_of_ours_is_answered_for() -> None:
+    """The keys that the row's import leaves unused are findings about the weapon of ours it fills, and the
+    key with which the unit names the weapon is used."""
+    ini = (
+        "[VehicleTypes]\n1=TMAGNET\n\n[TMAGNET]\nPrimary=TPULL\nSecondary=TSHAKE\n\n"
+        "[TSHAKE]\nROF=30\nAreaFire=yes\nWarhead=TAP\n\n[TAP]\nVerses=100%\nWall=yes\n"
+    )
+    waves = {"ShakeWave": weapon()}
+    findings = unused(ini, mapping_of(WEAPON_ROWS + UNIT_WEAPON), {"tmagnet": branch()}, waves)
+    assert unapplied(findings) == [("ShakeWave", VERSUS, "Warhead"), ("ShakeWave", VERSUS, "Verses")]
+    assert unmapped(findings) == [
+        (ACTOR_SECTIONS, "Primary", 1),
+        (WEAPON_SECTIONS, "AreaFire", 1),
+        (WARHEAD_SECTIONS, "Wall", 1),
+    ]
 
 
 def test_a_section_two_types_share_counts_once() -> None:

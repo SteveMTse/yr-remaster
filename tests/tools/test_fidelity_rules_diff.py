@@ -80,10 +80,16 @@ def test_a_type_without_an_actor_is_unmatched() -> None:
 
 def test_a_weapon_without_a_weapon_of_ours_is_unmatched() -> None:
     rules = parse_ini("[TGUN]\nWarhead=AP\n\n[AP]\nVerses=100%\n\n[TSOLDIER]\nStrength=1\n")
-    assert [(f.verdict, f.subject, f.key) for f in unmatched_weapons(rules, {})] == [
+    assert [(f.verdict, f.subject, f.key) for f in unmatched_weapons(rules, {}, {})] == [
         (Verdict.UNMATCHED, "TGUN", "Warhead")
     ]
-    assert unmatched_weapons(rules, {"tgun": branch()}) == []
+    assert unmatched_weapons(rules, {"tgun": branch()}, {}) == []
+
+
+def test_a_weapon_that_fills_one_of_ours_under_another_name_is_matched() -> None:
+    rules = parse_ini("[TSHAKE]\nWarhead=AP\n\n[TPULL]\nWarhead=AP\n\n[AP]\nVerses=100%\n")
+    findings = unmatched_weapons(rules, {"ShakeWave": branch()}, {"tshake": ("ShakeWave",)})
+    assert [f.subject for f in findings] == ["TPULL"]
 
 
 @pytest.mark.parametrize(

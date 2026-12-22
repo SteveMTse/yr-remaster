@@ -46,3 +46,22 @@ nabnkr:
 			SNOW: nabnkrmk.shp
 	icon:
 		Filename: bnkricon.shp
+
+# Tank bunker: a body whose build-up's frames and offset the importer writes as it does the industrial plant's
+# (sequences/imported, D-041).
+natbnk:
+	Inherits: ^Structure
+	Defaults:
+		Filename: ngtbnk.shp
+	idle:
+		TilesetFilenames:
+			SNOW: natbnk.shp
+	damaged-idle:
+		TilesetFilenames:
+			SNOW: natbnk.shp
+	make:
+		Filename: ngtbnkmk.shp
+		TilesetFilenames:
+			SNOW: natbnkmk.shp
+	icon:
+		Filename: tbnkicon.shp

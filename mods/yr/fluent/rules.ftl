@@ -177,6 +177,11 @@ actor-yaggun =
       Strong vs Infantry, Aircraft
       Weak vs Vehicles
 
+actor-natbnk =
+    .description =
+    Bunker a vehicle with a turret drives into, to
+    fire with more damage, faster and farther.
+
 actor-bsub =
     .description =
     Submarine that hides underwater, fires torpedoes

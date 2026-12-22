@@ -535,7 +535,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `CASANF04` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
 | `CASANF05` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
 | `CASEAT01` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `NATBNK` | GDI, Nod, ThirdSide | N | tank bunker: a vehicle enters, gets armour and fires out | M4 | missing |
+| `NATBNK` | GDI, Nod, ThirdSide | N | tank bunker: a vehicle enters, gets armour and fires out | M4 | done; test map `tank-bunker`; armour inside is M5's to compare (`design/tank-bunker.md`) |
 | `GAGATE_A` | GDI | Y | — | M5 | upstream; values imported |
 | `CASANF09` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
 | `CASANF10` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |

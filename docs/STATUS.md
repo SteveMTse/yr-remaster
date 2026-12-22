@@ -121,6 +121,31 @@ later reviews' fixes and the [report](reports/M4e.md)).
  - [ ] PRs merged in order once M4d and M5a are on `main`, CI is green and every test map has passed
        at M4g's tip; `make import` after part 1 and again after part 3
 
+## M4f tasks
+
+M4f, the Yuri side's vehicles and ships, runs beside M4d on `m4f-vehicles-ships` (D-087):
+the gattlings, the tractor beam, the tank bunker, the submarine and its missile, and ships'
+repair at a naval yard. It goes up as parts if it passes ~3,000 changed lines.
+
+- [x] Gattlings (`YTNK`, `YAGGUN`): design note `design/gattling.md`, D-100 and D-101; the
+      trait and its rate, their tests; the importer's `[[gattling]]` row; the rules, art and
+      the AI's lists; test map `gattling`, each case shown to fail when what it checks is
+      broken
+- [x] The submarine and its missile (`BSUB`, `CMISL`), test map `boomer`; ships' repair beside
+      a naval yard (D-102), test map `ship-repair`
+- [ ] The tank bunker (`NATBNK`): design note `design/tank-bunker.md`, D-104 and D-105; the
+      bunker's and the vehicle's traits, the move wrapper and the click properties for test
+      maps; the importer's bonus and removal rows; test map `tank-bunker` and its breaks
+- [ ] The tractor beam (`TELE`): design note `design/tractor-beam.md`, D-106 to D-109; the
+      lift's trait and motion, the beam's warhead, the lint and their tests; the importer's
+      `[[unit_weapon]]` rows, the jumpjet rows and their three conversions; test map
+      `tractor-beam` and its breaks
+- [ ] Every commit built and tested on its own, `pytest` in a clean tree as CI runs it;
+      every test map on the last commit
+- [ ] Screenshots; the independent reviews and their fixes; report; PRs, as four stacked
+      parts of under 3,000 lines each: the gattling's code and ships' repair, the gattlings'
+      and the Boomer's rules and maps, the bunker, the tractor beam
+
 ## Left for later
 
 - **The dominator and a submarine under water** (open question 8 of the design note): no map

@@ -1,0 +1,63 @@
+# Who drives into a tank bunker, and the bunker itself (docs/design/tank-bunker.md, D-104). Inside, a vehicle's
+# weapons deal more damage, fire more often and reach farther; the bonuses here are placeholders the rules import
+# replaces with the original's, which it gives every vehicle alike.
+^Bunkerable:
+	Bunkerable:
+		Condition: bunkered
+		# The vehicles' voice sets have no line for an action, so the order to enter speaks as a move does.
+		Voice: Move
+	FirepowerMultiplier@bunkered:
+		Modifier: 100
+		RequiresCondition: bunkered
+	ReloadDelayMultiplier@bunkered:
+		Modifier: 100
+		RequiresCondition: bunkered
+	RangeMultiplier@bunkered:
+		Modifier: 100
+		RequiresCondition: bunkered
+
+# The vehicles with a turret and a turreted attack, but for the robot tank, which hovers. The Lasher and the gattling
+# tank take the Rhino's rules, and with them this.
+htnk:
+	Inherits@bunker: ^Bunkerable
+
+apoc:
+	Inherits@bunker: ^Bunkerable
+
+ttnk:
+	Inherits@bunker: ^Bunkerable
+
+htk:
+	Inherits@bunker: ^Bunkerable
+
+mtnk:
+	Inherits@bunker: ^Bunkerable
+
+fv:
+	Inherits@bunker: ^Bunkerable
+
+sref:
+	Inherits@bunker: ^Bunkerable
+
+# The tank bunker. Its size, strength, armour, cost, power and sight are placeholders the rules import replaces
+# with the original's.
+natbnk:
+	Inherits: ^SupportBuilding
+	Buildable:
+		Queue: Support
+		BuildPaletteOrder: 130
+		Prerequisites: ~structures.yuri
+		Description: actor-natbnk.description
+	Valued:
+		Cost: 100
+	Tooltip:
+		Name: csf-name-natbnk
+	Health:
+		HP: 100
+	Armor:
+		Type: Steel
+	RevealsShroud:
+		Range: 4c0
+	Power:
+		Amount: -10
+	TankBunker:

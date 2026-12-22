@@ -355,6 +355,21 @@ parser, and our tools stay dependency-free.
   `DominatorBlast` takes its damage from `DominatorDamage` and its `Versus` from the
   warhead `DominatorWarhead` names, as a missile's weapons do. Its charge time and its name
   come from its power's section, as any support power's do.
+- **A vehicle's bonuses in a tank bunker** (`[[general]]`, `[[range_bonus]]`, `[[removal]]`, D-104,
+  `design/tank-bunker.md`): `[CombatDamage]` gives every vehicle the same three. A `[[general]]` row
+  may name such a `section` (D-096): `BunkerDamageMultiplier` goes to the `Modifier` of each
+  vehicle's `FirepowerMultiplier@bunkered` as a percentage, and `BunkerROFMultiplier` to that of its
+  `ReloadDelayMultiplier@bunkered` as the percentage of the delay that fires so much faster. The
+  original adds `BunkerWeaponRangeBonus`, in cells, to a weapon's reach, where the engine only
+  multiplies it, so the `[[range_bonus]]` row gives each vehicle the percentage that does the same
+  for its first weapon, the one that `Primary` or else `Weapon1` names. A vehicle whose section
+  clears `Bunkerable` loses the trait and the three bonuses. A row whose section or key is missing,
+  or whose trait no actor of ours has, is reported.
+- **A weapon under a name of ours** (`[[unit_weapon]]`): where one weapon of ours stands for another
+  of the original's, named for what it does, the row names the `actor` and the key (`ini`) with which
+  its section names the original's, and the `[[weapon]]` and `[[damage_warhead]]` rows fill ours from
+  that section, as they fill one of the same name. A missing unit, key or weapon is reported, as is
+  a weapon of ours that shares its name with one of the game's, which fills it by name instead.
 
 Prerequisites, tech levels and owners are relations between names, not numbers.
 They need the faction and prerequisite naming that M4 designs, so they come

@@ -29,6 +29,7 @@ def left_out_keys(
     *,
     actors: dict[str, Node],
     weapons: dict[str, Node],
+    unit_weapons: dict[str, tuple[str, ...]],
     loaded_actors: dict[str, Node],
     loaded_weapons: dict[str, Node],
     effective: EffectiveRules,
@@ -37,6 +38,7 @@ def left_out_keys(
     `[[removal]]`, `[[weapon]]` and `[[damage_warhead]]` rows, and for the flags that leave a type an ability.
 
     `actors` and `weapons` are our hand-written rules, merged; the `loaded` ones have the import merged in.
+    `unit_weapons` names the weapons of ours that the import filled under names of their own.
 
     - A row with a default: `match` when our effective value is the default, converted, else `left-out`.
     - A row without one: `left-out` when our rules, and not only the engine's default, set the field.
@@ -68,7 +70,7 @@ def left_out_keys(
             if list_name in removal.lists and _leaves_ability(section, removal, actors[actor_key])
         ]
 
-    for weapon_key, section in weapon_sections(rules, weapons):
+    for weapon_key, section in weapon_sections(rules, weapons, unit_weapons):
         weapon = effective.weapons.get(weapon_key.lower())
         if weapon is not None:
             for row, path, ours, is_set in _weapon_fields(mapping, loaded_weapons[weapon_key], weapon):

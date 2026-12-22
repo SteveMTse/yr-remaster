@@ -64,7 +64,7 @@ keys = [
 	"TurretCount", "*TurretIndex", "*TurretWeapon", "OccupyWeapon", "OpenTransportWeapon", "DeathWeapon*",
 	"IFVMode", "Gunner", "IsChargeTurret",
 ]
-reason = "Which weapon a unit fires is our armaments', hand-written; the weapons' own values are imported by name, and M5c checks the armaments against the game's. The import reads Primary only to find a leaper's or a controller's weapon, and Weapon1, EliteWeapon1 and the rest only for a gattling's stages."
+reason = "Which weapon a unit fires is our armaments', hand-written; the weapons' own values are imported by name, and M5c checks the armaments against the game's. The import reads Primary only for a leaper's and a controller's weapon, Primary or Weapon1 for how far a vehicle in a tank bunker reaches, and the numbered ones for a gattling's stages."
 
 [[explained]]
 verdict = "unmapped"
@@ -103,7 +103,7 @@ reason = "Whether a type is promoted, and what that brings: upstream's one templ
 verdict = "unmapped"
 subject = "(actor sections)"
 keys = [
-	"Agent", "Bombable", "BridgeRepairHut", "Bunkerable", "C4", "CanC4", "CanBeOccupied", "CanOccupyFire",
+	"Agent", "Bombable", "BridgeRepairHut", "C4", "CanC4", "CanBeOccupied", "CanOccupyFire",
 	"CanDisguise", "Capturable", "Cloning", "Crusher", "OmniCrusher", "AutoCrush", "DeployedCrushable",
 	"GapGenerator", "Helipad", "LegalTarget", "NukeSilo", "Radar", "RadarInvisible", "RadarVisible",
 	"Refinery", "RevealToAll", "SpySat", "Teleporter", "Turret", "CarriesCrate", "Civilian",

@@ -488,3 +488,12 @@ art = "YAGGUN"
 name = "make"
 key = "Buildup"
 file = "ygggunmk.shp"
+
+[[building]]
+image = "natbnk"
+art = "NATBNK"
+
+[[building.sequence]]
+name = "make"
+key = "Buildup"
+file = "ngtbnkmk.shp"

@@ -1826,11 +1826,11 @@ fires and falls in each frame in which it doesn't; the stage ends it reaches pic
 weapons it fires, and an elite unit has stage ends of its own. The engine's nearest trait,
 `GrantConditionOnAttack`, counts shots and takes a level back after a delay.
 Decision: a `Gattling` trait keeps the rate in a pure class, `GattlingRate`, rises in each
-tick in which one of the unit's attacks aims at a target, neither paused nor disabled
-(its carrier's while it fires from a tank bunker), and falls in any other tick. It grants
-its condition once for each stage past the first, and each stage's armaments require
-their count. Promotion swaps the stage ends and keeps the rate; a pause holds it; a
-disabled trait drops it to zero.
+tick in which one of the unit's attacks aims at a target, neither paused nor disabled,
+and falls in any other tick; a gattling tank in a tank bunker aims with its own attacks
+there. It grants its condition once for each stage past the first, and each stage's
+armaments require their count. Promotion swaps the stage ends and keeps the rate; a
+pause holds it; a disabled trait drops it to zero.
 Rejected: `GrantConditionOnAttack`, whose times would follow the weapons' rates of fire
 rather than the original's frames; one armament with a `ReloadDelayMultiplier` for each
 stage, since a stage changes the whole weapon; two traits, one for each rank, which would
@@ -1895,6 +1895,55 @@ actor it inherits, which would copy them.
 Consequences: the index's JSON has a third object, `own`, and the index command repeats,
 on keys, the engine's private merge of the files (tested against its cases). An index
 without it reads as before: the actor's resolved rules say whether it has the trait.
+
+## D-104 — A bunkered vehicle stays in the world, its moves wrapped (2026-12-16, M4)
+Context: the tank bunker (`NATBNK`) takes one vehicle, which fires from it with three
+bonuses from `[CombatDamage]`. The original keeps the vehicle in the world at the
+bunker's centre, drawn, turning its turret and open to attack (ModEnc). The engine's
+`Cargo`, which the bio reactor and garrisons use, takes its passengers out of the world.
+Decision: `TankBunker` on the building and `Bunkerable` on the vehicle. The vehicle drives
+to the bunker's centre and turns there; it keeps its own traits, and `Bunkerable` grants a
+condition that its rules' firepower, reload and range multipliers ask for. Every move of
+the vehicle goes through `Bunkerable`'s move wrapper, the engine's `IWrapMove` that a
+deployed unit uses to undeploy first. Inside, a move is dropped with the activity it
+serves, such as an attack on a target out of reach, unless an order of `LeaveOrders` came
+after the vehicle's latest order of `StayOrders` or into a bunker, or a script lets it go;
+then the vehicle drives from the bunker's centre to its own cell's before it moves on. The
+wrapper decides as its move starts, after every trait has resolved the order. The importer
+turns the rate-of-fire multiplier into the reload's reciprocal percentage and the additive
+range bonus into each vehicle's percentage of its first weapon's reach
+(`docs/design/tank-bunker.md`).
+Rejected: the vehicle as cargo firing through ports (cookgreen/Yuris-Revenge's approach),
+which hides it and turns its turret away from its targets; `Mobile` paused while inside,
+whose paused chase keeps its attack locked on a target out of reach, whose order's move
+would start half a cell from an even-sized bunker's centre, and which depends on which
+trait resolves the order first; moves that wait in the wrapper, which lock the attack the
+same way; an engine patch for an additive range bonus, while a percentage is exact for the
+first weapon.
+Consequences: a script's move, which the engine builds without the wrapper, takes its
+vehicle off the bunker's centre and so out, as a chronoshift does. With queued orders the
+latest decides, so a move queued between orders into two bunkers is dropped in the first.
+A second weapon of a different reach gets a slightly different bonus from the original's.
+Whether the original gives a bunkered vehicle armour, and how a player gets it out, are
+open until M5's comparison.
+
+## D-105 — Test maps give a player's queued clicks, clicks on cells and stop key too (2026-12-16, M4)
+Context: scripts give orders through functions of their own (`Move`, `Attack`), which
+queue activities and skip the traits' answers to the orders a player gives. A trait that
+acts on an order, such as `Bunkerable` letting its vehicle leave on a move order, can be
+tested only with a player's order, and D-097's `ClickOn` gives just a plain click on an
+actor.
+Decision: `ClickOn` takes a second argument, `queued`, that picks and gives the order with
+the modifier that queues orders, and `ClickAt(cell, queued)` does the same for a click on a
+cell. `PressStop()` gives the stop key's order, checked and resolved as theirs are: the
+script's `Stop` only cancels activities, after which a turreted attack keeps firing at its
+target.
+Rejected: issuing the order through the order manager, as bots do, which in a game of
+several players would send it once from each client; testing the order handling in unit
+tests, which would need a world of actors.
+Consequences: the world's order validators, which check the player who sent an order,
+aren't asked; a test map uses these properties for the order a case is about and the
+scripting API for the rest.
 
 ## D-130 — The committed faithfulness report gives tallies only (2026-12-16, M5)
 Context: PLAN.md's M5 asks for a rules diff and combat checks that compare our rules

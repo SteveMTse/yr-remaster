@@ -161,6 +161,38 @@ def whole_percent(text: str) -> int:
     return value
 
 
+def reciprocal_percent(text: str) -> int:
+    """Read a multiplier of how often something happens as the percentage of its delay, ``2`` as ``50``.
+
+    The result is rounded half up. A multiplier so large that the delay would round to nothing is refused,
+    since OpenRA reads a delay percentage of 0 as no delay at all.
+    """
+    value = _decimal(text, "a multiplier")
+    if value == 0:
+        raise ConversionError(f"not a multiplier above zero: {text!r}")
+    result = _round_half_up(Fraction(HUNDRED_PERCENT) / value)
+    if result < 1:
+        raise ConversionError(f"a multiplier too large for a delay percentage: {text!r}")
+    return result
+
+
+def reach_bonus(text: str) -> Fraction:
+    """Read a number of cells the original adds to a weapon's reach, exactly."""
+    return _decimal(text, "a reach bonus in cells")
+
+
+def range_bonus_percent(reach: str, bonus: Fraction) -> int:
+    """Write the percentage of a reach of `reach` cells that adds `bonus` cells to it, rounded half up.
+
+    The original adds the bonus to a weapon's reach, while the engine multiplies a unit's reach by a
+    percentage.
+    """
+    cells = _decimal(reach, "a reach in cells")
+    if cells == 0:
+        raise ConversionError(f"not a reach above zero: {reach!r}")
+    return _round_half_up((cells + bonus) * HUNDRED_PERCENT / cells)
+
+
 def frames_to_ticks(text: str) -> int:
     """Read a frame count as ticks; one RA2 frame is one OpenRA tick."""
     value = integer(text)
@@ -358,6 +390,10 @@ def _whole_percent_yaml(text: str) -> str:
     return str(whole_percent(text))
 
 
+def _reciprocal_percent_yaml(text: str) -> str:
+    return str(reciprocal_percent(text))
+
+
 def _pitch_yaml(text: str) -> str:
     return str(pitch(text))
 
@@ -381,6 +417,7 @@ CONVERSIONS: dict[str, Callable[[str], str]] = {
     "armor": armor,
     "minutes": _minutes_yaml,
     "percent": _percent_yaml,
+    "reciprocal_percent": _reciprocal_percent_yaml,
     "whole_percent": _whole_percent_yaml,
     "csf_key": csf_key,
     "actor_name": actor_name,
