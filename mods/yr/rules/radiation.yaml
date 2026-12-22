@@ -33,6 +33,20 @@ World:
 ^Aircraft:
 	Inherits@radiation: ^DamagedByRadiation
 
+# The original harms every unit that moves, these too, which inherit none of the templates above. A missile or
+# aircraft in flight takes none all the same: RadSite hits only the ground and water.
+^BallisticMissile:
+	Inherits@radiation: ^DamagedByRadiation
+
+^NeutralAircraft:
+	Inherits@radiation: ^DamagedByRadiation
+
+dlph:
+	Inherits@radiation: ^DamagedByRadiation
+
+sqd:
+	Inherits@radiation: ^DamagedByRadiation
+
 jumpjet:
 	DamagedByTintedCells:
 		RequiresCondition: false
