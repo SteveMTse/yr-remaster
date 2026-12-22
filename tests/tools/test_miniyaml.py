@@ -30,6 +30,11 @@ def test_render_sorts_top_level_keys_and_indents_children() -> None:
     )
 
 
+def test_render_keeps_the_order_of_a_list_that_is_shown_in_it() -> None:
+    tree = {"b": leaf("1"), "a": leaf("2")}
+    assert miniyaml.render(tree, HEADER, keeps_order=True) == HEADER + "\nb: 1\n" + "\na: 2\n"
+
+
 def test_render_writes_a_value_and_children_on_one_node() -> None:
     """A warhead names its type on its own line and holds its fields below it."""
     tree = {"TGUN": Node(None, {"Warhead@1Dam": Node("SpreadDamage", {"Damage": leaf("27")})})}
@@ -41,14 +46,21 @@ def test_render_of_nothing_is_the_header() -> None:
     assert miniyaml.render({}, HEADER) == HEADER
 
 
+def test_a_hash_in_a_value_starts_no_comment() -> None:
+    tree = {"waltz": Node("Waltz #2 #3", {"Name": leaf("#1")})}
+    assert miniyaml.render(tree, HEADER) == HEADER + "\nwaltz: Waltz \\#2 \\#3\n\tName: \\#1\n"
+
+
 @pytest.mark.parametrize(
     "tree",
     [
         {"a": Node(None, {"B": leaf(" x")})},
-        {"a": Node(None, {"B": leaf("x#y")})},
         {"a": Node(None, {"B": leaf("")})},
+        {"a": Node(None, {"B": leaf("x\ny")})},
         {"a": Node(None, {"B:C": leaf("x")})},
+        {"a": Node(None, {"B#C": leaf("x")})},
         {"a b\n": Node(None, {"B": leaf("x")})},
+        {"a\nb": Node(None, {"B": leaf("x")})},
         {"": Node(None, {})},
     ],
 )

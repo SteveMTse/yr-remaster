@@ -27,8 +27,9 @@ Tree: TypeAlias = dict[str, Node]
 
 
 def _check_writable(text: str, *, is_key: bool = False) -> None:
-    """Raise unless `text` can be written as a MiniYaml key or value."""
-    if not text or text != text.strip() or any(c in text for c in "\n\r#") or (is_key and ":" in text):
+    """Raise unless `text` can be written as a MiniYaml key or value. Only a value's hash can be escaped."""
+    unwritable = "\n\r:#" if is_key else "\n\r"
+    if not text or text != text.strip() or any(c in text for c in unwritable):
         raise MiniYamlError(f"cannot write {text!r} as MiniYaml")
 
 
@@ -40,18 +41,19 @@ def _render_children(nodes: Tree, depth: int, out: list[str]) -> None:
         line = f"{indent}{key}:"
         if node.value is not None:
             _check_writable(node.value)
-            line += f" {node.value}"
+            line += " " + node.value.replace("#", "\\#")
         out.append(f"{line}\n")
         _render_children(node.nodes, depth + 1, out)
 
 
-def render(tree: Tree, header: str) -> str:
+def render(tree: Tree, header: str, *, keeps_order: bool = False) -> str:
     """Render `tree` after `header`, its top-level keys in ordinal order, each after a blank line.
 
-    Sorting makes an import that changes nothing rewrite its file byte for byte.
+    Sorting makes an import that changes nothing rewrite its file byte for byte. With `keeps_order` they stay
+    in the tree's own order, for a list that the player gets to see in it.
     """
     out = [header]
-    for key in sorted(tree):
+    for key in tree if keeps_order else sorted(tree):
         out.append("\n")
         _render_children({key: tree[key]}, 0, out)
     return "".join(out)
