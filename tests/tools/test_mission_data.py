@@ -560,6 +560,14 @@ def test_an_action_that_names_what_isn_t_there_is_left_out(action: dict[str, Any
     assert _trigger(text)[-2:] == ["Actions:", "\t0: Nothing"]
 
 
+@pytest.mark.parametrize("share", ["ai-team-ratio", "aircraft-ratio", "infantry-ratio", "unit-ratio"])
+def test_an_action_that_sets_a_share_of_what_a_house_makes_is_left_out(share: str) -> None:
+    actions = [{"action": share, "percent": 40}, {"action": "nothing"}]
+    text, left_out = _converted(_dump(triggers={TRIGGER: {"actions": actions}}))
+    assert left_out == [f"trigger 01000001, {share}: nothing of ours reads the share"]
+    assert _trigger(text)[-2:] == ["Actions:", "\t0: Nothing"]
+
+
 def test_a_track_has_the_key_of_our_list() -> None:
     actions = [{"action": "play-music", "theme": "tmarch"}]
     text, left_out = _converted(_dump(triggers={TRIGGER: {"actions": actions}}))

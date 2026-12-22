@@ -55,6 +55,10 @@ POSTURES = {
 # The postures that ours don't have, each of which a step of its own plays. The step is named after
 # `TakePosture` and the posture, and holds no posture.
 OWN_POSTURES = frozenset(("harvest",))
+# The actions that set how a computer house shares out what it makes: how many of its teams come from its AI
+# triggers, and how many of its aircraft, infantry and vehicles it builds for its teams rather than at random
+# (FinalAlert 2's tables). Ours build for their teams alone, so nothing reads the shares (mission-player.md).
+SHARES = frozenset(("ai-team-ratio", "aircraft-ratio", "infantry-ratio", "unit-ratio"))
 EDGES = ("North", "East", "South", "West")
 TABLES = ("houses", "variables", "waypoints", "triggers", "tags", "teams", "scripts", "ai-triggers")
 ANY_GROUP = -2
@@ -280,10 +284,14 @@ def _chains(tags: Things, triggers: Things, left_out: list[str]) -> dict[str, li
 def _select_actions(
     trigger: str, actions: Iterable[Thing], known: Mapping[str, Mapping[str, object]], left_out: list[str]
 ) -> list[Thing]:
-    """A trigger's actions without those that name something which isn't there. `known` holds, for each kind
-    of thing that an action may name, those there are. A type is known by its name, never by a number."""
+    """A trigger's actions without those that name something which isn't there, nor those that set a share
+    (`SHARES`). `known` holds, for each kind of thing that an action may name, those there are. A type is
+    known by its name, never by a number."""
     selected: list[Thing] = []
     for action in actions:
+        if action["action"] in SHARES:
+            left_out.append(f"trigger {trigger}, {action['action']}: nothing of ours reads the share")
+            continue
         lacks = [
             f"{kind} {value}"
             for kind, value in action.items()

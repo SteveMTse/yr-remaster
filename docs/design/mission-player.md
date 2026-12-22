@@ -464,6 +464,10 @@ What the plan leaves unsaid or the original does otherwise:
 - The original also sells what draws power while its house is short of it (`PowerEmergency`), and sells by chance, where
   ours does so at the next look.
 - A team's own `tech-level` and an AI trigger's `skirmish` are read by nothing, and `mission_data.py` drops them.
+- The original's computer also builds aircraft, infantry and vehicles for no team, as many as the shares that
+  `aircraft-ratio`, `infantry-ratio` and `unit-ratio` leave to chance, and `ai-team-ratio` shares its teams out between
+  its AI triggers and the map's own (FinalAlert 2's tables). No source says what it builds then, nor what the shares
+  are before an action sets them. Ours build for their teams alone, and `mission_data.py` drops these actions.
 - In Red Alert's source the computer goes on thinking for a house that the player only commands. Ours leaves it alone,
   so that nothing takes its units out of the player's hands, and `mission_data.py` drops the habits that its `iq` would
   give it.
