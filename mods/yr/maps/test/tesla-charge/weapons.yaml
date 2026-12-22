@@ -1,0 +1,17 @@
+# The coil's bolts, its own and a charged coil's, each by a damage of the map's own that tells them apart on the
+# target, which they reach from its cell; they are ready again before the coil has charged for the next.
+CoilBolt:
+	ReloadDelay: 3
+	Range: 6c0
+	Warhead@1Dam: SpreadDamage
+		Damage: 20
+		Versus:
+			Heavy: 100
+
+OPCoilBolt:
+	ReloadDelay: 3
+	Range: 6c0
+	Warhead@1Dam: SpreadDamage
+		Damage: 60
+		Versus:
+			Heavy: 100

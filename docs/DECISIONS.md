@@ -2704,7 +2704,9 @@ and `overpowered` (three, or one with full power) picks the charged bolt. These 
 the files'. A trooper charges only by aiming its charge at the coil: upstream's charge of a coil it stands beside
 (`ProximityExternalCondition`) is gone. A `[[removal]]` row takes the charge from a type whose `Overpowerable` says
 it has none (docs/design/tesla-charge.md).
-Rejected: a trait that counts the units aiming at the coil, as the original does. The only difference is that a
+Ours reads a disc's drain as a shortage of power, as D-124 does: the original asks of the building its own power
+too (`HasPower`), and no source says whether a drain takes it.
+Rejected: a trait that counts the units aiming at the coil, as the original does. The main difference is that a
 trooper that turns away counts until its last token runs out, and the engine's condition needs no new code.
 Consequences: one trooper no longer keeps a coil working through a shortage of power or a disc's drain; two do,
 and a lone trooper's charge then gives nothing. D-124's charged coil needs two.

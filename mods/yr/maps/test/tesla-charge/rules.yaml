@@ -22,3 +22,13 @@ tesla:
 	ProvidesPrerequisite@charged3:
 		Prerequisite: test-charged-3
 		RequiresCondition: charged >= 3
+	# The coil charges again a second after its last bolt, so it strikes the target often.
+	AttackTesla:
+		ReloadDelay: 25
+
+# The coil's target outlasts every strike of the run.
+htnk:
+	Health:
+		HP: 100000
+	Armor:
+		Type: Heavy

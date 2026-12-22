@@ -31,6 +31,7 @@
      frozen-mid-drain-lets-go    a refinery a temporal beam takes hold of mid-drain pays nothing more;
      defence-goes-dark           a drained Tesla coil stops striking, and strikes again once the disc lets it go;
      group-keeps-coil-dark       five discs over a coil of one cell all stay over it, and it never strikes;
+     one-charger-coil-dark       a drained Tesla coil that one trooper charges strikes nothing;
      charged-coil-strikes-on     a Tesla coil that two troopers charge strikes on while a disc drains it.
    Each case runs after the last, and its verdict starts the next once every outage has ended, so a failed case stops
    the later ones. The camera looks at each case's building as it starts, so a run can also be watched.
@@ -731,6 +732,42 @@ RunGroupKeepsCoilDark = function(onDone)
 	end)
 end
 
+-- The coil's owner's Tesla troopers, as many as asked, each set to charge it.
+CreateChargers = function(coil, count)
+	local troopers = { }
+	for i = 1, count do
+		troopers[i] = Actor.Create("shk", true, { Owner = coil.Owner, Location = coil.Location + TrooperOffsets[i] })
+		troopers[i].Attack(coil, true, false)
+	end
+
+	return troopers
+end
+
+-- One Tesla trooper doesn't keep a drained coil working (D-154): its charge or none, the coil strikes nothing while
+-- the disc drains it.
+RunOneChargerCoilDark = function(onDone)
+	local case = "one-charger-coil-dark"
+	local coil = DarkCoil
+	TestMap.Look(coil.Location)
+
+	local troopers = CreateChargers(coil, 1)
+	local disc = CreateDisc(coil)
+	local tank = CreateHoldingFire("htnk", Tester, coil.Location + TankOffset)
+	Trigger.AfterDelay(ChargeDelay, function()
+		WhenCoilDrained(case, disc, coil, function()
+			tank.Health = tank.MaxHealth
+			Trigger.AfterDelay(HoldDelay, function()
+				if IsStruck(tank) then
+					TestMap.Report(case, false, "one trooper kept a drained coil striking")
+					return
+				end
+
+				Pass(case, "charged by one trooper, the drained coil struck nothing", { disc, tank, troopers[1] }, onDone)
+			end)
+		end)
+	end)
+end
+
 -- Two Tesla troopers keep a coil working without power, its base's or its own (D-154): charged by them, the coil
 -- strikes on while the disc drains it.
 RunChargedCoilStrikesOn = function(onDone)
@@ -738,12 +775,7 @@ RunChargedCoilStrikesOn = function(onDone)
 	local coil = DarkCoil
 	TestMap.Look(coil.Location)
 
-	local troopers = { }
-	for i, offset in ipairs(TrooperOffsets) do
-		troopers[i] = Actor.Create("shk", true, { Owner = coil.Owner, Location = coil.Location + offset })
-		troopers[i].Attack(coil, true, false)
-	end
-
+	local troopers = CreateChargers(coil, 2)
 	local disc = CreateDisc(coil)
 	local tank = CreateHoldingFire("htnk", Tester, coil.Location + TankOffset)
 	Trigger.AfterDelay(ChargeDelay, function()
@@ -764,10 +796,11 @@ WorldLoaded = function()
 		"beside-drains-nothing", "yard-drains", "two-discs-two-drains", "poor-owner-pays-what-it-has",
 		"outage-ends-after-drain", "disc-death-stops-drain", "controlled-disc-lets-go", "captured-building-lets-go",
 		"spy-outage-kept", "frozen-plant-not-drained", "ally-plant-left-alone", "money-and-power",
-		"frozen-mid-drain-lets-go", "defence-goes-dark", "group-keeps-coil-dark", "charged-coil-strikes-on" })
+		"frozen-mid-drain-lets-go", "defence-goes-dark", "group-keeps-coil-dark", "one-charger-coil-dark",
+		"charged-coil-strikes-on" })
 	TestMap.RunInTurn({ RunDrainsPower, RunDrainsMoney, RunLaserSparesDrainable, RunLaserHitsOthers,
 		RunBesideDrainsNothing, RunYardDrains, RunTwoDiscsTwoDrains, RunPoorOwnerPaysWhatItHas,
 		RunOutageEndsAfterDrain, RunDiscDeathStopsDrain, RunControlledDiscLetsGo, RunCapturedBuildingLetsGo,
 		RunSpyOutageKept, RunFrozenPlantNotDrained, RunAllyPlantLeftAlone, RunMoneyAndPower, RunFrozenMidDrainLetsGo,
-		RunDefenceGoesDark, RunGroupKeepsCoilDark, RunChargedCoilStrikesOn })
+		RunDefenceGoesDark, RunGroupKeepsCoilDark, RunOneChargerCoilDark, RunChargedCoilStrikesOn })
 end

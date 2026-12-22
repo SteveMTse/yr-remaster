@@ -33,9 +33,13 @@ power.
 - `ExternalCondition@CHARGED` takes one token from each trooper (`SourceCap: 1`); a trooper's next bolt renews its
   token, so the condition counts the troopers that keep charging it. One that stops falls out of the count once
   its last token runs out.
-- A trooper charges only while it aims its charge at the coil: ours takes upstream's charge by standing near
-  away, since the original counts no unit that isn't attacking the building.
-- `lowpower` is the coil's shortage of power alone, its base's or a disc's drain, whatever charges it.
+- A trooper charges only while it aims its charge at the coil. Ours drops upstream's charge by standing near,
+  since the original counts no unit that isn't attacking the building.
+- `lowpower` is the coil's shortage of power alone, its base's or a disc's drain, whatever charges it. The
+  original asks two things where ours asks one: its owner's power is full, and the building has power of its
+  own (`HasPower`). Whether a disc's drain takes the latter, no source says; ours takes D-124's reading, that a
+  drained building is as one whose base is short of power. So a drained coil needs two troopers to work and three
+  to fire its charged bolt.
 - `tesla-online`: power is full, or two charge it. The attack pauses and the powered overlay goes out without it.
 - `overpowered`: three charge it, or one with full power. The charged bolt needs it; the plain one needs it
   absent.
@@ -56,16 +60,25 @@ power.
   tokens).
 - A coil that changes hands keeps its tokens until they run out; only its new owner's troopers and their allies
   renew them (`ValidRelationships: Ally`).
-- A coil held by the chronosphere's beam pauses whatever charges it (frozen.yaml).
-- Each trooper's token lasts longer than its charge's reload, or the count would flicker; the test map's
-  `steady-charge` case watches it every tick.
+- A coil that the temporal beam holds (`chronodisable`) can't be aimed at, so no trooper renews its token, and a
+  held trooper's attack pauses (frozen.yaml); tokens already given run out.
+- Each trooper's token (the charge warhead's `Duration`) lasts longer than the time between its charges, or the
+  count would flicker. All three of a trooper's armaments are `primary`, so the time between charges is its ammo
+  pool's (`ReloadAmmoPool`'s `Delay`), both upstream's numbers. The test map's `steady-charge` case watches the
+  charge every tick.
+- When a trooper's next charge renews its token, the engine grants the new one before it revokes the old, so
+  for that instant `charged` reads one more. Nothing the conditions drive acts on so short a change.
+- Should the files ever clear `Overpowerable` on the coil, the removal would leave `charged` read but never
+  granted, and the lint (`CheckConditions`) would refuse the rules: the failure is loud.
 
 ## Tests
 
-Test map `tesla-charge`: the coil's state with none, one, two and three troopers, at full and at low power; a
-charge that stays steady while a trooper keeps at it, and runs out when it stops; an enemy's trooper that
-doesn't charge. The disc-drain map's charged coil is charged by two troopers. Importer: the removal row in
-`tests/tools/test_rules_from_ini.py`'s removals.
+Test map `tesla-charge`: the coil's state with none, one, two and three troopers, at full and at low power, read
+from its conditions and from what it does to a target that holds its fire: struck by the plain bolt, by the
+charged one, or not at all; a charge that stays steady while a trooper keeps at it, and runs out when it stops; an
+ally's trooper that charges, one beside the coil that doesn't aim at it, and an enemy's that can't; a coil and a
+trooper that change hands. The disc-drain map's coil, drained, strikes on with two troopers and not with one.
+Importer: `tests/tools/test_rules_from_ini_building_flags.py`.
 
 ## Left out
 

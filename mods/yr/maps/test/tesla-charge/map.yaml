@@ -38,12 +38,21 @@ Players:
 		LockSpawn: True
 		LockTeam: True
 		Allies: Friend
+		Enemies: Enemy
 	PlayerReference@Friend:
 		Name: Friend
 		Faction: russia
 		Color: E0C030
 		Allies: Tester
+		Enemies: Enemy
+	PlayerReference@Enemy:
+		Name: Enemy
+		Faction: russia
+		Color: FE1100
+		Enemies: Tester, Friend
 
 Actors:
 
 Rules: yr|rules/test-map.yaml, rules.yaml
+
+Weapons: weapons.yaml
