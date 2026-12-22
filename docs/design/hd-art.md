@@ -178,9 +178,26 @@ utility command (`--list-art-palettes`, `ArtPalettes.cs`) reads them all and wri
 use of every file. A field that names a sequence takes the palette field named like it (its own
 name with `Palette` in place of `Sequence`), or like the field that names the sequence's image, or
 else the one called just `Palette`; where that says nothing, the art is in the palette of the actor's
-image. A few fields of the engine's follow no such rule and are listed. So are the smudges, whose layer draws
-every sequence of an image that no mark names. A file that nothing draws in a palette of the game's
-files stays classic, as does one of the engine's own in another format, and the tool names them.
+image. A few fields follow no such rule and are listed, by the class that declares them: some whose
+palette field is named otherwise; the footprint of a power that grants a condition
+(`GrantExternalConditionPower`), which the engine draws in the terrain palette; the muzzle flashes of
+soldiers in a building, which a garrisoned building draws in a palette that it names, and nothing
+draws without such a building; the flash of an order, whose fields have none of the marks; the tiles
+that show where a building goes, which the engine draws from the `overlay` image by names in its
+code, in the palette of the building's preview; and the sequence of a building's sequence preview,
+which the engine draws in the palette of the building's own sprites. So are the smudges, whose layer
+draws every sequence of an image that no mark names. Where the engine draws a theater's own tile in a
+tile's place, as `build-valid-snow` in the snowy theater, and so the Chronosphere's tile where a unit
+may go, the listing gives each theater its own, or the bare one where it has none, with that
+theater's files alone, and nothing where the image has neither: there the game throws instead, unless
+the mod names the bare tiles, as #101 does for the yr mod. Of what a wall, a gate or a low bridge
+draws, only what its body trait draws, or what no trait names, meets its neighbours edge to edge: not
+its icon, nor anything that it draws from another image. An elevated bridge's pieces aren't listed as
+joined at all, as the trait that lays them is the map world's (task 127). A transport whose
+passengers fire from inside it (`AttackGarrisoned`) draws their muzzle flashes in a palette of its
+own, where the listing takes the one that the passenger's armament names (`MuzzlePalette`); both are
+`effect` unless the rules name others. A file that nothing draws in a palette of the game's files
+stays classic, as does one of the engine's own in another format, and the tool names them.
 
 The theaters that M7 added find a file that no sequence names by the original's rule for its name
 (`TheaterSpriteSequence`, D-198). The listing asks the same rule (`TheaterFiles.ForUnnamed`) with the
@@ -223,13 +240,14 @@ in a palette where it has 64 drawn pixels or more, as a few pixels move the spre
 too easily; it lies as far off as in the palette where it lies farthest, and a file as its farthest
 frame. A frame that nothing draws, in a palette of the game's files or in one that a trait makes,
 doesn't count: a building's file has pictures that the mod's sequences leave out, and the listing
-gives no palette to a sequence that nothing it sees plays. It doesn't see a field without the mark
-for a sequence, as the flash of a move order has, nor the animations that missions' triggers play,
-nor maps' own rules: a frame that only those draw, in a file that something else draws, is made and
-installed but not measured. One drawn only in a trait's palette is measured in the palettes that
-the model drew it in, all the file's; where the trait's palette is of one colour, as the tints are,
-that can only send to Scale2x a file that didn't need it. The check reads the listing of the run
-that installs, so a frame that the mod comes to draw counts from the next install on.
+gives no palette to a sequence that nothing it sees plays. It doesn't see a sequence that a field
+without the mark names, or that the engine names in its code, unless its tables list it; nor the
+animations that missions' triggers play, nor maps' own rules: a frame that only those draw, in a file
+that something else draws, is made and installed but not measured. One drawn only in a trait's
+palette is measured in the palettes that the model drew it in, all the file's; where the trait's
+palette is of one colour, as the tints are, that can only send to Scale2x a file that didn't need
+it. The check reads the listing of the run that installs, so a frame that the mod comes to draw
+counts from the next install on.
 
 Averages miss the pyramid. Black and yellow average out about as its two browns do, and by their
 averages in linear light its pieces ranked among the files that change least; in OkLab, among the
@@ -383,6 +401,14 @@ tool refuses such art.
 | A frame larger than a sheet | refused | `test_sheet_memory.py` |
 | A file without a palette of the game's files | stays classic; the tool counts it | `test_make_hd_art.py` |
 | A building and its rubble in one file, in different palettes | each frame is made in its own | `ArtPalettesTest.cs`, `test_make_hd_art.py` |
+| The footprint of a power that grants a condition | in the terrain palette, where the engine draws it | `ArtPalettesTest.cs` |
+| The muzzle flashes of soldiers in a building | in each palette that a garrisoned building names for them, also one whose trait derives from the garrison's; in none where it names none, without such a building, or without an image of a flash | `ArtPalettesTest.cs` |
+| An order's flash, whose fields have no marks | in the palette that its trait names | `ArtPalettesTest.cs` |
+| The tiles that show where a building goes, which the engine names in its code | in the palette of the building's preview, also one whose trait derives from it; in each theater its own tile, or the bare one where it has none, and none where it has neither; the tile where it may not by its bare name alone; never joined to their neighbours, also for a wall | `ArtPalettesTest.cs` |
+| The sequence of a building's sequence preview | in the palette of the building's own sprites, whatever the preview's says | `ArtPalettesTest.cs` |
+| The Chronosphere's tile where a unit may go | in each theater its own, or the field's where it has none, and none where it has neither; never one whose name only starts like it | `ArtPalettesTest.cs` |
+| What a wall draws besides its body: its icon, or art of another image | not joined to its neighbours, as the body's sprites are | `ArtPalettesTest.cs` |
+| A table of the listing's that names a field that the engine has renamed or moved to another class, or two tables that tell one field's palette | a test fails | `ArtPalettesTest.cs` |
 | A tileset that lacks one HD file | all of its tiles stay classic, and the log says so | `LargerTerrainTest.cs` |
 | A larger sprite that is flipped, combined, moved or padded, or that has depths | takes the classic one's place | `LargerSpriteSequenceTest.cs` |
 | A map with a file of its own | drawn as the map has it | `LargerSpriteSequenceTest.cs` |
@@ -391,7 +417,10 @@ tool refuses such art.
 | A template whose colours drift | installed as Scale2x draws it, so its tileset stays HD | `test_make_hd_art.py` |
 | A frame of fewer than 64 drawn pixels, or of shadow alone | doesn't count; a file of only such frames never drifts | `test_drift.py` |
 | A frame that no sequence draws, or only sequences that the listing gives no palette | doesn't count; one that only a trait's palette draws counts, in all the file's palettes | `test_make_hd_art.py` |
-| A frame that only a mission's trigger, a field without the mark for a sequence or a map's own rules draw | made and installed, but not measured, as the listing doesn't see them | known gap |
+| A frame that only a mission's trigger, a field without the mark or a name in the engine's code that the listing's tables don't have, or a map's own rules draw | made and installed, but not measured, as the listing doesn't see them | known gap |
+| The muzzle flash of a passenger who fires from inside a transport (`AttackGarrisoned`) | listed in the palette that the passenger's armament names, where the transport draws it in its own; the same while both are `effect` | known gap |
+| The pieces of an elevated bridge, which a trait of the map's world lays | not listed as joined, so made with soft edges, unlike a low bridge's (task 127) | known gap |
+| A sequence that another trait has a joined actor's body play, as a make animation | listed as that trait's, so not joined; no wall, gate or bridge has one | known gap |
 | A made file that can't be read, or has other frames than its classic one | the install stops and names the file | `test_make_hd_art.py`, `test_drift.py` |
 | A larger frame that lost every drawn pixel of a classic one that counts | lies infinitely far off | `test_drift.py` |
 | A frame that several palettes draw | lies as far off as in the one where it lies farthest | `test_drift.py` |
