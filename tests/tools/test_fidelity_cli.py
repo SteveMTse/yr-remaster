@@ -1,0 +1,180 @@
+"""Tests for tools/fidelity/fidelity.py's command line, with every loader replaced by a fake."""
+
+from __future__ import annotations
+
+import pathlib
+import sys
+
+import pytest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "import"))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "fidelity"))
+
+import csf_to_fluent
+import fidelity
+from findings import Finding, Verdict
+from rules_from_ini import RulesImportError
+
+SENTINEL = "SENTINEL-VALUE-7731"
+
+
+def fake_inputs(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, findings: list[Finding]
+) -> list[str]:
+    """Replace the loaders and return the options that point every input into tmp_path."""
+    csf = tmp_path / "ra2md.csf"
+    csf.write_bytes(b"")
+    mapping = tmp_path / "mapping.toml"
+    mapping.write_text("", encoding="utf-8")
+    explained = tmp_path / "explained.toml"
+    if not explained.exists():
+        explained.write_text("", encoding="utf-8")
+    monkeypatch.setattr(fidelity, "read_ini", lambda path: path)
+    monkeypatch.setattr(fidelity, "parse_csf", lambda data: data)
+    monkeypatch.setattr(csf_to_fluent, "message_keys", lambda _table: frozenset())
+    monkeypatch.setattr(fidelity, "load_mapping", lambda text: text)
+    monkeypatch.setattr(fidelity, "load_index", lambda _root, **_options: ({}, {}))
+    monkeypatch.setattr(fidelity, "load_effective", lambda _root, **_options: None)
+    monkeypatch.setattr(fidelity, "diff_rules", lambda *_args, **_kwargs: list(findings))
+    return [
+        "--rules",
+        str(tmp_path / "rulesmd.ini"),
+        "--art",
+        str(tmp_path / "artmd.ini"),
+        "--csf",
+        str(csf),
+        "--mapping",
+        str(mapping),
+        "--explained",
+        str(explained),
+        "--private-dir",
+        str(tmp_path / "private"),
+    ]
+
+
+def test_all_matching_exits_zero(monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path) -> None:
+    finding = Finding(Verdict.MATCH, subject="tsoldier", ours=SENTINEL, original=SENTINEL)
+    options = fake_inputs(monkeypatch, tmp_path, [finding])
+    assert fidelity.main(["rules", *options]) == 0
+    assert (tmp_path / "private" / "rules.md").exists()
+
+
+def test_an_unexplained_finding_exits_one(monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path) -> None:
+    options = fake_inputs(
+        monkeypatch, tmp_path, [Finding(Verdict.LOST, subject="tsoldier", path="Health.HP")]
+    )
+    assert fidelity.main(["rules", *options]) == 1
+
+
+def test_an_explanation_clears_the_finding(monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path) -> None:
+    (tmp_path / "explained.toml").write_text(
+        '[[explained]]\nverdict = "lost"\nreason = "why"\nsubject = "tsoldier"\n', encoding="utf-8"
+    )
+    options = fake_inputs(
+        monkeypatch, tmp_path, [Finding(Verdict.LOST, subject="tsoldier", path="Health.HP")]
+    )
+    assert fidelity.main(["rules", *options]) == 0
+
+
+def test_the_report_states_no_private_value(monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path) -> None:
+    finding = Finding(
+        Verdict.OVERRIDDEN, subject="tsoldier", path="Health.HP", ours=SENTINEL, original=SENTINEL
+    )
+    options = fake_inputs(monkeypatch, tmp_path, [finding])
+    report = tmp_path / "fidelity.md"
+    fidelity.main(["rules", *options, "--report", str(report)])
+    assert report.read_text(encoding="utf-8").startswith("# Faithfulness report")
+    assert SENTINEL not in report.read_text(encoding="utf-8")
+    assert SENTINEL in (tmp_path / "private" / "rules.md").read_text(encoding="utf-8")
+
+
+def test_dry_run_writes_nothing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    options = fake_inputs(monkeypatch, tmp_path, [Finding(Verdict.MATCH)])
+    report = tmp_path / "fidelity.md"
+    assert fidelity.main(["rules", *options, "--report", str(report), "--dry-run"]) == 0
+    assert not (tmp_path / "private").exists()
+    assert not report.exists()
+    assert f"would write {report}" in capsys.readouterr().out
+
+
+def test_a_missing_explanations_file_that_was_given_exits_two(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
+) -> None:
+    options = fake_inputs(monkeypatch, tmp_path, [Finding(Verdict.MATCH)])
+    options[options.index("--explained") + 1] = str(tmp_path / "missing.toml")
+    assert fidelity.main(["rules", *options]) == 2
+
+
+def test_a_failed_write_exits_two(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    options = fake_inputs(monkeypatch, tmp_path, [Finding(Verdict.MATCH)])
+
+    def full_disk(_path: pathlib.Path, _text: str) -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(fidelity, "write_atomically", full_disk)
+    assert fidelity.main(["rules", *options]) == 2
+    assert "fidelity: disk full" in capsys.readouterr().err
+
+
+def test_counts_are_printed(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    findings = [Finding(Verdict.MATCH), Finding(Verdict.MATCH), Finding(Verdict.LOST)]
+    options = fake_inputs(monkeypatch, tmp_path, findings)
+    fidelity.main(["rules", *options])
+    out = capsys.readouterr().out
+    assert "match: 2" in out
+    assert "lost: 1" in out
+
+
+def test_a_failing_loader_exits_two(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    options = fake_inputs(monkeypatch, tmp_path, [])
+
+    def broken(_root: pathlib.Path, **_options: str) -> tuple[dict[str, object], dict[str, object]]:
+        raise RulesImportError("engine gone")
+
+    monkeypatch.setattr(fidelity, "load_index", broken)
+    assert fidelity.main(["rules", *options]) == 2
+    assert "fidelity: engine gone" in capsys.readouterr().err
+
+
+def test_private_dir_inside_the_repository_is_refused(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
+) -> None:
+    options = fake_inputs(monkeypatch, tmp_path, [Finding(Verdict.MATCH)])
+    options[options.index("--private-dir") + 1] = str(fidelity.REPO_ROOT / "docs")
+    assert fidelity.main(["rules", *options]) == 2
+
+
+def test_every_explanations_file_given_applies(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
+) -> None:
+    findings = [Finding(Verdict.LOST, subject="tsoldier"), Finding(Verdict.UNMAPPED, key="VoiceMove")]
+    options = fake_inputs(monkeypatch, tmp_path, findings)
+    families = tmp_path / "families.toml"
+    families.write_text(
+        '[[explained]]\nverdict = "unmapped"\nreason = "r"\nkey = "Voice*"\n', encoding="utf-8"
+    )
+    (tmp_path / "explained.toml").write_text(
+        '[[explained]]\nverdict = "lost"\nreason = "r"\nsubject = "tsoldier"\n', encoding="utf-8"
+    )
+    assert fidelity.main(["rules", *options, "--explained", str(families)]) == 0
+
+
+def test_a_malformed_explanations_file_is_named(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    options = fake_inputs(monkeypatch, tmp_path, [])
+    (tmp_path / "explained.toml").write_text(
+        '[[explained]]\nverdict = "nonsense"\nreason = "r"\n', encoding="utf-8"
+    )
+    assert fidelity.main(["rules", *options]) == 2
+    assert (
+        f"{tmp_path / 'explained.toml'}: explained.toml entry 1: unknown verdict" in capsys.readouterr().err
+    )

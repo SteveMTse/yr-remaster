@@ -1,0 +1,110 @@
+# Why each family of the game's rules' keys that the import doesn't read is as it should be
+# (docs/design/fidelity-harness.md, D-130). Families are written from the INI format's public
+# documentation, never from what the game's files hold, so an entry names keys as patterns (`*` stands
+# for any text) and never one of the game's types. The reasons that pair a type with a key or field
+# are private, in generated/fidelity/explained.toml.
+
+[[explained]]
+verdict = "unmapped"
+keys = ["Voice*", "*Sound*", "Report"]
+reason = "Voices and sounds are our audio rules', hand-written from upstream's; M5d brings the game's warnings and the sounds the part plan names."
+
+[[explained]]
+verdict = "unmapped"
+keys = [
+	"*Image", "AlternateArcticArt", "Bib", "Barrel*", "TurretAnim*", "TurretRecoil", "TurretTravel", "NoShadow",
+	"Pip*", "OccupyPip", "Light*", "*Smoke*", "*ParticleSystem*", "Debris*", "MaxDebris", "MinDebris",
+	"DestroyAnim", "Explosion", "*Anim", "ZFudge*", "PixelSelectionBracketDelta", "Bright", "Is*Color", "IsLaser",
+	"IsElectricBolt", "IsRad*", "IsSonic", "Laser*", "UseSparkParticles", "IsLine", "*RadialIndicator",
+	"ChargedAnimTime", "NoSpawnAlt", "UnloadingClass",
+]
+reason = "How a unit or a shot is drawn: our sequences and render traits, written by hand from the art and upstream's."
+
+[[explained]]
+verdict = "unmapped"
+keys = [
+	"AI*", "Anti*Value", "ThreatPosed", "ThreatAvoidanceCoefficient", "SpecialThreatValue", "Points", "DontScore",
+	"LeadershipRating", "IsBase", "IsBaseDefense", "ToProtect", "ProtectWithWall", "Assaulter", "StupidHunt",
+	"HasStupidGuardMode", "*IfLimboed", "EligibleForDelayKill", "Insignificant", "Fraidycat",
+	"SuppressionThreshold", "DefaultToGuardArea", "GuardRange", "CanPassiveAquire", "CanRetaliate",
+	"OpportunityFire", "DistributedFire", "VHPScan",
+]
+reason = "The game's AI, scoring and idle-targeting hints; our units use OpenRA's targeting and our bots OpenRA's bot modules (M5e, M5f)."
+
+[[explained]]
+verdict = "unmapped"
+keys = [
+	"Prerequisite*", "Owner", "RequiredHouses", "ForbiddenHouses", "SecretHouses", "TechLevel", "BuildCat",
+	"AllowedToStartInMultiplayer", "RequiresStolen*Tech", "Category", "Eligib*ForAllyBuilding", "BuildTimeMultiplier",
+	"*CostBonus", "Trainable", "Upgrades", "*Barracks", "WeaponsFactory", "Factory", "ConstructionYard",
+	"Helipad", "Refinery", "Radar", "NukeSilo", "SpySat", "Cloning", "GapGenerator",
+]
+reason = "What builds what, and who may: OpenRA prerequisites and production traits, hand-written; M5c compares prerequisites and owners privately (D-080)."
+
+[[explained]]
+verdict = "unmapped"
+keys = [
+	"Secondary", "ElitePrimary", "EliteSecondary", "EliteWeapon*", "EliteOccupyWeapon", "Weapon*", "WeaponCount", "TurretCount", "*TurretIndex", "*TurretWeapon",
+	"OccupyWeapon", "OpenTransportWeapon", "DeathWeapon*", "IFVMode", "Gunner", "Turret", "IsChargeTurret",
+]
+reason = "Which weapon a unit fires is our armaments', hand-written; the weapons' own values are imported by name, and M5c checks the armaments against the game's."
+
+[[explained]]
+verdict = "unmapped"
+keys = [
+	"Locomotor", "MovementZone", "SpeedType", "MovementRestrictedTo", "Accelerates", "AccelerationFactor", "DeaccelerationFactor",
+	"BalloonHover", "HoverAttack", "FlyBy", "FlyBack", "Landable", "AirportBound", "Naval", "WaterBound",
+	"Underwater", "TooBigToFitUnderBridge", "Pitch*", "IsTilter", "WalkRate", "IdleRate", "Crashable",
+	"ConsideredAircraft", "Fighter", "MoveToShroud", "Height", "Weight", "PhysicalSize", "SizeLimit",
+	"DeployToLand", "Teleporter", "Crusher", "OmniCrusher", "AutoCrush", "*Crushable", "BombSight",
+	"Bombable", "LandTargeting", "NavalTargeting", "TargetCoordOffset", "CanApproachTarget",
+	"PreventAttackMove", "FireAngle", "OmniFire", "Lobber",
+]
+reason = "How a unit moves and aims: upstream's locomotors and Aircraft, Mobile and attack traits, chosen per kind of unit by hand."
+
+[[explained]]
+verdict = "unmapped"
+key = "JumpJet*"
+reason = "A jumpjet's flight values: M5c imports them, which D-134 left out."
+
+[[explained]]
+verdict = "unmapped"
+keys = [
+	"CloakingSpeed", "DeployTime", "UndeployDelay", "DetectDisguiseRange", "PsychicDetectionRadius", "*GapRadiusInCells",
+	"SensorsSight", "HarvestRate", "GateCloseDelay", "ProduceCash*", "SpawnReloadRate", "AirRangeBonus",
+	"RadialFireSegments", "DeployFacing", "ExitCoord", "NumberImpassableRows", "NumberOfDocks",
+]
+reason = "A number an ability of ours takes by hand: M5c maps each one a trait of ours has a field for, and gives the reason for the rest."
+
+[[explained]]
+verdict = "unmapped"
+keys = [
+	"Agent", "Bunkerable", "C4", "CanC4", "CanBeOccupied", "CanOccupyFire", "CanDisguise", "Capturable", "CaptureEvaEvent",
+	"CarriesCrate", "Civilian", "ClickRepairable", "Cloakable", "Crewed", "DamageSelf", "DeployFire", "Deployer",
+	"DeploysInto", "UndeploysInto", "IsSimpleDeployer", "DetectDisguise", "DisguiseWhenStill", "PermaDisguise", "Dock",
+	"DockUnload", "Drainable", "Engineer", "Explodes", "Fearless", "FreeUnit", "Gate", "Grinding", "Harvester",
+	"ResourceDestination", "ResourceGatherer", "OrePurifier", "Immune*", "IsImmuneToRadiation", "TypeImmune",
+	"TiberiumProof", "InfantryAbsorb", "UnitAbsorb", "UnitReload", "UnitRepair", "InfantryGainSelfHeal", "SelfHealing",
+	"Infiltrate", "Spyable", "Ivan", "NeedsEngineer", "OpenTopped", "Organic", "NotHuman", "Natural", "Unnatural",
+	"Nominal", "Overpowerable", "Powered*", "PowersUnit", "TogglePower", "Sensor*", "Repairable", "Unsellable",
+	"Slaved", "Spawned", "MissileSpawn", "Wall", "LeaveRubble", "VeteranAbilities", "EliteAbilities", "TargetLaser",
+]
+reason = "What a unit is and can do: each a trait of ours, given by hand where FEATURES.md lists the mechanic; the numbers those traits take go through mapping rows."
+
+[[explained]]
+verdict = "unmapped"
+keys = [
+	"AttackCursorOnFriendlies", "HasTurretTooltips", "InvisibleInGame", "IsSelectableCombatant", "Selectable",
+	"LegalTarget", "Radar*", "RevealToAll", "Name", "UseOwnName", "MigAttackCursor", "BridgeRepairHut", "Crate*",
+	"PlaceAnywhere",
+]
+reason = "Selection, cursors, radar, names for the editor and what a map places: OpenRA's own traits and the map's, set by hand."
+
+[[explained]]
+verdict = "unmapped"
+subject = "(weapon sections)"
+keys = [
+	"AmbientDamage", "AreaFire", "CellRangefinding", "DecloakToFire", "Disguise*", "FireInTransport", "FireOnce",
+	"LimboLaunch", "PenetratesBunker", "Projectile", "RadLevel", "RevealOnFire", "Suicide", "TurboBoost", "Spawner",
+]
+reason = "A weapon's behaviour beyond the timing and damage the rows import: our projectiles, warheads and armaments' conditions, hand-written per weapon."

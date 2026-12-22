@@ -65,6 +65,30 @@ _Claude Code updates this file at the end of every session and every milestone._
 
 M3c's report outlines M4e to M4g, which D-087 builds beside M5 and M6.
 
+## M5 tasks
+
+M5, skirmish complete and the faithfulness harness, runs beside M4e to M4g (D-087) on
+`m5-skirmish-fidelity` in `build/worktrees/m5`, in six parts
+([plan](design/m5-skirmish.md)): M5a the rules diff, M5b the combat checks, M5c the
+countries and tech buildings, M5d the superweapons' warnings and sounds, M5e the Allied
+and Soviet bots, M5f the Yuri bot, the four-player game and Wenbo's play-test.
+
+- [x] Part plan and design notes `design/m5-skirmish.md`, `design/fidelity-harness.md`;
+      D-130 to D-133
+- [x] M5a: `--effective-rules-json`, `tools/fidelity/` (normalize, findings,
+      explanations, report, effective, rules_diff, the CLI), their tests
+- [x] M5a: the first run; fixes and explanations until nothing is unexplained;
+      `docs/reports/fidelity.md`. The importer's rows for aircraft turn rate (D-134),
+      carriers' aircraft and a disguise's own name; the harness's own fixes; key families
+      committed, per-type reasons private (D-130). The four test maps with aircraft pass
+      with the new turn rates
+- [x] M5a: three review rounds (the last approves), M4d merged in, every commit checked,
+      `docs/reports/M5a.md`; PR open against `m4d-yuri-infantry`
+- [ ] M5b: drafted and reviewed, not yet committed (it stacks on M5a): the combat map
+      (`cases.lua`, `combat.lua`), `tools/fidelity/combat.py` and its 37 tests, the report
+      renderers and the `combat` subcommand
+- [ ] M5c to M5f
+
 ## Left for later
 
 - **The dominator and a submarine under water** (open question 8 of the design note): no map
