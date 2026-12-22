@@ -2646,6 +2646,21 @@ Rejected: the engine's `FireCluster`, which fires at a fixed pattern of cells an
 Consequences: a prism tank is no danger to its own side but for the shots left over, as in the original.
 What was just hit isn't shot at again, for which no source says how the original does it.
 
+## D-151 — A unit is promoted, and gains by it, as the game's files say (2026-12-21, M5)
+Context: upstream gave every unit one template: ranks at five and ten times its cost, and fixed
+bonuses at each, some the original doesn't have, and none to sight.
+Decision: the import fills each type's worth for a rank from its cost and `VeteranRatio`, and each
+rank's bonuses from its `VeteranAbilities` and `EliteAbilities` and the `[General]` keys for them,
+sight up to ten cells. An elite unit has what a veteran has. The healing rank comes from the same
+lists. A type that the original doesn't train gains no experience, but keeps its ranks for a mission
+or a spy to give. Upstream's better aim for the elite is gone.
+Rejected: removing the ranks from what isn't trained, which would also take away what a mission gives;
+a template for each set of abilities, which would still need each type's sight.
+Consequences: our template's numbers are placeholders. A share that would leave a rank's speed,
+damage, pause between shots or sight at nothing is refused and the rank brings no change by it, since
+a veteran can't be meant to stand still or go blind. Abilities that nothing of ours does are reported
+by the import (`design/promotion.md`).
+
 ## D-190 — The original's missions are data that one interpreter plays (2026-12-19, M7)
 Context: a mission of the original is a map whose triggers, teams, scripts and houses say
 what happens, nearly all of it in numbers. PLAN's step 5 of M7 has a local model translate

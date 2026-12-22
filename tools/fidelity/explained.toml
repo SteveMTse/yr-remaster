@@ -92,12 +92,6 @@ reason = "A number an ability of ours takes by hand; not compared."
 [[explained]]
 verdict = "unmapped"
 subject = "(actor sections)"
-keys = ["Trainable", "VeteranAbilities", "EliteAbilities"]
-reason = "Whether a type is promoted, and what that brings: upstream's one template for every kind of unit, not compared type by type."
-
-[[explained]]
-verdict = "unmapped"
-subject = "(actor sections)"
 keys = [
 	"Agent", "Bombable", "BridgeRepairHut", "Bunker", "C4", "CanC4", "CanOccupyFire", "CanDisguise", "Cloning", "Crusher", "OmniCrusher", "AutoCrush", "DeployedCrushable",
 	"GapGenerator", "Helipad", "LegalTarget", "NukeSilo", "Radar", "RadarInvisible", "RadarVisible",

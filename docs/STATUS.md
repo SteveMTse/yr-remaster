@@ -115,8 +115,11 @@ and Soviet bots, M5f the Yuri bot, the four-player game and Wenbo's play-test.
 - [x] M5g, on `m5g-uncompared-values`: how far a blast reaches, how it falls off and what lying down saves
       come from the game's rules, and prism beams and elite Tesla bolts throw shrapnel
       ([design](design/blasts.md), D-149, D-150); test map `blasts`; [report](reports/M5g.md)
-- [ ] The next of the values that nothing compares: what promotion brings, then how fast shots and
-      jumpjets fly, and the plants' other discounts
+- [x] M5h, on `m5h-promotion`: what a unit has to destroy for each rank, what each rank brings it and
+      whether it is trained come from the game's rules ([design](design/promotion.md), D-151); test map
+      `promotion`; [report](reports/M5h.md)
+- [ ] The next of the values that nothing compares: how fast shots and jumpjets fly, and the plants'
+      other discounts
 - [ ] Wenbo's two skirmishes; his notes become issues
 
 ## M4e tasks

@@ -35,8 +35,11 @@ from conversions import (
     gas_wind,
     ini_bool,
     is_ini_bool,
+    promotion_ratio,
+    promotion_worth,
     range_bonus_percent,
     reach_bonus,
+    sight_percent,
     versus,
     wind_direction,
 )
@@ -109,6 +112,9 @@ _DRAIN_ROW_KEYS = frozenset(
     {"ini", "list", "trait", "refinery", "power", "section", "amount", "interval", "condition"}
 )
 _ENGINE_WEAPON_ROW_KEYS = frozenset({"weapon", "warhead"})
+_RANK_BONUS_ROW_KEYS = frozenset({"ability", "ini", "trait", "conversion"})
+_RANK_BONUS_OPTIONAL_KEYS = frozenset({"sight"})
+_PROMOTION_KEYS = frozenset({"ratio", "experience", "heals", "healing", "left_out"})
 _SHRAPNEL_ROW_KEYS = frozenset({"weapon", "thrown"})
 _GARRISON_ROW_KEYS = frozenset({"ini", "list", "capacity", "cargo", "ports", "attack"})
 _GENERAL_WEAPON_ROW_OPTIONAL = frozenset({"section", "fixed_damage", "requires_flag"})
@@ -183,6 +189,38 @@ class UnitWeaponRow:
     actor: str
     ini: str
     weapon: str
+
+
+@dataclass(frozen=True)
+class RankBonusRow:
+    """What an ability that a rank may bring does to a unit (docs/design/promotion.md).
+
+    `trait`'s instances of both ranks take the percentage that `ini` in `[General]` gives, or 100 in a rank
+    without the ability. A row that names `sight`, the type's key for how far it sees, takes no more than
+    leads to MOST_SIGHT, beyond which nobody sees.
+    """
+
+    ability: str
+    ini: str
+    trait: str
+    conversion: str
+    sight: str | None = None
+
+
+@dataclass(frozen=True)
+class Promotion:
+    """What a unit has to destroy for a rank, and which rank heals it (docs/design/promotion.md).
+
+    `[General]`'s `ratio` times the type's cost goes to the `ExperienceModifier` of the trait `experience`.
+    The trait `healing` works from the first rank that has the ability `heals`. The import says nothing of the
+    abilities `left_out`, and reports any other that no `[[rank_bonus]]` row names.
+    """
+
+    ratio: str
+    experience: str
+    heals: str
+    healing: str
+    left_out: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -563,6 +601,8 @@ class Mapping:
     actor_weapon_rows: tuple[ActorWeaponRow, ...] = ()
     unit_weapon_rows: tuple[UnitWeaponRow, ...] = ()
     shrapnel_rows: tuple[ShrapnelRow, ...] = ()
+    rank_bonus_rows: tuple[RankBonusRow, ...] = ()
+    promotion: Promotion | None = None
     removal_rows: tuple[RemovalRow, ...] = ()
     warhead_field_rows: tuple[WarheadFieldRow, ...] = ()
     power_rows: tuple[PowerRow, ...] = ()
@@ -789,6 +829,48 @@ def _unit_weapon_rows(data: dict[str, object]) -> tuple[UnitWeaponRow, ...]:
         seen.add(weapon.casefold())
         rows.append(UnitWeaponRow(actor=actor, ini=ini, weapon=weapon))
     return tuple(rows)
+
+
+def _rank_bonus_rows(data: dict[str, object]) -> tuple[RankBonusRow, ...]:
+    """Read the [[rank_bonus]] table out of the mapping table."""
+    return tuple(
+        RankBonusRow(
+            ability=_text(entry, "ability", where),
+            ini=_text(entry, "ini", where),
+            trait=_text(entry, "trait", where),
+            conversion=_conversion(entry, where),
+            sight=_sight_key(entry, where),
+        )
+        for where, entry in _entries(
+            data, "rank_bonus", _RANK_BONUS_ROW_KEYS, optional=_RANK_BONUS_OPTIONAL_KEYS
+        )
+    )
+
+
+def _sight_key(entry: dict[str, object], where: str) -> str | None:
+    """The key of a type's sight that a [[rank_bonus]] row caps its share by, which needs a percent."""
+    if "sight" not in entry:
+        return None
+    if entry.get("conversion") != "rank_percent":
+        raise RulesImportError(f"mapping: {where}: a row with a sight needs the conversion rank_percent")
+    return _text(entry, "sight", where)
+
+
+def _promotion(data: dict[str, object]) -> Promotion | None:
+    """Read the one [[promotion]] row out of the mapping table, if it has one."""
+    entries = _entries(data, "promotion", _PROMOTION_KEYS)
+    if not entries:
+        return None
+    if len(entries) > 1:
+        raise RulesImportError("mapping: promotion must have one row")
+    where, entry = entries[0]
+    return Promotion(
+        ratio=_text(entry, "ratio", where),
+        experience=_text(entry, "experience", where),
+        heals=_text(entry, "heals", where),
+        healing=_text(entry, "healing", where),
+        left_out=_name_list(entry, "left_out", where),
+    )
 
 
 def _shrapnel_rows(data: dict[str, object]) -> tuple[ShrapnelRow, ...]:
@@ -1136,6 +1218,8 @@ def load_mapping(text: str) -> Mapping:
         "actor_weapon",
         "unit_weapon",
         "shrapnel",
+        "rank_bonus",
+        "promotion",
         "removal",
         "warhead_field",
         "support_power",
@@ -1184,6 +1268,8 @@ def load_mapping(text: str) -> Mapping:
         actor_weapon_rows=_actor_weapon_rows(parsed),
         unit_weapon_rows=_unit_weapon_rows(parsed),
         shrapnel_rows=_shrapnel_rows(parsed),
+        rank_bonus_rows=_rank_bonus_rows(parsed),
+        promotion=_promotion(parsed),
         removal_rows=_removal_rows(parsed, known_lists),
         warhead_field_rows=_warhead_field_rows(parsed),
         power_rows=_power_rows(parsed, known_lists),
@@ -2891,6 +2977,137 @@ def _import_range_bonuses(
             summary.kept.append(_sets_nothing(row))
 
 
+# The conditions that upstream's ranks grant; a unit keeps the first once it has the second.
+_VETERAN = "rank-veteran"
+_ELITE = "rank-elite"
+
+
+def _import_promotions(
+    rules: IniFile,
+    mapping: Mapping,
+    actors: dict[str, Node],
+    tree: Tree,
+    summary: ImportSummary,
+    *,
+    traits: _ResolvedTraits,
+) -> None:
+    """Import what each type has to destroy to be promoted and what each rank brings it, into the traits of
+    `[promotion]` and of the `[[rank_bonus]]` rows that our actor has (docs/design/promotion.md)."""
+    promotion = mapping.promotion
+    general = rules.section("General")
+    if promotion is None:
+        return
+    if general is None:
+        summary.kept.append(
+            "[General]: missing, so what promotes a unit and what that brings stay hand-written"
+        )
+        return
+    ratio = _general_value(general, promotion.ratio, promotion_ratio, summary)
+    shares: list[tuple[RankBonusRow, str]] = []
+    for row in mapping.rank_bonus_rows:
+        share = _general_value(general, row.ini, CONVERSIONS[row.conversion], summary)
+        if share is None and row.ini in general:
+            # A refused share would leave the rank nothing, which can't be meant: it brings no change.
+            share = "100"
+        if share is not None:
+            shares.append((row, share))
+
+    known = {row.ability for row in mapping.rank_bonus_rows} | {promotion.heals, *promotion.left_out}
+    for actor_key, section, node in _mapped_actors(rules, mapping, actors):
+        experience = traits.left(actor_key, node, promotion.experience)
+        if experience is None:
+            continue
+        if ratio is not None:
+            _import_experience(
+                section,
+                path=(actor_key, promotion.experience),
+                trait_node=experience,
+                ratio=ratio,
+                tree=tree,
+                summary=summary,
+            )
+        veteran = _abilities(section, "VeteranAbilities", known, summary)
+        elite = veteran | _abilities(section, "EliteAbilities", known, summary)
+        for row, share in shares:
+            for instance, has in (("VETERAN", row.ability in veteran), ("ELITE", row.ability in elite)):
+                trait = f"{row.trait}@{instance}"
+                trait_node = traits.left(actor_key, node, trait)
+                if trait_node is None:
+                    continue
+                value = _rank_share(section, row, share, summary) if has else "100"
+                _store(tree, (actor_key, trait, "Modifier"), value, _current(trait_node, "Modifier"), summary)
+        healing = traits.left(actor_key, node, promotion.healing)
+        if healing is not None:
+            condition = (
+                _VETERAN if promotion.heals in veteran else _ELITE if promotion.heals in elite else "false"
+            )
+            path = (actor_key, promotion.healing, "RequiresCondition")
+            _store(tree, path, condition, _current(healing, "RequiresCondition"), summary)
+
+
+def _general_value(
+    general: IniSection, key: str, convert: Callable[[str], _Converted], summary: ImportSummary
+) -> _Converted | None:
+    """A key of `[General]` that every type shares, converted, or None, reported, if it's missing or wrong."""
+    value = general.get(key)
+    if value is None:
+        summary.kept.append(
+            f"[General] {key}: missing, so what it stands for in promotion stays hand-written"
+        )
+        return None
+    summary.use(general, key)
+    return _converted(value.text, convert, general.name, key, summary)
+
+
+def _import_experience(
+    section: IniSection,
+    *,
+    path: tuple[str, str],
+    trait_node: Node,
+    ratio: Fraction,
+    tree: Tree,
+    summary: ImportSummary,
+) -> None:
+    """Import the worth of what a type has to destroy for each rank. One without a cost keeps ours."""
+    cost = section.get("Cost")
+    if cost is None:
+        summary.kept.append(
+            f"[{section.name}] Cost: missing, so what it has to destroy for a rank stays ours"
+        )
+        return
+    worth = _converted(cost.text, lambda text: promotion_worth(text, ratio), section.name, "Cost", summary)
+    if worth is not None:
+        _store(
+            tree, (*path, "ExperienceModifier"), worth, _current(trait_node, "ExperienceModifier"), summary
+        )
+
+
+def _abilities(section: IniSection, key: str, known: set[str], summary: ImportSummary) -> frozenset[str]:
+    """The abilities that a rank brings a type. One that no row is for is reported."""
+    value = section.get(key)
+    if value is None:
+        return frozenset()
+    summary.use(section, key)
+    abilities = frozenset(name.upper() for name in _split_list(value.text) if name.casefold() != "none")
+    summary.kept += [
+        f"[{section.name}] {key}: nothing of ours does {name}" for name in sorted(abilities - known)
+    ]
+    return abilities
+
+
+def _rank_share(section: IniSection, row: RankBonusRow, share: str, summary: ImportSummary) -> str:
+    """The percentage that a row's ability gives a type: its own, or for sight what MOST_SIGHT allows."""
+    if row.sight is None:
+        return share
+    sight = section.get(row.sight)
+    if sight is None:
+        return share
+    capped = _converted(
+        sight.text, lambda text: sight_percent(text, int(share)), section.name, row.sight, summary
+    )
+    return share if capped is None else capped
+
+
 def _import_spawners(
     rules: IniFile,
     mapping: Mapping,
@@ -4423,6 +4640,7 @@ def import_rules(
     _import_crews(rules, mapping, actors, actor_tree, summary, traits=traits)
     _import_land_speeds(rules, mapping, actors, actor_tree, summary)
     _import_range_bonuses(rules, mapping, actors, actor_tree, summary, traits=traits)
+    _import_promotions(rules, mapping, actors, actor_tree, summary, traits=traits)
     _import_general_weapons(rules, mapping, weapons, weapon_tree, summary, string_keys=string_keys)
     _import_engine_weapons(rules, mapping, weapons, weapon_tree, summary)
     _import_spawners(rules, mapping, actors, actor_tree, summary)

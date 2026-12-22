@@ -270,6 +270,8 @@ def test_conversions_by_name() -> None:
         "integer",
         "count",
         "prone_type",
+        "yes_percent",
+        "rank_percent",
         "cells",
         "sight",
         "frames",

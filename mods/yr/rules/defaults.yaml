@@ -14,23 +14,30 @@
 	Targetable:
 		TargetTypes: Ground, Wall, DetonateAttack, Tree
 
-# A vehicle the original never promotes (Trainable=no), so it has none of the experience upstream's vehicles gain
-# and nothing that experience grants.
-^UntrainableVehicle:
-	Inherits: ^Vehicle
-	-GainsExperience:
-	-FirepowerMultiplier@VETERAN:
-	-FirepowerMultiplier@ELITE:
-	-DamageMultiplier@VETERAN:
-	-DamageMultiplier@ELITE:
-	-SpeedMultiplier@VETERAN:
-	-SpeedMultiplier@ELITE:
-	-ReloadDelayMultiplier@VETERAN:
-	-ReloadDelayMultiplier@ELITE:
-	-ChangesHealth@ELITE:
-	-InaccuracyMultiplier@ELITE:
-	-WithDecoration@VETERAN:
-	-WithDecoration@ELITE:
+# What a unit has to destroy for each rank, and what each rank brings it, come from the import (docs/design/promotion.md,
+# D-151): the ranks stand at once and twice the worth that ExperienceModifier gives, and each multiplier and the healing
+# are placeholders it replaces. A type that the original doesn't train gains no experience, but keeps its ranks for a
+# mission or a spy to give. Upstream's better aim for the elite stays at nothing: the dog removes the trait.
+^GainsExperience:
+	GainsExperience:
+		Conditions:
+			-500:
+			-1000:
+			100: rank-veteran
+			200: rank-elite
+	GainsExperienceMultiplier@trainable:
+		Modifier: 100
+	RevealsShroudMultiplier@VETERAN:
+		RequiresCondition: rank-veteran && !rank-elite
+		Modifier: 100
+	RevealsShroudMultiplier@ELITE:
+		RequiresCondition: rank-elite
+		Modifier: 100
+	ChangesHealth@ELITE:
+		Step: 1
+		DamageCooldown: 0
+	InaccuracyMultiplier@ELITE:
+		Modifier: 100
 
 # Vehicles and ships cost less while their owner has a powered industrial plant. The multiplier is a placeholder the
 # importer replaces with the original's vehicle discount; 100 is none.

@@ -1,0 +1,33 @@
+# Each shot does a hundred to whatever it hits, at every rank, and the next comes soon. The elite weapons spell it out,
+# since what the import gives them would win over what they inherit.
+M60:
+	ReloadDelay: 20
+	Range: 6c0
+	Warhead@1Dam: SpreadDamage
+		Damage: 100
+		Versus:
+			None: 100
+
+M60E:
+	ReloadDelay: 20
+	Range: 6c0
+	Warhead@1Dam: SpreadDamage
+		Damage: 100
+		Versus:
+			None: 100
+
+M1Carbine:
+	ReloadDelay: 20
+	Range: 6c0
+	Warhead@1Dam: SpreadDamage
+		Damage: 100
+		Versus:
+			None: 100
+
+M1CarbineE:
+	ReloadDelay: 20
+	Range: 6c0
+	Warhead@1Dam: SpreadDamage
+		Damage: 100
+		Versus:
+			None: 100
