@@ -926,3 +926,65 @@ def test_a_country_on_no_side_is_refused_and_not_passive() -> None:
     with pytest.raises(m.MissionRulesError, match="country Bare is on no side"):
         m.side_of(COUNTRIES, "Bare")
     assert not m.is_passive(COUNTRIES, "Bare")
+
+
+# The first game's maps ------------------------------------------------------------
+
+FIRST = """[General]
+PrerequisiteFactory=NORTHWORKS
+
+[BuildingTypes]
+1=HALL
+
+[VehicleTypes]
+1=TANK
+
+[TANK]
+Strength=45
+TechLevel=2
+Owner=North,South
+RequiredHouses=North
+Prerequisite=HALL
+
+[Popgun]
+ROF=25
+"""
+
+
+def _first(rules: str = "") -> m.OwnRules:
+    """What a map with `rules` changes that was made for the first game, which knew no cart."""
+    book = replace(BOOK, first=ini.parse_ini(FIRST, "first.ini"))
+    return m.own_rules(book, ini.parse_ini(rules, "a.map"), _dump(rules))
+
+
+def test_a_map_of_the_first_games_brings_what_that_games_rules_say_otherwise() -> None:
+    """Its prices are said nowhere, so the expansion's stay."""
+    own = _first()
+    assert render({"tank": own.actors["tank"]}, "") == (
+        "\ntank:\n\tHealth:\n\t\tHP: 45\n\tBuildable:\n\t\tPrerequisites: hall\n"
+    )
+    assert render(own.weapons, "") == "\nPopgun:\n\tReloadDelay: 25\n"
+    assert "hall" not in own.actors
+    assert own.left_out == []
+
+
+def test_nobody_builds_in_the_first_game_what_the_expansion_brought() -> None:
+    assert _prerequisites("", "cart") is None
+    assert (
+        render({"cart": _first().actors["cart"]}, "")
+        == "\ncart:\n\tBuildable:\n\t\tPrerequisites: ~disabled\n"
+    )
+
+
+def test_a_map_changes_the_first_games_rules_and_is_told_what_it_changes_of_those() -> None:
+    """What it repeats of the first game's isn't told, though the expansion says it otherwise."""
+    own = _first(
+        "[TANK]\nStrength=46\nSpeed=9\n[CART]\nTechLevel=1\n[General]\nPrerequisiteFactory=NORTHWORKS\n"
+    )
+    assert own.actors["tank"].nodes["Health"].nodes["HP"].value == "46"
+    assert "cart" not in own.actors, "the player may build it, as in ours"
+    assert own.left_out == ["rules: [TANK]: nothing of ours reads Speed"]
+
+
+def test_a_book_goes_by_the_expansions_rules_for_its_own_maps() -> None:
+    assert BOOK.game is BOOK.rules

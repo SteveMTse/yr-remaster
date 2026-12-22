@@ -3402,6 +3402,26 @@ needs.
 Consequences: a goal's triggers have to be named in `mission.yaml` where the game shows the goal. A
 run takes longer, as a mission's own clocks run one after the other.
 
+## D-221 — A map of the first game's brings that game's rules with it (2026-12-21, M9)
+Context: the missions of M9 and M10 are maps of the first Red Alert 2, whose prices, strengths and
+levels they were made for, and whose units are the only ones that belong in them. Our rules are made
+of the expansion's, which changed some of those numbers and brought types, houses and mechanics of
+its own. The archives still hold the first game's rules, art, sounds and lists.
+Decision: `build_missions.py` lays the first game's rules over the expansion's, key by key, and the
+map's over both, wherever a map isn't one of the expansion's by its name. What comes of it is part
+of that map's own `rules.yaml`, which holds the difference from ours as before (D-197). Nobody
+builds a type that only the expansion lists. A key that the first game doesn't know stays as the
+expansion has it, since ours have the mechanics of the one alone: who resists mind control, what a
+garrison adds. The names, the briefing, the speeches and the tracks of such a map come from the
+first game's lists as well.
+Rejected: one file with the first game's rules, which each of its maps names before its own. A map's
+difference would then have to be taken from that file and not from ours, with a second way to undo
+what a template brings, to spare a few hundred generated lines that nobody reads. The first game's
+rules alone, since much that ours need isn't in them. The expansion's as they are, with only its
+types withheld: the missions would play with other prices and strengths than they were made for.
+Consequences: a map that places a unit of the expansion's keeps it, as PLAN asks; only building it
+is withheld. A change of our rules reaches these missions once they are built anew, as it does all.
+
 ## D-250 — The iOS spike runs now, beside the last campaigns (2026-12-22, M12)
 Context: CLAUDE.md §3 and PLAN.md put the Mac first: M12, the iOS spike, was to start after M11, once
 the Mac version was complete. On 22 December M0 to M4, M7 and M11 were merged, M5, M6 and M8 were being
