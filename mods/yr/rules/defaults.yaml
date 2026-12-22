@@ -40,8 +40,8 @@
 		Modifier: 100
 
 # What a player builds costs less while they have a powered industrial plant. The multiplier is a placeholder the
-# importer replaces with the original's discount for the unit's kind, or for a building's sidebar queue
-# (docs/design/discounts.md); 100 is none.
+# importer replaces with the original's discount for the unit's kind, a building's by whether its BuildCat puts it
+# on the original's combat tab (docs/design/discounts.md); 100 is none.
 ^IndustrialPlantDiscount:
 	ProductionCostMultiplier@industrialplant:
 		Multiplier: 100
@@ -51,7 +51,7 @@
 ^Aircraft:
 	Inherits@industrialplant: ^IndustrialPlantDiscount
 
-# Walls are built on the defence tab and take its discount.
+# Walls are buildings too, of the tab their BuildCat gives.
 ^Wall:
 	Inherits@industrialplant: ^IndustrialPlantDiscount
 

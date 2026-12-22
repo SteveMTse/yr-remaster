@@ -1248,8 +1248,8 @@ RunRobotLifted = function(onDone)
 	local magnetron = CreateHoldingFire("tele", Tester, RobotMagnetronCell, Angle.West)
 
 	-- How long the step takes depends on the robot tank's speed, so the case waits until it stands where it was a
-	-- second before.
-	local liftOnceItStands = function()
+	-- second before, which has to be no more than a cell on from where it lost its control centre.
+	local liftOnceItStands = function(lostAt)
 		local before = nil
 		local standsStill = function()
 			local now = robot.CenterPosition
@@ -1264,6 +1264,11 @@ RunRobotLifted = function(onDone)
 				return
 			end
 
+			if math.abs(robot.Location.X - lostAt.X) > 1 or math.abs(robot.Location.Y - lostAt.Y) > 1 then
+				TestMap.Report(case, false, "without its control centre the robot tank drove on past the step it was in")
+				return
+			end
+
 			magnetron.Attack(robot, false)
 			DropWhereItStays(case, magnetron, robot, "stopped on its way for want of its control centre", onDone)
 		end, function()
@@ -1274,8 +1279,9 @@ RunRobotLifted = function(onDone)
 	Trigger.AfterDelay(SettleDelay, function()
 		robot.Move(RobotGoalCell)
 		TestMap.Poll(1, MoveTimeout, function() return not IsOnCellCentre(robot) end, function()
+			local lostAt = robot.Location
 			ControlCentre.Kill()
-			liftOnceItStands()
+			liftOnceItStands(lostAt)
 		end, function() TestMap.Report(case, false, "the robot tank never drove, so it was never controlled") end)
 	end)
 end
