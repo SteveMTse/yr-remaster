@@ -1,0 +1,199 @@
+#region Copyright & License Information
+/*
+ * Copyright (c) The OpenRA Developers and Contributors
+ * This file is part of OpenRA, which is free software. It is made
+ * available to you under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of
+ * the License, or (at your option) any later version. For more
+ * information, see COPYING.
+ */
+#endregion
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using OpenRA.Mods.Common.Traits;
+using OpenRA.Primitives;
+using OpenRA.Support;
+using OpenRA.Traits;
+
+namespace OpenRA.Mods.YR.Traits
+{
+	/// <summary>Which of its side's soldiers a crew member is.</summary>
+	public enum CrewMember { Crew, Engineer, Technician }
+
+	[Desc("Lets the building's crew out when it is sold or destroyed, as many as its refund pays for at its owner's",
+		"side's SurvivorDivisor (D-155). A sale lets them all out; a destruction lets out one for each cell that its",
+		"chance spares, until they are spent. A building captured once lets out half as many, and fewer when destroyed.")]
+	public sealed class BuildingCrewInfo : TraitInfo, Requires<BuildingInfo>, IRulesetLoaded
+	{
+		[Desc("The share of the building's value, in percent, that its refund is.")]
+		public readonly int RefundPercent = 50;
+
+		[Desc("The chance, in percent, that a crew member of a building never captured is an engineer.")]
+		public readonly int EngineerChance = 0;
+
+		[Desc("The chance, in percent, that a crew member of an armed building is a technician.")]
+		public readonly int ArmedTechnicianChance = 15;
+
+		[Desc("The fewest that a crewed building lets out.")]
+		public readonly int MinimumCount = 1;
+
+		[Desc("The most that a building lets out.")]
+		public readonly int MaximumCount = 5;
+
+		[Desc("A destroyed building's cell lets a crew member out by a chance of one in this many.")]
+		public readonly int SurvivalOdds = 3;
+
+		[Desc("The same, for a building captured once.")]
+		public readonly int CapturedSurvivalOdds = 9;
+
+		public override object Create(ActorInitializer init) { return new BuildingCrew(init.Self, this); }
+
+		void IRulesetLoaded<ActorInfo>.RulesetLoaded(Ruleset rules, ActorInfo ai)
+		{
+			if (MinimumCount < 1 || MaximumCount < MinimumCount)
+				throw new YamlException($"{ai.Name}: BuildingCrew's counts must be 1 <= MinimumCount <= MaximumCount.");
+
+			if (SurvivalOdds < 1 || CapturedSurvivalOdds < 1)
+				throw new YamlException($"{ai.Name}: BuildingCrew's odds must be at least 1.");
+		}
+	}
+
+	public sealed class BuildingCrew : INotifySold, INotifyKilled, INotifyCapture
+	{
+		readonly BuildingCrewInfo info;
+		readonly int refund;
+		readonly bool armed;
+
+		// The foundation's cells, a row at a time from the top, as the original walks them.
+		readonly CPos[] cells;
+
+		bool captured;
+		bool sold;
+
+		public BuildingCrew(Actor self, BuildingCrewInfo info)
+		{
+			this.info = info;
+			var value = self.Info.TraitInfoOrDefault<CustomSellValueInfo>()?.Value ?? self.Info.TraitInfoOrDefault<ValuedInfo>()?.Cost ?? 0;
+			refund = value * info.RefundPercent / 100;
+			armed = self.Info.HasTraitInfo<ArmamentInfo>();
+			cells = self.Info.TraitInfo<BuildingInfo>().Tiles(self.Location).OrderBy(c => c.Y).ThenBy(c => c.X).ToArray();
+		}
+
+		/// <summary>How many a building lets out: its refund over the divisor, doubled once captured, within the bounds.</summary>
+		public static int Count(int refund, int divisor, bool captured, int minimum, int maximum)
+		{
+			if (divisor <= 0)
+				return 0;
+
+			return (refund / (captured ? 2 * divisor : divisor)).Clamp(minimum, maximum);
+		}
+
+		/// <summary>
+		/// Which soldier one crew member is. Each chance draws a roll of 0 to 99 only when it can pass, an engineer's
+		/// first, as the original draws them.
+		/// </summary>
+		public static CrewMember Choose(bool captured, int engineerChance, int technicianChance, Func<int> roll)
+		{
+			if (!captured && engineerChance > 0 && roll() < engineerChance)
+				return CrewMember.Engineer;
+
+			if (technicianChance > 0 && roll() < technicianChance)
+				return CrewMember.Technician;
+
+			return CrewMember.Crew;
+		}
+
+		void INotifySold.Selling(Actor self) { }
+
+		void INotifySold.Sold(Actor self)
+		{
+			sold = true;
+			var side = SideOf(self.Owner);
+			if (side == null)
+				return;
+
+			var random = self.World.SharedRandom;
+			var count = Count(refund, side.SurvivorDivisor, captured, info.MinimumCount, info.MaximumCount);
+			var crew = new List<(string, CPos)>(count);
+			for (var i = 0; i < count; i++)
+				crew.Add((Member(side, random), cells.Random(random)));
+
+			LetOut(self, crew);
+		}
+
+		void INotifyKilled.Killed(Actor self, AttackInfo e)
+		{
+			if (sold)
+				return;
+
+			var side = SideOf(self.Owner);
+			if (side == null)
+				return;
+
+			var random = self.World.SharedRandom;
+			var count = Count(refund, side.SurvivorDivisor, captured, info.MinimumCount, info.MaximumCount);
+			var odds = captured ? info.CapturedSurvivalOdds : info.SurvivalOdds;
+			var crew = new List<(string, CPos)>(count);
+			foreach (var cell in cells)
+			{
+				if (crew.Count == count)
+					break;
+
+				if (random.Next(odds) == 0)
+					crew.Add((Member(side, random), cell));
+			}
+
+			LetOut(self, crew);
+		}
+
+		void INotifyCapture.OnCapture(Actor self, Actor captor, Player oldOwner, Player newOwner, BitSet<CaptureType> captureTypes)
+		{
+			captured = true;
+		}
+
+		// No crew for an owner who has lost or doesn't play, or whose faction belongs to no side with a crew.
+		static SideCrewInfo SideOf(Player owner)
+		{
+			if (owner.NonCombatant || owner.WinState == WinState.Lost)
+				return null;
+
+			var side = owner.Faction.Side;
+			return owner.PlayerActor.Info.TraitInfos<SideCrewInfo>().FirstOrDefault(s => s.Side == side);
+		}
+
+		string Member(SideCrewInfo side, MersenneTwister random)
+		{
+			var technicianChance = armed ? info.ArmedTechnicianChance : 0;
+			switch (Choose(captured, info.EngineerChance, technicianChance, () => random.Next(100)))
+			{
+				case CrewMember.Engineer:
+					return side.Engineer;
+				case CrewMember.Technician:
+					return side.Technician;
+				default:
+					return side.Crew;
+			}
+		}
+
+		static void LetOut(Actor self, List<(string Actor, CPos Cell)> crew)
+		{
+			if (crew.Count == 0)
+				return;
+
+			var owner = self.Owner;
+			self.World.AddFrameEndTask(w =>
+			{
+				foreach (var (actor, cell) in crew)
+				{
+					var unit = w.CreateActor(true, actor, new TypeDictionary { new OwnerInit(owner), new LocationInit(cell) });
+
+					// Off the building's ruin or its cleared ground, as the engine's EjectOnDeath does for pilots.
+					if (unit.Info.HasTraitInfo<IMoveInfo>())
+						unit.QueueActivity(false, new Nudge(unit));
+				}
+			});
+		}
+	}
+}

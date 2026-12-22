@@ -2711,6 +2711,24 @@ trooper that turns away counts until its last token runs out, and the engine's c
 Consequences: one trooper no longer keeps a coil working through a shortage of power or a disc's drain; two do,
 and a lone trooper's charge then gives nothing. D-124's charged coil needs two.
 
+## D-155 — A building's crew by the original's count (2026-12-22, M5)
+Context: upstream's sold building buys a crew with a share of its price, scaled by its health, from a list for
+each side, and a destroyed one lets out a fixed list. D-086 kept that and gave the Yuri side initiates. The
+original counts a crew: EA's Red Alert source (`How_Many_Survivors`, `Drop_Debris`, `Mission_Deconstruction`) and
+Ares's hooks of Yuri's Revenge's crew functions (`BuildingClass_GetCrewCount`, `TechnoClass_GetCrew`,
+`BuildingClass_GetCrew`) give the count, its bounds and the crew members' kinds (docs/design/building-crews.md).
+Decision: `BuildingCrew` counts the refund over the owner's side's `SurvivorDivisor` (doubled once captured,
+1..5), lets the whole crew out on a sale, and on destruction one survivor per cell by RA1's chance (one in three,
+one in nine once captured) until the count is spent. A member is an engineer by `EngineerChance` % if never
+captured, else a technician by 15 % if armed, else the side's crew. 1, 5, 15 %, 3 and 9 are the engines'
+numbers, not the files'; the divisors, the types, the refund share and which buildings build buildings are the
+files' and come through the importer. The player's `SideCrew` traits hold each side's types and divisor.
+Rejected: RA1's one engineer per sale and its sabotage odds, which no source shows for Yuri's Revenge or which
+ours can't tell apart; upstream's price share, which scales with health.
+Consequences: a sale gives a count of soldiers that the building's worth sets, whatever their price; a
+destroyed building lets out fewer, by chance; a civilian or neutral owner's building gives none. Yuri's Revenge's
+own loop for destruction isn't public: if a source shows other chances, `SurvivalOdds` changes.
+
 ## D-190 — The original's missions are data that one interpreter plays (2026-12-19, M7)
 Context: a mission of the original is a map whose triggers, teams, scripts and houses say
 what happens, nearly all of it in numbers. PLAN's step 5 of M7 has a local model translate
