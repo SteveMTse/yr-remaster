@@ -7,7 +7,8 @@ by HEAD's author) and the line has something of its own: blank lines, braces and
 match any draft. It started as a draft when the commit's Delegated-To trailers name a task whose
 draft holds the same line, ignoring the whitespace around it. A task's drafts are the files in the
 drafts folder whose names start with its id, so the files of its later rounds and parts (0044b,
-0045.round1, 0100a) count for it too.
+0045.round1, 0100a) count for it too, but not those of an id that goes on with another digit (m4f-12
+for m4f-1).
 
 Counting by blame credits only what survives: a draft line that a later commit rewrote counts for
 that commit instead. Matching by line is a lower bound for edited drafts, whose changed lines count
@@ -49,7 +50,7 @@ CODE = (
 TESTS = ("tests/", "OpenRA.Mods.YR.Tests/", "OpenRA.Platforms.Metal.Tests/", "platform/apple/metal/Tests/")
 # Generated from Wenbo's game files, so never hand-written.
 GENERATED = ("mods/yr/rules/imported/",)
-TRAILER = re.compile(r"^Delegated-To: .*?\(task (\w+),", re.MULTILINE)
+TRAILER = re.compile(r"^Delegated-To: .*?\(task ([\w-]+),", re.MULTILINE)
 HEADER = re.compile(r"[0-9a-f]{40}")
 # Shorter lines are braces, brackets and the like, which match any draft.
 SHORTEST_COUNTED = 4
@@ -141,6 +142,9 @@ class Drafts:
         if task not in self.lines:
             found: set[str] = set()
             for path in self.folder.glob(f"{task}*.txt"):
+                if path.name[len(task)].isdigit():
+                    continue
+
                 found.update(line.strip() for line in path.read_text(errors="replace").split("\n"))
 
             found.discard("")

@@ -13,9 +13,10 @@ import pytest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "import"))
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
+import ini
 import rules_from_ini as r
 from content_spec import parse_miniyaml
-from test_rules_from_ini import _import_with, _node
+from test_rules_from_ini import _import_with, _node, _plain
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 COMMITTED = (ROOT / "tools" / "import" / "ini_mapping.toml").read_text(encoding="utf-8")
@@ -168,6 +169,92 @@ def test_bad_section_is_refused(section: str) -> None:
     refused = r"^mapping: general row 1: section must be a non-empty string$"
     with pytest.raises(r.RulesImportError, match=refused):
         r.load_mapping(LISTS + row)
+
+
+REACH = """
+[[range_bonus]]
+section = "CombatDamage"
+ini = "BunkerWeaponRangeBonus"
+weapon_keys = ["Primary"]
+trait = "RangeMultiplier@bunkered"
+field = "Modifier"
+"""
+
+REMOVAL = """
+[[removal]]
+ini = "Bunkerable"
+traits = ["FirepowerMultiplier@bunkered", "ReloadDelayMultiplier@bunkered", "RangeMultiplier@bunkered"]
+lists = ["VehicleTypes"]
+"""
+
+KEPT_OUT_RULES = """[VehicleTypes]
+1 = TBEAM
+2 = THEIR
+3 = TTANK
+
+[TBEAM]
+Bunkerable=no
+Primary=TCANNON
+
+[THEIR]
+Primary=TCANNON
+
+[TTANK]
+Primary=TCANNON
+
+[TCANNON]
+Range=4
+
+[CombatDamage]
+BunkerDamageMultiplier=1.5
+BunkerROFMultiplier=2
+BunkerWeaponRangeBonus=2
+"""
+
+
+def test_a_vehicle_kept_out_of_bunkers_gets_no_bonus_back() -> None:
+    """A vehicle that a removal keeps out of tank bunkers takes no value for their bonuses, nor does one that
+    inherits its rules: a value would give it back the trait, always on, as the import writes no condition."""
+    bonuses = {
+        f"{trait}@bunkered": _node(Modifier=_node("100"), RequiresCondition=_node("bunkered"))
+        for trait in ("FirepowerMultiplier", "ReloadDelayMultiplier", "RangeMultiplier")
+    }
+    removals: dict[str, Any] = {f"-{name}": None for name in bonuses}
+    index = json.dumps(
+        {"actors": {name: _node(**bonuses) for name in ("tbeam", "their", "ttank")}, "weapons": {}}
+    )
+    own: r.OwnKeys = {
+        "tbeam": tuple((name, None) for name in bonuses),
+        "their": (("Inherits", "tbeam"),),
+        "ttank": tuple((name, None) for name in bonuses),
+    }
+    actors, weapons = r.index_from_json(index)
+    actor_tree, _, summary = r.import_rules(
+        ini.parse_ini(KEPT_OUT_RULES, "rulesmd.ini"),
+        r.load_mapping(LISTS + BONUSES + REACH + REMOVAL),
+        actors,
+        weapons,
+        frozenset(),
+        own=own,
+    )
+    assert _plain(actor_tree) == {
+        "tbeam": removals,
+        "ttank": {
+            "FirepowerMultiplier@bunkered": {"Modifier": "150"},
+            "ReloadDelayMultiplier@bunkered": {"Modifier": "50"},
+            "RangeMultiplier@bunkered": {"Modifier": "150"},
+        },
+    }
+    assert summary.kept == []
+
+
+def test_without_own_keys_a_vehicle_kept_out_gets_no_bonus_back() -> None:
+    """An index without the rules' own keys still tells the removals of the vehicle itself."""
+    rules = RULES.replace("[TTANK]", "[TTANK]\nBunkerable=no").replace("[TMINER]", "[TMINER]\nBunkerable=yes")
+    actor_tree, _, _ = _import_with(LISTS + BONUSES + REMOVAL, rules, _index())
+    assert actor_tree == {
+        "ttank": {"-FirepowerMultiplier@bunkered": None, "-ReloadDelayMultiplier@bunkered": None}
+    }
 
 
 def test_committed_mapping_gives_ttank_the_bonuses() -> None:

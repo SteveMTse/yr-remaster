@@ -60,6 +60,11 @@ ytnk:
 yaggun:
 	turret: yaggun
 
+# The Magnetron.
+tele:
+	idle: tele
+	turret: teletur
+
 # The Boomer, and the cruise missile it launches.
 bsub:
 	idle: bsub

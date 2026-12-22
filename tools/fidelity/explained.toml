@@ -4,9 +4,10 @@
 # Families are written from the INI format's public documentation, never from what the game's files hold, so
 # an entry names keys, or patterns of them (`*` stands for any text), and never one of the game's types. No
 # entry takes a key that another one names, nor one that a row of the mapping reads: were the row to go, the
-# entry would hide the loss. The exceptions are Image, Primary and a weapon's Speed, which the import reads for
-# a few types only: their reasons say for which. A `subject` limits an entry to one kind of section. The
-# reasons that pair a type with a key or field are private, in generated/fidelity/explained.toml.
+# entry would hide the loss. The exceptions are Image, a weapon's Speed and the keys that name a unit's weapons,
+# which the import reads for a few types only: their reasons say for which. A `subject` limits an entry to one
+# kind of section. The reasons that pair a type with a key or field are private, in
+# generated/fidelity/explained.toml.
 
 [[explained]]
 verdict = "unmapped"
@@ -19,8 +20,8 @@ keys = [
 	"Image", "AltImage", "AlphaImage", "SidebarImage", "AlternateArcticArt", "Bib", "Barrel*", "TurretAnim*",
 	"TurretRecoil", "TurretTravel", "NoShadow", "Pip*", "OccupyPip", "Light*", "*Smoke*", "*ParticleSystem*",
 	"Debris*", "MaxDebris", "MinDebris", "DestroyAnim", "Explosion", "*Anim", "ZFudge*",
-	"PixelSelectionBracketDelta", "Bright", "Is*Color", "IsLaser", "IsElectricBolt", "IsRad*", "IsSonic",
-	"Laser*", "UseSparkParticles", "IsLine", "*RadialIndicator", "ChargedAnimTime", "NoSpawnAlt",
+	"PixelSelectionBracketDelta", "Bright", "Is*Color", "IsLaser", "IsElectricBolt", "IsMagBeam", "IsRad*",
+	"IsSonic", "Laser*", "UseSparkParticles", "IsLine", "*RadialIndicator", "ChargedAnimTime", "NoSpawnAlt",
 	"UnloadingClass",
 ]
 reason = "How a unit or a shot is drawn: our sequences and render traits, written by hand from the art and upstream's. The import reads Image only to find a building's art."
@@ -64,7 +65,7 @@ keys = [
 	"TurretCount", "*TurretIndex", "*TurretWeapon", "OccupyWeapon", "OpenTransportWeapon", "DeathWeapon*",
 	"IFVMode", "Gunner", "IsChargeTurret",
 ]
-reason = "Which weapon a unit fires is our armaments', hand-written; the weapons' own values are imported by name, and M5c checks the armaments against the game's. The import reads Primary only for a leaper's and a controller's weapon, Primary or Weapon1 for how far a vehicle in a tank bunker reaches, and the numbered ones for a gattling's stages."
+reason = "Which weapon a unit fires is our armaments', hand-written; the weapons' own values are imported by name, and M5c checks the armaments against the game's. The import reads Primary only for a leaper's and a controller's weapon, Primary or Weapon1 for how far a vehicle in a tank bunker reaches, the numbered ones for a gattling's stages, and the four of a unit whose weapons our rules name for what they do."
 
 [[explained]]
 verdict = "unmapped"
@@ -80,8 +81,8 @@ reason = "How a unit moves and aims: upstream's locomotors and Aircraft, Mobile 
 
 [[explained]]
 verdict = "unmapped"
-key = "JumpJet*"
-reason = "A jumpjet's flight values: M5c imports them, which D-134 left out."
+keys = ["JumpJet", "JumpJetAccel", "JumpJetTurn*", "JumpJet*Wobbles", "JumpJetDeviation"]
+reason = "What makes a type a jumpjet, and the flight values that no row reads: M5c imports them, which D-134 left out. The other four give a tractor beam's lift."
 
 [[explained]]
 verdict = "unmapped"
@@ -103,8 +104,8 @@ reason = "Whether a type is promoted, and what that brings: upstream's one templ
 verdict = "unmapped"
 subject = "(actor sections)"
 keys = [
-	"Agent", "Bombable", "BridgeRepairHut", "C4", "CanC4", "CanBeOccupied", "CanOccupyFire",
-	"CanDisguise", "Capturable", "Cloning", "Crusher", "OmniCrusher", "AutoCrush", "DeployedCrushable",
+	"Agent", "Bombable", "BridgeRepairHut", "Bunker", "C4", "CanC4", "CanBeOccupied",
+	"CanOccupyFire", "CanDisguise", "Capturable", "Cloning", "Crusher", "OmniCrusher", "AutoCrush", "DeployedCrushable",
 	"GapGenerator", "Helipad", "LegalTarget", "NukeSilo", "Radar", "RadarInvisible", "RadarVisible",
 	"Refinery", "RevealToAll", "SpySat", "Teleporter", "Turret", "CarriesCrate", "Civilian",
 	"ClickRepairable", "Cloakable", "Crewed", "DamageSelf", "DeployFire", "Deployer", "DeploysInto",

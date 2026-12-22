@@ -170,6 +170,14 @@ actor-ytnk =
       Strong vs Infantry, Aircraft
       Weak vs Vehicles, Buildings
 
+actor-tele =
+    .description =
+    Tank whose beam lifts an enemy vehicle off the
+    ground and draws it in, and whose wave harms
+    buildings.
+      Strong vs Vehicles, Buildings
+      Weak vs Infantry, Aircraft
+
 actor-yaggun =
     .description =
     Defence whose gattling gun fires faster the

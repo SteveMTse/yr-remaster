@@ -146,6 +146,14 @@ repair at a naval yard. It goes up as parts if it passes ~3,000 changed lines.
       parts of under 3,000 lines each: the gattling's code and ships' repair, the gattlings'
       and the Boomer's rules and maps, the bunker, the tractor beam
 
+**Paused on 16 December** with the other tracks, to save the plan's allowance:
+`build/HANDOFF.md` in the main checkout gives the order of work, and
+`build/handoff/m4f/HANDOFF.md` this track's state. All of M4f's code, rules and test maps are
+committed, through `38e619b`. The bunker's and the beam's maps passed every case in their last
+full runs, and every break run so far was caught; the rest of the breaks, the per-commit
+checks after part 1's, the screenshots, the third review, the report (a draft in the worktree)
+and the four PRs are left.
+
 ## Left for later
 
 - **The dominator and a submarine under water** (open question 8 of the design note): no map

@@ -1268,6 +1268,17 @@ class _ResolvedTraits:
         every hand-written key, since the import's file is merged last."""
         return self.before_removal(name, trait) and trait not in self.asked.get(name, set())
 
+    def left(self, actor_key: str, node: Node, trait: str) -> Node | None:
+        """The actor's trait in its resolved hand-written rules, or None when it has none, or when a removal
+        of its own or of an actor it inherits takes it away: a value for that trait would give it back without
+        its other fields. Without the index's own keys only the actor's own removals are known."""
+        kept = (
+            self.after_removal(actor_key, trait)
+            if actor_key in self.own
+            else trait not in self.asked.get(actor_key, set())
+        )
+        return node.nodes.get(trait) if kept else None
+
 
 def _import_removals(
     rules: IniFile,
@@ -1277,7 +1288,7 @@ def _import_removals(
     summary: ImportSummary,
     *,
     own: OwnKeys,
-) -> None:
+) -> _ResolvedTraits:
     """Remove each trait of a `[[removal]]` row from the mapped actors whose section gives its flag the row's
     `removes_if`.
 
@@ -1288,6 +1299,8 @@ def _import_removals(
     A removal is written only for a trait the actor still has once the removals of the actors it inherits are
     merged: the engine refuses an override for a trait the actor no longer has (D-103). Without the index's
     own keys, the actor's resolved hand-written rules say whether it has the trait.
+
+    The result tells the rows imported later which traits the removals leave.
     """
     # Every removal is decided before any is written, since an actor's may depend on the actors it inherits.
     decisions: list[tuple[str, IniSection, Node, str, str, bool]] = []
@@ -1319,6 +1332,7 @@ def _import_removals(
                 f"[{section.name}] {flag_key}: {actor_key} loses {trait} with a removal it inherits,"
                 " which the import can't undo"
             )
+    return resolved
 
 
 def _split_list(text: str) -> list[str]:
@@ -2011,8 +2025,11 @@ def _import_general(
     actors: dict[str, Node],
     tree: Tree,
     summary: ImportSummary,
+    *,
+    traits: _ResolvedTraits,
 ) -> None:
-    """Import each `[[general]]` row's key from its section into the actors that have its trait (D-059).
+    """Import each `[[general]]` row's key from its section into the actors that have its trait (D-059) and
+    don't lose it with a removal, as `traits` tells.
 
     A row that names `with_trait` sets only the actors whose node also has that trait, and one that names an
     `actor` sets only that actor (D-096). Where the files lack the section or the key, the field keeps its
@@ -2027,13 +2044,13 @@ def _import_general(
         if text is None:
             continue
         if row.actor is not None:
-            _import_general_actor(row.actor, row, text, actors, tree, summary=summary)
+            _import_general_actor(row.actor, row, text, actors, tree, summary=summary, traits=traits)
             continue
         sets_one = False
         for actor_key, _, node in _mapped_actors(rules, mapping, actors):
             if row.with_trait is not None and row.with_trait not in node.nodes:
                 continue
-            trait_node = node.nodes.get(row.trait)
+            trait_node = traits.left(actor_key, node, row.trait)
             if trait_node is None:
                 continue
             sets_one = True
@@ -2061,7 +2078,14 @@ def _sets_nothing(row: GeneralRow | RangeBonusRow) -> str:
 
 
 def _import_general_actor(
-    actor: str, row: GeneralRow, text: str, actors: dict[str, Node], tree: Tree, *, summary: ImportSummary
+    actor: str,
+    row: GeneralRow,
+    text: str,
+    actors: dict[str, Node],
+    tree: Tree,
+    *,
+    summary: ImportSummary,
+    traits: _ResolvedTraits,
 ) -> None:
     """Store a `[[general]]` row's value in the one actor it names, which no list need map."""
     node = actors.get(actor)
@@ -2070,7 +2094,7 @@ def _import_general_actor(
         return
     if row.with_trait is not None and row.with_trait not in node.nodes:
         return
-    trait_node = node.nodes.get(row.trait)
+    trait_node = traits.left(actor, node, row.trait)
     if trait_node is None:
         summary.kept.append(f"{actor}: no {row.trait}, so [{row.section}] {row.ini} sets nothing")
         return
@@ -2097,8 +2121,11 @@ def _import_range_bonuses(
     actors: dict[str, Node],
     tree: Tree,
     summary: ImportSummary,
+    *,
+    traits: _ResolvedTraits,
 ) -> None:
-    """Import each `[[range_bonus]]` row's bonus as the reach percentage of the actors that have its trait.
+    """Import each `[[range_bonus]]` row's bonus as the reach percentage of the actors that have its trait
+    and don't lose it with a removal, as `traits` tells.
 
     The percentage is exact for the actor's first weapon; the original adds the same cells to its other
     weapons, which a percentage of the first weapon's reach gives only roughly.
@@ -2113,7 +2140,7 @@ def _import_range_bonuses(
         to_percent = _with_bonus(bonus)
         has_trait = False
         for actor_key, actor_section, node in _mapped_actors(rules, mapping, actors):
-            trait_node = node.nodes.get(row.trait)
+            trait_node = traits.left(actor_key, node, row.trait)
             if trait_node is None:
                 continue
             has_trait = True
@@ -3168,12 +3195,12 @@ def import_rules(
     summary = ImportSummary()
     _import_actors(rules, mapping, actors, actor_tree, summary, string_keys=string_keys)
     _import_actor_weapons(rules, mapping, actors, actor_tree, summary, string_keys=string_keys)
-    _import_removals(rules, mapping, actors, actor_tree, summary, own=own or {})
+    traits = _import_removals(rules, mapping, actors, actor_tree, summary, own=own or {})
     controllers = _import_controllers(rules, mapping, actors, actor_tree, summary)
     _import_overloads(rules, mapping, actors, actor_tree, summary, controllers=controllers)
     _import_flag_inherits(rules, mapping, actors, actor_tree, summary)
-    _import_general(rules, mapping, actors, actor_tree, summary)
-    _import_range_bonuses(rules, mapping, actors, actor_tree, summary)
+    _import_general(rules, mapping, actors, actor_tree, summary, traits=traits)
+    _import_range_bonuses(rules, mapping, actors, actor_tree, summary, traits=traits)
     _import_general_weapons(rules, mapping, weapons, weapon_tree, summary, string_keys=string_keys)
     _import_spawners(rules, mapping, actors, actor_tree, summary)
     _import_occupant_powers(rules, mapping, actors, actor_tree, summary)

@@ -45,6 +45,15 @@ natbnk:
 		Dimensions: 1,1
 		Footprint: x
 
+# wide-bunker's bunker covers two cells by two, so its centre is the corner its four cells share, not a cell's centre.
+bunker.wide:
+	Inherits: natbnk
+	RenderSprites:
+		Image: natbnk
+	Building:
+		Dimensions: 2,2
+		Footprint: xx xx
+
 # gattling-inside's gattling tank reaches its second stage within seconds of firing, and its first stage fires the
 # test gun, so that its target stands in its reach whatever the rules import gives it.
 ytnk:

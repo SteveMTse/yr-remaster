@@ -363,13 +363,19 @@ parser, and our tools stay dependency-free.
   original adds `BunkerWeaponRangeBonus`, in cells, to a weapon's reach, where the engine only
   multiplies it, so the `[[range_bonus]]` row gives each vehicle the percentage that does the same
   for its first weapon, the one that `Primary` or else `Weapon1` names. A vehicle whose section
-  clears `Bunkerable` loses the trait and the three bonuses. A row whose section or key is missing,
-  or whose trait no actor of ours has, is reported.
+  clears `Bunkerable` loses the trait and the three bonuses, and neither it nor a vehicle that
+  inherits its rules takes a value for them, which would give them back, always on. A row whose
+  section or key is missing, or whose trait no actor of ours has, is reported.
 - **A weapon under a name of ours** (`[[unit_weapon]]`): where one weapon of ours stands for another
   of the original's, named for what it does, the row names the `actor` and the key (`ini`) with which
   its section names the original's, and the `[[weapon]]` and `[[damage_warhead]]` rows fill ours from
   that section, as they fill one of the same name. A missing unit, key or weapon is reported, as is
   a weapon of ours that shares its name with one of the game's, which fills it by name instead.
+- **How a tractor beam lifts a vehicle** (`[[actor]]` rows of `VehicleTypes`, D-109,
+  `design/tractor-beam.md`): a vehicle's own `JumpjetHeight`, `JumpjetClimb`, `JumpjetCrash` and
+  `JumpjetSpeed` go to its `Tractable`'s `LiftHeight`, `ClimbSpeed`, `CrashSpeed` and `DragSpeed`. A
+  height under the least that ModEnc doesn't call void, or a climb too slow to rise at all, is
+  refused and reported. Each row's `default` is ModEnc's built-in value, which the trait has too.
 
 Prerequisites, tech levels and owners are relations between names, not numbers.
 They need the faction and prerequisite naming that M4 designs, so they come

@@ -71,7 +71,7 @@ namespace OpenRA.Mods.YR.Traits
 	}
 
 	public class Bunkerable : ConditionalTrait<BunkerableInfo>, IIssueOrder, IResolveOrder, IOrderVoice, IWrapMove,
-		ISync, INotifyCenterPositionChanged, INotifyKilled, INotifyActorDisposing, INotifyOwnerChanged
+		ISync, INotifyCenterPositionChanged, INotifyKilled, INotifyActorDisposing, INotifyOwnerChanged, IPreventsLift
 	{
 		public const string EnterBunkerOrder = "EnterBunker";
 
@@ -154,6 +154,9 @@ namespace OpenRA.Mods.YR.Traits
 				&& CanEnter(order.Target.Actor);
 			return enters ? Info.Voice : null;
 		}
+
+		// The original's tractor beam has no effect on a vehicle inside a bunker (D-107).
+		bool IPreventsLift.PreventsLift(Actor self) => Bunker != null;
 
 		Activity IWrapMove.WrapMove(Activity moveInner)
 		{

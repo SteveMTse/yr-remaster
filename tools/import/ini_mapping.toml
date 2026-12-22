@@ -707,3 +707,61 @@ field = "Modifier"
 ini = "Bunkerable"
 traits = ["Bunkerable", "FirepowerMultiplier@bunkered", "ReloadDelayMultiplier@bunkered", "RangeMultiplier@bunkered"]
 lists = ["VehicleTypes"]
+
+# M4f: the Magnetron's weapons, which our rules name for what they do (docs/design/tractor-beam.md): its tractor beam
+# and the wave it fires at buildings, each with a veteran's. A veteran's weapon our rules inherit from the rookie's,
+# so one the original doesn't name keeps the rookie's values.
+[[unit_weapon]]
+actor = "tele"
+ini = "Primary"
+weapon = "TractorBeam"
+
+[[unit_weapon]]
+actor = "tele"
+ini = "ElitePrimary"
+weapon = "TractorBeamE"
+
+[[unit_weapon]]
+actor = "tele"
+ini = "Secondary"
+weapon = "MagneticWave"
+
+[[unit_weapon]]
+actor = "tele"
+ini = "EliteSecondary"
+weapon = "MagneticWaveE"
+
+# M4f: how a tractor beam lifts a vehicle, from the vehicle's own jumpjet keys, which the original's beam moves it
+# with (docs/design/tractor-beam.md); one that doesn't set a key keeps the trait's default, which is to be ModEnc's
+# built-in value.
+[[actor]]
+ini = "JumpjetHeight"
+trait = "Tractable"
+field = "LiftHeight"
+conversion = "jumpjet_height"
+lists = ["VehicleTypes"]
+default = "500"
+
+[[actor]]
+ini = "JumpjetClimb"
+trait = "Tractable"
+field = "ClimbSpeed"
+conversion = "climb_rate"
+lists = ["VehicleTypes"]
+default = "5"
+
+[[actor]]
+ini = "JumpjetCrash"
+trait = "Tractable"
+field = "CrashSpeed"
+conversion = "lepton_rate"
+lists = ["VehicleTypes"]
+default = "5"
+
+[[actor]]
+ini = "JumpjetSpeed"
+trait = "Tractable"
+field = "DragSpeed"
+conversion = "lepton_rate"
+lists = ["VehicleTypes"]
+default = "14"

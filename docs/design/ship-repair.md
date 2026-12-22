@@ -1,8 +1,8 @@
 # M4f — ships' repair at a naval yard
 
-M4c left a gap that M4f closes: no ship is repaired at any naval yard. The Yuri yard takes the order,
-as the other two do, but the ship never gets there (`docs/design/yuri-side.md`, M4c's report). This
-note fixes the approach, the interfaces and the tests before any of it is built.
+M4c left a gap that M4f closes: no ship is repaired at any naval yard. The Yuri yard takes the
+order, as the other two do, but the ship never gets there (`docs/design/yuri-side.md`, M4c's
+report). This note fixes the approach, the interfaces and the tests before any of it is built.
 
 Sources: the engine's `Repairable`, `RepairableNear`, `RepairsUnits` and `Resupply`, read in its
 source; the engine's RA mod, whose ships use `RepairableNear`.

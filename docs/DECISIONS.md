@@ -1819,7 +1819,6 @@ Rejected: a brute on the nearest land, which hands the firer a brute where none 
 victims stood; a brute on the water, where no soldier's locomotor lets it stand.
 Consequences: the mutation map's `swimmer-unmutated` checks it, on a patch of open water
 that `tools/testmaps/flood_map.py` floods into the map.
-
 ## D-100 — A gattling's spin-up is a trait of its own, driven by its aim (2026-12-16, M4)
 Context: the original's gattlings keep a rate that rises in each frame in which the unit
 fires and falls in each frame in which it doesn't; the stage ends it reaches pick the
@@ -1944,6 +1943,105 @@ tests, which would need a world of actors.
 Consequences: the world's order validators, which check the player who sent an order,
 aren't asked; a test map uses these properties for the order a case is about and the
 scripting API for the rest.
+
+## D-106 — Our rules name a unit's weapons, which the import fills (2026-12-16, M4)
+Context: the Magnetron's two weapons, and their veterans', need names in our rules. The
+importer fills a weapon only from the INI section of the same name, and naming ours after
+the original's sections would put names from Wenbo's files into committed text.
+Decision: `[[unit_weapon]]` rows name an actor of ours, a key of its section (`Primary`,
+`ElitePrimary`, `Secondary`, `EliteSecondary`) and a weapon of our rules; the importer
+fills that weapon from the section the key names, with the same weapon and warhead rows as
+a namesake. A weapon with a namesake in the INI file is filled from the namesake, and a
+row naming a weapon an earlier row fills is refused, so each weapon is filled once.
+Rejected: renaming our weapons after the original's at import time, which would change the
+names our rules and maps use with each import; hand-written weapon values, against the
+rule that the original's numbers come through the importer.
+Consequences: a veteran's weapon the original doesn't name keeps its rookie's values
+through inheritance, and the import reports a key whose weapon is missing.
+
+## D-107 — No beam takes a bunkered vehicle or one in the air (2026-12-16, M4)
+Context: ModEnc says the original's tractor beam has no effect on a vehicle inside a tank
+bunker, nor on a unit already more than 128 leptons up; a beam that took a vehicle falling
+from another would catch it in mid-air.
+Decision: `Tractable.Hold` refuses a vehicle no beam holds while it is higher than
+`MaxTakeHeight` (512, 128 leptons) or while a trait implementing `IPreventsLift` says so,
+as `Bunkerable` does while its vehicle is inside. A beam that already holds a vehicle
+keeps it at any height.
+Rejected: a `bunkered` condition pausing `Tractable`, which the condition lint would
+refuse on the vehicles that never enter a bunker; letting the beam lift a vehicle out of
+its bunker, which the bunker allows for any move off its centre, against the original.
+Consequences: a vehicle falling from one beam can be taken by another only in the last
+half cell of its fall. Whether a bunker keeps its vehicle down is decided by code, so the
+test map's case has no rules break that catches it.
+
+## D-108 — A lifted vehicle is an air target (2026-12-16, M4)
+Context: a vehicle held in the air shouldn't be hit by ground weapons or repaired from the
+ground, but the beam that holds it must keep aiming at it, and anti-air weapons should
+reach it, as they reach a unit in the air.
+Decision: `lift.yaml`, loaded after `frozen.yaml`, restates the ground targetables'
+conditions with `!airborne`, which `Tractable` grants from `AirborneHeight` up, and adds
+`Targetable@lifted` with `Air, Lifted` from then on; the beam's weapons aim at `Vehicle,
+Lifted`. Being erased, infested and crushed end at `lifted`, once it has stopped (D-110).
+Rejected: switching one targetable's types with a condition, which the engine can't do;
+lifted vehicles that nothing can target, against the original, where they are shot down.
+Consequences: a vehicle whose own rules pause `Mobile` on more than `chronodisable` must
+add `lifted` there, which `CheckTractableActors` checks; a template that restates these
+targetables must keep the lift's conditions.
+
+## D-109 — The lift's numbers come from each vehicle's jumpjet keys (2026-12-16, M4)
+Context: ModEnc says the beam lifts a vehicle with the vehicle's own `JumpjetHeight`,
+`JumpjetClimb`, `JumpjetCrash` and `JumpjetSpeed`, and gives their built-in defaults; the
+three speeds have fractions. `[JumpjetControls]` would set other defaults, but ModEnc
+believes the section obsolete in Yuri's Revenge.
+Decision: `[[actor]]` rows read the four keys of each vehicle into its `Tractable`,
+through three new conversions: `jumpjet_height`, whole leptons, refusing a height under
+208, which ModEnc calls void; `lepton_rate`, leptons a frame rounded half up to world
+units a tick; and `climb_rate`, the same, refusing a climb that rounds to nothing. The
+trait's defaults are ModEnc's built-in values, and `[JumpjetControls]` isn't read.
+`JumpjetSpeed` is read as leptons a frame, as the climb is.
+Rejected: `[[general]]` rows from `[JumpjetControls]`, which would run after the vehicles'
+own rows and overwrite them, for a section ModEnc says the game ignores.
+Consequences: should M5's comparison find `JumpjetSpeed` in another unit, only its row's
+conversion changes.
+
+## D-110 — A beam lifts a vehicle only once it has stopped (2026-12-19, M4)
+Context: the engine lets nothing cut short a step between two cells, nor the drive out of a
+factory, a transport or a bunker. The first hold cancelled what the vehicle was doing and
+paused its `Mobile` at once, so such a drive stayed pending through the lift and went on
+once the vehicle had landed elsewhere: it jumped back to where the beam had taken it.
+Decision: the first hold grants `stopping`, on which the vehicle takes no order, and until
+it is idle `Tractable` cancels on every tick whatever it finds it doing: what the beam
+interrupted, what that queues as it ends, such as a repair's drive to the depot's rally
+point, and whatever else gives it an activity, such as a nudge. On the first tick it is
+idle it is lifted, which grants `lifted`. Two vehicles never hang over one cell, where they
+would come down on each other: a beam waits to lift one while another hangs above it, and
+draws none to where another hangs. A harvester taken from its harvest, or from what stands
+before one, such as its drive out of the factory, goes out to harvest once let go, unless
+its owner told it to stop or attack while it hung, as nothing else starts a harvest again
+(D-053).
+Rejected: an activity of our own that waits behind the drive and lifts the vehicle, which
+an order or a nudge would cancel; pausing `Mobile` without cancelling, which leaves the
+drive pending just the same; landing the vehicle at the drive's end, against what the
+player sees.
+Consequences: a beam takes a vehicle a moment later, up to a second on a slow one that has
+just begun a step. One under repair first waits out the repair's step and leaves the depot,
+where the engine lets no vehicle stay. A frozen, sold or killed vehicle ends the wait as it
+ends a lift, and a robot tank that loses its control centre in the middle of a step is held
+on the ground, since its step can't end.
+
+## D-111 — A lifted vehicle hangs where the beam can still fire (2026-12-19, M4)
+Context: a beam holds a vehicle only while its weapon goes on hitting it, and the engine
+fires no weapon at a target within its minimum range, which the rules import fills in.
+Where that is longer than the hang distance, the beam drew a vehicle in to where it
+couldn't hit it, let it fall, and the Magnetron backed off to lift it again. The test map
+didn't fix the beams' minimum range, so only a run on the import showed it.
+Decision: each hit tells `Tractable` its weapon's minimum range, and the vehicle hangs at
+`HangDistance` or one world unit outside that range, whichever is farther.
+Rejected: a longer default `HangDistance`, which would have to follow a number the import
+may change; leaving the beam's minimum range out of the import, which would let a
+Magnetron lift a vehicle that stands beside it.
+Consequences: how near a vehicle hangs depends on the beam that holds it as well as on the
+vehicle, and M5's comparison of the hang distance looks at both.
 
 ## D-130 — The committed faithfulness report gives tallies only (2026-12-16, M5)
 Context: PLAN.md's M5 asks for a rules diff and combat checks that compare our rules

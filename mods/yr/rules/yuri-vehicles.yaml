@@ -212,6 +212,35 @@ ytnk:
 	RenderVoxels:
 		NormalsPalette: normals
 
+# Magnetron: the Rhino tank's kind, for the Yuri side, whose tractor beam lifts an enemy vehicle off the ground and
+# draws it in, and whose wave harms buildings (docs/design/tractor-beam.md). Its name, cost, health, armor, speeds
+# and sight are the Rhino's, and its weapons' numbers placeholders, until the rules import replaces them with the
+# original's; its voice stays the Rhino's until M5.
+tele:
+	Inherits: htnk
+	Buildable:
+		BuildPaletteOrder: 60
+		Prerequisites: ~yaweap, napsis
+		Description: actor-tele.description
+	Armament@primary:
+		Weapon: TractorBeam
+		-MuzzleSequence:
+	Armament@elite:
+		Weapon: TractorBeamE
+		-MuzzleSequence:
+	Armament@secondary:
+		Weapon: MagneticWave
+		LocalOffset: 768,0,512
+		RequiresCondition: !rank-elite
+	Armament@secondary-elite:
+		Weapon: MagneticWaveE
+		LocalOffset: 768,0,512
+		RequiresCondition: rank-elite
+	-WithMuzzleOverlay:
+	-WithVoxelBarrel:
+	RenderVoxels:
+		NormalsPalette: normals
+
 # Boomer: the Yuri side's submarine, upstream's attack submarine's kind, which also launches cruise missiles at targets
 # on land, actors of their own as the dreadnought's are (docs/design/boomer.md). Its torpedoes keep the submarine's
 # attack, which turns the hull to its target; its missiles have an attack of their own, which fires whatever way the

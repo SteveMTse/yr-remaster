@@ -90,6 +90,12 @@ Actors:
 	EnemyBunker: natbnk
 		Owner: Enemy
 		Location: 96,0
+	WideBunker: bunker.wide
+		Owner: Tester
+		Location: 120,0
+	SwappedBunker: natbnk
+		Owner: Tester
+		Location: 64,20
 
 Rules: yr|rules/test-map.yaml, rules.yaml
 

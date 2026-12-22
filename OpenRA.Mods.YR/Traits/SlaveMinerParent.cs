@@ -415,7 +415,8 @@ namespace OpenRA.Mods.YR.Traits
 		/// <summary>
 		/// Puts <paramref name="child"/> out at the end of the tick on the free cell nearest the actor that it could walk
 		/// back from, off the cells its deployed form would stand on, walking there from <paramref name="centerPosition"/>.
-		/// With no such cell, a slave the actor lets out stays inside, and one it frees comes out on the actor's own cell.
+		/// With no such cell, a slave the actor lets out stays inside, and one it frees comes out on the actor's own cell,
+		/// or dies where it couldn't stand there.
 		/// </summary>
 		public override void SpawnIntoWorld(Actor self, Actor child, WPos centerPosition)
 		{
@@ -476,6 +477,13 @@ namespace OpenRA.Mods.YR.Traits
 						}
 
 						letOutWait = LetOutRetryDelay;
+						return;
+					}
+
+					// A miner that a tractor beam drops out at sea takes its slaves down with it.
+					if (!positionable.CanEnterCell(origin, self, BlockedByActor.None))
+					{
+						child.Kill(self);
 						return;
 					}
 

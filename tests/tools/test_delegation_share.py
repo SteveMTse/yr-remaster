@@ -95,9 +95,10 @@ def test_tasks_in_reads_every_trailer_of_a_real_commit_message() -> None:
             "Delegated-To: qwen4-35b-a3b-uncensored (task 0091r, rounds 1, success)",
             "Co-Authored-By: User <user@example.com>",
             "Delegated-To: google/gemma-4-26b-a4b-qat (task 0093, rounds 1, success)",
+            "Delegated-To: Qwen3.5-122B-A10B-5bit on the cluster (task m4f-6, rounds 1, accepted)",
         ]
     )
-    assert ds.tasks_in(message) == ["0090", "0091r", "0093"]
+    assert ds.tasks_in(message) == ["0090", "0091r", "0093", "m4f-6"]
 
 
 @pytest.mark.parametrize(
@@ -194,10 +195,13 @@ def test_drafts_of_a_task_include_its_later_rounds_only(tmp_path: pathlib.Path) 
     (tmp_path / "0044b.txt").write_text("y = 2\n")
     (tmp_path / "0045.txt").write_text("z = 3\n")
     (tmp_path / "0044.md").write_text("w = 4\n")
+    (tmp_path / "m4f-1.txt").write_text("first = 1\n")
+    (tmp_path / "m4f-12.txt").write_text("twelfth = 12\n")
 
     drafts = ds.Drafts(tmp_path)
     assert drafts.of("0044") == frozenset({"x = 1", "return x", "y = 2"})
     assert drafts.of("0046") == frozenset()
+    assert drafts.of("m4f-1") == frozenset({"first = 1"})
 
 
 def test_measure_counts_only_the_milestones_own_lines_in_measured_text_files(

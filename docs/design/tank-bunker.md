@@ -67,9 +67,9 @@ player gets it out, is M5's to compare in play (open questions 1 and 2).
 - **Held by a temporal beam**, a bunker takes no vehicle in; the vehicle inside keeps its place
   and its bonuses (D-052). A held vehicle inside neither fires nor leaves, as anywhere.
 - **Which vehicles.** Our rules give the bunkerable template to the vehicles whose rules give them
-  a turret and a turreted attack: the Rhino, the Grizzly, the Apocalypse, the Tesla tank, the
-  flak track, the IFV, the prism tank, and with the Rhino's rules the Lasher and the gattling
-  tank. The robot tank hovers in our rules, and ModEnc says the original takes no hovering
+  a turret and a turreted attack: the Rhino, the Grizzly, the Apocalypse, the Tesla tank, the flak
+  track, the IFV, the prism tank, and with the Rhino's rules the Lasher, the gattling tank and the
+  Magnetron. The robot tank hovers in our rules, and ModEnc says the original takes no hovering
   vehicle in; the miners are left out because a miner inside would stop harvesting. The importer
   takes the template's trait away from a vehicle whose section sets `Bunkerable=no`.
 - **The bot** builds no bunker, as it has no way to send a vehicle into one; it defends one it
@@ -97,6 +97,8 @@ player gets it out, is M5's to compare in play (open questions 1 and 2).
 | The vehicle killed inside | The bunker takes another | `INotifyKilled` on the vehicle | `vehicle-killed` |
 | The vehicle taken under control | It leaves and serves its new owner; the bunker is free | `INotifyOwnerChanged` | `vehicle-controlled` |
 | The bunker taken by an enemy | Its vehicle drives clear of it and keeps its owner | `INotifyOwnerChanged` on the bunker | `bunker-taken` |
+| The bunker taken by an enemy and back before the vehicle gets there | The vehicle drops the order and stops; a new one takes it in | `EnterBunker` asks whether its target still stands: one that changed hands doesn't, though an ally has it again | `changed-hands-twice` |
+| A bunker of two cells by two, whose centre is no cell's | The vehicle drives to the corner the four cells share, and back to a cell's centre as it leaves | `MoveIntoTarget`, `ReturnToCell` | `wide-bunker` |
 | A gattling tank inside | It spins up as outside | Its own attack aims | `gattling-inside` |
 | The bunker held by a temporal beam | It takes no vehicle in, and takes one once the beam lets go | `PauseOnCondition: chronodisable` | `held-refuses` |
 | Chronoshifted away | It leaves the bunker, which takes another | `INotifyCenterPositionChanged`, as a script's `Move` | — |

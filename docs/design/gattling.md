@@ -60,6 +60,11 @@ does, and runs the original's rules in every tick:
 - **The stage** is the number of stage ends the rate has reached, not counting the last, which is
   only the most it reaches: zero for the first stage. The trait grants its `Condition` once for each
   stage past the first, so the armaments of stage N require `<condition> == N - 1`.
+- **The reload.** Each armament keeps its own delay until its next shot (`FireDelay`), and
+  `Armament.Tick` returns before it counts that delay down while the armament is disabled. So a
+  stage's armament that has not fired yet fires as soon as its stage begins, however short a time
+  ago the last stage's weapon fired, and one that comes back goes on with the delay it had left
+  when it was switched off.
 - **Elite.** While `EliteCondition` holds, the elite stage ends apply. The rate stays what it was
   when the unit is promoted; it is cut to the new last stage's end if that is lower, and the stage
   is worked out again.
@@ -75,19 +80,20 @@ The two types:
 - **`yaggun`**, the gattling cannon, inherits the Soviet flak cannon, a turreted defence whose
   attack pauses while its owner's power is low, and fires at ground and air as the tank does.
 
-Each has four stand-in armaments, ground and air, rookie and elite, that fire two stand-in weapons
+`ytnk` has four stand-in armaments, ground and air, rookie and elite, that fire two stand-in weapons
 of ours, `GattlingGun` and `GattlingGunAA`. They carry what the stage armaments share: the turret,
 the muzzle's place and its flash. The rules import replaces them with the stage armaments (below),
-so that a checkout without the import still loads, and the unit fires there.
+so that a checkout without the import still loads, and the unit fires there. `yaggun` has two,
+`Armament@primary` and `Armament@antiair`, and no elite condition on its `Gattling`.
 
 **The import** (D-101). The number of stages, the stage ends, the rates and the weapons are his, so
 a new `[[gattling]]` row of `ini_mapping.toml` writes them into the imported rules only. For each
 section with `IsGattling=yes` whose actor has a `Gattling` trait, it sets the trait's `RateUp`,
-`RateDown`, `Stages` and `EliteStages`, and, for each stage, four armaments copied from the four
-stand-ins, each with its stage's weapon and the stand-in's condition joined with the stage's. It
-removes the stand-ins. A stage weapon that our rules don't define is written into the imported
-weapons as a weapon that inherits the stand-in it replaces, so that it has its projectile and
-warheads, and the weapon rows then give it the original's numbers, as they give every weapon.
+`RateDown`, `Stages` and `EliteStages`, and, for each stage, a copy of each of the type's stand-ins,
+each with its stage's weapon and the stand-in's condition joined with the stage's. It removes the
+stand-ins. A stage weapon that our rules don't define is written into the imported weapons as a
+weapon that inherits the stand-in it replaces, so that it has its projectile and warheads, and the
+weapon rows then give it the original's numbers, as they give every weapon.
 
 ## Edge cases
 
@@ -137,7 +143,7 @@ warheads, and the weapon rows then give it the original's numbers, as they give 
 - **`GattlingProperties`** (`OpenRA.Mods.YR/Scripting/GattlingProperties.cs`): `GattlingStage`, the
   stage counted from one, for test maps and missions.
 - **`[[gattling]]`** (`tools/import/ini_mapping.toml`, `tools/import/rules_from_ini.py`): the row's
-  trait, its lists, and the four stand-in armaments it copies; tests in
+  trait, its lists, and the stand-in armaments it copies; tests in
   `tests/tools/test_gattling_import.py`.
 - **Rules:** `ytnk` (`rules/yuri-vehicles.yaml`), `yaggun` (`rules/yuri-structures.yaml`), the
   stand-in weapons (`weapons/mgs.yaml`), the freeze lint's lines (`rules/frozen.yaml`), and the AI's
@@ -155,3 +161,5 @@ warheads, and the weapon rows then give it the original's numbers, as they give 
 2. Does a stage whose weapon can't hit the target fall back to the stage before, as ModEnc says?
    Ours has no fallback: that stage's armament can't fire, and the stage's other one may.
 3. Does the original's rate fall while the unit is frozen by a temporal beam? Ours holds still.
+4. Does the original carry the reload over when the stage changes, so that its first shot waits?
+   Ours doesn't.
