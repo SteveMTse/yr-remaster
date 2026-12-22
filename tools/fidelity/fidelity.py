@@ -57,6 +57,7 @@ from rules_from_ini import (
     run_index,
 )
 from sequences_from_art import SequenceImportError
+from text_files import TextFileError, read_utf8
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 
@@ -230,7 +231,7 @@ def run_rules(args: argparse.Namespace) -> int:
         rules = read_ini(args.rules)
         art = read_ini(args.art)
         string_keys = csf_to_fluent.message_keys(parse_csf(args.csf.read_bytes()))
-        mapping = load_mapping(args.mapping.read_text(encoding="utf-8"))
+        mapping = load_mapping(read_utf8(args.mapping))
         index_text = run_index(REPO_ROOT, mod=args.mod, dotnet=args.dotnet)
         actors, weapons = index_from_json(index_text)
         loaded_actors, loaded_weapons = load_index(
@@ -247,7 +248,7 @@ def run_rules(args: argparse.Namespace) -> int:
             loaded_weapons=loaded_weapons,
             effective=effective,
             string_keys=string_keys,
-            drawn_from_art=buildings_drawn_from_art(args.art_list.read_text(encoding="utf-8")),
+            drawn_from_art=buildings_drawn_from_art(read_utf8(args.art_list)),
             own=own_keys_from_json(index_text),
         )
         findings = apply(findings, _explanations(args.explained))
@@ -259,7 +260,7 @@ def run_rules(args: argparse.Namespace) -> int:
         CsfError,
         OutputPathError,
         SequenceImportError,
-        UnicodeDecodeError,
+        TextFileError,
         OSError,
     ) as error:
         print(f"fidelity: {error}", file=sys.stderr)
@@ -356,8 +357,8 @@ def judge_log(args: argparse.Namespace, log_path: pathlib.Path) -> list[Duel]:
     rules and the table of today."""
     check_fresh(log_path, REPO_ROOT)
     rules = read_ini(args.rules)
-    cases = parse_cases(args.cases.read_text(encoding="utf-8"))
-    measured = parse_log(log_path.read_text(encoding="utf-8"))
+    cases = parse_cases(read_utf8(args.cases))
+    measured = parse_log(read_utf8(log_path))
     if unknown := sorted(measured.keys() - {case.name for case in cases}):
         raise CombatError(f"{log_path.name} has a duel the case table lacks: {unknown[0]}")
 
@@ -388,7 +389,7 @@ def run_combat(args: argparse.Namespace) -> int:
         EffectiveRulesError,
         IniError,
         OutputPathError,
-        UnicodeDecodeError,
+        TextFileError,
         OSError,
     ) as error:
         print(f"fidelity: {error}", file=sys.stderr)
@@ -417,7 +418,7 @@ def _explanations(given: list[pathlib.Path] | None) -> list[Explanation]:
     explanations: list[Explanation] = []
     for path in paths:
         try:
-            explanations += load_explained(path.read_text(encoding="utf-8"))
+            explanations += load_explained(read_utf8(path))
         except ExplanationError as error:
             raise ExplanationError(f"{path}: {error}") from error
     return explanations

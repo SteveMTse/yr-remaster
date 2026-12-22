@@ -22,6 +22,9 @@ Content/yr/*.mix ──ui_art.py + ui_art.toml (engine utility --extract, --png)
 
 The sequences step is described in `m3a-rules.md`.
 
+The files of ours that the steps read (the mapping, the art list, the engine's index) are UTF-8, and
+one that isn't is named with the first byte at fault (`text_files.py`).
+
 `tools/import/run_imports.py` (behind `make import`) runs the steps in order and
 prints each step's time. Every output path is git-ignored and blocked by the
 pre-commit hook.
@@ -66,8 +69,8 @@ first, so the importer uses the first and counts the others in its summary.
 **Fluent keys.** `csf-` + the label lowercased, with every character outside
 `[a-z0-9_-]` replaced by `-` (`Name:E1` → `csf-name-e1`). CSF lookups ignore case,
 so lowercasing loses nothing. The prefix keeps the keys apart from the engine's
-and upstream's Fluent messages. Two labels that map to the same key are an error
-(the real table has none). Committed YAML, chrome and Lua refer to these keys only.
+and upstream's Fluent messages. Two labels that map to the same key are an error.
+Committed YAML, chrome and Lua refer to these keys only.
 
 **Fluent values.** Every value is written on one line, so Fluent's multi-line and
 indentation rules never apply. Characters Fluent would trim or treat as syntax
@@ -93,8 +96,7 @@ grew from:
 
 - Only LF ends a line; every CR is dropped. Each whole line is trimmed of ASCII
   whitespace (C `isspace`) before anything else. At the end of the file
-  `Read_Line` clears its buffer, so a last line that no LF ends is never read
-  (`artmd.ini` ends that way).
+  `Read_Line` clears its buffer, so a last line that no LF ends is never read.
 - Lines before the first header are ignored. A header line starts with `[` and
   contains `]`; the name is the text between, trimmed; the rest is ignored. A `[`
   line without `]` is an ordinary line, so the entries after it stay in the
@@ -105,25 +107,24 @@ grew from:
 - A key that appears twice in a section is added twice to an index that is then
   sorted with `qsort` and searched with `bsearch`, so the original doesn't define
   which one wins. Two equal values are harmless; two different values make the key
-  ambiguous, and reading it is an error naming both lines. (`rulesmd.ini` has no
-  such key.)
+  ambiguous, and reading it is an error naming both lines.
 - Bytes are decoded as Windows-1252, the files' code page.
 
-Three deliberate differences, because Red Alert 2's own files need them:
+Three deliberate differences, as Red Alert 2 may not read as Red Alert does:
 
-- Lines aren't cut at the original's 128 characters. One setting in `rulesmd.ini`
-  is longer, so the later games' limit is evidently larger.
+- Lines aren't cut at the original's 128 characters. What limit the later games have
+  isn't known, and a setting that loses its end would read as another.
 - A repeated section is merged into the first. The original indexes both copies
   the way it does repeated keys, so a key whose copies disagree is ambiguous here
-  too. (`artmd.ini` repeats one section, and its copies don't conflict.)
+  too.
 - Names are looked up by their exact spelling first, then by the one stored name
   that matches ignoring case. Red Alert's `Find_Section` and `Find_Entry` look up
-  a CRC of the exact bytes, but `rulesmd.ini` refers to some sections in another
-  letter case than their headers (seven weapons name their projectile that way,
-  and one general setting its warhead), and the game uses those references. Names
-  that differ only in case stay separate sections: `rulesmd.ini` has an infantry
-  type and a warhead spelled that way. Looking up a name that matches two stored
-  spellings only by case is an error.
+  a CRC of the exact bytes, but the later games' rules may refer to a section in
+  another letter case than its header, and the game uses such a reference. Names
+  that differ only in case stay separate sections. Looking up a name that matches
+  two stored spellings only by case is an error. Our rules know no letter case, so
+  of two weapons that only their case tells apart the first fills ours, and the
+  import reports that it doesn't read the other.
 
 ### What the importer may write
 
@@ -227,6 +228,7 @@ parser, and our tools stay dependency-free.
   from the launcher's INI weapon, which sets the pace of its launches, their damage from
   `<prefix>Damage` and `<prefix>EliteDamage`, and their `Versus` from the warheads
   `[CombatDamage]` names for each rank, under a prefix that needn't be the flight's.
+  Where one of these keys is missing, our value stays, and the import says so.
 - **Armor names**: the 11 `Verses` entries are, in order, none, flak, plate,
   light, medium, heavy, wood, steel, concrete, special_1 and special_2. Upstream
   calls them `None` … `Concrete`, `Drone` and `Rocket`; both the order and the two
@@ -343,7 +345,9 @@ parser, and our tools stay dependency-free.
   says what that leaves to M5. The engine refuses to remove a trait that such a removal has
   already taken away, so the import follows each actor's own keys in the order in which the
   engine merged them, which its index gives (`own`), and writes a removal only where the actor
-  still has the trait (D-103).
+  still has the trait (D-103). Where a removal of our own rules is left without its trait that
+  way, be it in a template that no list names, the import stops and names both, as the rules
+  wouldn't load.
 - **Buildings open to control** (`[[flag_inherit]]`): the original makes a building immune
   to psionics unless its section says otherwise, so a building of `BuildingTypes` whose
   section clears `ImmuneToPsionics` inherits `^MindControllableBuilding` under
@@ -361,7 +365,8 @@ parser, and our tools stay dependency-free.
   rules lack is written as one that inherits its stand-in's weapon, and the `[[weapon]]` rows fill it
   as they fill one of ours. A count, a stage's end or a weapon that is missing or can't be read keeps
   the stand-ins, whole, since half a gattling would be worse; a rate, or an elite unit's stage ends,
-  keeps our hand-written value alone. Each is reported.
+  keeps our hand-written value alone. Each is reported. A gattling of ours that inherits another one is
+  refused: it would keep the other's later stages, and the stand-ins can't go twice.
 - **The psychic dominator** (`[[general]]`, `[[general_weapon]]`, D-059): its keys live in
   `[General]`, which no actor's section names. `DominatorCaptureRange` and
   `DominatorFireAtPercentage` go to the `CaptureRange` and `FirePercentage` of every
@@ -437,6 +442,7 @@ then.
 | boolean (`Occupier`) | cargo type | true → `Occupier`, else `Infantry` | a passenger has one cargo type; garrisons take only `Occupier` |
 | boolean (`OmniCrushResistant`) | crush classes | true → `vehicle`, else `vehicle, omnicrushable` | the engine reads an empty value as missing, which a crush class list refuses |
 | `Passengers`, `MaxNumberOccupants`, `Size`, `Burst` | same | × 1 | seats and shots in both |
+| cells to look for a target in (`GuardRange`) | same | × 1, never more than 16 | the original's own limit (ModEnc, GuardRange) |
 | missile pitch (`PitchInitial`, `PitchFinal`) | `WAngle` | × 256, rounded half up; past straight up is refused, and so is a launch pitch (`PitchFinal`) of straight up, from which no arc reaches a target | the original gives a pitch as a fraction of a right angle, 1.0 straight up; a right angle is 256 `WAngle` steps |
 | missile `Acceleration` | `WDist` per tick per tick | × 15, rounded half up; one that rounds to 0 is refused | **calibrated, not derived**: speed gained each frame, so it takes `Speed`'s factor |
 | type name (`AirstrikeTeamType`) | actor name | lower case; a list or other characters than letters, digits, `_` and `-` are refused | the rules load actor names in lower case |

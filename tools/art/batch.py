@@ -6,16 +6,22 @@ See docs/design/hd-art.md ("The batch").
 
 from __future__ import annotations
 
+import contextlib
+import fcntl
 import hashlib
 import json
+import os
 import pathlib
 from collections import Counter
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import asdict, dataclass, field
 
-from output_paths import write_atomically, write_bytes_atomically
+from output_paths import check_output_path, write_atomically, write_bytes_atomically
+from shp_ts import ShpError
+from tmp_ts import TmpError
 from upscale import UpscaleError
 
+REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 STATE_FILE = "state.json"
 LOG_FILE = "progress.log"
 ERRORS_FILE = "errors.txt"
@@ -25,8 +31,8 @@ BROKEN_AFTER = 3
 
 
 class BatchError(ValueError):
-    """The batch can't start, as its jobs or its saved state are wrong, or it can't go on, as its upscaler is
-    broken."""
+    """The batch can't start, as its jobs or its saved state are wrong or another run is at work, or it can't
+    go on, as its upscaler is broken."""
 
 
 @dataclass(frozen=True)
@@ -106,6 +112,32 @@ def save_state(state_dir: pathlib.Path, state: BatchState) -> None:
     write_atomically(state_dir / STATE_FILE, text + "\n")
 
 
+def forget_failures(state_dir: pathlib.Path) -> None:
+    """Forget which jobs failed, so that the next runs try them again, as once the upscaler works. No option
+    of `run` does it, since runs with a limit would then never get past the files that fail every time."""
+    with _only_run(state_dir):
+        state = load_state(state_dir)
+        save_state(state_dir, BatchState(state.done))
+        (state_dir / ERRORS_FILE).unlink(missing_ok=True)
+
+
+@contextlib.contextmanager
+def _only_run(state_dir: pathlib.Path) -> Iterator[None]:
+    """Make `state_dir` if it isn't there, and keep other runs out of it meanwhile. The system lets them in
+    again when this program ends, however it ends. Raises OutputPathError where a tool mustn't write."""
+    check_output_path(state_dir, REPO_ROOT)
+    state_dir.mkdir(parents=True, exist_ok=True)
+    folder = os.open(state_dir, os.O_RDONLY)
+    try:
+        try:
+            fcntl.flock(folder, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise BatchError(f"another run of the batch is at work in {state_dir}") from error
+        yield
+    finally:
+        os.close(folder)
+
+
 class _Progress:
     """What a run has done so far: the end of each job that it tries goes into the state, the log and the
     list of errors at once, so that a run that is cut short loses nothing."""
@@ -128,6 +160,13 @@ class _Progress:
         failed_mark, message = self._state.failed.get(job.name, (None, ""))
         return message if failed_mark == mark else None
 
+    def replace(self, job: Job) -> None:
+        """Forget what came of `job` before, as its HD file is about to change: a run cut short before
+        `finish` must not leave the new file with a fingerprint that another one had, or failed with."""
+        known = (self._state.done.pop(job.name, None), self._state.failed.pop(job.name, None))
+        if any(known):
+            save_state(self._state_dir, self._state)
+
     def finish(self, job: Job, mark: str) -> None:
         self.made.append(job.name)
         self._state.done[job.name] = mark
@@ -135,7 +174,7 @@ class _Progress:
         self._state.upscaler_failures = 0
         self._save(f"{self._places[job.name]} made {job.name}")
 
-    def fail(self, job: Job, mark: str, error: UpscaleError | ValueError) -> None:
+    def fail(self, job: Job, mark: str, error: ShpError | TmpError | UpscaleError) -> None:
         """Raises BatchError if the job failed because the upscaler is broken."""
         self.failed.append((job.name, str(error)))
         self._state.failed[job.name] = (mark, str(error))
@@ -183,48 +222,75 @@ def run(
     *,
     recipe: str,
     limit: int | None = None,
-    retry_failed: bool = False,
 ) -> BatchReport:
     """Make the HD files that aren't made yet, in order, trying at most `limit` jobs; `make` turns a job and
     its source's bytes into its HD file's bytes.
 
     `recipe` names everything but the source that an HD file depends on: a new one makes every file again.
-    A job whose art can't be made, which `make` says with an UpscaleError or a ValueError, fails alone and
-    loses any old HD file, so that its art stays classic. It isn't tried again, and doesn't count towards a
-    later run's limit, until its source or the recipe changes, or with `retry_failed`. Any other exception
-    ends the run, since the other jobs would meet it too: a missing program, a full disk, a source that
-    can't be read. So does an upscaler that fails on one job after the other, in this run or over several,
-    with a BatchError. The next run goes on from there.
+    A job whose art can't be made, which `make` says with a ShpError, a TmpError or an UpscaleError, fails
+    alone and loses any old HD file, so that its art stays classic. It isn't tried again, and doesn't count
+    towards a later run's limit, until its source or the recipe changes, or after `forget_failures`. Any
+    other exception ends the run, since the other jobs would meet it too: a missing program, a full disk, a
+    source that can't be read, a fault in the tools. So does an upscaler that fails on one job after the
+    other, in this run or over several, with a BatchError. The next run goes on from there.
+
+    Raises BatchError or OutputPathError, before anything is made, for jobs that would write over one
+    another, over a source or where `check_output_path` forbids it, for such a `state_dir`, and BatchError
+    while another run is at work in that.
     """
     if limit is not None and limit < 1:
         raise ValueError(f"limit {limit} is below 1")
-    _check_once((job.name for job in jobs), "job {} is listed twice")
-    _check_once((job.output for job in jobs), "two jobs write {}")
+    _check_jobs(jobs)
 
-    state_dir.mkdir(parents=True, exist_ok=True)
-    progress = _Progress(state_dir, jobs)
-    tried = 0
-    for job in jobs:
-        source = job.source.read_bytes()
-        mark = fingerprint(recipe, source)
-        earlier = None if retry_failed else progress.earlier_failure(job, mark)
-        if progress.is_done(job, mark):
-            progress.skipped.append(job.name)
-        elif earlier is not None:
-            progress.failed.append((job.name, earlier))
-        elif tried == limit:
-            progress.remaining += 1
-        else:
-            tried += 1
-            try:
-                made = make(job, source)
-            except (UpscaleError, ValueError) as error:
-                job.output.unlink(missing_ok=True)
-                progress.fail(job, mark, error)
+    with _only_run(state_dir):
+        progress = _Progress(state_dir, jobs)
+        tried = 0
+        for job in jobs:
+            source = job.source.read_bytes()
+            mark = fingerprint(recipe, source)
+            earlier = progress.earlier_failure(job, mark)
+            if progress.is_done(job, mark):
+                progress.skipped.append(job.name)
+            elif earlier is not None:
+                progress.failed.append((job.name, earlier))
+            elif tried == limit:
+                progress.remaining += 1
             else:
-                write_bytes_atomically(job.output, made)
-                progress.finish(job, mark)
-    return progress.report()
+                tried += 1
+                _try(job, source, mark, make, progress)
+        return progress.report()
+
+
+def _try(
+    job: Job, source: bytes, mark: str, make: Callable[[Job, bytes], bytes], progress: _Progress
+) -> None:
+    """Make the job's HD file, or take away the old one if its art can't be made."""
+    try:
+        made = make(job, source)
+    except (ShpError, TmpError, UpscaleError) as error:
+        job.output.unlink(missing_ok=True)
+        progress.fail(job, mark, error)
+    else:
+        progress.replace(job)
+        write_bytes_atomically(job.output, made)
+        progress.finish(job, mark)
+
+
+def _check_jobs(jobs: Sequence[Job]) -> None:
+    """Raise BatchError or OutputPathError if a job has another's name, or writes where it must not."""
+    _check_once((job.name for job in jobs), "job {} is listed twice")
+    _check_once((_place(job.output) for job in jobs), "two jobs write {}")
+    sources = {_place(job.source): job.name for job in jobs}
+    for job in jobs:
+        check_output_path(job.output, REPO_ROOT)
+        read_by = sources.get(_place(job.output))
+        if read_by is not None:
+            raise BatchError(f"job {job.name} would write over {job.output}, which job {read_by} reads")
+
+
+def _place(path: pathlib.Path) -> str:
+    """The same text for every way to write a path that a Mac's disk takes for one file."""
+    return str(path.resolve()).casefold()
 
 
 def _check_once(things: Iterable[object], message: str) -> None:

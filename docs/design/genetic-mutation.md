@@ -241,10 +241,11 @@ our additions to upstream's `^WithSwimSuit`; `yagntc` in `rules/yuri-structures.
 `sequences/misc.yaml`; `yagntc`'s sequences in `sequences/yuri-structures.yaml`.
 
 Importer rows, each in a block of M4e's: the `[[flag_inherit]]` row on `NotHuman`; a
-`[[general_weapon]]` row for `MutateExplosion`, with the three new keys D-096 adds:
-`section`, the INI section that names the warhead; `spread`, which imports the warhead's
-spread and falloff; and `requires_flag`, which reports files that choose the cell mode or no
-mode; `DetonateWeaponPower` in the `[[support_power]]` rows' lists; `yagntc`'s
+`[[general_weapon]]` row for `MutateExplosion`, with the new keys D-096 adds:
+`section`, the INI section that names the warhead; `fixed_damage`, since the original's
+engine fixes the blast's damage; `spread`, which imports the warhead's spread and falloff;
+and `requires_flag`, which reports files that choose the cell mode or no mode;
+`DetonateWeaponPower` in the `[[support_power]]` rows' lists; `yagntc`'s
 `[[building]]` art row.
 
 ## Test maps

@@ -197,6 +197,40 @@ def test_the_extract_step_reports_a_broken_list(
     assert capsys.readouterr().err.startswith("run_imports: list: expected the tables")
 
 
+def test_a_file_of_ours_in_another_encoding_is_named(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The flags' list and upstream's chrome, for the placeholder images, and the rules, for the strings."""
+    monkeypatch.setattr(run_imports, "REPO_ROOT", tmp_path)
+    broken = tmp_path / "mods" / "yr" / "broken"
+    broken.parent.mkdir(parents=True)
+    broken.write_bytes(b"# \xfc\n")
+    for name in ("LIST", "UPSTREAM_CHROME"):
+        with monkeypatch.context() as patch:
+            patch.setattr(ui_art, name, broken)
+            assert run_imports.main(["--placeholders"]) == 1
+        assert capsys.readouterr().err == f"run_imports: {broken}: not UTF-8 text, at byte 2\n"
+
+    rules = broken.rename(broken.with_suffix(".yaml"))
+    assert run_imports.main(["--placeholders"]) == 1
+    assert capsys.readouterr().err == f"run_imports: {rules}: not UTF-8 text, at byte 2\n"
+    assert list((tmp_path / "mods" / "yr").iterdir()) == [rules]
+
+
+def test_a_list_in_another_encoding_is_named_by_both_its_readers(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    broken = tmp_path / "list.toml"
+    broken.write_bytes(b"# \xfc\n")
+    monkeypatch.setattr(sequences_from_art, "LIST", broken)
+    monkeypatch.setattr(run_imports, "REPO_ROOT", tmp_path)
+
+    assert run_imports.main(["--placeholders"]) == 1
+    assert run_imports.STEPS[0].run(["--dry-run"]) == 1
+    assert capsys.readouterr().err == f"run_imports: {broken}: not UTF-8 text, at byte 2\n" * 2
+    assert not (tmp_path / "mods").exists()
+
+
 def _have_the_engine_list(monkeypatch: pytest.MonkeyPatch, blank: str) -> list[list[str]]:
     """Have the engine's utility print `blank`; returns the commands that it is given."""
     commands: list[list[str]] = []

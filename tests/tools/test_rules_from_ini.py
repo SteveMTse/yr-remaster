@@ -694,6 +694,37 @@ def test_main_runs_the_engine_for_the_index(
     assert capsys.readouterr().out.startswith("3 actors and 3 weapons: ")
 
 
+@pytest.mark.parametrize("option", ["--mapping", "--index", "--art-list"])
+def test_main_names_a_file_that_is_not_utf8(
+    tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str], option: str
+) -> None:
+    rules = tmp_path / "rulesmd.ini"
+    rules.write_bytes(RULES.encode("cp1252"))
+    index = tmp_path / "index.json"
+    index.write_text(_index(), encoding="utf-8")
+    unreadable = tmp_path / "unreadable"
+    unreadable.write_bytes(b"\xff\xfe")
+    code = r.main(
+        [
+            "--rules", str(rules), "--art", str(_art_file(tmp_path)), "--csf", str(_csf_file(tmp_path)),
+            "--art-list", str(_art_list_file(tmp_path)), "--index", str(index), option, str(unreadable),
+            "--rules-output", str(tmp_path / "a.yaml"), "--weapons-output", str(tmp_path / "b.yaml"),
+        ]
+    )  # fmt: skip
+    assert code == 1
+    assert f"rules_from_ini: {unreadable}: not UTF-8 text" in capsys.readouterr().err
+    assert not (tmp_path / "a.yaml").exists()
+
+
+def test_of_two_weapons_that_only_their_case_tells_apart_the_first_is_read() -> None:
+    rules = "[TGun]\nROF=9\nWarhead=TAP\n[TGUN]\nROF=5\nWarhead=TAP\n[TAP]\nWall=yes\n"
+    row = '\n[[weapon]]\nini = "ROF"\nfield = "ReloadDelay"\nconversion = "integer"\n'
+    _, weapon_tree, summary = _import_with(_TABLE_LISTS + row, rules, _index(actors={}))
+    assert weapon_tree["TGUN"]["ReloadDelay"] == "9"
+    assert "[TGUN]: not read, as only its case tells it from [TGun]" in summary.kept
+    assert (summary.weapons, summary.unmatched_weapons) == (1, 1)
+
+
 def test_rows_limited_to_lists_skip_types_from_other_lists() -> None:
     rules = "[InfantryTypes]\n1=THOPPER\n[AircraftTypes]\n1=TPLANE\n[THOPPER]\nSpeed=4\n[TPLANE]\nSpeed=9\n"
     index = _index(
@@ -782,11 +813,11 @@ SuperWeapon=TTickTime
 
 [TPLANT]
 FactoryPlant=yes
-UnitsCostBonus=0.75
+UnitsCostBonus=0.6
 
 [TDock]
 FactoryPlant=YES
-UnitsCostBonus=0.75
+UnitsCostBonus=0.6
 
 [TREFINERY]
 FactoryPlant=no
@@ -1013,7 +1044,7 @@ def test_power_times_are_counted() -> None:
 def test_a_discount_is_written_to_every_actor_of_the_list_that_has_the_trait() -> None:
     """Every actor of the row's list with the trait key takes the discount; one without it stays."""
     actor_tree, _, summary = _import_with(_TABLE_LISTS + _GOOD_BONUS_ROW)
-    assert actor_tree == {"tguard": {"TMultiplier@plant": {"Multiplier": "75"}}}
+    assert actor_tree == {"tguard": {"TMultiplier@plant": {"Multiplier": "60"}}}
     assert summary.discounted == 1
 
 
@@ -1054,7 +1085,7 @@ def test_a_listed_type_the_mod_lacks_is_not_reported_as_undiscounted() -> None:
 
 def test_nothing_is_reported_undiscounted_without_a_discount() -> None:
     """With no discount to give, no actor misses it."""
-    rules = TABLE_RULES.replace("UnitsCostBonus=0.75", "UnitsCostBonus=1")
+    rules = TABLE_RULES.replace("UnitsCostBonus=0.6", "UnitsCostBonus=1")
     _, _, summary = _import_with(_TABLE_LISTS + _GOOD_BONUS_ROW, rules)
     assert summary.undiscounted == []
 
@@ -1069,7 +1100,7 @@ def test_rules_without_a_factory_plant_write_no_discount() -> None:
 
 def test_a_bonus_of_one_writes_nothing() -> None:
     """A plant discounting by a whole factor writes nothing, because 100 is no discount."""
-    rules = TABLE_RULES.replace("UnitsCostBonus=0.75", "UnitsCostBonus=1")
+    rules = TABLE_RULES.replace("UnitsCostBonus=0.6", "UnitsCostBonus=1")
     actor_tree, _, summary = _import_with(_TABLE_LISTS + _GOOD_BONUS_ROW, rules)
     assert actor_tree == {}
     assert summary.discounted == 0
@@ -1078,13 +1109,13 @@ def test_a_bonus_of_one_writes_nothing() -> None:
 def test_two_plants_that_agree_write_once() -> None:
     """Two plants with the same bonus write their one value once."""
     _, _, summary = _import_with(_TABLE_LISTS + _GOOD_BONUS_ROW)
-    assert summary.values == 1, "TPLANT and TDock both discount by 0.75"
+    assert summary.values == 1, "TPLANT and TDock both cut the price to 0.6"
 
 
 def test_two_plants_that_disagree_are_an_error() -> None:
-    """A plant without the bonus key is 100, so it disagrees with a plant at 0.75."""
+    """A plant without the bonus key is 100, so it disagrees with a plant at 0.6."""
     rules = TABLE_RULES.replace(
-        "[TDock]\nFactoryPlant=YES\nUnitsCostBonus=0.75", "[TDock]\nFactoryPlant=YES\n"
+        "[TDock]\nFactoryPlant=YES\nUnitsCostBonus=0.6", "[TDock]\nFactoryPlant=YES\n"
     )
     with pytest.raises(
         r.RulesImportError, match=r"factory plants TPLANT, TDock discount UnitTypes differently"
@@ -1095,7 +1126,7 @@ def test_two_plants_that_disagree_are_an_error() -> None:
 def test_the_disagreeing_plants_are_named_in_ini_order() -> None:
     """The error names the plant types in INI order, not in list or index order."""
     rules = TABLE_RULES.replace("1=TPLANT\n2=TDock", "1=TDock\n2=TPLANT").replace(
-        "[TDock]\nFactoryPlant=YES\nUnitsCostBonus=0.75", "[TDock]\nFactoryPlant=YES\n"
+        "[TDock]\nFactoryPlant=YES\nUnitsCostBonus=0.6", "[TDock]\nFactoryPlant=YES\n"
     )
     with pytest.raises(r.RulesImportError, match=r"factory plants TDock, TPLANT discount"):
         _import_with(_TABLE_LISTS + _GOOD_BONUS_ROW, rules)
@@ -1104,16 +1135,16 @@ def test_the_disagreeing_plants_are_named_in_ini_order() -> None:
 def test_a_plant_with_factoryplant_no_is_not_a_plant() -> None:
     """TREFINERY's FactoryPlant=no keeps its own bonus out of the comparison; =1 makes it a plant."""
     _, _, summary = _import_with(_TABLE_LISTS + _GOOD_BONUS_ROW)
-    assert summary.discounted == 1, "TPLANT and TDock agree on 0.75 although TREFINERY has 0.25"
+    assert summary.discounted == 1, "TPLANT and TDock agree on 0.6 although TREFINERY has 0.25"
     rules = TABLE_RULES.replace("FactoryPlant=no", "FactoryPlant=1")
     with pytest.raises(r.RulesImportError, match=r"factory plants TPLANT, TDock, TREFINERY discount"):
         _import_with(_TABLE_LISTS + _GOOD_BONUS_ROW, rules)
 
 
 def test_a_plant_whose_bonus_fails_to_convert_counts_as_one_hundred() -> None:
-    """A plant whose bonus does not convert counts as 100 and so disagrees with a plant at 75."""
+    """A plant whose bonus does not convert counts as 100 and so disagrees with a plant at 60."""
     rules = TABLE_RULES.replace(
-        "[TPLANT]\nFactoryPlant=yes\nUnitsCostBonus=0.75", "[TPLANT]\nFactoryPlant=yes\nUnitsCostBonus=x"
+        "[TPLANT]\nFactoryPlant=yes\nUnitsCostBonus=0.6", "[TPLANT]\nFactoryPlant=yes\nUnitsCostBonus=x"
     )
     with pytest.raises(r.RulesImportError, match=r"factory plants TPLANT, TDock discount"):
         _import_with(_TABLE_LISTS + _GOOD_BONUS_ROW, rules)
@@ -1121,7 +1152,7 @@ def test_a_plant_whose_bonus_fails_to_convert_counts_as_one_hundred() -> None:
 
 def test_a_plant_whose_bonus_fails_to_convert_is_kept() -> None:
     """A plant whose bonus does not convert is kept; two of them agree on 100 and write nothing."""
-    rules = TABLE_RULES.replace("UnitsCostBonus=0.75", "UnitsCostBonus=x")
+    rules = TABLE_RULES.replace("UnitsCostBonus=0.6", "UnitsCostBonus=x")
     actor_tree, _, summary = _import_with(_TABLE_LISTS + _GOOD_BONUS_ROW, rules)
     assert actor_tree == {}
     assert any(entry.startswith("[TPLANT] UnitsCostBonus=x: ") for entry in summary.kept)
@@ -2037,7 +2068,7 @@ Enslaves=TSLAVE
 SlavesNumber=3
 
 [TSLAVE]
-Strength=100
+Strength=137
 """
 
 
@@ -2129,6 +2160,28 @@ def test_a_missile_takes_its_flight_values() -> None:
         },
     }  # fmt: skip
     assert summary.missiles == 1
+    assert [line for line in summary.kept if "trocket" in line] == []
+
+
+@pytest.mark.parametrize(
+    ("key", "field"),
+    [
+        ("V3RocketPauseFrames", "RestTicks"),
+        ("V3RocketTiltFrames", "TiltTicks"),
+        ("V3RocketPitchInitial", "InitialPitch"),
+        ("V3RocketPitchFinal", "LaunchPitch"),
+        ("V3RocketAcceleration", "Acceleration"),
+    ],
+)
+def test_a_missile_without_one_of_its_flight_keys_keeps_our_value(key: str, field: str) -> None:
+    """The import says so, as of every key of [General] that a row reads."""
+    without = "".join(line for line in MISSILE_RULES.splitlines(True) if not line.startswith(f"{key}="))
+    actor_tree, _, summary = _import_missile_rules(without)
+    assert len(actor_tree["trocket"]["BallisticMissile"]) == 5
+    assert field not in actor_tree["trocket"]["BallisticMissile"]
+    assert [line for line in summary.kept if "trocket" in line] == [
+        f"[General] {key}: missing, so trocket keeps its hand-written {field}"
+    ]
 
 
 def test_a_missile_whose_type_is_missing_is_reported() -> None:
@@ -2199,13 +2252,18 @@ def test_a_missile_whose_launcher_section_is_missing_keeps_range_and_reload() ->
 
 
 def test_a_missile_without_combat_damage_keeps_the_versus() -> None:
-    """The Verses come from the warhead [CombatDamage] names; without it, the hand-written Versus stays."""
+    """The Verses come from the warhead [CombatDamage] names. Without it the hand-written Versus stays, and
+    the import says so."""
     rules = _without_section(MISSILE_RULES, "CombatDamage")
     _, weapon_tree, summary = _import_missile_rules(rules)
     assert weapon_tree["V3Rocket"]["Warhead@1Dam"][1] == {"Damage": "260"}
     assert weapon_tree["V3RocketE"]["Warhead@1Dam"][1] == {"Damage": "330"}
+    assert [entry for entry in summary.kept if "V3" in entry] == [
+        "V3Rocket: the files name no warhead, so it keeps its hand-written Versus",
+        "V3RocketE: the files name no warhead, so it keeps its hand-written Versus",
+    ]
     # The reveal's camera and the tank bunker's bonuses read [CombatDamage] too, and report its absence for
-    # their own traits; the missiles' weapons say nothing.
+    # their own traits.
     combat_damage = [entry for entry in summary.kept if "CombatDamage" in entry]
     missing = "[CombatDamage]: missing, so "
     assert combat_damage == [
@@ -2214,7 +2272,6 @@ def test_a_missile_without_combat_damage_keeps_the_versus() -> None:
         missing + "every ReloadDelayMultiplier@bunkered keeps its hand-written Modifier",
         missing + "every RangeMultiplier@bunkered keeps its hand-written Modifier",
     ]
-    assert not any("Warhead" in entry for entry in summary.kept)
 
 
 def test_a_missile_weapon_with_two_damage_warheads_takes_no_damage() -> None:

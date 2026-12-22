@@ -173,6 +173,24 @@ def test_main_reports_errors(tmp_path: pathlib.Path, capsys: pytest.CaptureFixtu
     assert capsys.readouterr().err.startswith("features_inventory: ")
 
 
+@pytest.mark.parametrize("damaged", ["index.json", "FEATURES.md"])
+def test_main_names_a_file_in_another_encoding(
+    damaged: str, tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The index and the inventory it keeps the notes of are UTF-8; the inventory is left as it is."""
+    rules = tmp_path / "rulesmd.ini"
+    rules.write_bytes(RULES.encode("cp1252"))
+    index = tmp_path / "index.json"
+    index.write_text(json.dumps({"actors": {}, "weapons": {}}), encoding="utf-8")
+    output = tmp_path / "FEATURES.md"
+    broken = tmp_path / damaged
+    broken.write_bytes(b"| \xfc |")
+
+    assert f.main(["--rules", str(rules), "--index", str(index), "--output", str(output)]) == 1
+    assert capsys.readouterr().err == f"features_inventory: {broken}: not UTF-8 text, at byte 2\n"
+    assert broken.read_bytes() == b"| \xfc |"
+
+
 def test_main_asks_the_engine_for_the_actors(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     calls: list[tuple[pathlib.Path, str, str]] = []
 

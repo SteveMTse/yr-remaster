@@ -1722,6 +1722,9 @@ Consequences: the import makes every soldier the game's files call uncrushable s
 brute alone. The importer's tests cover the row; no map case does, since a map can't know
 whether the import gave a soldier the template.
 
+Amended on 19 December 2026 (M5): `GuardRange` now ends at 16 cells, as far as the original
+looks at most (ModEnc).
+
 ## D-093 — The psychic sensor becomes the Yuri side's radar (2026-12-16, M4)
 Context: upstream's `napsis` is a Soviet building of the Support queue that sees cloaked
 units. In Yuri's Revenge it is the Yuri side's radar building, and until M4e the side had
@@ -1772,6 +1775,9 @@ an optional `actor`, which sets only that actor of ours, mapped or not; and
 true, choosing the weapon's mode: where the key is false, missing or not a boolean, the row
 imports nothing and says so, which is how the import reports the mutator's cell mode and
 files that choose no mode (D-090).
+Amended on 20 December 2026 (M5): an optional `fixed_damage` says that the original's engine
+fixes a blast's damage, as it does the mutator's. The import reports a blast whose damage it
+doesn't find, and would report this one with every set of files.
 Rejected: new row kinds for each section.
 Consequences: the dominator's blast could take its warhead's spread the same way; M5's
 rules diff decides.
@@ -2315,3 +2321,16 @@ that runs on the GPU through MoltenVK, in the worktree's `build/upscalers/`; not
 `sudo`, and Gatekeeper is left alone. Rejected: PyTorch on MPS, which runs the same networks
 for a far larger install and no gain in quality. Consequences: CREDITS lists the tools;
 STATUS's Toolchain their versions.
+
+## D-162 — HD art comes in two styles, and a setting chooses (2026-12-19, M6)
+Context: the art style is Wenbo's call. He saw the comparison sheet and, beside it, the pairs
+in the palette's and in the models' own colours. Decision, his: both of Real-ESRGAN's models.
+The natural style has everything from `realesr-animevideov3`. The crisp style has units and
+buildings from `realesrgan-x4plus-anime`, on the natural style's ground, since the anime model
+draws grass as cracks. The HD setting so has three values: classic, natural and crisp. What
+belongs to neither unit, building nor ground (effects, cameos) is the natural style's in both,
+so only the crisp style's units and buildings are made a second time. Rejected: MetalFX, which
+is soft, though it needs neither files nor memory for art; Scale2x, which only rounds the steps
+of the classic outline. Consequences: the batch makes about as many files again as there are for
+units and buildings, and takes as much room on the disk for them. In memory there is one
+style at a time, so D-160's figures stand.

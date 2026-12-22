@@ -15,6 +15,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "
 import combat_breaks
 from combat import Case, CombatError, Duel, Expected, Outcome, parse_cases
 from combat_breaks import BREAKS, COPY, Break, BreakError, is_caught, play_copy, summary, write_copy
+from text_files import TextFileError
 
 STRONGER = Break(
     "the test tank and its heir hit harder",
@@ -238,11 +239,7 @@ def test_the_exit_code_says_whether_the_break_was_caught(
     ("broken", "complaint"),
     [
         pytest.param(CombatError("the log has no end"), "the log has no end", id="refused"),
-        pytest.param(
-            UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte"),
-            "invalid start byte",
-            id="damaged",
-        ),
+        pytest.param(TextFileError("run1.lua.log: not UTF-8 text"), "not UTF-8 text", id="damaged"),
         pytest.param(
             [_duel("htnk", "tgun", Outcome.HITS), _duel("tgun", "htnk", Outcome.UNPLAYED)],
             "lacks 1 duels of the case table, tgun_vs_htnk first",
@@ -261,6 +258,19 @@ def test_a_game_that_cant_be_judged_leaves_no_copy_behind(
     assert combat_breaks.main(["damage"]) == 2
     assert complaint in capsys.readouterr().err
     assert not (tmp_path / "maps" / COPY).exists()
+
+
+def test_a_script_in_another_encoding_is_named_and_leaves_no_copy_behind(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    played = _play_with(monkeypatch, tmp_path, unbroken=PASSING, broken=PASSING)
+    (tmp_path / "maps" / "combat" / "combat.lua").write_bytes(b"-- \xfc\n")
+    assert combat_breaks.main(["damage"]) == 2
+    copy = tmp_path / "maps" / COPY
+    message = f"combat_breaks: {copy / 'combat.lua'}: not UTF-8 text, at byte 3\n"
+    assert capsys.readouterr().err == message
+    assert played == []
+    assert not copy.exists()
 
 
 @pytest.mark.parametrize("outcome", [Outcome.HITS, Outcome.UNPLAYED])

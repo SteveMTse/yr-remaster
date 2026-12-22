@@ -135,12 +135,18 @@ def _entry(number: int, table: dict[str, object]) -> Explanation:
 
 
 def _refuse_catch_all(number: int, entry: Explanation) -> None:
-    """Raises ExplanationError for an entry whose path or one of whose keys names every one there is."""
+    """Raises ExplanationError for an entry whose path or one of whose keys names every one there is, and for
+    one that gives only what all findings of its verdict share: the kind of section of the unmapped keys, or
+    the key that makes a section a weapon, of the weapons without one of ours."""
     if entry.path == ".*":
         raise ExplanationError(f"explained.toml entry {number}: path .* names every path")
     for name in (entry.key, *entry.keys):
         if name and not name.strip("* "):
             raise ExplanationError(f"explained.toml entry {number}: key {name} names every key")
+    if entry.verdict is Verdict.UNMAPPED and not (entry.key or entry.keys):
+        raise ExplanationError(f"explained.toml entry {number}: an unmapped entry must name a key")
+    if entry.verdict is Verdict.UNMATCHED and not (entry.subject or entry.subjects):
+        raise ExplanationError(f"explained.toml entry {number}: an unmatched entry must name a subject")
 
 
 _LISTS = {"subjects": "subject", "keys": "key"}

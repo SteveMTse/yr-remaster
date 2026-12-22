@@ -15,8 +15,8 @@ _Claude Code updates this file at the end of every session and every milestone._
   part, as one stack of PRs: M4d (#40), M5a (#39, #41, #42), M4e (#43 to #45), M4f (#46 to
   #50) and M4g (#51 to #53), then M6a's three (#54 to #56) and M5's second part. They merge in
   that order. M5 and M7 go on, each on a branch of its own in worktrees under the main
-  checkout's git-ignored `build/worktrees/`; M6's batch waits for Wenbo's pick of the art
-  style.
+  checkout's git-ignored `build/worktrees/`. Wenbo has picked M6's art styles (D-162), so its
+  batch can follow.
 - **The pause of 16 to 18 December:** Wenbo paused all work to save the plan's allowance, and
   started it again on the evening of 18 December. In between, the local models worked through
   a queue of their own, on drafts for M4e to M11 and reviews of committed code. None of it
@@ -41,7 +41,7 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M3 | YR Allied + Soviet | ✅ merged: M3a (#15–#18), M3b (#20, #21), M3c (#22–#24) | [M3a](reports/M3a.md), [M3b](reports/M3b.md), [M3c](reports/M3c.md) |
 | M4 | Yuri faction | 🟡 M4a (#25, #26), M4b (#33–#36) and M4c (#37, #38) merged; M4d (#40), M4e (#43–#45), M4f (#46–#50) and M4g up for merge (D-087) | [M4a](reports/M4a.md), [M4b](reports/M4b.md), [M4c](reports/M4c.md), [M4d](reports/M4d.md), [M4e](reports/M4e.md), [M4f](reports/M4f.md), [M4g](reports/M4g.md) |
 | M5 | Skirmish complete + fidelity | 🟡 M5a (#39, #41, #42) and M5b up for merge, beside M4 (D-087) | [M5a](reports/M5a.md), [M5b](reports/M5b.md) |
-| M6 | HD art | 🟡 M6a up for merge (D-087); M6b waits for your pick of the art style | [M6a](reports/M6a.md) |
+| M6 | HD art | 🟡 M6a up for merge (D-087); M6b next, in the two styles you picked (D-162) | [M6a](reports/M6a.md) |
 | M7 | Campaign framework + YR Allied | ⬜ | |
 | M8 | YR Soviet campaign | ⬜ | |
 | M9 | RA2 Allied campaign | ⬜ | |
@@ -196,12 +196,12 @@ M4g's: `m6a-1-formats`, `m6a-2-palette-way` and `m6a-3-batch-memory`.
       the same pictures in the models' own colours
 - [x] The third and fourth reviews and their fixes; report
 - [ ] The three PRs merged in order, after M4g's
-- [ ] **Stop: Wenbo picks the art style** from the new sheet, which he has
+- [x] **Wenbo's pick, 19 December:** two styles and a setting that chooses (D-162)
 
-M6b, the batch and the run time, after the pick:
+M6b, the batch and the run time, for both styles:
 
 - [ ] Batch and its list of files; the world's render scale (engine patch 0060); HD sprites and
-      terrain (0061); the setting
+      terrain (0061); the setting with its three values
 - [ ] Player colour and edges in HD (screenshots); texture memory measured at x2 and x4
 - [ ] Reviews, report, PR
 
@@ -245,8 +245,6 @@ M6b, the batch and the run time, after the pick:
 
 ## Blockers / waiting on Wenbo
 
-- **M6's upscaler and style:** its batch waits for your pick, as PLAN.md asks. The comparison
-  sheet of 16 December placed some images wrongly, so pick from the new one that M6 sends.
 - **`make import` after pulling `main`:** since M4c, `make` requires the lobby's flags
   image, which the import writes from your files.
 - **The Yuri flag's layout (D-082),** a visual choice: the original's icon keeps its emblem

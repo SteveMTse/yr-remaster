@@ -26,9 +26,9 @@ switches between classic and HD art. It stops in the middle, because the art sty
 Nothing in M6a changes the game: no rule, no C# and no engine patch. M6b, after the pick, makes the files
 and has the engine draw them.
 
-**The pick is open.** The sheet went to Wenbo on 19 December with eight pictures that show the same art
-in the models' own colours and in the palette's. It holds the game's art, so it stays on his Mac and
-never goes into git.
+**The sheet** went to Wenbo on 19 December with eight pictures that show the same art in the models' own
+colours and in the palette's, and he picked that day (D-162; see "What comes next"). It holds the game's
+art, so it stays on his Mac and never goes into git.
 
 ## Acceptance
 
@@ -62,8 +62,8 @@ to copy the engine's own way for HD art, full-colour sheets; D-160 says why we d
 
 Two helpers of `tools/import` changed with them. When the engine's utility crashes, the message gives its
 exception, such as the name of the file that the archives lack, and no longer the last line of its stack
-trace. And a file that is renamed into place is handed to the disk first, so that a power cut can't leave an
-empty one under the right name.
+trace. And a file is on the disk before it is renamed into place, so that a power cut can't leave an empty
+one under the right name.
 
 ## What Wenbo picks from
 
@@ -198,8 +198,8 @@ The work was done on the branch `m6-hd-art`, which stays as the record; these th
 
 ## What comes next
 
-M6b waits for Wenbo's pick: the way, or a mix by kind of art, and ×2 or ×4. Then, as
-`docs/design/hd-art.md` plans it:
+Wenbo picked on 19 December 2026 (D-162): two HD styles, natural and crisp, and the classic art, chosen by a
+setting. So M6b, as `docs/design/hd-art.md` plans it:
 
 1. the table of each file's palettes, the batch's list of jobs, and the batch, in short chunks beside the
    other work on this Mac;
@@ -209,6 +209,4 @@ M6b waits for Wenbo's pick: the way, or a mix by kind of art, and ×2 or ×4. Th
 5. screenshots of player colours and edges at 100 % zoom, the memory measured at ×2 and ×4, the reviews, the
    report and the PR.
 
-If the pick is MetalFX, steps 1 to 4 fall away, and the Metal renderer enlarges the finished picture instead.
-
-Nothing else waits for it: M5b, M7 and M11 go on.
+MetalFX is out, so nothing enlarges the finished picture.

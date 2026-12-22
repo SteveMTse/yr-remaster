@@ -233,7 +233,7 @@ def test_a_file_that_is_not_utf8_exits_two(
     unreadable = tmp_path / "unreadable.toml"
     unreadable.write_bytes(b"\xff\xfe")
     assert fidelity.main(["rules", *options, option, str(unreadable)]) == 2
-    assert "utf-8" in capsys.readouterr().err
+    assert f"{unreadable}: not UTF-8 text" in capsys.readouterr().err
 
 
 def test_without_explained_each_default_file_that_exists_applies(
@@ -368,9 +368,10 @@ def test_combat_exits_two_at_a_file_that_is_not_utf8(
     monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str], option: str
 ) -> None:
     options = combat_inputs(monkeypatch, tmp_path, "")
-    pathlib.Path(options[options.index(option) + 1]).write_bytes(b"\xff\xfe")
+    unreadable = pathlib.Path(options[options.index(option) + 1])
+    unreadable.write_bytes(b"\xff\xfe")
     assert fidelity.main(["combat", *options]) == 2
-    assert "utf-8" in capsys.readouterr().err
+    assert f"{unreadable}: not UTF-8 text" in capsys.readouterr().err
 
 
 def test_combat_dry_run_writes_nothing(monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path) -> None:

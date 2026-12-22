@@ -39,7 +39,7 @@
 # section a row names with `section`; a row's `with_trait` limits it to the actors that also
 # have that trait.
 # [[general_weapon]] rows name a weapon of ours whose damage, and whose warhead's Verses, come
-# from [General]'s keys under `prefix`.
+# from [General]'s keys under `prefix`, or whose damage the original's engine fixes (`fixed_damage`).
 # [[unit_weapon]] rows fill `weapon`, a weapon of ours named for what it does, with the values
 # of the weapon the section of `actor` names with the key `ini`, as the [[weapon]] and
 # [[damage_warhead]] rows fill a weapon of ours named as the original's.
@@ -641,12 +641,14 @@ key = "Inherits@uncrushable"
 template = "^Uncrushable"
 
 # The genetic mutator's blast in its explosion mode, the only one built: [SpecialWeapons] names its
-# warhead, whose spread, falloff and Verses it takes. Files that choose the cell mode, or no mode,
-# keep the hand-written blast, and the import says so (D-090, D-096).
+# warhead, whose spread, falloff and Verses it takes, while the original's engine fixes its damage.
+# Files that choose the cell mode, or no mode, keep the hand-written blast, and the import says so
+# (D-090, D-096).
 [[general_weapon]]
 section = "SpecialWeapons"
 prefix = "MutateExplosion"
 weapon = "MutateExplosion"
+fixed_damage = true
 spread = true
 requires_flag = "MutateExplosion"
 
@@ -659,13 +661,14 @@ trait = "RevealsShroud"
 field = "Range"
 conversion = "cells"
 
-# How many cells off a unit looks for an enemy to fire at or to go for (D-092). A type whose section
-# names none looks as far as its weapon reaches, as ours does without a ScanRadius.
+# How many cells off a unit looks for an enemy to fire at or to go for (D-092), which may be less than
+# its weapon reaches (https://modenc.renegadeprojects.com/GuardRange). A type whose section names none
+# looks as far as its weapon reaches, as ours does without a ScanRadius.
 [[actor]]
 ini = "GuardRange"
 trait = "AutoTarget"
 field = "ScanRadius"
-conversion = "integer"
+conversion = "guard_range"
 
 # The psychic sensor shows the attack orders of the enemy units within its radius (D-094), and sees
 # cloaked units as far as its sensors reach (D-093). The sensors' row reads buildings only: a unit's

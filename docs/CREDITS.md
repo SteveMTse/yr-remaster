@@ -20,6 +20,7 @@ copy at import time and run time.
 | OpenRA engine (`OpenRA.Mods.Common`) | `OpenRA.Mods.YR/StrikeTeam.cs` copies the placement arithmetic of `AirstrikePower.SendAirstrike`: where a team of planes enters the map and the offsets of its formation | GPL-3.0 (`engine/COPYING`) | https://github.com/OpenRA/OpenRA |
 | OpenRA engine (`OpenRA.Mods.Common`, `OpenRA.Game`) | `tools/art/` follows the engine's loaders, colour maths and sheet packing (`ShpTSLoader`, `TmpTSLoader`, `ImmutablePalette`, `PlayerColorRemap`, `Color`, `SheetBuilder`, `DefaultTileCache`) so that classic and HD art match what the engine draws, and their memory what it takes; `docs/design/classic-art-formats.md` describes the formats as those loaders read them | GPL-3.0 (`engine/COPYING`) | https://github.com/OpenRA/OpenRA |
 | OkLab (Björn Ottosson) | `oklab` in `tools/art/colour.py`: the conversion from linear sRGB and its matrices, from "A perceptual color space for image processing" (2020) | Public domain, or MIT (the post's own words, checked 2026-12-19) | https://bottosson.github.io/posts/oklab/ |
+| Scale2x (Andrea Mazzoleni, 2001, for AdvanceMAME) | The rule of the algorithm, from its own page; `tools/art/pixel_scale.py` is written here and copies no code | No code copied | https://www.scale2x.it/algorithm |
 | OpenRA engine shaders and SDL2 platform | `platform/apple/metal/Shaders/` ports the engine's GLSL programs (`glsl/`) to MSL; `engine-patches/0001` changes `OpenRA.Platforms.Default` | GPL-3.0 (`engine/COPYING`) | https://github.com/OpenRA/OpenRA |
 
 ## Tools run, not shipped (M6)
@@ -29,7 +30,7 @@ each lives in the worktree's git-ignored `build/` and is fetched from its projec
 
 | Project | What we use | License | Source |
 |---------|-------------|---------|--------|
-| Real-ESRGAN ncnn Vulkan (Xintao Wang) | `realesrgan-ncnn-vulkan` 20220424, macOS universal build, from release v0.2.5.0 of Real-ESRGAN (`realesrgan-ncnn-vulkan-20220424-macos.zip`, SHA-256 `e0ad0558…c333a`), run by `tools/art/upscale.py` | MIT (Real-ESRGAN-ncnn-vulkan `LICENSE`); built on ncnn (BSD-3-Clause) | https://github.com/xinntao/Real-ESRGAN-ncnn-vulkan |
+| Real-ESRGAN ncnn Vulkan (Xintao Wang) | `realesrgan-ncnn-vulkan` 20220424, macOS universal build, from release v0.2.5.0 of Real-ESRGAN (`realesrgan-ncnn-vulkan-20220424-macos.zip`, SHA-256 `e0ad05580abfeb25f8d8fb55aaf7bedf552c375b5b4d9bd3c8d59764d2cc333a`), run by `tools/art/upscale.py` | MIT (Real-ESRGAN-ncnn-vulkan `LICENSE`); built on ncnn (BSD-3-Clause) | https://github.com/xinntao/Real-ESRGAN-ncnn-vulkan |
 | Real-ESRGAN models (Xintao Wang et al.) | `realesrgan-x4plus-anime` and `realesr-animevideov3`, bundled in that build | BSD-3-Clause (Real-ESRGAN `LICENSE`) | https://github.com/xinntao/Real-ESRGAN |
 
 ## Referenced (read, not copied yet)

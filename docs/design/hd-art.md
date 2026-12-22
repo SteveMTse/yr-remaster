@@ -20,8 +20,10 @@ The art style is Wenbo's call (CLAUDE.md §2), so M6 runs in two parts with a st
 
 1. **M6a, the pipeline and the pick:** one infantry type, one building and one terrain tile set
    through every candidate upscaler, plus MetalFX on the classic frame, on one comparison sheet.
-   Wenbo picks.
-2. **M6b, the batch and the run time** for the pick: every file, the HD setting, screenshots,
+   Wenbo picked two styles (D-162), between which a player chooses: the **natural** one, all of it
+   by Real-ESRGAN's video model, and the **crisp** one, whose units and buildings are by its anime
+   model and whose ground is the natural one's.
+2. **M6b, the batch and the run time** for both styles: every file, the HD setting, screenshots,
    measured memory.
 
 ## What the engine offers (release-20250330)
@@ -124,7 +126,10 @@ the classic ones do:
   the classic diamond has, a hole included;
 - outside it lies a tile's extra image (a cliff's face), pixel for pixel, and of the ground only
   what touches that image, so that the two stay joined. Elsewhere the neighbour's own diamond fills
-  the step.
+  the step;
+- a slope reaches out of its own diamond, and its raised edges run along the diamonds of tiles a step
+  higher. Wherever it ends at the lower edge of one, it draws the steps that the larger diamond there
+  adds, each with the depth of the classic pixel above it, as the tile below leaves them out.
 
 A tile's depths are enlarged pixel for pixel and never mixed: they say how far a pixel stands out
 from the ground in pixels of the world, which HD art doesn't change. A depth where nothing is drawn
@@ -137,25 +142,38 @@ format can't hold one there; in a diamond it can.
 file that failed when it was last tried. It makes a file again when its source or the recipe (the
 way, the scale, the palettes) changes. A file whose art can't be made loses its old HD file, stays
 classic and isn't tried again until one of those changes. What would stop every other file too, such
-as a missing program, a full disk or a source that can't be read, ends the run instead, and the next
-run goes on from there. So does an upscaler that fails on three files without making one in between,
-in one run or over several: it is more likely broken than they are, and going on would cost every
-old HD file. Those three stay classic until a run is told to try the failed files again
-(`retry_failed`). A file that is cut short while it is written leaves the old one whole. The batch
-runs in short chunks, because the upscaler loads the GPU that builds, games and the local models
-share.
+as a missing program, a full disk, a source that can't be read or a fault in the tools, ends the run
+instead, and the next run goes on from there. So does an upscaler that fails on three files without
+making one in between, in one run or over several: it is more likely broken than they are, and going
+on would cost every old HD file. Those three have lost theirs, and stay classic until the failures
+are forgotten (`forget_failures`), which makes the next runs try them again. The batch runs in short
+chunks, because the upscaler loads the GPU that builds, games and the local models share. That is why
+no run has an option to try failed files again: every chunk would try the same ones and get no
+farther.
+
+A file that is cut short while it is written leaves the old one whole, and a file counts as made only
+once it has its name. So whatever cuts a run short, no file ever counts as made from another source
+or recipe than its own. Two runs at once would each lose what the other noted, so the second is
+refused, by a lock that Windows doesn't have: the batch runs on the Mac. A job that would write over
+any job's source, or where git could track the HD file, is refused before the first one starts.
 
 M6b writes its list of jobs. `art_files.py` lists the files that the mod's sequences and tilesets
 name. Which palettes a file is drawn with, and whether it must keep its outline, stands in the
 traits that use it and not in the sequences, so a small committed table says it.
 
+The natural style has a job for every file. The crisp one has jobs only for what it draws in its
+own way: the images of units and buildings, with the animations that belong to them. The ground and
+what lies or grows on it (ore, rocks, trees), the effects and the cameos are the natural style's in
+both, so they are made once and look the same.
+
 ## The run time
 
 M6b builds this. Each engine patch gets its own decision then.
 
-- **Files:** an HD file has its classic file's name with its scale, for example `gi@2x.shp`, in a
-  package of its own, which `mod.yaml` mounts if it exists. The two never share a name, so no
-  order of packages decides which one is seen.
+- **Files:** an HD file has its classic file's name with its style and scale, for example
+  `gi@2x.shp` in the natural style and `gi@crisp2x.shp` in the crisp one, in a package of its
+  own, which `mod.yaml` mounts if it exists. No two files share a name, so no order of packages
+  decides which one is seen. A file that the crisp style lacks is taken from the natural one.
 - **The world's render scale** (engine patch 0060): the world buffer gets *S* texels each way for
   a pixel of the world. `SetMaximumViewportSize` makes it *S* times as large, and everything that
   divides by `WorldDownscaleFactor` multiplies by *S*: `BeginWorld`, the scissors and the chrono
@@ -173,16 +191,16 @@ M6b builds this. Each engine patch gets its own decision then.
   engine drops it, and counts a sequence's bounds in pixels of the world. The loader's
   `IndexedSheetSize` grows with *S*, so that every frame fits its sheet as it does today.
 - **Terrain:** `TerrainRenderer` builds its tile cache anew for every map, from the names in the
-  tileset. The same patch lets the cache take the HD files of those names at 1/*S*. A terrain
-  layer takes at most eight sheets; at ×4 the urban tileset fills seven.
-- **The setting** stands beside the engine's graphics settings, whose sections are fixed, so patch
-  0060 adds it. It takes effect at the next map, when the sequences and tiles are built. The log
-  names every file that stays classic.
+  tileset. The same patch lets the cache take the HD files of those names at 1/*S*. It takes them
+  only if every file of the tileset has one: a classic tile among larger ones keeps its coarse
+  steps, which they leave to finer ones, so gaps would open around it. A terrain layer takes at
+  most eight sheets, so *S* can grow no farther than a tileset's memory below allows.
+- **The setting** has three values: classic, natural (the default once the files are there) and
+  crisp. It stands beside the engine's graphics settings, whose sections are fixed, so patch 0060
+  adds it. It takes effect at the next map, when the sequences and tiles are built, so only one
+  style is in memory at a time. The log names every file that stays classic.
 - **Voxels:** `ModelRenderer` draws them at one texel per world pixel. Drawn at *S*, they would
   gain detail without any files, so M6b tries it.
-- **MetalFX,** if it is picked instead of HD files: a patch lets `BeginUI` hand the world buffer to
-  an upscaler, and `OpenRA.Platforms.Metal` implements one with `MTLFXSpatialScaler` (Swift,
-  D-014). It needs no files and no render scale.
 
 ## Memory
 
@@ -240,6 +258,8 @@ tool refuses such art.
   install and no gain in quality.
 - **Upscaling whole screenshots offline:** it can't follow animation, player colour or the camera;
   only MetalFX at run time works on the composed frame.
+- **MetalFX at run time** (`MTLFXSpatialScaler` on the world buffer, in `BeginUI`): it needs no files
+  and no memory for art, but its picture is soft, and Wenbo picked the files' (D-162).
 
 ## Edge cases
 
@@ -253,13 +273,15 @@ tool refuses such art.
 | The player's entries beside others | each keeps its place, and no colour runs from one into the other | `test_hd_methods.py`, `test_entries.py` |
 | An entry whose colour changes with the theatre | becomes only such entries, the one that suits every theatre's picture best | `test_entries.py`, `test_hd_methods.py` |
 | Tiles side by side | every pixel of the ground is drawn once | `test_enlarge.py` |
+| A slope beside its neighbours | no gap opens along its raised edges | `test_enlarge.py` (rising each of the four ways) |
 | A tile with a hole, or with an extra image | the hole stays; the image stays joined, with the ground that touches it | `test_enlarge.py` |
 | A tile that its extra image makes larger than a texture | refused, so that a broken file can't take all the memory | `test_tmp_ts.py` |
-| An upscaler that fails or hangs on a file | the file stays classic, the report names it, the batch goes on | `test_batch.py`, `test_upscale.py` |
+| An upscaler that fails or hangs on a file, or writes a damaged picture | the file stays classic, the report names it, the batch goes on | `test_batch.py`, `test_upscale.py` |
 | An upscaler that fails on every file | the batch ends after three, however short its runs, and the others keep their HD files | `test_batch.py` |
 | A missing program, a full disk, a source that can't be read | the run ends, and the next one goes on from there | `test_batch.py` |
-| A batch cut short | resumes; a file made from another source or recipe is made again | `test_batch.py`, `test_output_paths.py` |
-| Two jobs that would write one file | refused before the run starts | `test_batch.py` |
+| A batch cut short | resumes; a file made from another source or recipe is made again, also where the cut came between the file and its note | `test_batch.py`, `test_output_paths.py` |
+| Two jobs that would write one file, a job that would write over a source or where git tracks files | refused before the run starts | `test_batch.py` |
+| A second run while one is at work | refused; the first goes on | `test_batch.py` |
 | A frame larger than a sheet | refused | `test_sheet_memory.py` |
 
 ## Interfaces (Python)
@@ -275,12 +297,13 @@ enlarge.Upscaler = Callable[[Sequence[Picture], int], list[bytes]]
 enlarge.enlarge_sprite(frames, scale, upscale, *, hard_edges=False) -> list[ShpFrame]
 enlarge.enlarge_template(template, scale, upscale) -> TmpTemplate
 hd_methods.scale2x                                 hd_methods.RealEsrgan(model, colours, binary, workdir)
-batch.run(jobs, make, state_dir, *, recipe, limit, retry_failed) -> BatchReport
+batch.run(jobs, make, state_dir, *, recipe, limit) -> BatchReport
+batch.forget_failures(state_dir)
 ```
 
 ## Delegation
 
-The local models draft the decoders (from `classic-art-formats.md`), the in-house scaler, the
+The local models draft the decoders (from `classic-art-formats.md`), the Scale2x scaler, the
 upscaler adapters, the sheet generator, the batch, the list of files, the estimate and their tests,
 with synthetic sprites (`tests/tools/art_builders.py`). Claude writes this note, the palette's kinds
 and the enlarging, the builders, the engine patches, the Swift MetalFX code and the reviews.

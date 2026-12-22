@@ -60,6 +60,12 @@ conversion = "frames"
 ini = "Range"
 field = "Range"
 conversion = "cells"
+
+[[gas]]
+animation = "[General] TGas"
+link = 1
+weapon = "TCloud"
+pulse = "TPuff"
 """
 )
 
@@ -100,6 +106,8 @@ def test_a_weapon_that_fills_one_of_ours_under_another_name_is_matched() -> None
         pytest.param("[General]: missing, so ...", "General", "", id="a-section-left-out"),
         pytest.param("[TPET] art section TART: missing, so ...", "TPET", "", id="prose-after-a-section"),
         pytest.param("thall: its Exit@1 would lie on ...", "thall", "", id="an-actor-of-ours"),
+        pytest.param("[[gas]] TCloud: our rules have no ...", "TCloud", "", id="a-row-for-a-weapon"),
+        pytest.param("[[unit_weapon]] tpet Primary: no ...", "tpet", "", id="a-row-for-an-actors-weapon"),
         pytest.param("prose alone", "", "", id="prose-that-names-nothing"),
     ],
 )
@@ -177,6 +185,7 @@ def test_diff_rules_runs_the_import_and_every_check() -> None:
         (Verdict.UNMATCHED, "TGHOST", "", ""),
         (Verdict.UNMATCHED, "TCANNON", "", "Warhead"),
         (Verdict.UNCONVERTED, "TPLANT", "", "Strength"),
+        (Verdict.UNCONVERTED, "TCloud", "", ""),
     ]
 
 
@@ -247,6 +256,41 @@ def test_a_weapon_the_import_makes_counts_as_ours() -> None:
         (Verdict.LEFT_OUT, "TSTAGE", "Range", "Range"),
         (Verdict.UNAPPLIED, "TSTAGE", "SpreadDamage.Versus", "Warhead"),
         (Verdict.UNMATCHED, "TOTHER", "", "Warhead"),
+    ]
+
+
+def test_a_field_that_two_keys_fill_is_compared_with_the_one_that_is_there() -> None:
+    """The other key, which the section leaves out, says nothing of it, whatever its default."""
+    mapping = load_mapping(
+        'actor_lists = ["VehicleTypes"]\ndamage_warheads = ["SpreadDamage"]\n\n'
+        '[[actor]]\nini = "TSeats"\ntrait = "Cargo"\nfield = "MaxWeight"\nconversion = "integer"\n\n'
+        '[[actor]]\nini = "TBeds"\ntrait = "Cargo"\nfield = "MaxWeight"\nconversion = "integer"\n'
+        'default = "0"\n\n'
+        '[[weapon]]\nini = "TPause"\nfield = "ReloadDelay"\nconversion = "integer"\n\n'
+        '[[weapon]]\nini = "TWait"\nfield = "ReloadDelay"\nconversion = "integer"\ndefault = "0"\n'
+    )
+    findings = diff_rules(
+        parse_ini(
+            "[VehicleTypes]\n1=TBUS\n\n[TBUS]\nTSeats=4\n\n[TGUN]\nTPause=33\nWarhead=TAP\n\n[TAP]\n",
+            "rulesmd.ini",
+        ),
+        parse_ini("", "artmd.ini"),
+        mapping,
+        actors={"tbus": branch(Cargo=branch())},
+        weapons={"tgun": branch()},
+        loaded_actors={"tbus": branch(Cargo=branch(MaxWeight=leaf("4")))},
+        loaded_weapons={"tgun": branch(ReloadDelay=leaf("33"))},
+        effective=EffectiveRules(
+            actors={"tbus": {"Cargo": {"MaxWeight": "4"}}},
+            weapons={"tgun": EffectiveWeapon(fields={"ReloadDelay": "33"}, warheads={})},
+        ),
+        string_keys=frozenset(),
+        drawn_from_art={},
+        own={},
+    )
+    assert [(f.verdict, f.path) for f in findings if f.path in ("Cargo.MaxWeight", "ReloadDelay")] == [
+        (Verdict.MATCH, "Cargo.MaxWeight"),
+        (Verdict.MATCH, "ReloadDelay"),
     ]
 
 

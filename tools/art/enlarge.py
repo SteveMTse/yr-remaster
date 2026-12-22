@@ -7,7 +7,7 @@ that much farther from everything, and its tiles meet as the classic ones do. Se
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, replace
 
 from layers import bleed, nearest_opaque, scale_nearest
@@ -126,7 +126,8 @@ def _enlarged_tile(tile: TmpTile, tile_size: tuple[int, int], scale: int, entrie
     its edge runs inside the classic pixels there. Inside it, a pixel past the classic edge goes on with
     what its nearest one of the classic diamond has, hole or not. Outside it lies the extra image, with
     the ground's own pixels that it stands on, so that the two stay joined: elsewhere the neighbour's own
-    diamond fills the step."""
+    diamond fills the step. A slope's raised edges run along the diamonds of raised tiles, and there it
+    fills the steps as a flat tile would."""
     width, height = tile.width, tile.height
     bounds = (tile.left, tile.top, width, height)
     diamond = _filled(bytes(width * height), b"\x01" * (width * height), diamond_spans(tile_size, bounds))
@@ -150,15 +151,48 @@ def _enlarged_tile(tile: TmpTile, tile_size: tuple[int, int], scale: int, entrie
         larger = scale_nearest(around, width, height, 1, scale)
         return _filled(larger, scale_nearest(within, width, height, 1, scale), spans)
 
+    outline = bytearray(enlarged(outside, inside))
+    depth = bytearray(enlarged(_cut(tile.depth, outside), depth_inside))
+    if tile.ramp_type:
+        for p, above in _steps_below(tile, tile_size[1], scale):
+            if not outline[p]:
+                outline[p] = 1
+                depth[p] = tile.depth[above]
     return replace(
         tile,
         left=tile.left * scale,
         top=tile.top * scale,
         width=width * scale,
         height=height * scale,
-        pixels=_cut(entries, enlarged(outside, inside)),
-        depth=enlarged(_cut(tile.depth, outside), depth_inside),
+        pixels=_cut(entries, bytes(outline)),
+        depth=bytes(depth),
     )
+
+
+def _steps_below(tile: TmpTile, tile_height: int, scale: int) -> Iterator[tuple[int, int]]:
+    """The pixels that a slope has to draw below its classic ones, each with the classic pixel above it:
+    wherever it ends at the lower edge of a raised tile's diamond, the steps that the larger diamond there
+    adds. The tile below leaves them out."""
+    width = tile.width
+    for p in range(width, len(tile.pixels)):
+        above = p - width
+        if tile.pixels[p] or not tile.pixels[above]:
+            continue
+        x, y = tile.left + p % width, tile.top + p // width
+        diamond = _raised_diamond_at(x, y - 1, tile_height)
+        if _raised_diamond_at(x, y, tile_height) == diamond:
+            continue
+        for j in range(scale):
+            for i in range(scale):
+                if _raised_diamond_at(x * scale + i, y * scale + j, tile_height * scale) == diamond:
+                    yield (p // width * scale + j) * width * scale + p % width * scale + i, above
+
+
+def _raised_diamond_at(x: int, y: int, tile_height: int) -> tuple[int, int]:
+    """Which diamond the pixel lies in, of those of the tiles a step higher than the slope, which is half a
+    diamond."""
+    down = 2 * y + 2
+    return (x + down) // (2 * tile_height), (x - down) // (2 * tile_height)
 
 
 def _is_beside(mask: bytes, p: int, width: int) -> bool:

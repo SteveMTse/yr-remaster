@@ -367,6 +367,25 @@ def test_extract_failure(
     assert "no archive" in capsys.readouterr().err
 
 
+@pytest.mark.usefixtures("fakes")
+@pytest.mark.parametrize("name", ["gi.shp", "ggpowr.shp", "clear01.tem", "cliff01.tem", "unitsno.pal"])
+def test_a_damaged_file_is_named(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], name: str
+) -> None:
+    """The decoders see only its bytes."""
+
+    def extract_cut_short(
+        repo_root: pathlib.Path, mod: str, names: Sequence[str], output_dir: pathlib.Path
+    ) -> None:
+        fake_extract(repo_root, mod, names, output_dir)
+        path = output_dir / name
+        path.write_bytes(path.read_bytes()[:7])
+
+    monkeypatch.setattr(prototype, "extract", extract_cut_short)
+    assert run_prototype(tmp_path) == 1
+    assert capsys.readouterr().err.startswith(f"prototype: {name}: ")
+
+
 def test_refuses_tracked_output() -> None:
     """An --out inside the repository is refused before any work is done."""
     target = prototype.REPO_ROOT / "docs" / "x"

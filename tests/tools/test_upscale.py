@@ -99,13 +99,15 @@ def test_realesrgan_arguments(tmp_path: pathlib.Path) -> None:
     """The binary gets its folders, model, scale, models folder and format."""
     fake = FakeEsrgan()
     run_esrgan(fake, [solid(1, 1, (1, 2, 3, 255))], tmp_path, model="realesr-animevideov3", scale=4)
+    [call] = fake.calls
+    folder = pathlib.Path(flag(call, "-i")).parent
     assert fake.calls == [
         [
             str(BINARY),
             "-i",
-            str(tmp_path / "in"),
+            str(folder / "in"),
             "-o",
-            str(tmp_path / "out"),
+            str(folder / "out"),
             "-n",
             "realesr-animevideov3",
             "-s",
@@ -124,14 +126,6 @@ def test_realesrgan_x4_model_asked_for_x2(tmp_path: pathlib.Path) -> None:
     out = run_esrgan(fake, [solid(3, 2, (7, 8, 9, 255))], tmp_path, model="realesrgan-x4plus-anime", scale=2)
     assert flag(fake.calls[0], "-s") == "4"
     assert out == [solid(6, 4, (7, 8, 9, 255))]
-
-
-def test_realesrgan_clears_old_inputs(tmp_path: pathlib.Path) -> None:
-    """Images left from an earlier run are not upscaled again."""
-    (tmp_path / "in").mkdir()
-    (tmp_path / "in" / "stale.png").write_bytes(write_png(solid(1, 1, (0, 0, 0, 255))))
-    run_esrgan(FakeEsrgan(), [solid(1, 1, (1, 1, 1, 255))], tmp_path, model="realesr-animevideov3", scale=2)
-    assert not (tmp_path / "out" / "stale.png").exists()
 
 
 def test_realesrgan_failure(tmp_path: pathlib.Path) -> None:
@@ -153,10 +147,31 @@ def test_realesrgan_wrong_size(tmp_path: pathlib.Path) -> None:
         )
 
 
-def test_realesrgan_unknown_model(tmp_path: pathlib.Path) -> None:
-    """An unknown model is refused before anything runs."""
+def test_a_damaged_picture_is_the_upscalers_failure(tmp_path: pathlib.Path) -> None:
+    """Though its program says that all went well. What it was given is no worse for it."""
     fake = FakeEsrgan()
-    with pytest.raises(UpscaleError):
+
+    def cut_short(args: list[str], **options: object) -> subprocess.CompletedProcess[str]:
+        result = fake(args, **options)
+        written = pathlib.Path(flag(args, "-o")) / "00000.png"
+        written.write_bytes(written.read_bytes()[:-20])
+        return result
+
+    with pytest.raises(UpscaleError, match=r"realesr-animevideov3 wrote a damaged 00000\.png: the PNG"):
+        realesrgan(
+            [solid(1, 1, (0, 0, 0, 255))],
+            model="realesr-animevideov3",
+            scale=2,
+            binary=BINARY,
+            workdir=tmp_path,
+            run=cut_short,
+        )
+
+
+def test_realesrgan_unknown_model(tmp_path: pathlib.Path) -> None:
+    """An unknown model is refused before anything runs. That isn't the upscaler's failure."""
+    fake = FakeEsrgan()
+    with pytest.raises(ValueError, match="unknown model nearest"):
         run_esrgan(fake, [solid(1, 1, (0, 0, 0, 255))], tmp_path, model="nearest", scale=2)
     assert fake.calls == []
 
@@ -218,22 +233,36 @@ def upscale_one(program: str, workdir: pathlib.Path, run: Runner) -> Image:
 
 
 @pytest.mark.parametrize(
-    ("program", "picture"),
-    [("realesr-animevideov3", "out/00000.png"), (TOOL.name, "metalfx-out.png")],
+    ("program", "picture"), [("realesr-animevideov3", "00000.png"), (TOOL.name, "out.png")]
 )
-def test_the_picture_of_an_earlier_run_is_never_taken(
-    tmp_path: pathlib.Path, program: str, picture: str
-) -> None:
-    """A program that says all is well and writes nothing has failed, even if an older picture lies there."""
-    old = tmp_path / picture
-    old.parent.mkdir(exist_ok=True)
-    old.write_bytes(write_png(solid(2, 2, (0, 0, 0, 255))))
+def test_a_program_that_writes_nothing_has_failed(tmp_path: pathlib.Path, program: str, picture: str) -> None:
+    """Even if it says that all is well."""
 
     def silent(args: list[str], **_: object) -> subprocess.CompletedProcess[str]:
         return subprocess.CompletedProcess(args, 0, "", "")
 
-    with pytest.raises(UpscaleError, match=f"^{program} did not write {old.name}$"):
+    with pytest.raises(UpscaleError, match=f"^{program} did not write {picture}$"):
         upscale_one(program, tmp_path, silent)
+
+
+@pytest.mark.parametrize("program", ["realesr-animevideov3", TOOL.name])
+def test_every_run_has_a_folder_of_its_own(tmp_path: pathlib.Path, program: str) -> None:
+    """The program of a run that was cut short may still be writing into the last one. No folder is left."""
+    given: list[set[pathlib.Path]] = []
+
+    def silent(args: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+        within = [path for path in map(pathlib.Path, args) if path.is_relative_to(tmp_path)]
+        assert all(path.parent.is_dir() for path in within)
+        given.append({path.parent for path in within})
+        return subprocess.CompletedProcess(args, 0, "", "")
+
+    for _ in range(2):
+        with pytest.raises(UpscaleError, match="did not write"):
+            upscale_one(program, tmp_path, silent)
+    [first], [second] = given
+    assert first != second
+    assert first.parent == second.parent == tmp_path
+    assert list(tmp_path.iterdir()) == []
 
 
 @pytest.mark.parametrize("program", ["realesr-animevideov3", TOOL.name])

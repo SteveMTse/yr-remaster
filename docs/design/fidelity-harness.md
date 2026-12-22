@@ -36,10 +36,11 @@ integer is a lookup away from the integer).
 
 ### Three views of a type
 
-1. **The original's**, through the importer: `rules_from_ini.import_rules` run in-process on the
-   extracted `rulesmd.ini` with the mapping table gives the actor and weapon trees the import
-   writes, so the diff compares exactly what the mapping says each key becomes, with the
-   importer's tested conversions (D-131).
+1. **The original's**, through the importer: `rules_from_ini.import_with_art`, which the importer's own
+   command runs too, gives the actor and weapon trees the import writes from the extracted
+   `rulesmd.ini` and `artmd.ini` with the mapping table. So the diff compares exactly what the mapping
+   says each key becomes, with the importer's tested conversions, and no step of the import can be
+   left out of the comparison (D-131).
 2. **Ours, as the engine sees it**: `./utility.sh yr --effective-rules-json` (a new command in
    `OpenRA.Mods.YR`) loads the mod's rules the way the game does, imported values included, and
    prints every actor's traits with every field as the engine parsed it, defaults included, and
@@ -92,9 +93,9 @@ point); `FieldSaver.Save` whole (its dictionaries are lines of text meant for do
 | `overridden` | our value isn't the one the import writes: something after the import changes it |
 | `lost` | our rules have no such trait, warhead or field for a value the import writes, or for an ability that a flag leaves the type |
 | `left-out` | a section leaves a key out, and our rules say something else there than the original reads |
-| `unapplied` | a section has a key that a row of the mapping reads, but our actor or weapon lacks the place it goes to, so the import didn't use it |
+| `unapplied` | a section has a key that a row of the mapping reads, but the import didn't use it: our actor or weapon lacks the place it goes to, or the row isn't for types of that section's list |
 | `unmapped` | a section has a key that no row reads in a section of its kind; one finding for each kind and key, with the number of sections |
-| `unmatched` | a type of the game's lists with no actor of ours, or a weapon section (one with a `Warhead` key) with no weapon of ours |
+| `unmatched` | a type of the game's lists with no actor of ours, or a weapon section (one with a `Warhead` key) that fills no weapon of ours |
 | `unconverted` | a value the importer kept (its summary's `kept`): it didn't convert, or has no place |
 
 The first three come from each leaf the import writes: an actor's trait field, a weapon's field, a
@@ -126,10 +127,12 @@ hand or by the import of the counterpart's own section (D-083).
   `left-out` wherever our rules, and not only the engine's default, set the field. The rules asked are
   those with the import merged in (`--rules-json --with-imported`), since the hand-written ones alone
   don't show a value that a type keeps from an imported counterpart.
-- A removal row names the `lists` whose types have its ability. A type of theirs has it in the original
-  where its section leaves the flag out, and where the flag says so: ours has it too (`match`), or it is
-  `left-out` or `lost`. A flag alone doesn't settle it, because a removal that the import writes for a
-  counterpart reaches the types that inherit it, whatever their own sections say.
+- Neither kind asks about a field that the import wrote from another key of the same section, as two rows
+  may fill one field: the comparison of what the import writes answers for it.
+- A removal row names the `lists` whose types have its ability where their sections leave the flag out;
+  where a section has the flag, its word counts for a type of any list. Ours has the ability too
+  (`match`), or it is `left-out` or `lost`. A flag alone doesn't settle it, because a removal that the
+  import writes for a counterpart reaches the types that inherit it, whatever their own sections say.
 
 ### Explanations
 
@@ -139,8 +142,10 @@ reason. An entry names its `verdict` and at least one of `subject` (an actor, we
 `unmapped`, the kind of section), `path` (`Trait.Field`, dotted further for a dictionary; a trailing
 `.*` takes every path below it) and `key` (an INI key name); `subjects` and `keys` list several names
 one reason covers. An entry that names only its verdict is refused, since it would also cover findings
-nobody has looked at. A key may be a pattern, `*` standing for any text, and matches ignoring case, as
-the diff counts keys. A key of `*` or a path of `.*` alone is refused too, as it names every one. The
+nobody has looked at. So is one that names only what all its verdict's findings share: the kind of
+section for `unmapped`, which must name a key, and the `Warhead` key for `unmatched`, which must name a
+subject. A key may be a pattern, `*` standing for any text, and matches ignoring case, as the diff
+counts keys. A key of `*` or a path of `.*` alone is refused too, as it names every one. The
 committed families take no key that a row of the mapping reads, nor two of them the same one, which
 tests check: were the row to go, the family would hide it. The keys that the import reads for a few
 types only (`Image`, a weapon's `Speed` and the keys that name a unit's weapons, for a gattling's stages
@@ -169,7 +174,8 @@ The diff answers for four kinds of section of the game's rules:
   that has an actor of ours;
 - the section of each support power such a building names;
 - the section of each weapon of ours, the ones that the import makes for a gattling's stages included;
-- the section of the warhead such a weapon names.
+- the section of the warhead such a weapon names. A warhead may share its section with a country or a type
+  of the same name; that one's keys then count with the warhead's.
 
 ### What it doesn't cover
 
@@ -182,11 +188,10 @@ The diff answers for four kinds of section of the game's rules:
   what builds what and who may. M5c compares both, the second as relations between names (D-080);
 - **an actor or a weapon of ours that no section describes**: a name of upstream's or a helper of the
   engine's. Nothing lists them; M5c does, with the armaments;
-- **a key left out of the rows that "Left out" doesn't name**: a spawner's, a controller's, a support
-  power's, a factory plant's, the reactor's, a leap's and the `[[flag_inherit]]` flags, a warhead that
-  leaves its `Verses` out, and what `[General]` or `[CombatDamage]` leaves out of a missile's or a blast's
-  flight, damage and warhead. The import keeps our value there without a word, where for a `[[general]]`
-  row it says so. M5c gives each row its default;
+- **a key left out of the rows that "Left out" doesn't name**: a spawner's, a support power's, a factory
+  plant's, the reactor's, a leap's and the `[[flag_inherit]]` flags. The import keeps our value there without
+  a word. It says so of a controller's weapon, of a warhead's `Verses`, and of each key that a row reads in
+  `[General]` or `[CombatDamage]`, a missile's and a blast's among them. M5c gives each row its default;
 - **an inheritance the import adds** (`[[flag_inherit]]`): its key counts as used, but the engine's
   output has no inheritance to compare (D-131). M5c's immunity pass reads those flags.
 
@@ -202,9 +207,10 @@ tools/fidelity/
   rules_diff.py     diff_rules(rules, art, mapping, *, actors, weapons, loaded_actors, loaded_weapons,
                     effective, string_keys, drawn_from_art, own) -> list[Finding]
   compare.py        diff_actor_tree(tree, effective), diff_weapon_tree(tree, effective) -> list[Finding]
-  unused.py         unused_keys(rules, mapping, *, actors, weapons, used) -> list[Finding]
-  left_out.py       left_out_keys(rules, mapping, *, actors, weapons, loaded_actors, loaded_weapons,
-                    effective) -> list[Finding]
+  unused.py         unused_keys(rules, mapping, *, actors, weapons, unit_weapons, used)
+                    -> list[Finding]; weapon_sections(rules, weapons, unit_weapons)
+  left_out.py       left_out_keys(rules, mapping, *, actors, weapons, unit_weapons, imported_actors,
+                    imported_weapons, loaded_actors, loaded_weapons, effective) -> list[Finding]
   explanations.py   load_explained(text) -> list[Explanation]; apply(findings, explanations)
                     -> list[Finding] (with `stale` findings appended)
   combat.py         parse_cases(text) -> list[Case]; parse_log(text) -> dict[str, Measured];

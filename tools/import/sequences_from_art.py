@@ -34,6 +34,7 @@ from ini import IniError, IniFile, read_ini
 from miniyaml import MiniYamlError
 from output_paths import OutputPathError, check_output_path, write_atomically
 from particles import AnimationKey, ParticleError
+from text_files import TextFileError, read_utf8
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 LIST = REPO_ROOT / "tools" / "import" / "art_sequences.toml"
@@ -394,7 +395,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         for output in (args.output, args.buildings_output, args.effects_output):
             check_output_path(output, REPO_ROOT)
-        listed = load_list(args.list.read_text(encoding="utf-8"))
+        listed = load_list(read_utf8(args.list))
         art = read_ini(args.art)
         tree = import_sequences(art, listed)
         counts = _frame_counts(args.files, building_sequences.files(listed.buildings))
@@ -416,6 +417,7 @@ def main(argv: list[str] | None = None) -> int:
         IniError,
         MiniYamlError,
         OutputPathError,
+        TextFileError,
         OSError,
     ) as error:
         print(f"sequences_from_art: {error}", file=sys.stderr)

@@ -12,18 +12,24 @@ import pytest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "art"))
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "import"))
 
+import batch
 from batch import (
     ERRORS_FILE,
     LOG_FILE,
+    REPO_ROOT,
     STATE_FILE,
     BatchError,
     BatchState,
     Job,
     fingerprint,
+    forget_failures,
     load_state,
     run,
     save_state,
 )
+from output_paths import OutputPathError
+from shp_ts import ShpError
+from tmp_ts import TmpError
 from upscale import UpscaleError
 
 
@@ -165,7 +171,7 @@ def test_a_missing_file_is_made_again(tmp_path: pathlib.Path) -> None:
     assert jobs[0].output.read_bytes() == b"hd:classic"
 
 
-@pytest.mark.parametrize("error", [ValueError("bad frame"), UpscaleError("gpu")])
+@pytest.mark.parametrize("error", [ShpError("bad frame"), TmpError("bad tile"), UpscaleError("gpu")])
 def test_failure_goes_on(tmp_path: pathlib.Path, error: Exception) -> None:
     """A job that fails is reported and left out of the state, and the batch goes on."""
     jobs = [job(tmp_path, "a"), job(tmp_path, "b"), job(tmp_path, "c")]
@@ -185,7 +191,7 @@ def test_failure_removes_a_stale_file(tmp_path: pathlib.Path) -> None:
     """A job that fails with a new recipe loses its old HD file, so its art stays classic."""
     jobs = [job(tmp_path, "b")]
     run(jobs, Maker(), tmp_path, recipe="r1")
-    run(jobs, Maker(errors={"b": ValueError("fail")}), tmp_path, recipe="r2")
+    run(jobs, Maker(errors={"b": ShpError("fail")}), tmp_path, recipe="r2")
 
     assert not jobs[0].output.exists()
     assert "b" not in load_state(tmp_path).done
@@ -195,7 +201,7 @@ def test_progress_log(tmp_path: pathlib.Path) -> None:
     """Each run logs a line for each job that it tries and a summary, after the earlier runs' lines."""
     j_a = job(tmp_path, "a")
     j_b = job(tmp_path, "b")
-    maker = Maker(errors={"b": ValueError("x")})
+    maker = Maker(errors={"b": ShpError("x")})
     run([j_a, j_b], maker, tmp_path, recipe="r1")
     run([j_a, j_b], maker, tmp_path, recipe="r1")
 
@@ -218,15 +224,55 @@ def test_refuses_bad_runs(tmp_path: pathlib.Path) -> None:
         run([a], maker, tmp_path, recipe="r1", limit=0)
     with pytest.raises(BatchError, match="job a is listed twice"):
         run([a, Job("a", a.source, tmp_path / "b.png")], maker, tmp_path, recipe="r1")
-    with pytest.raises(BatchError, match=re.escape(f"two jobs write {a.output}")):
-        run([a, Job("b", a.source, a.output)], maker, tmp_path, recipe="r1")
+    place = re.escape(str(a.output.resolve()).casefold())
+    for other in ("out/a.png", "src/../out/a.png", "out/A.PNG"):
+        with pytest.raises(BatchError, match=f"two jobs write {place}"):
+            run([a, Job("b", a.source, tmp_path / other)], maker, tmp_path, recipe="r1")
     assert maker.calls == []
 
 
-def test_failure_not_retried_without_flag(tmp_path: pathlib.Path) -> None:
-    """A failure isn't tried again with the same recipe and source; retry_failed clears it."""
+@pytest.mark.parametrize("output", ["src/a", "out/../src/a", "SRC/A"])
+def test_a_job_never_writes_over_a_source(tmp_path: pathlib.Path, output: str) -> None:
+    """Neither its own nor another's, however its path is written."""
+    (tmp_path / "out").mkdir()
+    a, b = job(tmp_path, "a"), job(tmp_path, "b")
+    maker = Maker()
+    for name, source in (("a", a.source), ("b", b.source)):
+        with pytest.raises(BatchError, match=f"job {name} would write over .*, which job a reads"):
+            others = [a] if name != "a" else []
+            run([*others, Job(name, source, tmp_path / output)], maker, tmp_path, recipe="r1")
+    assert maker.calls == []
+    assert a.source.read_bytes() == b"classic"
+
+
+def test_a_job_never_writes_where_git_tracks_files(tmp_path: pathlib.Path) -> None:
+    """An HD file is the game's art too."""
+    maker = Maker()
+    tracked = Job("a", job(tmp_path, "a").source, REPO_ROOT / "mods" / "yr" / "a@2x.shp")
+    with pytest.raises(OutputPathError):
+        run([tracked], maker, tmp_path, recipe="r1")
+    assert maker.calls == []
+
+
+def test_the_batch_keeps_its_notes_where_tools_may_write(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """They name the game's files, and nothing of ours goes into its folder."""
+    monkeypatch.setenv("YR_ORIGINAL_DIR", str(tmp_path / "game"))
+    notes = tmp_path / "game" / "notes"
+    jobs = [job(tmp_path, "a")]
+    maker = Maker()
+    for start in (lambda: run(jobs, maker, notes, recipe="r1"), lambda: forget_failures(notes)):
+        with pytest.raises(OutputPathError):
+            start()
+    assert maker.calls == []
+    assert not notes.parent.exists()
+
+
+def test_failure_not_retried_until_it_is_forgotten(tmp_path: pathlib.Path) -> None:
+    """A failure isn't tried again with the same recipe and source, unless it is forgotten."""
     j = job(tmp_path, "b")
-    maker_fail = Maker(errors={"b": ValueError("bad")})
+    maker_fail = Maker(errors={"b": ShpError("bad")})
     run([j], maker_fail, tmp_path, recipe="r1")
 
     maker_ok = Maker()
@@ -236,7 +282,9 @@ def test_failure_not_retried_without_flag(tmp_path: pathlib.Path) -> None:
     assert maker_ok.calls == []
     assert (tmp_path / ERRORS_FILE).exists()
 
-    report2 = run([j], maker_ok, tmp_path, recipe="r1", retry_failed=True)
+    forget_failures(tmp_path)
+    assert not (tmp_path / ERRORS_FILE).exists()
+    report2 = run([j], maker_ok, tmp_path, recipe="r1")
 
     assert report2.made == ("b",)
     assert report2.failed == ()
@@ -249,7 +297,7 @@ def test_failure_not_retried_without_flag(tmp_path: pathlib.Path) -> None:
 def test_failing_jobs_dont_starve_batch(tmp_path: pathlib.Path) -> None:
     """Failing jobs don't starve the batch: a, b, c always fail, limit 3."""
     jobs = [job(tmp_path, name) for name in "abcdefgh"]
-    maker = Maker(errors={"a": ValueError("a"), "b": ValueError("b"), "c": ValueError("c")})
+    maker = Maker(errors={"a": ShpError("a"), "b": ShpError("b"), "c": ShpError("c")})
 
     report1 = run(jobs, maker, tmp_path, recipe="r1", limit=3)
     assert report1.made == ()
@@ -272,14 +320,40 @@ def test_failing_jobs_dont_starve_batch(tmp_path: pathlib.Path) -> None:
     assert report4.remaining == 0
 
 
-def test_an_error_that_every_job_would_meet_ends_the_run(tmp_path: pathlib.Path) -> None:
-    """A missing upscaler isn't the file's fault: no job fails for it, the HD file that is there stays, and
-    the next run goes on from there."""
+def test_forgotten_failures_dont_starve_the_batch_either(tmp_path: pathlib.Path) -> None:
+    """Two files that fail every time: once forgotten they are tried once more, and runs of two files get past
+    them again."""
+    jobs = [job(tmp_path, name) for name in "abcd"]
+    maker = Maker(errors=dict.fromkeys("ab", ShpError("bad frame")))
+    run(jobs, maker, tmp_path, recipe="r1", limit=2)
+    forget_failures(tmp_path)
+
+    run(jobs, maker, tmp_path, recipe="r1", limit=2)
+    report = run(jobs, maker, tmp_path, recipe="r1", limit=2)
+
+    assert maker.calls == ["a", "b", "a", "b", "c", "d"]
+    assert report.made == ("c", "d")
+
+
+def test_forgetting_failures_keeps_what_is_done(tmp_path: pathlib.Path) -> None:
+    """And there may be nothing to forget, not even a batch."""
+    forget_failures(tmp_path / "new")
+    assert load_state(tmp_path / "new") == BatchState()
+
+    save_state(tmp_path, BatchState({"a": "h1"}, {"b": ("h2", "bad")}, 3))
+    forget_failures(tmp_path)
+    assert load_state(tmp_path) == BatchState({"a": "h1"})
+
+
+@pytest.mark.parametrize("error", [FileNotFoundError("realesrgan-ncnn-vulkan"), ValueError("no such scale")])
+def test_an_error_that_every_job_would_meet_ends_the_run(tmp_path: pathlib.Path, error: Exception) -> None:
+    """A missing upscaler isn't the file's fault, nor a fault in the tools: no job fails for it, the HD file
+    that is there stays, and the next run goes on from there."""
     jobs = [job(tmp_path, name) for name in "abc"]
     run(jobs, Maker(), tmp_path, recipe="r1")
 
-    maker = Maker(errors={"b": FileNotFoundError("realesrgan-ncnn-vulkan")})
-    with pytest.raises(FileNotFoundError):
+    maker = Maker(errors={"b": error})
+    with pytest.raises(type(error), match=str(error)):
         run(jobs, maker, tmp_path, recipe="r2")
 
     assert jobs[1].output.read_bytes() == b"hd:classic"
@@ -295,7 +369,7 @@ def test_a_broken_upscaler_ends_the_run(tmp_path: pathlib.Path) -> None:
     run(jobs, Maker(), tmp_path, recipe="r1")
 
     errors: dict[str, Exception] = {name: UpscaleError(f"no GPU for {name}") for name in "bdefg"}
-    maker = Maker(errors={**errors, "c": ValueError("bad frame")})
+    maker = Maker(errors={**errors, "c": ShpError("bad frame")})
     with pytest.raises(BatchError, match="failed on 3 files in a row, at last with: no GPU for e; try the"):
         run(jobs, maker, tmp_path, recipe="r2")
     assert maker.calls == ["a", "b", "c", "d", "e"]
@@ -305,7 +379,8 @@ def test_a_broken_upscaler_ends_the_run(tmp_path: pathlib.Path) -> None:
         (tmp_path / LOG_FILE).read_text().endswith("run: ended, as the upscaler failed on 3 files in a row\n")
     )
 
-    report = run(jobs, Maker(), tmp_path, recipe="r2", retry_failed=True)
+    forget_failures(tmp_path)
+    report = run(jobs, Maker(), tmp_path, recipe="r2")
     assert (report.skipped, report.made) == (("a",), ("b", "c", "d", "e", "f", "g"))
 
 
@@ -329,7 +404,7 @@ def test_files_that_arent_tried_say_nothing_of_the_upscaler(tmp_path: pathlib.Pa
     """Neither those that an earlier run made nor those that failed in it: three failures in a row end the run
     across them."""
     jobs = [job(tmp_path, name) for name in "abcdefgh"]
-    run(jobs, Maker(errors=dict.fromkeys("bd", ValueError("bad frame"))), tmp_path, recipe="r1")
+    run(jobs, Maker(errors=dict.fromkeys("bd", ShpError("bad frame"))), tmp_path, recipe="r1")
     for made in (j for j in jobs if j.name in "acfh"):
         made.output.unlink()
     maker = Maker(errors=dict.fromkeys("acfh", UpscaleError("no GPU")))
@@ -343,7 +418,7 @@ def test_a_bad_file_never_ends_the_run(tmp_path: pathlib.Path) -> None:
     jobs = [job(tmp_path, name) for name in "abcdef"]
     with pytest.raises(BatchError):
         run(jobs, Maker(errors=dict.fromkeys("abc", UpscaleError("no GPU"))), tmp_path, recipe="r1")
-    report = run(jobs, Maker(errors={"d": ValueError("bad frame")}), tmp_path, recipe="r1")
+    report = run(jobs, Maker(errors={"d": ShpError("bad frame")}), tmp_path, recipe="r1")
     assert report.made == ("e", "f")
 
 
@@ -377,12 +452,62 @@ def test_the_list_of_errors_outlives_a_run_that_is_cut_short(tmp_path: pathlib.P
     """It names every listed job that failed when it was last tried, in this run or an earlier one, also one
     that this run didn't reach."""
     jobs = [job(tmp_path, name) for name in "abcd"]
-    run(jobs, Maker(errors={"a": ValueError("bad"), "c": ValueError("worse")}), tmp_path, recipe="r1")
+    run(jobs, Maker(errors={"a": ShpError("bad"), "c": ShpError("worse")}), tmp_path, recipe="r1")
 
-    maker = Maker(errors={"a": ValueError("still bad"), "b": KeyError("boom")})
+    maker = Maker(errors={"a": ShpError("still bad"), "b": KeyError("boom")})
     with pytest.raises(KeyError):
         run(jobs, maker, tmp_path, recipe="r2")
     assert (tmp_path / ERRORS_FILE).read_text() == "a: still bad\nc: worse\n"
 
     run(jobs[2:], Maker(), tmp_path, recipe="r1")
     assert (tmp_path / ERRORS_FILE).read_text() == "c: worse\n"
+
+
+def test_a_second_run_stays_out(tmp_path: pathlib.Path) -> None:
+    """Two runs at once would each lose what the other noted. The first goes on as if nothing had been, and
+    the next one finds the batch free."""
+    jobs = [job(tmp_path, "a"), job(tmp_path, "b")]
+    refused = []
+
+    def make(job: Job, data: bytes) -> bytes:
+        for second in (lambda: run(jobs, Maker(), tmp_path, recipe="r1"), lambda: forget_failures(tmp_path)):
+            with pytest.raises(BatchError, match="another run of the batch is at work in"):
+                second()
+            refused.append(job.name)
+        return b"hd:" + data
+
+    assert run(jobs, make, tmp_path, recipe="r1").made == ("a", "b")
+    assert refused == ["a", "a", "b", "b"]
+    assert run(jobs, Maker(), tmp_path, recipe="r1").skipped == ("a", "b")
+
+
+def test_a_run_that_ends_in_an_error_lets_the_next_one_in(tmp_path: pathlib.Path) -> None:
+    """Also when the error is the one that a lock in use gives."""
+    jobs = [job(tmp_path, "a")]
+    with pytest.raises(BlockingIOError, match="not the batch's"):
+        run(jobs, Maker(errors={"a": BlockingIOError("not the batch's")}), tmp_path, recipe="r1")
+    assert run(jobs, Maker(), tmp_path, recipe="r1").made == ("a",)
+
+
+@pytest.mark.parametrize("before", [{}, {"a": ShpError("bad")}], ids=["made", "failed"])
+def test_a_file_never_keeps_what_came_of_the_one_before(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch, before: dict[str, Exception]
+) -> None:
+    """A run that is cut short once a new recipe's file has its name, but before that is noted, leaves a file
+    that nothing is known of. Back with the old recipe, it is made again, also where that failed before."""
+    jobs = [job(tmp_path, "a")]
+    run(jobs, Maker(before), tmp_path, recipe="r1")
+
+    def write_and_die(path: pathlib.Path, _data: bytes) -> None:
+        path.parent.mkdir(exist_ok=True)
+        path.write_bytes(b"the new recipe's")
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as patch:
+        patch.setattr(batch, "write_bytes_atomically", write_and_die)
+        with pytest.raises(KeyboardInterrupt):
+            run(jobs, Maker(), tmp_path, recipe="r2")
+    assert jobs[0].output.read_bytes() == b"the new recipe's"
+
+    assert run(jobs, Maker(), tmp_path, recipe="r1").made == ("a",)
+    assert jobs[0].output.read_bytes() == b"hd:classic"
