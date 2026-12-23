@@ -1,5 +1,13 @@
 World:
 	LuaScript:
 		Scripts: low-bridges.lua
+	# A crater on the concrete bridge's north-east ramp and a scorch on the wooden one's south-east ramp, on the cells
+	# that the ramps lie on, as a shot that lands there leaves them.
+	SmudgeLayer@smallcrater:
+		InitialSmudges:
+			51,29: cr1,0
+	SmudgeLayer@mediumscorch:
+		InitialSmudges:
+			62,37: sc7,0
 	MissionData:
 		Briefing: Draws a low bridge of each kind, with units on and beside them, for pictures of each art style. Reports nothing.
