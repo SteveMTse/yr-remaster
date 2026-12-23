@@ -7,6 +7,10 @@
 #                   the app's folder of maps for the run and empties after it. The engine saves the settings that
 #                   the test's launch arguments change, so the app's settings are kept aside and put back after the
 #                   run. The map's verdicts come back from the game's lua.log, and the script fails if one failed
+#   KeyboardTests   M13b's on-screen keyboard in the skirmish lobby
+#   ListTests       M13b's lists: a finger drags the lobby's faction list, and a tap chooses from it
+# The lobby's two need a screen that the lobby fits, such as an iPad's, and skip themselves on others; their
+# settings are kept aside and put back as for TouchTests.
 # The game's content must be in its Documents already: run-simulator.sh puts it there on a simulator, and on a
 # device see docs/design/ios-spike.md, "On a device". The app that runs the tests is signed for TEAM as the game
 # is; on a device Xcode makes its profile on the first run, which needs this Mac unlocked, and the device must be
@@ -16,11 +20,12 @@
 #   TEAM    the ten-character ID of the team that signs the game, as provision.sh takes it
 #   DEVICE  the name or identifier of a connected iPhone or iPad, as `xcrun devicectl list devices` shows them,
 #           or of a simulator, as `xcrun simctl list devices available` shows them
-#   TEST    UnitOrderTests, the default, or TouchTests
+#   TEST    UnitOrderTests, the default, TouchTests, KeyboardTests or ListTests
 set -euo pipefail
 
+# The comment above, up to the first line that isn't one.
 usage() {
-	sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
+	awk 'NR == 1 { next } !/^#/ { exit } { sub(/^# ?/, ""); print }' "$0"
 }
 
 if [[ ${1:-} == -h || ${1:-} == --help ]]; then
@@ -35,7 +40,7 @@ team=$1
 device=$2
 test=${3:-UnitOrderTests}
 case $test in
-UnitOrderTests | TouchTests) ;;
+UnitOrderTests | TouchTests | KeyboardTests | ListTests) ;;
 *)
 	usage >&2
 	exit 2
@@ -49,15 +54,16 @@ cd "$(dirname "$0")/../.."
 . platform/ios/xcode-project.sh
 
 bundle_id=$(app_bundle_id)
-# A simulator is known by its name or UDID among the available ones; anything else is a device.
+# A simulator is known by its name or UDID among the available ones; anything else is a device. The list is read
+# to its end, as an early exit could fail simctl's write and with it the pipeline.
 simulator=$(xcrun simctl list devices available | awk -v device="$device" '
-	match($0, /\([0-9A-F-]{36}\)/) {
+	!found && match($0, /\([0-9A-F-]{36}\)/) {
 		name = substr($0, 1, RSTART - 1)
 		gsub(/^ +| +$/, "", name)
 		udid = substr($0, RSTART + 1, RLENGTH - 2)
 		if (name == device || udid == device) {
 			print udid
-			exit
+			found = 1
 		}
 	}')
 if [[ -n $simulator ]]; then
@@ -142,20 +148,25 @@ map=Documents/maps/yr/$version/touch
 settings=Documents/settings.yaml
 saved_settings=$project/settings.yaml
 
-# Puts the game's files back as they were before the touch test, then reads its map's verdicts.
-finish_touch_test() {
+# Puts the game's files back as they were before the test, each whether or not the one before could be, then reads
+# the touch test map's verdicts.
+finish_test() {
 	local status=$?
+	set +e
 	if [[ -f $saved_settings ]]; then
-		put_app_file "$settings" "$saved_settings"
+		if ! put_app_file "$settings" "$saved_settings"; then
+			echo "The game keeps the test's settings; its own are in $saved_settings" >&2
+		fi
 	elif [[ $platform == simulator ]]; then
 		remove_app_file "$settings"
 	fi
-	remove_app_file "$map"
+	[[ $test == TouchTests ]] || exit "$status"
+	remove_app_file "$map" || echo "The touch test map is still in the game's folder of maps" >&2
 	if ! get_app_file Documents/Logs/lua.log "$project/lua.log"; then
 		echo "The game left no lua.log" >&2
 		exit 1
 	fi
-	grep "^TEST touch " "$project/lua.log" || true
+	grep "^TEST touch " "$project/lua.log"
 	if grep -q "^TEST touch .*: FAIL" "$project/lua.log" || ! grep -q "^TEST touch done" "$project/lua.log"; then
 		echo "The touch test map failed; see $project/lua.log" >&2
 		exit 1
@@ -171,12 +182,15 @@ run_xcodebuild build-for-testing -project "$project/DeviceTests.xcodeproj" -sche
 products=$project/DerivedData/Build/Products
 rm -rf "$products/Release-$sdk/DeviceTestsHost.app"
 cp -Rc "$game" "$products/Release-$sdk/DeviceTestsHost.app"
-if [[ $test == TouchTests ]]; then
+# Nothing of the game's changes before the trap that puts it back is set.
+if [[ $test != UnitOrderTests ]]; then
 	if ! get_app_file "$settings" "$saved_settings"; then
 		rm -f "$saved_settings"
 	fi
-	put_app_file "$map" mods/yr/maps/test/touch
-	trap finish_touch_test EXIT
+	trap finish_test EXIT
+	if [[ $test == TouchTests ]]; then
+		put_app_file "$map" mods/yr/maps/test/touch
+	fi
 fi
 # The screens that a failed test kept show how far it came, so they are kept too.
 played=true
@@ -196,6 +210,13 @@ while name=$(plutil -extract "0.attachments.$index.suggestedHumanReadableName" r
 	index=$((index + 1))
 done
 if ((index == 0)); then
+	# A test that skips itself, as the lobby's do on a screen that the lobby doesn't fit, keeps none.
+	skipped=$(xcrun xcresulttool get test-results summary --path "$project/Results.xcresult" |
+		plutil -extract skippedTests raw - 2>/dev/null) || skipped=0
+	if [[ $played == true ]] && ((skipped > 0)); then
+		echo "$test skipped itself on this device; see $project/Results.xcresult"
+		exit 0
+	fi
 	echo "The test kept no screen; see $manifest" >&2
 	exit 1
 fi

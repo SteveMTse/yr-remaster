@@ -94,7 +94,8 @@ final class TouchTests: XCTestCase {
 		game.windows.firstMatch.twoFingerTap()
 		wait(1)
 		map(60, 30).tap()
-		wait(3)
+		// Long enough for a tank that the two-finger tap left selected to reach the ground tapped.
+		wait(10)
 		firstGroup.tap()
 		wait(1)
 		map(120, -90).tap()
@@ -181,6 +182,137 @@ final class TouchTests: XCTestCase {
 	/// Gives the game the time that what it was given takes to show: nothing in its view, which Metal draws, can say.
 	private func wait(_ seconds: TimeInterval) {
 		Thread.sleep(forTimeInterval: seconds)
+	}
+}
+
+/// The skirmish lobby, where M13b's tests of the menus play: the game started with the settings of a test, past the
+/// preview's warning and through the main menu. The lobby needs a screen of 900 by 600 points, which an iPhone's is
+/// not until M13c fits the lobby to it, so on an iPhone these tests skip themselves.
+@MainActor
+class LobbyTestCase: XCTestCase {
+	let game = XCUIApplication()
+
+	/// The screen's size in points, its long side across: the game runs in landscape only.
+	private(set) var screenSize = CGSize.zero
+
+	func openLobby() throws {
+		game.launchArguments = [
+			"Graphics.ViewportDistance=Native",
+			"Game.IntroductionPromptVersion=1",
+			"Debug.SystemInformationVersionPrompt=6",
+			"Debug.SendSystemInformation=False",
+		].map { "--app-arg=\($0)" }
+		XCUIDevice.shared.orientation = .landscapeLeft
+		game.launch()
+		wait(20)
+		let frame = game.windows.firstMatch.frame
+		screenSize = CGSize(width: max(frame.width, frame.height), height: min(frame.width, frame.height))
+		try XCTSkipIf(screenSize.width < 900 || screenSize.height < 600, "the skirmish lobby doesn't fit this screen")
+
+		// A build that isn't a development one warns that it is a preview at each start (mods/ra2/chrome/
+		// mainmenu-prerelease-notification.yaml): its button is 520 by 195 points' bottom right.
+		centred(520, 195, 380 + 60, 150 + 12).tap()
+		wait(2)
+		keepScreen(named: "menu")
+
+		// The main menu's singleplayer button, and in its place then the skirmish button (common's mainmenu.yaml).
+		let menuButton = screen(13 + (screenSize.width - 522) / 4, screenSize.height / 2 - 85)
+		menuButton.tap()
+		wait(2)
+		menuButton.tap()
+		wait(5)
+		keepScreen(named: "lobby")
+	}
+
+	/// The point at an offset in points from the top left corner of the lobby, 900 by 600 in the screen's centre.
+	func lobby(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
+		centred(900, 600, x, y)
+	}
+
+	/// The point at an offset in points from the top left corner of the screen.
+	func screen(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
+		game.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y))
+	}
+
+	func wait(_ seconds: TimeInterval) {
+		Thread.sleep(forTimeInterval: seconds)
+	}
+
+	/// The point at an offset in points from the top left corner of a box of this size in the screen's centre.
+	private func centred(_ width: CGFloat, _ height: CGFloat, _ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
+		screen((screenSize.width - width) / 2 + x, (screenSize.height - height) / 2 + y)
+	}
+}
+
+/// M13b's on-screen keyboard (docs/design/touch-input.md): it comes up for a tap on a text field, and not for a field
+/// that takes the keyboard's focus by itself, as the skirmish lobby's chat field does when the lobby opens; a tap
+/// elsewhere and the keyboard's return key put it away. iOS draws the keyboard, so XCUITest sees it; on a simulator
+/// with this Mac's keyboard connected iOS shows none, and XCUITest sees only that SDL takes text.
+@MainActor
+final class KeyboardTests: LobbyTestCase {
+	func testKeyboardFollowsTaps() throws {
+		try openLobby()
+		XCTAssertFalse(keyboardShows(), "the keyboard came up with the lobby, untapped")
+
+		// The lobby's chat field, at its bottom left (common's lobby.yaml).
+		let chatField = lobby(20 + 55 + 272, 321 + 234 + 12)
+		chatField.tap()
+		XCTAssertTrue(keyboardShows(), "a tap on the chat field raised no keyboard")
+		keepScreen(named: "keyboard")
+
+		// The view moves up while the keyboard shows; this corner of the screen stays clear of the lobby.
+		screen(100, 100).tap()
+		XCTAssertFalse(keyboardShows(), "a tap outside the chat field left the keyboard up")
+
+		chatField.tap()
+		XCTAssertTrue(keyboardShows(), "a second tap on the chat field raised no keyboard")
+		keepScreen(named: "keyboard-again")
+
+		// SDL's text field is hidden, so XCUITest can't type into it: the test taps the on-screen keyboard's return
+		// key, which a simulator with this Mac's keyboard connected lists but doesn't show.
+		let returnKey = game.keyboards.buttons.matching(NSPredicate(format: "label ==[c] %@", "return")).firstMatch
+		if returnKey.exists && returnKey.isHittable {
+			returnKey.tap()
+			XCTAssertFalse(keyboardShows(), "the return key left the keyboard up")
+			keepScreen(named: "returned")
+		} else {
+			XCTContext.runActivity(named: "No on-screen keyboard, so the return key isn't played") { _ in }
+		}
+		XCTAssertEqual(game.state, .runningForeground, "the game stopped")
+	}
+
+	/// Whether iOS shows its keyboard once it has had the time to bring it up or put it away.
+	private func keyboardShows() -> Bool {
+		wait(2)
+		return game.keyboards.count > 0
+	}
+}
+
+/// M13b's lists (docs/design/touch-input.md, engine patch 0131): a finger dragged over a list's items scrolls it and
+/// chooses nothing, and a tap on an item still chooses it. The test plays the list of the local player's faction
+/// dropdown in the lobby, longer than the 154 points that it is given. The game draws the list, which XCUITest
+/// doesn't see: the screens kept show whether it scrolled and what was chosen.
+@MainActor
+final class ListTests: LobbyTestCase {
+	func testFingerDragsAList() throws {
+		try openLobby()
+
+		// The local player's row is the first of the players' list; its faction dropdown is 140 by 25 points. Its list
+		// hangs below it, as wide, with its scroll bar at its right (common's lobby.yaml and lobby-players.yaml).
+		let dropdownX: CGFloat = 20 + 5 + 270
+		let listTop: CGFloat = 67 + 5 + 25
+		lobby(dropdownX + 70, listTop - 12).tap()
+		wait(2)
+		keepScreen(named: "list")
+
+		lobby(dropdownX + 50, listTop + 130).press(forDuration: 0.1, thenDragTo: lobby(dropdownX + 50, listTop + 30))
+		wait(2)
+		keepScreen(named: "list-dragged")
+
+		lobby(dropdownX + 50, listTop + 80).tap()
+		wait(2)
+		keepScreen(named: "list-chosen")
+		XCTAssertEqual(game.state, .runningForeground, "the game stopped")
 	}
 }
 
