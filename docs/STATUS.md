@@ -41,7 +41,7 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M3 | YR Allied + Soviet | ✅ merged: M3a (#15–#18), M3b (#20, #21), M3c (#22–#24) | [M3a](reports/M3a.md), [M3b](reports/M3b.md), [M3c](reports/M3c.md) |
 | M4 | Yuri faction | 🟡 M4a (#25, #26), M4b (#33–#36) and M4c (#37, #38) merged; M4d (#40), M4e (#43–#45), M4f (#46–#50) and M4g up for merge (D-087) | [M4a](reports/M4a.md), [M4b](reports/M4b.md), [M4c](reports/M4c.md), [M4d](reports/M4d.md), [M4e](reports/M4e.md), [M4f](reports/M4f.md), [M4g](reports/M4g.md) |
 | M5 | Skirmish complete + fidelity | 🟡 M5a (#39, #41, #42) and M5b up for merge, beside M4 (D-087) | [M5a](reports/M5a.md), [M5b](reports/M5b.md) |
-| M6 | HD art | 🟡 M6a (#54–#56), M6b (#65, #66) and M6c (#96) merged, in the two styles you picked (D-162); M6d, Scale2x for files whose colours drift (D-166), and M6e, the listing's odd palettes, up for merge | [M6a](reports/M6a.md), [M6b](reports/M6b.md) |
+| M6 | HD art | 🟡 M6a (#54–#56), M6b (#65, #66) and M6c (#96) merged, in the two styles you picked (D-162); M6d, Scale2x for files whose colours drift (D-166), M6e, the listing's odd palettes, and M6f, a high bridge's hard edges (D-167), up for merge | [M6a](reports/M6a.md), [M6b](reports/M6b.md) |
 | M7 | Campaign framework + YR Allied | 🟡 finished, up for merge as fifteen PRs on top of M5c (D-190) | [M7](reports/M7.md) |
 | M8 | YR Soviet campaign | ⬜ | |
 | M9 | RA2 Allied campaign | ⬜ | |
@@ -249,6 +249,18 @@ draw it in, and measured some in too few palettes ([design](design/hd-art.md), "
       gate or a low bridge draws, only its body joined to its neighbours (elevated bridges: task 127)
 - [x] The files that changed made again and installed, and checked on a sheet
 - [x] Four reviews; PR, whose body is the report
+
+M6f, a high bridge's hard edges (task 127, found by M6e's fourth review): the art listing didn't know a high
+bridge's pieces, so the batch made them with soft edges, unlike a low bridge's ([design](design/hd-art.md), "The
+batch"; D-167).
+
+- [x] The pieces known by their radar colour, the bridge's terrain, and the map world's trait taken off the
+      joined list, a test for each; a lint fails the YAML check if upstream's rules stop giving the pieces
+      that the mission importer places that colour; the high-bridge test map draws its deck
+- [x] The files that changed made again and installed, and the deck looked at in each style: the lines
+      where pieces meet are fainter in most places, not gone, a seam of colour (known gap, task 128)
+- [x] A building's placement grid looked at in HD: no seams; a few single pixels overlap near corners
+- [x] Two reviews; PR, whose body is the report
 
 ## M7 tasks
 
