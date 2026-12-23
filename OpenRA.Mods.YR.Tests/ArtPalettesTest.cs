@@ -12,11 +12,14 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using NUnit.Framework;
 using OpenRA.Mods.Common.Projectiles;
 using OpenRA.Mods.Common.Traits;
+using OpenRA.Mods.Common.Traits.Radar;
 using OpenRA.Mods.Common.Traits.Render;
 using OpenRA.Mods.Common.Warheads;
+using OpenRA.Mods.YR.Traits;
 using OpenRA.Traits;
 
 namespace OpenRA.Mods.YR.Tests
@@ -50,12 +53,43 @@ puff:
 		Filename: mouse.shp
 ";
 
-		static readonly string[] Tilesets = { "SNOW", "URBAN" };
+		const string Overlay = @"
+overlay:
+	Defaults:
+		Filename: place.shp
+	build-valid-snow:
+	build-valid:
+	build-invalid:
+		Start: 1
+	build-invalid-snow:
+		Start: 2
+";
+
+		const string Plain = "idle:\n\tFilename: plain.shp\n";
+		const string UrbanDen = Plain + "\tTilesetFilenames:\n\t\tURBAN: cuden.shp\n";
+		const string SnowOnly = Plain + "\tTilesetFilenames:\n\t\tSNOW: igloo.shp\n";
+		const string DefaultUrbanDen = "Defaults:\n\tTilesetFilenames:\n\t\tURBAN: cuden.shp\n";
+		const string CombinedUrbanDen =
+			"idle:\n\tCombine:\n\t\t0:\n\t\t\tFilename: plain.shp\n\t\t\tTilesetFilenames:\n\t\t\t\tURBAN: cuden.shp\n";
+
+		static readonly ArtTilesets Tilesets = new(new[] { "SNOW", "URBAN" }, _ => false);
+
+		// A garrisoned building of another kind, as a mod may add.
+		sealed class TowerInfo : AttackFromGarrisonInfo { }
 
 		static List<ArtUse> Uses(params TraitInfo[] traits)
 		{
-			return ArtPalettes.Uses(
-				new[] { new ActorInfo("cat", traits) }, Enumerable.Empty<GameRules.WeaponInfo>(), MiniYaml.FromString(Sequences, ""), Tilesets).ToList();
+			return UsesOf(new ActorInfo("cat", traits));
+		}
+
+		static List<ArtUse> UsesOf(params ActorInfo[] actors)
+		{
+			return UsesIn(Sequences, actors);
+		}
+
+		static List<ArtUse> UsesIn(string sequences, params ActorInfo[] actors)
+		{
+			return ArtPalettes.Uses(actors, Enumerable.Empty<GameRules.WeaponInfo>(), MiniYaml.FromString(sequences, ""), Tilesets).ToList();
 		}
 
 		static (string Palette, bool IsBody)[] Of(IEnumerable<ArtUse> uses, string filename)
@@ -89,9 +123,7 @@ puff:
 		{
 			var kitten = new ActorInfo("kitten", Body(("Image", "cat"), ("Palette", "fluff")));
 			var actors = new[] { new ActorInfo("cat", Body(("Palette", "fur"))), kitten };
-			var uses = ArtPalettes.Uses(
-				isReversed ? actors.Reverse().ToArray() : actors,
-				Enumerable.Empty<GameRules.WeaponInfo>(), MiniYaml.FromString(Sequences, ""), Tilesets);
+			var uses = UsesOf(isReversed ? actors.Reverse().ToArray() : actors);
 
 			Assert.That(Of(uses, "ash.shp"), Is.EquivalentTo(new[] { ("fur", false), ("fluff", false) }));
 		}
@@ -102,8 +134,7 @@ puff:
 			var world = new ActorInfo("world", TraitYaml.Load<FactionInfo>(("InternalName", "lions")));
 			var body = new RenderSpritesInfo();
 			FieldLoader.Load(body, new MiniYaml("", MiniYaml.FromString("FactionImages:\n\tlions: puff\n", "")));
-			var uses = ArtPalettes.Uses(
-				new[] { world, new ActorInfo("cat", body) }, Enumerable.Empty<GameRules.WeaponInfo>(), MiniYaml.FromString(Sequences, ""), Tilesets);
+			var uses = UsesOf(world, new ActorInfo("cat", body));
 
 			Assert.That(uses.Select(use => use.Image).Distinct(), Is.EquivalentTo(new[] { "cat", "puff" }));
 		}
@@ -150,11 +181,29 @@ puff:
 			Assert.That(Of(Uses(Body(), new MobileInfo()), "puff.shp"), Is.EqualTo(new[] { ((string)null, false) }));
 		}
 
+		static bool[] IsJoined(params TraitInfo[] traits)
+		{
+			return Uses(traits).Where(use => use.Image == "cat").Select(use => use.IsJoined).Distinct().ToArray();
+		}
+
+		// A bridge's sprites meet their neighbours edge to edge, whether a plain body draws them, as a low bridge's ramp's
+		// does, or no trait names them; those of a plain body without a bridge's trait don't.
 		[Test]
 		public void ABridgeMeetsItsNeighbours()
 		{
-			Assert.That(Uses(Body(), new BridgeInfo()).Where(use => use.Image == "cat").All(use => use.IsJoined));
-			Assert.That(Uses(Body(), new WithSpriteBodyInfo()).Any(use => use.IsJoined), Is.False);
+			Assert.That(IsJoined(Body(), new BridgeInfo()), Is.EqualTo(new[] { true }));
+			Assert.That(IsJoined(Body(), new BridgeInfo(), new WithSpriteBodyInfo()), Is.EqualTo(new[] { true }));
+			Assert.That(IsJoined(Body(), new WithSpriteBodyInfo()), Is.EqualTo(new[] { false }));
+		}
+
+		// A high bridge's pieces have no trait of a bridge, but their radar colour is the bridge's terrain.
+		[Test]
+		public void AHighBridgesPieceMeetsItsNeighbours()
+		{
+			static RadarColorFromTerrainInfo Radar(string terrain) => TraitYaml.Load<RadarColorFromTerrainInfo>(("Terrain", terrain));
+
+			Assert.That(IsJoined(Body(), new WithSpriteBodyInfo(), Radar("Bridge")), Is.EqualTo(new[] { true }));
+			Assert.That(IsJoined(Body(), new WithSpriteBodyInfo(), Radar("Clear")), Is.EqualTo(new[] { false }));
 		}
 
 		[TestCase("DeathSequence", "DeathSequencePalette")]
@@ -246,6 +295,178 @@ puff:
 		}
 
 		[Test]
+		public void TheFootprintOfAPowerThatGrantsAConditionIsDrawnInTheTerrainPalette()
+		{
+			var power = TraitYaml.Load<GrantExternalConditionPowerInfo>(
+				("Condition", "shielded"), ("Dimensions", "1, 1"), ("Footprint", "x"), ("FootprintImage", "puff"),
+				("FootprintSequence", "small"), ("IconPalette", "icons"));
+
+			Assert.That(Of(Uses(Body(("Palette", "fur")), power), "puff.shp"), Is.EqualTo(new[] { ("terrain", false) }));
+		}
+
+		[Test]
+		public void SoldiersMuzzleFlashesAreDrawnInEachPaletteThatABuildingTheyGarrisonNames()
+		{
+			var soldier = new ActorInfo(
+				"cat", Body(("Palette", "fur")), TraitYaml.Load<GarrisonerInfo>(("MuzzleImage", "puff"), ("MuzzleSequence", "small")));
+			var bunker = new ActorInfo("bunker", TraitYaml.Load<AttackFromGarrisonInfo>());
+			var tower = new ActorInfo("tower", TraitYaml.Load<AttackFromGarrisonInfo>(("MuzzlePalette", "glow")));
+
+			Assert.That(Of(UsesOf(soldier, bunker, tower), "puff.shp"), Is.EquivalentTo(new[] { ("effect", false), ("glow", false) }));
+		}
+
+		[Test]
+		public void ABuildingWhoseTraitDerivesFromAGarrisonsNamesThePaletteOfTheFlashesToo()
+		{
+			var soldier = new ActorInfo(
+				"cat", Body(("Palette", "fur")), TraitYaml.Load<GarrisonerInfo>(("MuzzleImage", "puff"), ("MuzzleSequence", "small")));
+			var tower = new ActorInfo("tower", TraitYaml.Load<TowerInfo>(("MuzzlePalette", "glow")));
+
+			Assert.That(Of(UsesOf(soldier, tower), "puff.shp"), Is.EqualTo(new[] { ("glow", false) }));
+		}
+
+		[Test]
+		public void NothingDrawsSoldiersMuzzleFlashesWithoutABuildingToGarrison()
+		{
+			var soldier = new ActorInfo(
+				"cat", Body(("Palette", "fur")), TraitYaml.Load<GarrisonerInfo>(("MuzzleImage", "puff"), ("MuzzleSequence", "small")));
+
+			Assert.That(Of(UsesOf(soldier), "puff.shp"), Is.EqualTo(new[] { ((string)null, false) }));
+		}
+
+		// As the engine reads a field left empty.
+		[Test]
+		public void SoldiersMuzzleFlashesHaveNoPaletteWhereTheBuildingNamesNone()
+		{
+			var soldier = new ActorInfo(
+				"cat", Body(("Palette", "fur")), TraitYaml.Load<GarrisonerInfo>(("MuzzleImage", "puff"), ("MuzzleSequence", "small")));
+			var bunker = new ActorInfo("bunker", TraitYaml.Load<AttackFromGarrisonInfo>(("MuzzlePalette", null)));
+
+			Assert.That(Of(UsesOf(soldier, bunker), "puff.shp"), Is.EqualTo(new[] { ((string)null, false) }));
+		}
+
+		[Test]
+		public void ASoldierWithoutAMuzzleImageShowsNoFlash()
+		{
+			var soldier = new ActorInfo(
+				"cat", Body(("Palette", "fur")), new WithSpriteBodyInfo(), TraitYaml.Load<GarrisonerInfo>(("MuzzleSequence", "idle")));
+			var bunker = new ActorInfo("bunker", TraitYaml.Load<AttackFromGarrisonInfo>());
+
+			Assert.That(Of(UsesOf(soldier, bunker), "cat.shp"), Is.EqualTo(new[] { ("fur", false) }));
+		}
+
+		[Test]
+		public void TheFlashOfAnOrderIsDrawnInThePaletteThatItsTraitNames()
+		{
+			var flash = TraitYaml.Load<OrderEffectsInfo>(
+				("TerrainFlashImage", "puff"), ("TerrainFlashSequence", "small"), ("TerrainFlashPalette", "glow"));
+
+			Assert.That(Of(Uses(flash), "puff.shp"), Is.EqualTo(new[] { ("glow", false) }));
+		}
+
+		// The engine draws a tileset's own tile where a building may go, as build-valid-snow in SNOW, the bare one in a
+		// tileset without its own, and none where the image has neither; and the tile where it may not by the bare name alone.
+		[TestCase(typeof(FootprintPlaceBuildingPreviewInfo), true)]
+		[TestCase(typeof(SequencePlaceBuildingPreviewInfo), true)]
+		[TestCase(typeof(FootprintPlaceBuildingPreviewInfo), false)]
+		public void TheTilesThatShowWhereABuildingGoesAreDrawnInThePaletteOfItsPreview(System.Type preview, bool hasBareTile)
+		{
+			var building = new ActorInfo(
+				"cat", Body(("Palette", "fur")), new BuildingInfo(), TraitYaml.Load(preview.FullName, preview, ("Palette", "glass")));
+			var overlay = hasBareTile ? Overlay : Overlay.Replace("\tbuild-valid:\n", "", StringComparison.Ordinal);
+			var uses = UsesIn(Sequences + overlay, building).Where(use => use.Filename == "place.shp" && use.Palette != null).ToArray();
+			string[] TilesIn(string tileset) => uses.Where(use => use.Tileset == tileset).Select(use => use.Sequence).Distinct().ToArray();
+
+			Assert.That(uses.Select(use => (use.Palette, use.IsBody, use.IsJoined)).Distinct(), Is.EqualTo(new[] { ("glass", false, false) }));
+			Assert.That(TilesIn("SNOW"), Is.EquivalentTo(new[] { "build-valid-snow", "build-invalid" }));
+			Assert.That(TilesIn("URBAN"), Is.EquivalentTo(hasBareTile ? new[] { "build-valid", "build-invalid" } : new[] { "build-invalid" }));
+		}
+
+		[Test]
+		public void TheSequenceThatPreviewsABuildingIsDrawnInTheBuildingsOwnPalette()
+		{
+			var preview = TraitYaml.Load<SequencePlaceBuildingPreviewInfo>(("Palette", "glass"));
+
+			Assert.That(Of(Uses(Body(("Palette", "fur")), new BuildingInfo(), preview), "cat.shp"), Is.EqualTo(new[] { ("fur", true) }));
+		}
+
+		// Only what a wall's body draws meets its neighbours edge to edge: not its icon, nor what it draws from another image.
+		[Test]
+		public void OnlyAWallsBodyMeetsItsNeighbours()
+		{
+			var wall = new ActorInfo(
+				"cat", Body(("Palette", "fur")), new BuildingInfo(), new BuildableInfo(),
+				TraitYaml.Load("OpenRA.Mods.Common.Traits.Render.WithWallSpriteBodyInfo", typeof(WithSpriteBodyInfo)),
+				TraitYaml.Load<FootprintPlaceBuildingPreviewInfo>(), TraitYaml.Load<WithIdleOverlayInfo>(("Image", "puff"), ("Sequence", "small")));
+			var uses = UsesIn(Sequences + Overlay, wall).Where(use => use.Palette != null).ToArray();
+			bool[] IsFileJoined(string filename) => uses.Where(use => use.Filename == filename).Select(use => use.IsJoined).Distinct().ToArray();
+
+			Assert.That(IsFileJoined("cat.shp"), Is.EqualTo(new[] { true }));
+			Assert.That(IsFileJoined("caticon.shp"), Is.EqualTo(new[] { false }));
+			Assert.That(IsFileJoined("place.shp"), Is.EqualTo(new[] { false }));
+			Assert.That(IsFileJoined("puff.shp"), Is.EqualTo(new[] { false }));
+		}
+
+		// The engine draws a tileset's own valid tile where the image has one, as target-valid-snow in SNOW, the field's own
+		// elsewhere, and none where the image has neither: never another whose name only starts like the field's.
+		[TestCase(true)]
+		[TestCase(false)]
+		public void TheChronospheresTileWhereAUnitMayGoIsTheTilesetsOwnWhereThereIsOne(bool hasBareTile)
+		{
+			var marks = "marks:\n\ttarget-valid-snow:\n\t\tFilename: snowy.shp\n"
+				+ (hasBareTile ? "\ttarget-valid:\n\t\tFilename: plain.shp\n" : "") + "\ttarget-validity:\n\t\tFilename: other.shp\n";
+			var power = TraitYaml.Load(
+				"OpenRA.Mods.Cnc.Traits.ChronoshiftPowerInfo", typeof(Cnc.Traits.ModelRendererInfo),
+				("Dimensions", "1, 1"), ("Footprint", "x"), ("FootprintImage", "marks"), ("IconPalette", "icons"));
+			var uses = UsesIn(marks, new ActorInfo("sphere", power)).Where(use => use.Palette == "icons");
+			var expected = hasBareTile ? new[] { ("SNOW", "snowy.shp"), ("URBAN", "plain.shp") } : new[] { ("SNOW", "snowy.shp") };
+
+			Assert.That(uses.Select(use => (use.Tileset, use.Filename)).Distinct(), Is.EquivalentTo(expected));
+		}
+
+		// The tables name fields by the class that declares them, where the engine may rename them or move them to another.
+		// The fields that name an image or a palette for a field of the tables may be inherited.
+		[Test]
+		public void EveryFieldThatTheListingsTablesNameIsWhereTheySay()
+		{
+			var traits = Traits();
+			const BindingFlags OfInstances = BindingFlags.Public | BindingFlags.Instance;
+			bool IsDeclared((string Class, string Field) field) =>
+				traits.TryGetValue(field.Class, out var type) && type.GetField(field.Field, OfInstances | BindingFlags.DeclaredOnly) != null;
+			bool IsThere((string Class, string Field) field) =>
+				traits.TryGetValue(field.Class, out var type) && type.GetField(field.Field, OfInstances) != null;
+
+			var declared = ArtPalettes.OddPaletteFields.Keys
+				.Concat(ArtPalettes.FixedPalettes.Keys)
+				.Concat(ArtPalettes.OthersPalettes.Keys)
+				.Concat(ArtPalettes.OthersPalettes.Values)
+				.Concat(ArtPalettes.UnmarkedFields.Keys)
+				.Concat(ArtPalettes.CodedSequences.Keys)
+				.Concat(ArtPalettes.TilesetSequences)
+				.Concat(ArtPalettes.OwnersPalettes);
+			var inherited = ArtPalettes.OddPaletteFields
+				.SelectMany(odd => odd.Value.Select(palette => (odd.Key.Class, palette)))
+				.Concat(ArtPalettes.UnmarkedFields
+					.SelectMany(odd => new[] { (odd.Key.Class, odd.Value.Image), (odd.Key.Class, odd.Value.Palette) }));
+
+			Assert.That(declared.Where(field => !IsDeclared(field)), Is.Empty);
+			Assert.That(inherited.Where(field => !IsThere(field)), Is.Empty);
+		}
+
+		// The listing asks the tables that tell a field's palette one after another, so a field in two would have one answer.
+		[Test]
+		public void NoFieldIsInTwoOfTheTablesThatTellItsPalette()
+		{
+			var fields = ArtPalettes.FixedPalettes.Keys
+				.Concat(ArtPalettes.OwnersPalettes)
+				.Concat(ArtPalettes.OthersPalettes.Keys)
+				.Concat(ArtPalettes.OddPaletteFields.Keys)
+				.Concat(ArtPalettes.UnmarkedFields.Keys);
+
+			Assert.That(fields, Is.Unique);
+		}
+
+		[Test]
 		public void EverySequenceOfTheSmudgesImageIsDrawnInTheirPalette()
 		{
 			var uses = Uses(TraitYaml.Load<SmudgeLayerInfo>(("Sequence", "Puff"), ("Palette", "soil")));
@@ -268,19 +489,21 @@ puff:
 			Assert.That(ArtPalettes.JoinedBodies.Except(Traits().Keys), Is.Empty);
 		}
 
+		// A trait that only the world or a player may have (TraitLocation) draws no actor's sprites.
+		[Test]
+		public void NoJoinedBodyIsAWorldOrPlayerTrait()
+		{
+			var traits = Traits();
+			var worldOrPlayerTraits = ArtPalettes.JoinedBodies
+				.Where(name => traits.TryGetValue(name, out var type) && type.GetCustomAttribute<TraitLocationAttribute>() != null);
+
+			Assert.That(worldOrPlayerTraits, Is.Empty);
+		}
+
 		[Test]
 		public void EveryReaderIsThere()
 		{
 			Assert.That(ArtPalettes.Readers.Except(Traits().Keys), Is.Empty);
-		}
-
-		[Test]
-		public void EveryOddPaletteFieldIsThere()
-		{
-			var traits = Traits();
-			foreach (var ((type, sequence), palettes) in ArtPalettes.OddPaletteFields)
-				Assert.That(
-					palettes.Prepend(sequence).Select(field => traits[type].GetField(field)), Has.None.Null, $"{type}.{sequence}");
 		}
 
 		[Test]
@@ -328,9 +551,7 @@ puff:
 
 		static string[] PalettesOf(string sequence, params ActorInfo[] actors)
 		{
-			return ArtPalettes.Uses(
-					actors, Enumerable.Empty<GameRules.WeaponInfo>(), MiniYaml.FromString(Sequences, ""), Tilesets)
-				.Where(use => use.Sequence == sequence).Select(use => use.Palette).Distinct().ToArray();
+			return UsesOf(actors).Where(use => use.Sequence == sequence).Select(use => use.Palette).Distinct().ToArray();
 		}
 
 		[Test]
@@ -358,9 +579,7 @@ puff:
 				"cat", Body(), Death("fur", "\tFall: 1\n\tBite: 2, 3\n"), Death("effect", "\tFire: 4\n"),
 				TraitYaml.Load<WithDeathAnimationInfo>(("DeathSequence", "die"), ("UseDeathTypeSuffix", "False"), ("DeathSequencePalette", "dust")));
 
-			string[] PalettesOfDeath(string sequence) => ArtPalettes.Uses(
-					new[] { cat }, Enumerable.Empty<GameRules.WeaponInfo>(),
-					MiniYaml.FromString("cat:\n\tDefaults:\n\t\tFilename: cat.shp\n\tdie:\n\tdie1:\n\tdie3:\n\tdie4:\n", ""), Tilesets)
+			string[] PalettesOfDeath(string sequence) => UsesIn("cat:\n\tDefaults:\n\t\tFilename: cat.shp\n\tdie:\n\tdie1:\n\tdie3:\n\tdie4:\n", cat)
 				.Where(use => use.Sequence == sequence).Select(use => use.Palette).Distinct().ToArray();
 
 			Assert.That(PalettesOfDeath("die"), Is.EqualTo(new[] { "dust" }));
@@ -376,9 +595,7 @@ puff:
 			var sequences = "cat:\n\ticon:\n\t\tFilename: both.shp\nkitten:\n\ticon:\n\t\tFilename: both.shp\n" + start;
 			var cat = new ActorInfo(
 				"cat", Body(("Palette", "fur")), TraitYaml.Load<WithSpriteBodyInfo>(("Sequence", "icon")));
-			var uses = ArtPalettes.Uses(
-				new[] { cat, new ActorInfo("kitten", Body()) }, Enumerable.Empty<GameRules.WeaponInfo>(),
-				MiniYaml.FromString(sequences, ""), Tilesets);
+			var uses = UsesIn(sequences, cat, new ActorInfo("kitten", Body()));
 
 			Assert.That(
 				uses.Where(use => use.Image == "kitten").Select(use => use.Palette).Distinct(),
@@ -406,6 +623,25 @@ puff:
 
 			Assert.That(
 				ArtPalettes.FilesBySequence(image, Tilesets)["idle"].Select(Place), Is.EqualTo(new[] { ("SNOW", "den.shp"), ("URBAN", "den.shp") }));
+		}
+
+		// As TheaterSpriteSequence draws them: the mod has cnden.shp and cgden.shp, of the files below.
+		[TestCase("NEWURBAN", UrbanDen, "cnden.shp", TestName = "A theater's own file")]
+		[TestCase("DESERT", UrbanDen, "cgden.shp", TestName = "The file for every theater")]
+		[TestCase("NEWURBAN", Plain + "\tTilesetFilenames:\n\t\tURBAN: cuhut.shp\n", "cuhut.shp", TestName = "The urban file before Filename")]
+		[TestCase("LUNAR", UrbanDen + "\t\tLUNAR: moon.shp\n", "moon.shp", TestName = "A named theater")]
+		[TestCase("SNOW", UrbanDen, "plain.shp", TestName = "Upstream's theater")]
+		[TestCase("NEWURBAN", SnowOnly, "plain.shp", TestName = "No urban file")]
+		[TestCase("NEWURBAN", DefaultUrbanDen + Plain, "cnden.shp", TestName = "Tileset files in the defaults")]
+		[TestCase("NEWURBAN", DefaultUrbanDen + SnowOnly, "plain.shp", TestName = "The sequence's own tileset files, whole")]
+		[TestCase("NEWURBAN", CombinedUrbanDen, "cnden.shp", TestName = "A part of a combined sequence")]
+		public void ATheaterHasTheFileThatTheGameDraws(string tileset, string yaml, string expected)
+		{
+			var image = new MiniYaml("", MiniYaml.FromString(yaml, ""));
+			var files = new[] { "cnden.shp", "cgden.shp" };
+			var tilesets = new ArtTilesets(new[] { tileset }, file => files.Contains(file));
+
+			Assert.That(ArtPalettes.FilesBySequence(image, tilesets)["idle"].Single().Filename, Is.EqualTo(expected));
 		}
 
 		[Test]

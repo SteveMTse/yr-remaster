@@ -287,8 +287,9 @@ parser, and our tools stay dependency-free.
   the buildings whose powers got a value. A second row gives each power the name of its
   section's `UIName`, a label of the string table, as an actor's name is given; a label the
   table has no message for keeps the hand-written name and is reported once.
-- **The factory plant's discount** (`[[cost_bonus]]`): a building with `FactoryPlant=yes`
-  discounts one list's types by a fraction (`UnitsCostBonus`). The hand-written rules
+- **The factory plant's discount** (`[[cost_bonus]]`, D-152, `design/discounts.md`): a building
+  with `FactoryPlant=yes` discounts each kind it builds by a fraction of its own (`UnitsCostBonus` and the
+  others); a row with `combat_tab` discounts only the buildings whose `BuildCat` is, or isn't, `Combat`. The hand-written rules
   give those actors a `ProductionCostMultiplier@industrialplant` that needs the plant's
   prerequisite, and the row writes the percentage into its `Multiplier`. A plant without
   the key, or with a bonus of 1, discounts nothing, and nothing is written. Two plants
@@ -395,17 +396,22 @@ parser, and our tools stay dependency-free.
   `^CapturableBuilding`, and one of ours that doesn't loses `Capturable`; `Immune` brings
   `^ImmuneBuilding`. Without `Crewed` nobody comes out of a building, sold or destroyed, and
   without `RevealToAll` a superweapon's building keeps to its owner what it sees, which
-  otherwise reaches as far as its `Sight`. How many come out of a building, and of which side,
-  our rules say by hand (D-086). Where `[General]` names another type for a side's soldier or
-  for the engineer than the ones that the `[[crew]]` rows list, that one comes out in their
-  place, and about as many of them. A sold building buys its crew with a share of its price, so
-  one that costs more takes a larger share, and one that has no price is reported and leaves our
-  crews. A mission's map may change each of these for its buildings, but for three things that
-  the import reports: what is immune stays so; only a building of ours with `RevealsShroud@all`
-  can be shown to everybody; and a building of ours that inherits another may go by that one's
-  flag instead of its own. The report names each trait that is gained or lost that way, though
-  not a field that a trait of the building's own had from the other. Vehicles and planes have
-  `Crewed` as well, which nothing reads: nobody climbs out of one of ours.
+  otherwise reaches as far as its `Sight`. How many come out of a building is `BuildingCrew`'s
+  count (D-155): the import gives it the refund's share from `[General]`'s `RefundPercent`, the
+  chance of an engineer from `Factory`, and each side's divisor to the player's `SideCrew`.
+  Where `[General]` names another type for a side's soldier, its engineer or its technician than
+  the ones that the `[[crew]]` rows list, the player's side crews name that one instead; one we
+  don't have is reported and leaves ours. A mission's map may change each of these for its
+  buildings, but for three things that the import reports: what is immune stays so; only a
+  building of ours with `RevealsShroud@all` can be shown to everybody; and a building of ours
+  that inherits another may go by that one's flag instead of its own. The report names each
+  trait that is gained or lost that way, though not a field that a trait of the building's own
+  had from the other. Vehicles and planes have `Crewed` as well, which nothing reads: nobody
+  climbs out of one of ours.
+- **Whom Tesla troopers charge** (`[[removal]]` with a `default`, D-154): a building whose
+  section doesn't say `Overpowerable` loses `ExternalCondition@CHARGED`, so no trooper's charge
+  takes. How many troopers it takes to keep it online or to charge its bolt are the engine's
+  numbers, in our rules (`docs/design/tesla-charge.md`).
 - **Buildings open to control** (`[[flag_inherit]]`): the original makes a building immune
   to psionics unless its section says otherwise, so a building of `BuildingTypes` whose
   section clears `ImmuneToPsionics` inherits `^MindControllableBuilding` under
@@ -522,7 +528,7 @@ then.
 | `Sight` | `WDist` | as `Range`, but no more than ten cells | [D-204](../DECISIONS.md) |
 | facing rate (`ROT`) | `WAngle` per tick | × 4 | RA2 facings run 0–255, `WAngle` 0–1023; upstream uses the same factor for 21 of 25 ground units and 5 of 8 turrets |
 | time in frames (`ROF`) | ticks | × 1 | one RA2 frame is one OpenRA tick, as upstream balances it; game speed is the mod's `Timestep` |
-| `Speed` | `WDist` per tick | × 15 | **calibrated, not derived**: the factor upstream uses for 30 of 31 ground units and most aircraft. The original's movement formula couldn't be confirmed from a primary source; check it in M5's fidelity pass |
+| `Speed` | `WDist` per tick | × 256 / 100 whole leptons a frame, cut below 256, then × 4; a decimal or a negative is refused and reported | as the original reads it (D-153): EA's Red Alert source (`TECHNO.CPP` `_Scale_To_256`, `DRIVE.CPP` `While_Moving`) and Phobos's documented read of Yuri's Revenge's; a frame is a tick (D-017) |
 | projectile `Speed` (`AttackLeap.Speed`) | `WDist` per tick | × 4; a negative one is refused | a projectile's speed is in leptons per frame (ModEnc), a lepton is 4 `WDist` as above, and a frame is a tick |
 | percentages (`Verses`) | integer percent | `N%` → N; a plain decimal is a fraction, × 100 and rounded half up to a whole percent | `FIXED.CPP` `Set_ASCII` |
 | announcer's event (`CaptureEvaEvent`) | notification | `EVA_Name` → `Name` | our notifications carry the event's name without its prefix |
@@ -541,7 +547,7 @@ then.
 | `Passengers`, `MaxNumberOccupants`, `Size`, `Burst` | same | × 1 | seats and shots in both |
 | cells to look for a target in (`GuardRange`) | same | × 1, never more than 16 | the original's own limit (ModEnc, GuardRange) |
 | missile pitch (`PitchInitial`, `PitchFinal`) | `WAngle` | × 256, rounded half up; past straight up is refused, and so is a launch pitch (`PitchFinal`) of straight up, from which no arc reaches a target | the original gives a pitch as a fraction of a right angle, 1.0 straight up; a right angle is 256 `WAngle` steps |
-| missile `Acceleration` | `WDist` per tick per tick | × 15, rounded half up; one that rounds to 0 is refused | **calibrated, not derived**: speed gained each frame, so it takes `Speed`'s factor |
+| missile `Acceleration` | `WDist` per tick per tick | × 256 / 100 × 4, uncut, rounded half up; one that rounds to 0 is refused | **assumed, not derived**: a speed's share gained each frame, so a missile reaches its top speed in as many ticks as frames (D-153) |
 | type name (`AirstrikeTeamType`) | actor name | lower case; a list or other characters than letters, digits, `_` and `-` are refused | the rules load actor names in lower case |
 
 Negative distances are special values in the original (four support weapons

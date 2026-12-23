@@ -35,7 +35,7 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M3 | YR Allied + Soviet | ✅ merged: M3a (#15–#18), M3b (#20, #21), M3c (#22–#24) | [M3a](reports/M3a.md), [M3b](reports/M3b.md), [M3c](reports/M3c.md) |
 | M4 | Yuri faction | 🟡 M4a (#25, #26), M4b (#33–#36) and M4c (#37, #38) merged; M4d (#40), M4e (#43–#45), M4f (#46–#50) and M4g up for merge (D-087) | [M4a](reports/M4a.md), [M4b](reports/M4b.md), [M4c](reports/M4c.md), [M4d](reports/M4d.md), [M4e](reports/M4e.md), [M4f](reports/M4f.md), [M4g](reports/M4g.md) |
 | M5 | Skirmish complete + fidelity | 🟡 M5a (#39, #41, #42) and M5b up for merge, beside M4 (D-087) | [M5a](reports/M5a.md), [M5b](reports/M5b.md) |
-| M6 | HD art | 🟡 M6a and M6b up for merge (D-087), in the two styles you picked (D-162) | [M6a](reports/M6a.md), [M6b](reports/M6b.md) |
+| M6 | HD art | 🟡 M6a (#54–#56), M6b (#65, #66) and M6c (#96) merged, in the two styles you picked (D-162); M6d, Scale2x for files whose colours drift (D-166), M6e, the listing's odd palettes, and M6f, a high bridge's hard edges (D-167), up for merge | [M6a](reports/M6a.md), [M6b](reports/M6b.md) |
 | M7 | Campaign framework + YR Allied | 🟡 finished, up for merge as fifteen PRs on top of M5c (D-190) | [M7](reports/M7.md) |
 | M8 | YR Soviet campaign | 🟡 finished, up for merge as eight PRs on top of M7 (D-207, D-210 to D-220) | [M8](reports/M8.md) |
 | M9 | RA2 Allied campaign | ⬜ | |
@@ -112,8 +112,23 @@ and Soviet bots, M5f the Yuri bot, the four-player game and Wenbo's play-test.
 - [x] M5h, on `m5h-promotion`: what a unit has to destroy for each rank, what each rank brings it and
       whether it is trained come from the game's rules ([design](design/promotion.md), D-151); test map
       `promotion`; [report](reports/M5h.md)
-- [ ] The next of the values that nothing compares: how fast shots and jumpjets fly, and the plants'
-      other discounts
+- [x] M5i, on `m5i-speeds`: a factory plant discounts every kind it builds, buildings by their tab;
+      civilian buildings see a cell; a unit moves as far a tick as the original's frame
+      ([design](design/discounts.md), D-152, D-153); test map `plant`; [report](reports/M5i.md).
+      M7's and M8's mission plays must run again once it is merged
+- [x] M5j part 1, on `m5j-abilities`: Tesla troopers charge a coil by the original's count, only by
+      aiming at it, and only a building the files call overpowerable takes a charge
+      ([design](design/tesla-charge.md), D-154); test maps `tesla-charge` and `disc-drain`;
+      [report](reports/M5j.md)
+- [x] M5j part 2, on `m5j-crews`: a sold or destroyed building lets out a crew by the original's count,
+      its owner's side's soldiers, an engineer and a technician by chance ([design](design/building-crews.md),
+      D-155); test map `building-crews`, and `rules/test-no-crews.yaml` for maps that want none;
+      [report](reports/M5j-2.md)
+- [x] M5j part 3, on `m5j-values`: turn rates held to 127, the derrick's pay and capture sum, the gap's
+      reach (D-156), and radiation as the original leaves it ([design](design/radiation.md), D-157); test map
+      `radiation`; [report](reports/M5j-3.md)
+- [ ] The rest of the values that nothing compares: how a unit aims (primary sources found), what a hit does
+      beside its damage and the abilities whose unit only ModEnc gives
 - [ ] Wenbo's two skirmishes; his notes become issues
 
 ## M4e tasks
@@ -223,6 +238,38 @@ M6b, the batch and the run time, for both styles:
 - [x] All art made and installed in both styles
 - [x] Player colour and edges in HD (screenshots); texture memory measured at x2 and x4
 - [x] Four reviews and their fixes; report; two PRs
+
+M6d, the files whose colours drift (task 117): Wenbo's pick of 22 December, Scale2x for any HD file
+whose colours drift from its classic one's (D-166; [design](design/hd-art.md), "Colours that drift").
+
+- [x] The measure and each model's limit, from sheets of both styles' files on either side of it
+- [x] Installing draws the files past their model's limit with Scale2x; tests
+- [x] Installed on this Mac, and sheets of the files it picked for Wenbo; three reviews; PR, whose body is the report
+
+M6e, the listing's odd palettes (task 123, found by M6d's third review): the art listing gave a few
+fields the wrong palette or none, so the batch made some of their art in colours that the game doesn't
+draw it in, and measured some in too few palettes ([design](design/hd-art.md), "The batch").
+
+- [x] Garrisoned soldiers' muzzle flashes, the footprint of a power that grants a condition, an order's
+      flash, the tiles that show where a building goes and a sequence preview's own sequence, each in the
+      palette that the game draws it in; a test for each, and one that every field the tables name is
+      declared where they say
+- [x] The tiles that the engine looks up by theater, in each theater as it does; of what a wall, a
+      gate or a low bridge draws, only its body joined to its neighbours (elevated bridges: task 127)
+- [x] The files that changed made again and installed, and checked on a sheet
+- [x] Four reviews; PR, whose body is the report
+
+M6f, a high bridge's hard edges (task 127, found by M6e's fourth review): the art listing didn't know a high
+bridge's pieces, so the batch made them with soft edges, unlike a low bridge's ([design](design/hd-art.md), "The
+batch"; D-167).
+
+- [x] The pieces known by their radar colour, the bridge's terrain, and the map world's trait taken off the
+      joined list, a test for each; a lint fails the YAML check if upstream's rules stop giving the pieces
+      that the mission importer places that colour; the high-bridge test map draws its deck
+- [x] The files that changed made again and installed, and the deck looked at in each style: the lines
+      where pieces meet are fainter in most places, not gone, a seam of colour (known gap, task 128)
+- [x] A building's placement grid looked at in HD: no seams; a few single pixels overlap near corners
+- [x] Two reviews; PR, whose body is the report
 
 ## M7 tasks
 

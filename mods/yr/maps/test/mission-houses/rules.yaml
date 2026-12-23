@@ -25,6 +25,7 @@ World:
 
 # What a house builds comes in seconds, and three times as slowly in low power. The map isn't explored, as in a mission:
 # the houses see it all the same.
+# A sold Soviet building's refund pays for crews by a divisor of the test's own, whatever the import gives (D-155).
 Player:
 	ClassicProductionQueue@Building:
 		BuildDurationModifier: 5
@@ -36,6 +37,8 @@ Player:
 	ClassicProductionQueue@Support:
 		BuildDurationModifier: 5
 		LowPowerModifier: 300
+	SideCrew@soviets:
+		SurvivorDivisor: 100
 
 # The soldiers and the tank are as strong, fast and dear as the cases count on, whatever the import gives them.
 # A computer's house builds what a mission withholds from its player.
@@ -78,7 +81,8 @@ harv:
 		Speed: 145
 
 # A plant that is shot at stands long enough to be seen hurt. Nobody climbs out of a building that falls, who would
-# count as a unit of its house.
+# count as a unit of its house: each cell spares a survivor by a chance of one in a million. A sold one's crew leaves.
+# Each `BuildingCrew` here gives the type its crew back on purpose, should the import ever take it away.
 gapowr:
 	Valued:
 		Cost: 600
@@ -88,21 +92,27 @@ gapowr:
 		Amount: 100
 	RepairableBuilding:
 		RepairStep: 500
-	-SpawnSurvivors:
+	BuildingCrew:
+		SurvivalOdds: 1000000
+		CapturedSurvivalOdds: 1000000
 
 napowr:
 	Valued:
 		Cost: 550
 	Power:
 		Amount: 900
-	-SpawnSurvivors:
+	BuildingCrew:
+		SurvivalOdds: 1000000
+		CapturedSurvivalOdds: 1000000
 
 nahand:
 	Valued:
 		Cost: 450
 	Power:
 		Amount: -15
-	-SpawnSurvivors:
+	BuildingCrew:
+		SurvivalOdds: 1000000
+		CapturedSurvivalOdds: 1000000
 
 # The dearest of what the silo's house can aim at.
 naweap:

@@ -514,7 +514,7 @@ Actors:
 		Owner: Tester
 		Location: 100,-72
 
-Rules: yr|rules/campaign.yaml, rules.yaml, triggers.yaml
+Rules: yr|rules/campaign.yaml, yr|rules/test-no-crews.yaml, rules.yaml, triggers.yaml
 
 Weapons: weapons.yaml
 

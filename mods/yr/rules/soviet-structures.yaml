@@ -1,12 +1,3 @@
-# The Soviet yard's crew are Soviet engineers, sold or destroyed, but for a Yuri seller's, who gets a Yuri engineer.
-nacnst:
-	SpawnActorsOnSell@soviets:
-		ActorTypes: e2, e2, e2, e2, sengineer
-	SpawnActorsOnSell@yuri:
-		ActorTypes: init, init, init, init, yengineer
-	SpawnSurvivors:
-		Actors: sengineer, e2, e2, e2, e2, e2, e2
-
 # Soviet industrial plant: vehicles and ships cost its owner less while its owner's power is normal. Its name, cost,
 # health, armor, sight and power are upstream's battle lab's until the importer replaces them with the original's, and
 # sizes it from its art.
@@ -40,11 +31,27 @@ naindp:
 		PauseOnCondition: lowpower
 		RequiresCondition: !build-incomplete
 
-# A Tesla coil that Tesla troopers charge works without power, whatever took it: its base's shortage, which upstream's
-# rules keep from such a coil, or a floating disc's drain of the coil itself. Its attack says so in frozen.yaml.
+# Tesla troopers charge a coil as the original counts them (docs/design/tesla-charge.md, D-154): each trooper that
+# keeps at it holds one token of `charged`. Two keep the coil working without power, whatever took it: its base's
+# shortage or a floating disc's drain of the coil itself. Three, or one while the power is full, make it fire its
+# charged bolt. Its attack pauses without `tesla-online`, in frozen.yaml.
 tesla:
+	ExternalCondition@CHARGED:
+		SourceCap: 1
+	GrantConditionOnPowerState@LOWPOWER:
+		-RequiresCondition:
+	GrantCondition@online:
+		Condition: tesla-online
+		RequiresCondition: !lowpower || charged >= 2
+	GrantCondition@overpowered:
+		Condition: overpowered
+		RequiresCondition: charged >= 3 || (charged >= 1 && !lowpower)
+	Armament:
+		RequiresCondition: !overpowered
+	Armament@charged:
+		RequiresCondition: overpowered
 	WithIdleOverlay@powered:
-		RequiresCondition: (!lowpower || charged) && !build-incomplete
+		RequiresCondition: tesla-online && !build-incomplete
 
 # Battle bunker: soldiers who may occupy buildings fire from inside it. Unlike a civilian building, it keeps them
 # inside when it is badly damaged (docs/design/civilian-garrisons.md). Its name, cost, health, armor and sight are
@@ -98,10 +105,6 @@ naradr:
 # The Soviet battle lab holds the force shield, as the original's does.
 natech:
 	Inherits@forceshield: ^ForceShield
-
-# A naval yard gives up no crew when sold, as upstream's give up none to the other sides.
-nayard:
-	-SpawnActorsOnSell@yuri:
 
 # The two defences whose turret is a voxel: each turret is as near as its pedestal's front corner, whose depth the whole
 # pedestal has, so it stands in front of the pedestal instead of behind it (docs/design/gattling.md, "Its look").

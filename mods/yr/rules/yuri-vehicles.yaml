@@ -350,8 +350,6 @@ disk:
 	Inherits: ^Aircraft
 	Inherits@AUTOTARGET: ^AutoTargetAllAssaultMove
 	Inherits@MC: ^MindControllable
-	# Built by the war factory, it takes the vehicles' discount at the industrial plant.
-	Inherits@industrialplant: ^IndustrialPlantDiscount
 	Valued:
 		Cost: 1000
 	UpdatesPlayerStatistics:

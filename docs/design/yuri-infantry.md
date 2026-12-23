@@ -124,6 +124,9 @@ voices come from the sound import (`announcements.md`).
 
 ### Crews (D-086)
 
+*Superseded by D-155* ([building crews](building-crews.md)): every side's crew is now counted as the original
+counts it, and the `building-crews` map tests it. What follows is M4's record.
+
 The Yuri side's crews follow upstream's two mechanisms, as the other sides' do:
 
 - **Sold.** `^Building` gets a third block, `SpawnActorsOnSell@yuri`, for the Yuri country,
@@ -173,11 +176,7 @@ The Yuri side's crews follow upstream's two mechanisms, as the other sides' do:
 | An initiate rides in an IFV | The IFV keeps its own weapon | The IFV's passenger conditions don't name the initiate | none: M5 compares the IFV's weapons with his rules |
 | A soldier walks into the vats | It is turned into cash | Upstream's `AcceptsDeliveredCash` | none: upstream's, until M5 compares the vats with his rules |
 | A Yuri player captures a Soviet or Allied barracks | It trains that side's dog for the Yuri side | The dogs' prerequisites | `dogs-from-captured-barracks` |
-| A Yuri building is sold | Initiates come out, as many as its share pays for; a yard's list adds a Yuri engineer, so any engineer it leaves is a Yuri one | D-086 | `crew-on-sale` |
-| A Yuri player sells an Allied or a Soviet yard made for it | Any engineer it leaves is a Yuri one | The yards' Yuri blocks (D-086) | `crew-on-sale` |
-| A Yuri player sells a naval yard of any side, or a wall | No one comes out | The naval yards drop the Yuri block, as upstream's drop every side's, and the wall's kind, upstream's `^Wall`, has none (D-086) | `crew-on-sale` |
-| A Yuri building is destroyed, the dominator among them | Its initiates come out, and a yard's Yuri engineer; the naval yard, the psychic tower and the wall leave none | D-086 | `crew-on-death`, every Yuri building in turn |
-| A building a Yuri player captured is sold | Its builder's crew comes out | The block is fixed when the building is made | `captured-building-crew` |
+| A building is sold or destroyed | Its owner's side's crew, as many as its refund pays for | `BuildingCrew` (D-155) | the `building-crews` map |
 
 ## Alternatives
 
@@ -214,7 +213,7 @@ The Yuri side's crews follow upstream's two mechanisms, as the other sides' do:
   A count or amount that is missing or below one writes nothing. The row's `trait` must
   name an instance, `Trait@name`, as the overload row's must. Tests in
   `tests/tools/test_rules_from_ini_occupant_power.py`.
-- **`naclon`**: its `Buildable` for the Yuri side (D-080) and its survivors.
+- **`naclon`**: its `Buildable` for the Yuri side (D-080), and its survivors until D-155.
 - **`init`** (`rules/yuri-infantry.yaml`, its weapons in `weapons/psychic.yaml`): inherits
   `e2`, its armaments naming its weapons, the open-topped ones in `rules/open-topped.yaml`;
   its body from the art rules, and the fire its weapons leave, the image its art names, in
@@ -222,20 +221,18 @@ The Yuri side's crews follow upstream's two mechanisms, as the other sides' do:
 - **`ydog`, `yadog`** (`rules/yuri-infantry.yaml`): inherit `dog` and `adog`, each with a
   `Buildable` for the Yuri player (D-080).
 - **Crews:** `^Building`'s `SpawnActorsOnSell@yuri`, the yards' Yuri blocks, and the Yuri
-  buildings' `SpawnSurvivors`.
+  buildings' `SpawnSurvivors`, all gone since D-155 for `BuildingCrew`.
 - **The starting units:** the Yuri side's classes in `rules/world.yaml`, which M4c's lint of
   the starting units checks.
-- **Test maps** `yuri-reactor`, `yuri-vats` and `yuri-infantry`, with their cases above.
-  Each map gives the numbers its cases count on values of its own, so that no case depends
-  on a number from the import: the reactor's power, room and health, the room each soldier
-  aboard it takes, the vats' size, the costs that a sale's crew is paid from, and the
-  initiate's weapons, which reach and hurt the conscripts' armor of the map's own while the
-  conscript's carbine does no harm, so a conscript loses health only to a weapon of the
-  initiate's. The reactor's map still needs the conditions that the import writes for its
-  second and third place. A building a script creates plays its build-up first, whose length
-  comes from the import and during which it can't be sold, so the buildings the infantry map
-  sells are the map's own, and the reactor map offers its reactor's sale every second until
-  it takes.
+- **Test maps** `yuri-reactor`, `yuri-vats` and `yuri-infantry`, with their cases above. Each
+  map gives the numbers its cases count on values of its own, so that no case depends on a
+  number from the import: the reactor's power, room and health, the room each soldier aboard it
+  takes, the vats' size, and the initiate's weapons, which reach and hurt the conscripts' armor
+  of the map's own while the conscript's carbine does no harm, so a conscript loses health only
+  to a weapon of the initiate's. The reactor's map still needs the conditions that the import
+  writes for its second and third place. A building a script creates plays its build-up first,
+  whose length comes from the import and during which it can't be sold, so the reactor map
+  offers its reactor's sale every second until it takes.
 
 ## Test maps
 

@@ -53,6 +53,31 @@ namespace OpenRA.Mods.YR.Tests
 			Assert.That(TheaterFiles.Find("pine.urb", tileset, Only()), Is.EqualTo("pine.urb"));
 		}
 
+		static MiniYaml TilesetFilenames(string yaml)
+		{
+			return new MiniYaml("", MiniYaml.FromString(yaml, ""));
+		}
+
+		[Test]
+		public void AnUnnamedTheaterTakesAfterTheUrbanOne()
+		{
+			Assert.That(TheaterFiles.ForUnnamed(TilesetFilenames("URBAN: cubarn.shp"), "DESERT", Only("cdbarn.shp")), Is.EqualTo("cdbarn.shp"));
+		}
+
+		[TestCase("URBAN: cubarn.shp\nDESERT: sand.shp", "DESERT", TestName = "A named theater")]
+		[TestCase("SNOW: igloo.shp", "DESERT", TestName = "No urban file")]
+		[TestCase("URBAN: cubarn.shp", "SNOW", TestName = "Upstream's theater")]
+		public void SomeTheatersTakeNothingAfterTheUrbanOne(string yaml, string tileset)
+		{
+			Assert.That(TheaterFiles.ForUnnamed(TilesetFilenames(yaml), tileset, _ => true), Is.Null);
+		}
+
+		[Test]
+		public void ASequenceWithoutTilesetFilesTakesNothing()
+		{
+			Assert.That(TheaterFiles.ForUnnamed(null, "DESERT", _ => true), Is.Null);
+		}
+
 		[TestCase("TEMPERATE")]
 		[TestCase("SNOW")]
 		[TestCase("URBAN")]

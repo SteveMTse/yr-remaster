@@ -1,0 +1,26 @@
+# What radiation does to a unit on it (docs/design/radiation.md). DamagedByRadiation fires it at the unit with the hit
+# points that the radiation takes as its damage modifier, so its Damage stays 100; the import gives it the Versus of
+# [Radiation] RadSiteWarhead.
+RadSite:
+	ValidTargets: Ground, Water
+	Warhead@1Dam: TargetDamage
+		Damage: 100
+		ValidTargets: Ground, Water
+		DamageTypes: RadiationDeath
+
+# The import gives each weapon that leaves radiation a CreateRadiation warhead of its own, so upstream's go.
+NukePayload:
+	-Warhead@4Radiation:
+
+# The missile's radiation lands with the rest of its blast. Its level and reach are the import's; the type is named
+# here too, so that the rules load on a machine without the game, whose import writes none.
+atomic:
+	-Warhead@5Radiation:
+	Warhead@radiation: CreateRadiation
+		Delay: 25
+
+RadEruptionWeapon:
+	-Warhead@1Radiation:
+
+demobomb:
+	-Warhead@12Radiation:

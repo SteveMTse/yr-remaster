@@ -39,16 +39,29 @@
 	InaccuracyMultiplier@ELITE:
 		Modifier: 100
 
-# Vehicles and ships cost less while their owner has a powered industrial plant. The multiplier is a placeholder the
-# importer replaces with the original's vehicle discount; 100 is none.
+# What a player builds costs less while they have a powered industrial plant. The multiplier is a placeholder the
+# importer replaces with the original's discount for the unit's kind, a building's by whether its BuildCat puts it
+# on the original's combat tab (docs/design/discounts.md); 100 is none.
 ^IndustrialPlantDiscount:
 	ProductionCostMultiplier@industrialplant:
 		Multiplier: 100
 		Prerequisites: industrialplant
 
+# Aircraft are discounted by their own share.
+^Aircraft:
+	Inherits@industrialplant: ^IndustrialPlantDiscount
+
+# Walls are buildings too, of the tab their BuildCat gives.
+^Wall:
+	Inherits@industrialplant: ^IndustrialPlantDiscount
+
 # In the original any building may use or give power, as a mission's map has some do that are else a part of the land.
 ^CivBuilding:
 	Power:
+	# A civilian building whose section gives no sight has ModEnc's default of one cell, which shows its owner
+	# something only once a garrison makes it theirs. Upstream's template gave four.
+	RevealsShroud:
+		Range: 1c0
 
 # A unit a chrono legionnaire's beam can hold and erase (D-048, D-049, D-052). While a beam holds it, it is frozen:
 # drawn see-through, unharmed by anything, and a target for nothing but the temporal weapon, whose target type it keeps.
@@ -116,6 +129,7 @@
 			red: pip-red
 
 ^Infantry:
+	Inherits@industrialplant: ^IndustrialPlantDiscount
 	Inherits@erasable: ^Erasable
 	# The share of a hit that a soldier takes lying down. The import names one of these for each weapon, and refuses
 	# a share that isn't among them (docs/design/blasts.md, D-149).
@@ -308,15 +322,9 @@ lcrf:
 sapc:
 	Inherits@hovers: ^HoverTransport
 
-# The original counts these among its vehicles too, so its plant discounts them, though upstream builds the Kirov and
-# the Night Hawk as aircraft and the dolphin and the giant squid as sea creatures of their own. The rules import
-# names any other actor the original discounts that lacks the multiplier.
-zep:
-	Inherits@industrialplant: ^IndustrialPlantDiscount
-
-shad:
-	Inherits@industrialplant: ^IndustrialPlantDiscount
-
+# The original counts these among its vehicles too, so its plant discounts them, though upstream builds the dolphin
+# and the giant squid as sea creatures of their own. Aircraft take the multiplier from ^Aircraft, at the share of the
+# list the original names them in. The rules import names any other actor the original discounts that lacks it.
 dlph:
 	Inherits@industrialplant: ^IndustrialPlantDiscount
 	# The dolphin and the giant squid name the yards that repair them themselves, and are repaired as ships are.
@@ -335,12 +343,15 @@ sqd:
 # A force shield leaves the buildings under it unharmed for a while and tints them blue. Only buildings can take it,
 # so it passes over units.
 ^Building:
+	Inherits@industrialplant: ^IndustrialPlantDiscount
 	Inherits@erasable: ^Erasable
-	# Upstream gives a sold building's crew by the seller's country, Allied or Soviet; a Yuri seller's are initiates
-	# (D-086).
-	SpawnActorsOnSell@yuri:
-		ActorTypes: init
-		Factions: yuri
+	# A building's crew is counted as the original counts it (D-155). Upstream's sale crews stay, switched off:
+	# its naval yards remove them by name.
+	BuildingCrew:
+	SpawnActorsOnSell@allies:
+		RequiresCondition: false
+	SpawnActorsOnSell@soviets:
+		RequiresCondition: false
 	ExternalCondition@forceshield:
 		Condition: forceshield
 	DamageMultiplier@forceshield:

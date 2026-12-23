@@ -2,81 +2,12 @@ World:
 	LuaScript:
 		Scripts: yr|scripts/test-map.lua, yuri-infantry.lua
 	MissionData:
-		Briefing: Regression test for the Yuri side's infantry and crews. Runs by itself and writes its results to lua.log.
+		Briefing: Regression test for the Yuri side's infantry. Runs by itself and writes its results to lua.log.
 
 # Each queue trains its units one after another, so each comes in seconds.
 Player:
 	ClassicProductionQueue@Infantry:
 		BuildDurationModifier: 20
-
-# Costs of the test's own, so the crew a sale leaves doesn't depend on the values imported: a sale spends a share of
-# the building's cost on soldiers, at their own costs. Each barracks' share pays for one soldier and each yard's for
-# its Yuri engineer and no initiate, so every sale's crew is exact. Each naval yard's and the wall's would pay for an
-# initiate, so only their rules keep their sales empty: the naval yards drop the Yuri side's crew, and the wall's kind
-# has none.
-yabrck:
-	Valued:
-		Cost: 400
-
-nahand:
-	Valued:
-		Cost: 400
-
-yacnst:
-	Valued:
-		Cost: 300
-
-gacnst:
-	Valued:
-		Cost: 300
-
-nacnst:
-	Valued:
-		Cost: 300
-
-gayard:
-	Valued:
-		Cost: 400
-
-nayard:
-	Valued:
-		Cost: 400
-
-yayard:
-	Valued:
-		Cost: 400
-
-gafwll:
-	Valued:
-		Cost: 400
-
-e2:
-	Valued:
-		Cost: 150
-
-yengineer:
-	Valued:
-		Cost: 100
-
-init:
-	Valued:
-		Cost: 150
-
-# Crews of the test's own, whatever the rules come to say of who has one (D-214).
-yagrnd:
-	SpawnSurvivors:
-		DeathTypes: ExplosionDeath, BulletDeath
-		Actors: init, init, init
-
-yarefn:
-	SpawnSurvivors:
-		DeathTypes: ExplosionDeath, BulletDeath
-		Actors: init, init, init
-
-napsis:
-	SpawnSurvivors:
-		DeathTypes: ExplosionDeath, BulletDeath
-		Actors: init, init, init
 
 # The conscripts the initiates shoot, each in an armor of the test's own that only one of the initiate's four weapons
 # harms (weapons.yaml): its blast in the open and from a battle fortress, the elite one, and the two a garrison

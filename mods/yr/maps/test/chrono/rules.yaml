@@ -3,6 +3,16 @@ World:
 		Scripts: yr|scripts/test-map.lua, yr|scripts/drone-test.lua, yr|scripts/chrono-test.lua, chrono.lua
 	MissionData:
 		Briefing: Regression test for the chrono legionnaire. Runs by itself and writes its results to lua.log.
+	# The map's own radiation, whatever the import gives (D-157), so that radiation-harmless's desolator reaches
+	# both soldiers and not the legionnaire nine cells away, which would let go of its soldier as it fell: a site lasts
+	# three times its level in ticks, falling a step each 23, and harms what stands on it every seven ticks by 9 % of its
+	# level.
+	RadiationLayer:
+		DurationMultiple: 3
+		LevelDelay: 23
+		LevelMax: 1100
+		ApplicationDelay: 7
+		LevelFactor: 9
 
 # The strengths the script's erase times follow from: one rookie beam erases a strength of 100 in EraseTicks, and one
 # of 200 in twice that.

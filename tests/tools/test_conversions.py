@@ -187,11 +187,48 @@ def test_guard_range_is_registered() -> None:
 
 def test_scaled_values() -> None:
     assert c.frames_to_ticks("60") == 60
-    assert c.speed("4") == 60
     assert c.speed("0") == 0
     assert c.facing_rate("5") == 20
     assert c.leptons("64") == 256
     assert c.leptons(" 7 ") == 28
+
+
+@pytest.mark.parametrize(("text", "expected"), [("0", 0), ("0.2", 20), (".05", 5), ("1.5", 150), ("2", 200)])
+def test_an_exact_share_is_a_whole_percentage(text: str, expected: int) -> None:
+    assert c.exact_percent(text) == expected
+
+
+@pytest.mark.parametrize("text", ["0.125", "-0.2", "20%", "x", ""])
+def test_a_share_that_a_percentage_cant_hold_is_refused(text: str) -> None:
+    with pytest.raises(c.ConversionError):
+        c.exact_percent(text)
+
+
+@pytest.mark.parametrize(("text", "expected"), [("0", 0), ("0.99", 0), ("1", 1), ("2.5", 2), ("3.999", 3)])
+def test_whole_cells_drop_the_fraction(text: str, expected: int) -> None:
+    assert c.whole_cells(text) == expected
+
+
+@pytest.mark.parametrize("text", ["50%", "x", ""])
+def test_whole_cells_refuse_what_isnt_a_distance(text: str) -> None:
+    with pytest.raises(c.ConversionError):
+        c.whole_cells(text)
+
+
+@pytest.mark.parametrize(("text", "expected"), [("1", 0), ("2", 0), ("3", 1), ("450", 448)])
+def test_a_trickle_pays_after_the_frames_given(text: str, expected: int) -> None:
+    assert c.trickle_interval(text) == expected
+
+
+@pytest.mark.parametrize("text", ["0", "-1", "x"])
+def test_a_trickle_needs_a_frame_between_payments(text: str) -> None:
+    with pytest.raises(c.ConversionError):
+        c.trickle_interval(text)
+
+
+@pytest.mark.parametrize(("text", "expected"), [("126", 504), ("127", 508), ("128", 508), ("255", 508)])
+def test_a_turn_rate_is_held_to_the_originals_most(text: str, expected: int) -> None:
+    assert c.facing_rate(text) == expected
 
 
 @pytest.mark.parametrize("function", [c.frames_to_ticks, c.speed, c.facing_rate, c.leptons])
@@ -264,17 +301,28 @@ def test_light_rejects(text: str) -> None:
         c.light(text)
 
 
+@pytest.mark.parametrize(
+    ("text", "chance"),
+    [("BuildingType", "25"), (" buildingtype ", "25"), ("UnitType", "0"), ("AircraftType", "0"), ("", "0")],
+)
+def test_engineer_chance(text: str, chance: str) -> None:
+    """Only a building that builds buildings may let an engineer out (D-155)."""
+    assert c.CONVERSIONS["engineer_chance"](text) == chance
+
+
 def test_conversions_by_name() -> None:
     """The mapping table may name exactly these conversions."""
     assert set(c.CONVERSIONS) == {
         "integer",
         "count",
+        "engineer_chance",
         "prone_type",
         "yes_percent",
         "rank_percent",
         "cells",
         "sight",
         "frames",
+        "trickle_interval",
         "build_limit",
         "guard_range",
         "leptons",
@@ -284,6 +332,8 @@ def test_conversions_by_name() -> None:
         "armor",
         "minutes",
         "percent",
+        "exact_percent",
+        "whole_cells",
         "reciprocal_percent",
         "whole_percent",
         "build_pace",
@@ -434,6 +484,21 @@ def test_launch_pitch(text: str, steps: int) -> None:
     assert c.launch_pitch(text) == steps
 
 
+@pytest.mark.parametrize(
+    ("text", "value"),
+    [("4", 40), ("3", 28), ("1", 8), ("99", 1012), ("100", 1020), ("250", 1020), (" 13 ", 132)],
+)
+def test_speed_is_whole_leptons_a_frame_of_a_share_of_the_top_speed(text: str, value: int) -> None:
+    """A speed's share is made whole leptons, cut below 256 of them, four WDist each."""
+    assert c.speed(text) == value
+
+
+@pytest.mark.parametrize("text", ["-1", "4.5", "x", ""])
+def test_speed_rejects(text: str) -> None:
+    with pytest.raises(c.ConversionError):
+        c.speed(text)
+
+
 @pytest.mark.parametrize("text", ["1", "1.0", "0.999", "1.01", "x"])
 def test_launch_pitch_rejects(text: str) -> None:
     """A missile launched straight up, or rounded to it, has no arc to a target: the trait would refuse it."""
@@ -441,13 +506,13 @@ def test_launch_pitch_rejects(text: str) -> None:
         c.launch_pitch(text)
 
 
-@pytest.mark.parametrize(("text", "value"), [("0.6", 9), ("1.1", 17), ("2", 30), (".04", 1)])
+@pytest.mark.parametrize(("text", "value"), [("0.6", 6), ("1.1", 11), ("2", 20), (".05", 1), ("150", 1536)])
 def test_acceleration(text: str, value: int) -> None:
-    """An acceleration is an INI speed gained each frame, scaled by the speed factor and rounded half up."""
+    """An acceleration is a speed's share gained each frame, uncut, in WDist and rounded half up."""
     assert c.acceleration(text) == value
 
 
-@pytest.mark.parametrize("text", ["0", "0.02", "-1", "1e3", ""])
+@pytest.mark.parametrize("text", ["0", "0.02", ".04", "-1", "1e3", ""])
 def test_acceleration_rejects(text: str) -> None:
     """An acceleration has to be a plain decimal that moves a missile at all."""
     with pytest.raises(c.ConversionError):
@@ -579,13 +644,16 @@ def test_omni_crush_resistance_keeps_the_vehicle_class(text: str, classes: str) 
         ("cells", "1.5", "1c512"),
         ("sight", "11.5", "10c0"),
         ("frames", "20", "20"),
-        ("speed", "6", "90"),
+        ("trickle_interval", "20", "18"),
+        ("speed", "6", "60"),
         ("leptons", "64", "256"),
         ("facing_rate", "5", "20"),
         ("armor", "wood", "Wood"),
         ("minutes", "10", "15000"),
         ("percent", "0.75", "75"),
         ("percent", "25%", "25"),
+        ("exact_percent", "0.35", "35"),
+        ("whole_cells", "2.9", "2"),
         ("whole_percent", "35", "35"),
         ("csf_key", "Name:E1", "csf-name-e1"),
         ("occupier_cargo", "yes", "Occupier"),
@@ -594,7 +662,7 @@ def test_omni_crush_resistance_keeps_the_vehicle_class(text: str, classes: str) 
         ("omni_crush_classes", "no", "vehicle, omnicrushable"),
         ("actor_name", "BPLN", "bpln"),
         ("pitch", "0.25", "64"),
-        ("acceleration", "0.6", "9"),
+        ("acceleration", "0.6", "6"),
         ("lepton_rate", "2.5", "10"),
         ("climb_rate", "5", "20"),
         ("jumpjet_height", "500", "2000"),

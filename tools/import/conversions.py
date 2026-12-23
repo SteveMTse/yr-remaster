@@ -19,8 +19,15 @@ FIXED_ONE = 1 << 16
 MOST_SIGHT = 10  # cells
 LEPTONS_PER_CELL = 256
 WDIST_PER_LEPTON = 4
-SPEED_FACTOR = 15
+# The original reads a type's Speed as a share of a top speed of 256 leptons a frame, and keeps the leptons
+# whole and under 256 (D-153).
+SPEED_SHARE_WHOLE = 100
+LEPTONS_AT_WHOLE_SPEED = 256
+MOST_SPEED_LEPTONS = 255
 FACING_RATE_FACTOR = 4
+# The original turns a body or a turret by at most this many of its 256 facings a frame, whatever ROT says
+# (YRpp, `FacingClass::SetROT`).
+MOST_FACING_RATE = 127
 TICKS_PER_MINUTE = 1500
 # The minute that the original counts its production and its animations by.
 FRAMES_PER_MINUTE = 900
@@ -191,6 +198,16 @@ def percent(text: str) -> int:
     return (fixed(stripped) * 100 + FIXED_ONE // 2) // FIXED_ONE
 
 
+# The chance, in percent, that a member of the crew of a building that builds buildings is an engineer: Yuri's
+# Revenge's own, as Ares's reading of its crew code gives it (D-155).
+ENGINEER_CHANCE = 25
+
+
+def engineer_chance(text: str) -> str:
+    """Read a building's `Factory` as the chance, in percent, that a member of its crew is an engineer."""
+    return str(ENGINEER_CHANCE if text.strip().casefold() == "buildingtype" else 0)
+
+
 def count(text: str) -> str:
     """Read how many of something there are: at least one."""
     value = integer(text)
@@ -311,6 +328,19 @@ def frames_to_ticks(text: str) -> int:
     return value
 
 
+def trickle_interval(text: str) -> int:
+    """Read a building's `ProduceCashDelay` as the engine's `CashTrickler` interval.
+
+    The original pays when its timer of that many frames has one left, and starts it anew, so it pays every
+    frame short of the delay, and every frame for a delay of one; the engine pays one tick after its interval
+    runs out.
+    """
+    value = integer(text)
+    if value < 1:
+        raise ConversionError(f"not a time between payments: {text!r}")
+    return max(value - 2, 0)
+
+
 def build_limit(text: str) -> int:
     """Read how many of a type a player may have at once.
 
@@ -329,20 +359,24 @@ def guard_range(text: str) -> int:
 
 
 def speed(text: str) -> int:
-    """Read an INI speed and scale it to WDist per tick by the factor calibrated
-    against upstream ra2."""
+    """Read an INI speed, a share of the original's top speed, as the WDist a tick it moves (D-153).
+
+    The share is turned into leptons a frame by integer division, which drops the fraction as the original's
+    `int` arithmetic does, and cut below 256; a frame is a tick.
+    """
     value = integer(text)
     if value < 0:
         raise ConversionError(f"not a speed: {text!r}")
-    return value * SPEED_FACTOR
+    leptons = value * LEPTONS_AT_WHOLE_SPEED // SPEED_SHARE_WHOLE
+    return min(leptons, MOST_SPEED_LEPTONS) * WDIST_PER_LEPTON
 
 
 def facing_rate(text: str) -> int:
-    """Read an INI turn rate and scale it from 256 RA2 facings to WAngle."""
+    """Read an INI turn rate, held to the original's most, and scale it from 256 RA2 facings to WAngle."""
     value = integer(text)
     if value < 0:
         raise ConversionError(f"not a facing rate: {text!r}")
-    return value * FACING_RATE_FACTOR
+    return min(value, MOST_FACING_RATE) * FACING_RATE_FACTOR
 
 
 def _decimal(text: str, what: str) -> Fraction:
@@ -362,6 +396,21 @@ def light(text: str) -> Fraction:
     amount = text.strip().replace(",", ".")
     size = _decimal(amount.removeprefix("-"), "an amount of light")
     return -size if amount.startswith("-") else size
+
+
+def exact_percent(text: str) -> int:
+    """Read a share that the original holds as a floating point number, such as how much each level of
+    radiation harms, as a whole percentage, refusing one that a percentage can't hold exactly."""
+    share = _decimal(text, "a share") * HUNDRED_PERCENT
+    if share.denominator != 1:
+        raise ConversionError(f"not a whole percentage: {text!r}")
+    return int(share)
+
+
+def whole_cells(text: str) -> int:
+    """Read a distance in cells as the whole cells that the original counts a radiation site's reach in,
+    dropping the fraction."""
+    return math.floor(_decimal(text, "a distance in cells"))
 
 
 def _round_half_up(value: Fraction) -> int:
@@ -395,9 +444,11 @@ def launch_pitch(text: str) -> int:
 def acceleration(text: str) -> int:
     """Read an INI acceleration, the speed a missile gains each frame, as WDist per tick per tick.
 
-    It is scaled by the speed factor and rounded half up; one too small to move a missile at all is refused.
+    It is read as a speed's share, uncut, and rounded half up, so a missile takes as many ticks to its top
+    speed as the original's frames; one too small to move a missile at all is refused.
     """
-    value = _round_half_up(_decimal(text, "an acceleration") * SPEED_FACTOR)
+    share = _decimal(text, "an acceleration")
+    value = _round_half_up(share * LEPTONS_AT_WHOLE_SPEED * WDIST_PER_LEPTON / SPEED_SHARE_WHOLE)
     if value == 0:
         raise ConversionError(f"an acceleration too small to move: {text!r}")
     return value
@@ -586,6 +637,18 @@ def _frames_yaml(text: str) -> str:
     return str(frames_to_ticks(text))
 
 
+def _trickle_interval_yaml(text: str) -> str:
+    return str(trickle_interval(text))
+
+
+def _exact_percent_yaml(text: str) -> str:
+    return str(exact_percent(text))
+
+
+def _whole_cells_yaml(text: str) -> str:
+    return str(whole_cells(text))
+
+
 def _build_limit_yaml(text: str) -> str:
     return str(build_limit(text))
 
@@ -675,6 +738,7 @@ CONVERSIONS: dict[str, Callable[[str], str]] = {
     "cells": cells_to_wdist,
     "sight": sight,
     "frames": _frames_yaml,
+    "trickle_interval": _trickle_interval_yaml,
     "build_limit": _build_limit_yaml,
     "guard_range": _guard_range_yaml,
     "leptons": _leptons_yaml,
@@ -683,7 +747,10 @@ CONVERSIONS: dict[str, Callable[[str], str]] = {
     "armor": armor,
     "minutes": _minutes_yaml,
     "percent": _percent_yaml,
+    "exact_percent": _exact_percent_yaml,
+    "whole_cells": _whole_cells_yaml,
     "count": count,
+    "engineer_chance": engineer_chance,
     "yes_percent": _yes_percent_yaml,
     "prone_type": prone_type,
     "reciprocal_percent": _reciprocal_percent_yaml,
