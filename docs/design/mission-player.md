@@ -267,6 +267,7 @@ trigger's.
 | | `PlayMusic` (`Music`) | the music track plays, if installed |
 | | `PlayMovie`, `PlayMovieInGame`, `PlayMoviePaused` (`Movie`) | nothing until M14 decides about movies |
 | `EffectActions.cs` | `PlayAnimation` (`Animation`, `Waypoint`, `Sound` if it starts with one), `Explosion` (`Waypoint`), `Damage100` (`Waypoint`), `CreateCrate` (`Crate`, `Waypoint`), `ClearSmudges` | in the world. An animation's sound plays once at its waypoint, and `StopSoundsAt` doesn't stop it (docs/design/mission-pieces.md). The blast is our weapon `MissionBlast`, the explosion `MissionExplosion`, the crate with money our `crate.money` (D-192), the one with a unit our `crate.unit` (D-213) |
+| `StormActions.cs` | `LightningStorm` (`Waypoint`), `StartStorm` (`Ticks`), `LightningStrike` (`Waypoint`) | the lightning of the weather device that `StormDevice` names, which nobody need have: a storm at the waypoint for as long as the device's lasts, a storm over a random cell of the map for `Ticks`, one bolt at the waypoint |
 
 **A type's level.** The engine asks for prerequisites and has no levels of technology. A type whose level a trigger
 changes asks for `~mission.<type>` in the map's rules, and the trait `MissionTechLevels` of each player gives that name
@@ -893,8 +894,8 @@ the carriers of its tag, and says so.
 - a team without a waypoint that arrives at its own, one without a house that a trigger makes for the house of its type,
   and a jump to a line that the script doesn't have;
 - a blast without a `BlastWeapon`, an `Explosion` without an `ExplosionWeapon`, a building turned off without an
-  `UnpoweredCondition`, the chronosphere's screen without `ChronoScreen`, and an AI trigger for a side that `Sides`
-  doesn't name;
+  `UnpoweredCondition`, a storm or a bolt of lightning without a `StormDevice`, the chronosphere's screen without
+  `ChronoScreen`, and an AI trigger for a side that `Sides` doesn't name;
 - a view (`ResizeView`) that is no part of the map, or too narrow to look at;
 - whatever is `NotPlayed`.
 

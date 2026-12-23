@@ -65,6 +65,7 @@ World:
 		ExplosionWeapon: MissionExplosion
 		DeathTypes: ExplosionDeath
 		UnpoweredCondition: lowpower
+		StormDevice: gaweat
 		Crates:
 			Money: crate.money
 			Unit: crate.unit

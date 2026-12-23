@@ -318,6 +318,12 @@ namespace OpenRA.Mods.YR.Lint
 					if (action is TurnOffBuildingAction && triggers.UnpoweredCondition == null)
 						emitError($"{place}'s action {i}, TurnOffBuilding, needs an UnpoweredCondition in MissionTriggers.");
 
+					if (action is IStormAction && triggers.StormDevice == null)
+					{
+						var name = action.GetType().Name[..^"Action".Length];
+						emitError($"{place}'s action {i}, {name}, needs a StormDevice in MissionTriggers.");
+					}
+
 					if (action is ResizeViewAction { Bounds: var view } && (!map.Area.Contains(view) || view.Width < 2 || view.Height < 1))
 						emitError($"{place}'s action {i}, ResizeView, shows {view}, which is no part of the map.");
 
