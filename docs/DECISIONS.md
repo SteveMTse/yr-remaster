@@ -3111,3 +3111,18 @@ of its kind one whose list names none, while the original asks of the factory a 
 the type; in no mission does that let the player build a type in a factory that the original wouldn't
 let make it. The rules diff compares which countries may build each type by the game's rules and by ours
 (docs/design/fidelity-harness.md, "Who builds a type").
+
+## D-250 — The iOS spike runs now, beside the last campaigns (2026-12-22, M12)
+Context: CLAUDE.md §3 and PLAN.md put the Mac first: M12, the iOS spike, was to start after M11, once
+the Mac version was complete. On 22 December M0 to M4, M7 and M11 were merged, M5, M6 and M8 were being
+merged, and M9 and M10, Red Alert 2's two campaigns, were the Mac's last large work. Two weeks had
+passed since the work began, and Wenbo wanted iOS under way: "you can start the ios version in
+parallel".
+Decision: M12 runs now, in a session and worktree of its own (`build/worktrees/m12`), beside M9 and
+M10, by the parallel tracks' rules: its own numbers (D-250 to D-269, engine patches 0120 to 0129,
+delegation tasks 12000 to 12999) and the shared machine lock. The Mac milestones keep their order and
+their claim on the lock and the local models; M13 still waits for M12's report and Wenbo's go.
+Consequences: M12 builds on the engine and the mods as `main` has them when it starts, and merges `main`
+in again before its pull request. What it changes for every platform (engine patch 0120) is small and
+leaves the Mac's behaviour as it was. The Mac stays first in what M12 must not break: its build, its
+.NET 6 toolchain and its tests.

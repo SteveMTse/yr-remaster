@@ -1,0 +1,198 @@
+# Design: the iOS feasibility spike (M12)
+
+## Purpose
+
+M12 answers one question before M13 builds the real port: can the engine and the `yr` mod
+run on iOS at all? Done means, on the iPad simulator, the iPhone simulator and one of
+Wenbo's devices: the main menu renders, a skirmish map loads, and units move when ordered.
+The report adds measured frame rates, memory and a go/no-go (PLAN.md, M12).
+
+This is a spike. It proves the runtime, the native libraries and the renderer. Touch
+controls, the adaptive UI, the content import screen and the polish belong to M13. Wenbo
+moved M12 forward beside the campaigns on 22 December (D-250).
+
+## The toolchain
+
+- **Xcode 27.3**, picked with `DEVELOPER_DIR` in each command, never system-wide with
+  `xcode-select` (as `platform/apple/metal/build.sh` already does). Its first-launch
+  components need an administrator, so Wenbo installs them.
+- **.NET 10 SDK 10.0.405 with the iOS workload set 10.0.405.2** (iOS 27.3.10074, made for
+  Xcode 27.3). .NET 6 can't build for iOS any more: its iOS workload stops at Xcode 14.
+  .NET 10 runs iOS apps on Mono, with ahead-of-time compilation and the interpreter as a
+  fallback, which is the approach this note builds on. .NET 11 moved iOS to CoreCLR, new in
+  that release (D-251). The SDK lives beside 6.0 in `~/.dotnet`. The repository's
+  `global.json` keeps the Mac build on 6.0, and `platform/ios/global.json` picks 10.0 for
+  the iOS host alone.
+- The iOS 27.2 simulator runtime is already on this Mac. The app asks for iOS 18, the
+  oldest that the Metal renderer's Swift package supports.
+
+## How the app is put together
+
+```
+platform/ios/
+  YRHost/            the app: a net10.0-ios project, its Main, Info.plist, entitlements
+  native/            scripts that build the native libraries as xcframeworks
+  build-app.sh       builds the engine, the libraries and the app for the simulator or a device
+  run-simulator.sh   installs and starts the app in a simulator, with Wenbo's content copied in
+```
+
+**Managed code.** The host references the engine's and our mod's assemblies as `make` built
+them in `engine/bin`: the same IL that the Mac runs, for `net6.0`. A `net10.0` app may
+reference `net6.0` libraries. So the engine is built once, by the toolchain that every
+other milestone uses, and the iOS build only adds the host. Assemblies that .NET 10 itself
+provides (`System.Text.Json` and its kin) come from the framework.
+
+**Startup.** iOS starts the app through UIKit, and SDL has to own UIKit's application
+delegate. So the host's `Main` calls `SDL_UIKitRunApp`, which runs UIKit and calls back into
+the host once the application has launched. The callback, a static method marked
+`MonoPInvokeCallback` as Mono's ahead-of-time compiler requires for calls from native
+code, then:
+
+1. installs the native-library resolver (below);
+2. registers the assemblies that the host has built in (engine patch 0120, below);
+3. runs `Game.InitializeAndRun` with `Game.Mod=yr`, `Game.Platform=Metal`,
+   `Engine.EngineDir=<app bundle>`, `Engine.SupportDir=<Documents>` and
+   `Engine.ModSearchPaths=<app bundle>/mods`. These launch arguments exist already.
+
+The engine's loop then runs on the main thread inside that callback, and SDL's event pump
+lets UIKit run between frames, the way SDL's games on iOS work.
+
+**Files.** The app bundle is the engine folder. It holds the assemblies, the native
+frameworks, the Metal shaders (`yrmetal/*.metal`, compiled at startup as on the Mac,
+D-020), the engine's `VERSION`, `AUTHORS`, `COPYING` and `global mix database.dat`, and
+`mods/`: our `yr` and `ra2`, and the engine's `common`, `common-content` and `ts`, as the
+Mac app copies them (design/mac-app.md). Like the Mac app, it holds the files that
+`make import` wrote from Wenbo's game, so it is built only in the git-ignored `build/` and
+installed only on his own simulators and devices. The original archives are not in it.
+`Documents/` is the support folder: settings, logs, replays, and `Content/yr/`, the
+archives that `run-simulator.sh` copies there from the installed content. On a device,
+Finder's file sharing copies them in (`UIFileSharingEnabled`).
+
+## Managed code without a JIT
+
+iOS lets no app make executable code at run time. So Mono compiles every assembly ahead of
+time for the device (`MtouchInterpreter=-all`: all assemblies compiled ahead of time, the
+interpreter enabled for whatever needs code made at run time), and the app is not trimmed
+(`MtouchLink=None`): OpenRA creates its traits by reflection, from names in YAML, and a
+trimmer can't see those uses. The simulator is less strict: Mono may compile code there at
+run time. That is why the device is part of the acceptance.
+
+What the scan of the engine and of our three assemblies found, with how iOS copes:
+
+| What | Where | When it runs | On iOS |
+|------|-------|--------------|--------|
+| `DynamicMethod` with `ILGenerator` | `Sync.cs`: a hash function for each type with synced fields | its first hash, then every tick | the interpreter runs the emitted IL; the cost per tick is measured on the device |
+| `Expression.Compile` | `VariableExpression.cs`: conditions in the rules | once per expression at load, evaluated often | runs through the interpreter |
+| `Expression.Compile` | `SyncReport.cs` | only for a desync report | the same |
+| `AssemblyLoader` and `Assembly.LoadFile` | `ObjectCreator`: the mod's `Assemblies:`; `Game.CreatePlatform`: the renderer | startup | replaced by the built-in map, patch 0120 |
+| calls from native code | Eluant: Lua's allocator, C functions and finalizers; the SDL startup callback | Lua: each map and mission script | Eluant hands Lua delegates of instance methods; Mono needs a wrapper for each, made ahead of time or by the interpreter; checked on the device first |
+| `Process.Start` | `Platform.GetCurrentPlatform` (`uname`), links, restarts | startup; a click | iOS refuses it. The `uname` call is caught and the platform is reported as unknown; the others run only on a click that the spike doesn't make |
+| reflection over generic types | `FieldLoader`, `ObjectCreator`, `TypeDictionary` | rules load | what the compiler didn't see ahead of time goes to the interpreter |
+
+Our `OpenRA.Mods.RA2`, `OpenRA.Mods.YR` and `OpenRA.Platforms.Metal` use none of these.
+
+If the interpreter turns out too slow for `Sync.cs`, M13 can give `Sync` a path without
+emitted code. If Eluant's callbacks fail on the device, the fix is a build of Eluant (MIT)
+with static callbacks. Neither is done before the device shows the need.
+
+### Engine patch 0120: assemblies built into the host
+
+`ObjectCreator` loads each file that a mod's `Assemblies:` names from the engine's `bin`
+folder through a load context of its own, and `Game.CreatePlatform` loads
+`OpenRA.Platforms.<Name>.dll` the same way. On iOS the code of an assembly exists only if
+it was compiled into the app, and the app's assemblies are already loaded in the default
+context. So a host may give the engine a map from those file names to its own assemblies:
+
+```csharp
+namespace OpenRA
+{
+	public static class Platform
+	{
+		/// <summary>
+		/// The assemblies that the host has built in, by the file names that mods and renderers
+		/// are known by. A host that runs no code loaded from files, such as iOS, sets this before
+		/// the game starts. Null, the default, loads them from <see cref="BinDir"/>.
+		/// </summary>
+		public static IReadOnlyDictionary<string, Assembly> BuiltInAssemblies { get; set; }
+	}
+}
+```
+
+When the map is set, `ObjectCreator` and `Game.CreatePlatform` take each assembly from it
+and read no file. A name that the map lacks stops the game with a `FileNotFoundException`
+that names the file, as a missing file does today. Unset, nothing changes. The patch is a
+few lines in three files, written to upstream's standard (D-252).
+
+Rejected:
+- **A load context that finds the app's assemblies.** It would load each a second time,
+  beside the copy already in the default context, which is what `ObjectCreator`'s comment
+  warns of, and Mono on iOS finds ahead-of-time code only for the default context's.
+- **The host replacing `ObjectCreator`.** The engine creates it inside `ModData`; replacing it
+  means a larger patch, or a copy of the engine's mod loading in the host.
+- **A list of the assemblies in the engine.** Which assemblies a host builds in is the host's
+  business; the engine needs only to ask.
+
+Tests (`OpenRA.Mods.YR.Tests/BuiltInAssembliesTest.cs`), on the Mac: a renderer and a mod's
+assembly come from the map, the very `Assembly` objects given, though no such file exists
+in `bin`; a name the map lacks names the file in its exception; and with no map, the
+renderer still loads from `bin`.
+
+## Native libraries
+
+| `DllImport` name | Used by | Framework in the app | Built from |
+|------------------|---------|----------------------|------------|
+| `SDL2` | `SDL2-CS.dll` | `SDL2.framework` | SDL 2.32.0 |
+| `soft_oal` | `OpenAL-CS.dll` | `soft_oal.framework` | OpenAL Soft 1.23.1 |
+| `freetype6` | `OpenRA.Platforms.Default.dll` | `freetype6.framework` | FreeType 2.13.0 |
+| `lua51` | `Eluant.dll` | `lua51.framework` | Lua 5.1.5 |
+| `yrmetal` | `OpenRA.Platforms.Metal.dll` | `yrmetal.framework` | `platform/apple/metal` |
+| `libX11`, `user32.dll` | `OpenRA.Platforms.Default.dll` | none | called only on Linux and Windows |
+
+The versions are those of the libraries that the Mac build runs. Each script in
+`platform/ios/native/` downloads one source release into `build/ios/native/`, checks its
+SHA-256 against the one pinned in the script, builds it for `ios-arm64` and
+`ios-arm64-simulator`, and joins both into an `.xcframework` with `xcodebuild
+-create-xcframework`.
+
+Each library is a **dynamic framework** named after its `DllImport` name, embedded in the
+app. A resolver that the host installs on each assembly with such imports maps a name to
+`<app>/Frameworks/<name>.framework/<name>` (D-253). Rejected: static libraries with
+`__Internal`. The linker then has to keep every symbol that only a P/Invoke names, though
+the iOS build strips what it sees no use for, and the Swift layer needs the Swift
+runtime's link flags on the host's link line. Frameworks keep each library as on the Mac:
+one binary that exports its API.
+
+## Graphics
+
+Plan A is M2b's Metal renderer. Its Swift package already declares iOS 18 and draws into
+the `UIView` that `SDL_Metal_CreateView` makes. The C# side asks SDL for a Metal window and
+needs nothing of macOS. `platform/ios/native/build-yrmetal.sh` builds the package's
+library for the device and the simulator. Plan B, only if Plan A is blocked, would be SDL
+with OpenGL ES 3 or ANGLE. The report says which one runs.
+
+## Lifecycle
+
+SDL's UIKit backend sends a window event for each change of the app's state: a minimized
+window as the app resigns active, a restored one as it returns. The engine already draws
+nothing while its window is minimized (`Renderer.WindowIsSuspended`). iOS then suspends the
+app, main thread and all, so the game stops with it. The spike checks this by sending the
+app to the background and back on the simulator. Pausing the game and saving it in the
+background are M13's (PLAN.md, M13, item 5).
+
+## Signing
+
+The simulator needs no signing identity. A device needs a development signature from
+Wenbo's free Apple ID team, which he adds in Xcode himself. A free team's profiles expire
+after seven days, and a device takes only a few such apps. Xcode makes the profile for a
+project of its own, so the first device build uses an empty Xcode project with the app's
+bundle identifier to get one. No entitlements beyond those Xcode gives a development build.
+
+## Risks, in the order the spike retires them
+
+1. The host starts through `SDL_UIKitRunApp`, and the engine boots to the menu in the
+   simulator, where Mono may still compile at run time.
+2. The device, where nothing compiles at run time: `Sync.cs`'s emitted code, the compiled
+   conditions, and Eluant's callbacks from Lua.
+3. Frame rate and memory on the device, against iOS's memory limit for an app.
+4. A free team's signing: the seven-day profile and the device's own settings (Developer
+   Mode).
