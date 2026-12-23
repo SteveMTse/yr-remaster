@@ -23,26 +23,34 @@ namespace OpenRA.Platforms.Metal
 		/// <summary>How long a finger stays down, within the slop, before it holds.</summary>
 		public long HoldTime = 500;
 
-		/// <summary>The longest time from a tap's lift to the next tap's touch for the two to count as one double tap.</summary>
+		/// <summary>The longest time from a tap's lift to the next tap's touch for the two to be a double tap.</summary>
 		public long DoubleTapTime = 300;
 
 		/// <summary>The greatest distance between where two taps went down for them to count as one double tap.</summary>
 		public float DoubleTapDistance = 40;
 
-		/// <summary>The longest time from the first finger's touch to the second finger's lift for a two-finger tap.</summary>
+		/// <summary>The longest time from the first finger's touch to the second's lift for a two-finger tap.</summary>
 		public long TwoFingerTapTime = 300;
 
 		/// <summary>
 		/// How far the midpoint of two fingers moves from the midpoint of where they went down before they drag: at least
-		/// the slop. The touch window keeps it past the distance that the engine's view waits for before it scrolls.
+		/// the slop. The touch window keeps it past the distance that the engine's view waits for before it scrolls
+		/// (<see cref="DragDistancePast"/>).
 		/// </summary>
 		public float TwoFingerDragDistance = 10;
 
-		/// <summary>The share by which the distance between two fingers must change before they pinch: 0.1 is a tenth.</summary>
+		/// <summary>The share by which the distance between two fingers changes before they pinch: 0.1 is a tenth.</summary>
 		public float PinchSlop = 0.1f;
 
 		/// <summary>The natural logarithm of the zoom that one mouse-wheel step makes: the engine's ZoomSpeed.</summary>
 		public float ZoomStep = 0.04f;
+
+		/// <summary>
+		/// The least two-finger drag distance whose first move the engine's view scrolls for, with this scroll deadzone.
+		/// The view scrolls once the press and a move are more than the deadzone apart in whole units, rounded down, and
+		/// rounding both locations to whole units can take up to the square root of 2 off the distance between them.
+		/// </summary>
+		public static float DragDistancePast(int scrollDeadzone) => scrollDeadzone + 3;
 	}
 
 	/// <summary>
@@ -458,7 +466,8 @@ namespace OpenRA.Platforms.Metal
 
 		void GiveWheelSteps(int2 location, int steps, IInputHandler input)
 		{
-			input.OnMouseInput(new MouseInput(MouseInputEvent.Scroll, MouseButton.None, location, new int2(0, steps), Modifiers, 0));
+			var delta = new int2(0, steps);
+			input.OnMouseInput(new MouseInput(MouseInputEvent.Scroll, MouseButton.None, location, delta, Modifiers, 0));
 			lastLocation = location;
 		}
 
@@ -469,7 +478,9 @@ namespace OpenRA.Platforms.Metal
 
 		static int2 Round(float2 position)
 		{
-			return new int2((int)Math.Round(position.X, MidpointRounding.AwayFromZero), (int)Math.Round(position.Y, MidpointRounding.AwayFromZero));
+			return new int2(
+				(int)Math.Round(position.X, MidpointRounding.AwayFromZero),
+				(int)Math.Round(position.Y, MidpointRounding.AwayFromZero));
 		}
 	}
 }

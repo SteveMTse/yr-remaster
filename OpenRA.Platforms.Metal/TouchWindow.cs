@@ -52,10 +52,9 @@ namespace OpenRA.Platforms.Metal
 			keyboard = new OnScreenKeyboard(this, () => Ui.KeyboardFocusWidget);
 
 			// The fingers are the recognizer's alone, and a trackpad's or mouse's pointer stays a mouse. An Apple Pencil
-			// comes as a finger, which SDL would also make a mouse.
+			// comes as a finger: on iOS, SDL 2's compatibility layer turns its mouse off with the fingers'.
 			SDL.SDL_SetHint(SDL.SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
 			SDL.SDL_SetHint(SDL.SDL_HINT_MOUSE_TOUCH_EVENTS, "0");
-			SDL.SDL_SetHint("SDL_PEN_MOUSE_EVENTS", "0");
 
 			// The keyboard's return key lowers it: an iPhone's keyboard has no key of its own for that.
 			SDL.SDL_SetHint("SDL_RETURN_KEY_HIDES_IME", "1");
@@ -113,9 +112,9 @@ namespace OpenRA.Platforms.Metal
 			settings.Slop = SlopPoints * unitsPerPoint;
 			settings.DoubleTapDistance = DoubleTapDistancePoints * unitsPerPoint;
 
-			// The view takes a right-button drag's release, so that it doesn't deselect, once the drag has scrolled it:
-			// past its deadzone, which the drag's first move then is, even with both of its locations rounded.
-			settings.TwoFingerDragDistance = Math.Max(settings.Slop, Game.Settings.Game.MouseScrollDeadzone + 2);
+			// The view takes a right-button drag's release, so that it doesn't deselect, once the drag has scrolled it.
+			var deadzone = Game.Settings.Game.MouseScrollDeadzone;
+			settings.TwoFingerDragDistance = Math.Max(settings.Slop, TouchGestureSettings.DragDistancePast(deadzone));
 			settings.ZoomStep = Game.Settings.Game.ZoomSpeed;
 			gestures.Modifiers = MakeModifiers((int)SDL.SDL_GetModState());
 		}

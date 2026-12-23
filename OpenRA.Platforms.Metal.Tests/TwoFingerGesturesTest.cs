@@ -9,6 +9,7 @@
  */
 #endregion
 
+using System;
 using NUnit.Framework;
 
 namespace OpenRA.Platforms.Metal.Tests
@@ -65,6 +66,55 @@ namespace OpenRA.Platforms.Metal.Tests
 				"down right 200,200 x1",
 				"move right 220,200 by 20,0"
 			}));
+		}
+
+		[Test]
+		public void ADragPastTheScrollDeadzoneScrollsTheViewAtItsFirstMove()
+		{
+			// The engine's view scrolls once a right-button drag's move is more than its deadzone from the press in whole
+			// units, rounded down (ViewportControllerWidget, int2.Length). From wherever the fingers go down and whichever
+			// way they drag, the first move that the drag gives must be that far, though both of its locations are rounded.
+			// Rounding takes the most off in narrow bands of direction, about 27 degrees either side of each axis, when
+			// the fingers go down half a unit from a whole one: so every degree, from starts a quarter of a unit apart.
+			const int Deadzone = 8;
+			var fractions = new[] { 0f, 0.25f, 0.5f, 0.75f };
+			foreach (var fx in fractions)
+			{
+				foreach (var fy in fractions)
+				{
+					for (var degrees = 0; degrees < 360; degrees++)
+					{
+						var drag = DragFrom(new float2(500 + fx, 300 + fy), degrees, Deadzone);
+						Assert.That(drag.FirstMove.HasValue, $"no drag from {fx},{fy} at {degrees} degrees");
+						var length = (drag.FirstMove.Value - drag.Press.Value).Length;
+						Assert.That(length, Is.GreaterThan(Deadzone), $"from {fx},{fy} at {degrees} degrees");
+					}
+				}
+			}
+		}
+
+		// Two fingers 120 apart about the midpoint, moved by turns a quarter of a unit at a time, so that the midpoint
+		// passes the drag distance by an eighth at most and the distance between them never changes enough to pinch.
+		static FirstRightDrag DragFrom(float2 midpoint, int degrees, int deadzone)
+		{
+			var drag = new FirstRightDrag();
+			var distance = TouchGestureSettings.DragDistancePast(deadzone);
+			var twoFingers = new TouchGestures(new() { TwoFingerDragDistance = distance });
+			var radians = degrees * MathF.PI / 180;
+			var step = 0.25f * new float2(MathF.Cos(radians), MathF.Sin(radians));
+			var finger1 = midpoint - new float2(60, 0);
+			var finger2 = midpoint + new float2(60, 0);
+			twoFingers.FingerDown(1, finger1, 0, drag);
+			twoFingers.FingerDown(2, finger2, 1, drag);
+			for (var time = 2; !drag.FirstMove.HasValue && time < 1000; time += 2)
+			{
+				finger1 += step;
+				twoFingers.FingerMoved(1, finger1, time, drag);
+				finger2 += step;
+				twoFingers.FingerMoved(2, finger2, time + 1, drag);
+			}
+
+			return drag;
 		}
 
 		[Test]
@@ -341,6 +391,30 @@ namespace OpenRA.Platforms.Metal.Tests
 				"down left 120,200 x1",
 				"up left 120,200 x1"
 			}));
+		}
+
+		/// <summary>The location of the right button's press, and of the first move that holds it.</summary>
+		sealed class FirstRightDrag : IInputHandler
+		{
+			public int2? Press;
+			public int2? FirstMove;
+
+			void IInputHandler.ModifierKeys(Modifiers mods) { }
+
+			void IInputHandler.OnKeyInput(KeyInput input) { }
+
+			void IInputHandler.OnTextInput(string text) { }
+
+			void IInputHandler.OnMouseInput(MouseInput input)
+			{
+				if (input.Button != MouseButton.Right)
+					return;
+
+				if (input.Event == MouseInputEvent.Down)
+					Press = input.Location;
+				else if (input.Event == MouseInputEvent.Move && Press.HasValue && !FirstMove.HasValue)
+					FirstMove = input.Location;
+			}
 		}
 	}
 }
