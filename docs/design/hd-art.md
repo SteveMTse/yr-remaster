@@ -101,6 +101,12 @@ content folder.
      takes the entry that suits all of them best: the one whose squared distances from their
      pictures add up to the least. By one picture alone, two entries that are alike there but not
      in another theatre would be mixed up.
+
+   A high bridge's piece, which a deck repeats from cell to cell, goes through the upscaler a second
+   time, among copies of itself laid as the engine lays a deck, each over those before it: at least
+   two on either side, and as far out as a copy still draws on or beside it. Where it shows in that
+   deck, it takes that picture's pixels, so that its edges get its neighbours' colours, not ones
+   bled from its own; where a later piece draws over it, it keeps its own (D-168).
 5. **Outline.** A sprite has the outline that Scale2x draws, of the entries themselves in the first
    way and of their kinds in the second, so that the two differ by a few pixels at some corners. Art
    that joins its neighbours edge to edge, such as walls and bridges, keeps its classic outline pixel
@@ -196,11 +202,14 @@ icon, nor anything that it draws from another image. A high bridge's pieces have
 bridge, though upstream's template for them, `^ElevatedBridgePlaceholder`, shares its name with the
 map world's trait that marks the deck's cells. The listing knows them by their radar colour, the
 bridge's terrain, which upstream gives a low bridge's ramps too, and a lint checks that the pieces
-that the mission importer places keep it (D-167). A transport whose passengers fire from inside it
-(`AttackGarrisoned`) draws their muzzle flashes in a palette of its own, where the listing takes the
-one that the passenger's armament names (`MuzzlePalette`); both are `effect` unless the rules name
-others. A file that nothing draws in a palette of the game's files stays classic, as does one of the
-engine's own in another format, and the tool names them.
+that the mission importer places keep it (D-167). For each of those pieces the listing also gives
+where the next piece of its deck is drawn, in pixels: one cell along the way that the importer's
+table gives the piece's deck, as an isometric map grid draws it. A rectangular grid, which no mod of
+ours has, would draw a deck along x in no set order, so there it gives none (D-168). A transport
+whose passengers fire from inside it (`AttackGarrisoned`) draws their muzzle flashes in a palette of
+its own, where the listing takes the one that the passenger's armament names (`MuzzlePalette`); both
+are `effect` unless the rules name others. A file that nothing draws in a palette of the game's
+files stays classic, as does one of the engine's own in another format, and the tool names them.
 
 The theaters that M7 added find a file that no sequence names by the original's rule for its name
 (`TheaterSpriteSequence`, D-198). The listing asks the same rule (`TheaterFiles.ForUnnamed`) with the
@@ -372,6 +381,21 @@ tool refuses such art.
   and a classic sprite keeps its coarse steps among the HD ones.
 - **Another model or other settings for such files:** hours of the GPU for each try, and no sign that
   any model follows patterns that fine. Wenbo picked Scale2x (D-166).
+- **A wider rim of bled colours around a high bridge's piece,** so that the edge of what the upscaler
+  sees lies farther from where pieces meet: tried on the pieces, it left the lines between them as
+  they were. They come from the colours bled past a piece's edge, which aren't its neighbour's.
+- **A piece upscaled among its copies alone,** also where a later piece covers it: a deck's last
+  piece would show the start of a next one that isn't there.
+- **The piece drawn over its copies in that picture,** so that what a later piece covers is its own:
+  where the two meet, the upscaler would see the piece's own hidden pixels instead of its neighbour's,
+  and in the trial the lines only grew fainter.
+- **Whole decks upscaled from the maps,** each piece cut from its own deck's picture: the HD files
+  hold pieces, which the maps lay in decks of any length, so a piece would need a file for each
+  place on each deck, and the rules a way to pick one.
+- **Telling a deck's way from its art,** by trying both diagonals: a guess, where the mission
+  importer knows the way.
+- **A trait in the rules for that way:** rules that only the batch would read, beside the importer's
+  own table (D-167 rejected one for telling the pieces apart).
 
 ## Edge cases
 
@@ -414,6 +438,21 @@ tool refuses such art.
 | A high bridge's pieces, which have no trait of a bridge | joined to their neighbours, as their radar colour is the bridge's terrain | `ArtPalettesTest.cs` |
 | A trait that only the world or a player may have, on the joined list | a test fails: it draws no actor's sprites | `ArtPalettesTest.cs` |
 | A piece of a high bridge that the mission importer places, which upstream's rules lose, or give another radar colour than the bridge's terrain | the YAML check fails, and names the piece | `CheckHighBridgePiecesTest.cs` |
+| A piece of a high bridge's deck, whether its next piece is drawn to the left or the right | upscaled a second time among copies of itself, laid as the engine lays a deck; where it shows there, it takes that picture's pixels, so that it meets its neighbours in their colours, and where a later piece covers it, it keeps its own | `test_enlarge.py`; the high-bridge test map, which lays a deck of each piece, looked at in each style |
+| A piece's deck under hard edges | bled as the piece's own picture is, so that no edge mixes with nothing | `test_enlarge.py` |
+| A piece without pixels | its deck is empty, and it stays empty | `test_enlarge.py` |
+| A piece with holes | a copy draws over it only where the copy draws: under a later copy's hole, the piece shows and takes its deck's pixels; its own holes take none | `test_enlarge.py` |
+| A piece that a copy further than two steps on still draws on or beside, across or diagonally, from below or above | its deck reaches out to the farthest such copy on either side, so that what such a copy covers stays the piece's own, and where it meets the piece the upscaler sees it | `test_enlarge.py` |
+| A step that leads nowhere | refused, whether the piece draws or not: the pieces would lie on one another | `test_enlarge.py` |
+| The decks of several frames of a file, whatever order the listing gives them in | upscaled after the frames, in frame order, each in its frame's palettes | `test_enlarge.py`, `test_make_hd_art.py` |
+| Where the next piece of a deck is drawn | a cell on along the deck's way, as an isometric grid draws it: half a tile across and half down | `ArtPalettesTest.cs` |
+| A deck on a rectangular grid | no step: no mod of ours has one, and it would draw a deck along x in no set order | `ArtPalettesTest.cs` |
+| The way that a piece's deck leads | as the importer's table gives it, which a test holds to upstream's names: a piece whose name ends in 1 lies on a deck along x | `HighBridgeDecksTest.cs` |
+| What a piece draws by another trait, of its own image or another, or a piece that doesn't meet its neighbours | no step: upscaled on its own | `ArtPalettesTest.cs` |
+| A sequence of a piece's own image that no trait plays | listed as the piece's own: it gives the step where the piece meets its neighbours | `ArtPalettesTest.cs` |
+| A frame that decks lead away from two ways | the listing is refused, and the file named | `test_make_hd_art.py` |
+| A frame that a deck repeats, which another use draws on its own | upscaled among its copies: the file has one picture of it for both | `test_make_hd_art.py` |
+| A file that no deck repeats | keeps the recipe that it had, so that the batch doesn't make it again | `test_make_hd_art.py` |
 | A table of the listing's that names a field that the engine has renamed or moved to another class, or two tables that tell one field's palette | a test fails | `ArtPalettesTest.cs` |
 | A tileset that lacks one HD file | all of its tiles stay classic, and the log says so | `LargerTerrainTest.cs` |
 | A larger sprite that is flipped, combined, moved or padded, or that has depths | takes the classic one's place | `LargerSpriteSequenceTest.cs` |
@@ -426,7 +465,8 @@ tool refuses such art.
 | A frame that only a mission's trigger, a field without the mark or a name in the engine's code that the listing's tables don't have, or a map's own rules draw | made and installed, but not measured, as the listing doesn't see them | known gap |
 | The muzzle flash of a passenger who fires from inside a transport (`AttackGarrisoned`) | listed in the palette that the passenger's armament names, where the transport draws it in its own; the same while both are `effect` | known gap |
 | A sequence that another trait has a joined actor's body play, as a make animation | listed as that trait's, so not joined; no wall, gate or bridge has one | known gap |
-| Where a high bridge's pieces meet | a faint line of colour crosses the deck in HD, as each piece is upscaled on its own, so that its edge doesn't match the neighbour that it overlaps: hard edges keep the outline, not the colours. On the test map the lines are fainter than with soft edges in most places, not gone; task 128 is to try upscaling the pieces together | known gap |
+| The ends of a high bridge's deck | a piece is one file wherever it lies on a deck: inside the last pieces, where a later one would cover them, their own pixels meet those taken from their deck, and the first piece's back edge is upscaled as if the deck went on. Neither shows at the ends of the test map's decks, in pictures of the game enlarged two and three times | known gap |
+| Where the pieces of a wall or a low bridge meet | each is upscaled on its own, as a high bridge's pieces were before D-168, so their edges get colours bled from their own pixels: a line may show where they meet; not looked at (task 129) | known gap |
 | A building's placement grid, whose tiles aren't listed as joined | they meet without a seam, but a few single pixels of the natural file overlap a neighbour's near the corners where cells meet, a shade more opaque where they're drawn twice: looked at on a sheet of a 3x3 footprint (task 127); joined, its outline would likely step, as a joined high bridge's sides do | known gap |
 | A made file that can't be read, or has other frames than its classic one | the install stops and names the file | `test_make_hd_art.py`, `test_drift.py` |
 | A larger frame that lost every drawn pixel of a classic one that counts | lies infinitely far off | `test_drift.py` |
@@ -443,7 +483,8 @@ entries.file_colours(palettes, *, remap, shadow) -> Colours
 entries.Colours.views(kinds) -> tuple[Palette, ...]
 entries.EntryFinder(colours).find(pictures, kinds) -> bytes
 enlarge.Upscaler = Callable[[Sequence[Picture], int], list[bytes]]
-enlarge.enlarge_sprite(frames, scale, upscale, *, hard_edges=False, shadow=()) -> list[ShpFrame]
+enlarge.enlarge_sprite(frames, scale, upscale, *, hard_edges=False, shadow=(), steps=None)
+    -> list[ShpFrame]
 enlarge.enlarge_template(template, scale, upscale) -> TmpTemplate
 hd_methods.scale2x                                 hd_methods.RealEsrgan(model, colours, binary, workdir)
 batch.run(jobs, make, state_dir, *, recipe, limit, workers) -> BatchReport
@@ -451,6 +492,7 @@ batch.standing(jobs, state_dir, *, recipe) -> Standing
 batch.forget_failures(state_dir)
 make_hd_art.drawn_files(listing) -> tuple[list[DrawnFile], list[str]]
 make_hd_art.DrawnFile.draws(frame) -> bool
+make_hd_art.DrawnFile.step_of(frame) -> tuple[int, int] | None
 drift.Look(colours, left_out)
 drift.file_drift(classic, larger, looks) -> float
 drift.frame_drift(classic, larger, looks) -> float | None

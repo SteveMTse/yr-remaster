@@ -2510,7 +2510,38 @@ loses it, or is gone, rather than let it go back to soft edges unnoticed. An act
 colour is the bridge's but that doesn't meet its neighbours would keep its classic outline; none
 does. Hard edges keep a piece's outline, not the colours of its edges, as each piece is upscaled on
 its own: on the test map, the lines where pieces meet are fainter in most places, not gone, and the
-deck's sides step as classic's do, which shows little at the game's size (task 128).
+deck's sides step as classic's do, which shows little at the game's size (task 128; amended
+by D-168: a piece is upscaled among copies of itself, and no line shows where pieces meet).
+
+## D-168 — A high bridge's piece is upscaled among copies of itself (2026-12-22, M6)
+Context: the batch upscales each frame on its own, so where two of a high bridge's pieces meet, each
+one's edge gets colours bled from its own pixels, not its neighbour's, and a faint line crosses the
+deck in HD; hard edges keep the outline, not those colours (D-167). Decision: each frame that a deck
+repeats from cell to cell goes through the upscaler a second time, among copies of itself laid as
+the engine lays a deck, each a cell on and drawn over the one before: at least two on either side,
+and as far out as a copy still draws on or beside the frame. Where the frame shows in that picture,
+it takes its pixels; where a later piece covers it, it keeps its own. The art listing gives each
+piece's frames the step to the next piece: a cell on along the way that the importer's table gives
+the piece's deck, as an isometric map grid draws it (`ArtPalettes.DeckSteps`). Only that grid gives
+steps: no mod of ours has a rectangular one, which would draw a deck along x in no set order. The
+table moves to `HighBridgeDecks`, which the importer, the lint and the listing share. Why: a trial
+on the test map's pieces measured each way against the deck upscaled whole. Among its copies, a
+piece meets its neighbours as in the whole deck's picture; upscaled alone, with a wider rim of bled
+colours, or drawn over its copies, it doesn't. Taking every pixel from the deck's picture got the
+joins right, but drew the covered part of the front piece wrong, as the copies show a later piece
+there. The rules don't say which way a piece's deck leads, since upstream's maps give that in the
+world's trait of each deck, so the listing takes it from the table that places the pieces, which a
+test holds to upstream's names. Rejected: telling a deck's way from the art, which would guess what
+the table knows; a trait in the rules for it, which, like the one that D-167 rejected, would put
+into the game's rules what only the batch reads; and whole decks upscaled from the maps, as the HD
+files hold pieces, which the maps lay in decks of any length. Consequences: only the pieces' files
+are made again, as a file that no deck repeats keeps its recipe; a listing whose decks lead away
+from one frame two ways is refused. A piece is one file wherever it lies on a deck, so a deck's ends
+can't match the whole deck's picture: inside the last pieces, where a later one would cover them,
+their own pixels meet those taken from their deck, and the first piece's back edge is upscaled as if
+the deck went on. On the high-bridge test map, which now lays a deck of each piece, neither shows in
+game, nor does any line where pieces meet. The crisp style makes only bodies, so it draws the
+natural pieces.
 
 ## D-240 — A script of ours has the packaged game draw with Metal (2026-12-19, M11)
 Context: the engine picks its renderer before it loads a mod, and draws with OpenGL unless
