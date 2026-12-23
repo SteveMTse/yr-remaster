@@ -34,7 +34,7 @@ local RunnerStart = CPos.New(97, 0)
 local RunnerGoal = CPos.New(97, 30)
 local ChaseBound = 10
 
--- So long after the sale a slave that went back to where it first stood idle, thirty cells off, would still walk there.
+-- So long after the sale a slave that went back to where it first stood idle, thirty cells off, would be on its way.
 local FreedSettle = DateTime.Seconds(2)
 
 -- How many cells a script walks a freed slave off.
@@ -133,9 +133,12 @@ SlavesFollowTheirMiner = function()
 				miner.Sell()
 				sold = DateTime.GameTime
 			end,
+			-- A slave that was inside the miner walks from the miner's middle to a cell of its own, which takes a while at a
+			-- soldier's pace; one that strays passes beyond the slaves' reach on its way.
 			Until = function()
 				return DateTime.GameTime - sold >= FreedSettle and Utils.All(freed, function(slave)
 					return slave.IsInWorld and slave.SlaveMiner == nil
+						and (slave.IsIdle or (slave.Location - SecondField).Length > SlaveReach)
 				end)
 			end,
 			Holds = function()
