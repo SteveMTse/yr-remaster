@@ -77,15 +77,20 @@ Branch `m12-ios-spike`: the iOS feasibility spike, beside the campaigns (D-250).
 - [x] The Metal layer built as an iOS framework; the game's files staged by a helper that the
       Mac app shares
 - [x] The host (`platform/ios/YRHost`), its build and simulator scripts, the native-library
-      resolver and Info.plist, written and reviewed; not built yet
-- [ ] **Waits for Wenbo:** Xcode 27.3's first launch (sudo), a yes for .NET 10.0.405 with the
-      iOS workload, and a yes for CMake and the libraries' source releases
-- [ ] SDL for UIKit's scene life cycle, which the iOS 27 SDK requires: SDL 3 under
-      sdl2-compat (plan) or SDL 2 with the scene support backported (fallback)
-- [ ] The native libraries built and their hashes pinned; the app on the iPad and iPhone
-      simulators: the menu, a skirmish map, units ordered
-- [ ] One device, signed with Wenbo's free Apple ID team (he adds it in Xcode)
-- [ ] Frame rate and memory; report M12 with the go/no-go; review; PR
+      resolver and Info.plist, written and reviewed
+- [x] Wenbo: Xcode 27.3's first launch (sudo), .NET 10.0.405 with the iOS workload, CMake and
+      the libraries' source releases (22 December)
+- [x] SDL for UIKit's scene life cycle, which the iOS 27 SDK requires: SDL 3 under sdl2-compat
+      (D-254)
+- [x] The native libraries built and their hashes pinned; engine patches 0121 and 0122 for
+      what iOS lacks (D-255, D-256); the test maps' folder optional
+- [x] The app on the iPad and iPhone simulators: the menu, a skirmish map, the background and
+      back; landscape size and no edge scrolling from the host
+- [ ] **Waits for Wenbo:** units ordered on a simulator (the iOS Simulator panel's setup, or
+      computer use for Device Hub)
+- [ ] **Waits for Wenbo:** one device, signed with his free Apple ID team (he adds it in Xcode,
+      connects the device and turns on Developer Mode)
+- [ ] Frame rate and memory on the device; report M12 with the go/no-go; review; PR
 
 ## M5 tasks
 
@@ -367,15 +372,17 @@ Checked 2026-12-11 on the MacBook Pro (Apple M5 Max, 64 GB).
 | Tool | Version | Notes |
 |------|---------|-------|
 | macOS | 27.2.1 (26B8132), arm64 | |
-| Xcode | 27.3 (27C47), checked 2026-12-22 | installed; `xcode-select` points at the CLT, and scripts pick Xcode with `DEVELOPER_DIR`. Its first-launch components aren't installed yet (needs sudo, M12); the iOS 27.3 SDK and the iOS 27.2 simulator runtime are there |
+| Xcode | 27.3 (27C47), checked 2026-12-22 | installed; `xcode-select` points at the CLT, and scripts pick Xcode with `DEVELOPER_DIR`. Its first-launch components were installed by Wenbo on 22 December (M12); the iOS 27.3 SDK and the iOS 27.2 simulator runtime are there |
 | Swift | 6.4.2 (Xcode 27.2's toolchain, through `DEVELOPER_DIR`; the CLT's is 6.3.1) | `platform/apple/metal` needs Swift 6.4 for `@c @implementation` (D-028); checked 2026-12-12 |
 | Metal Shading Language | 3.2, compiled at run time (D-020) | the offline Metal Toolchain isn't installed |
 | Xcode CLT | xcode-select 2418, Apple clang 21.0.0 | |
-| .NET SDK | 6.0.428 (runtime 6.0.36), osx-arm64, in `~/.dotnet`, on PATH via `~/.zprofile` | matches the pinned engine; no workloads installed (iOS workload comes in M12) |
+| .NET SDK | 6.0.428 (runtime 6.0.36), osx-arm64, in `~/.dotnet`, on PATH via `~/.zprofile` | matches the pinned engine; the repository's `global.json` picks it |
+| .NET SDK for iOS | 10.0.405 (runtime 10.0.16) beside 6.0 in `~/.dotnet`, with the iOS workload set 10.0.405.2 (`ios` 27.3.10074), checked 2026-12-22 | only `platform/ios` builds with it, picked by its own `global.json` (D-251, M12) |
 | OpenRA engine | `release-20250330` since M2 (targets .NET 6, `net6.0`; D-015) | native libs SDL2, FreeType, OpenAL Soft, Lua 5.1 are arm64 |
 | Python | 3.12.16 venv for tooling (`.venv`); Homebrew default 3.15.3; system 3.9.6 | D-008 |
 | Python tooling | ruff 0.17.7, mypy 2.4.1, pytest 9.2.0, pytest-cov 7.1.0, mcp 2.3.0 | CI installs the newest that `requirements-dev.txt` allows: mypy 2.5.0 on 16 December |
 | Homebrew | 7.0.21 | |
+| CMake | 4.5.2 (Homebrew), checked 2026-12-22 | builds the iOS app's native libraries (`platform/ios/native`, M12) |
 | git / gh | 2.50.1 (Apple) / 2.107.0 | `gh` signed in |
 | ShellCheck / Luacheck / Lua | 0.12.0 / 1.2.0 / 5.5.1 (`luac -p` for `make check-scripts`) | |
 | LM Studio / `lms` | 0.4.30+2, server on `localhost:1234` | |

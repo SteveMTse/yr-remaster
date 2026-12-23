@@ -51,11 +51,20 @@ into the host once the application has launched. The callback, a static method m
 code, then:
 
 1. registers the assemblies that the host has built in (engine patch 0120, below);
-2. runs `Game.InitializeAndRun` with `Game.Mod=yr`, `Game.Platform=Metal` and
-   `Engine.SupportDir=<Documents>`, followed by the arguments that the app was launched
-   with, which take precedence: `xcrun simctl launch` passes settings such as
-   `Game.UseClassicMouseStyle=True` that way. The engine folder and the mods' folder
+2. runs `Game.InitializeAndRun` with `Game.Mod=yr`, `Game.Platform=Metal`,
+   `Engine.SupportDir=<Documents>`, the two settings below, and then the arguments that
+   the app was launched with, which take precedence. .NET's iOS runtime hands `Main` only
+   those given as `--app-arg=VALUE`, so `run-simulator.sh` passes settings such as
+   `Game.UseClassicMouseStyle=True` in that form. The engine folder and the mods' folder
    default to the folder of the assemblies, which is the app bundle.
+
+The two settings:
+- `Graphics.FullscreenSize`, the screen's size in points, landscape. The app runs in
+  landscape only, but iOS turns its scene only once the scene is active, and until then
+  SDL reports the portrait size, which the engine's window would keep for good.
+- `Game.ViewportEdgeScroll=False`. A touch screen has no pointer that hovers: SDL leaves
+  the mouse where the last touch was, at first in the top-left corner, and the engine
+  would scroll the map toward that edge for as long as the mouse stays there.
 
 The engine's loop then runs on the main thread inside that callback, and SDL's event pump
 lets UIKit run between frames, the way SDL's games on iOS work. When the game ends, the
@@ -67,7 +76,8 @@ D-020), the engine's `VERSION`, `AUTHORS`, `COPYING` and `global mix database.da
 `mods/`: our `yr` and `ra2`, and the engine's `common`, `common-content` and `ts`, as the
 Mac app copies them (design/mac-app.md). Like the Mac app, it holds the files that
 `make import` wrote from Wenbo's game, so it is built only in the git-ignored `build/` and
-installed only on his own simulators and devices. The original archives are not in it.
+installed only on his own simulators and devices. The original archives are not in it,
+and neither are the test maps: the mod mounts their folder only where it exists.
 `Documents/` is the support folder: settings, logs, replays, and `Content/yr/`, the
 archives that `run-simulator.sh` copies there from the installed content, with
 `Content/yr-hd/` when the Mac has the larger artwork. On a device, Finder's file sharing
@@ -93,8 +103,12 @@ What the scan of the engine and of our three assemblies found, with how iOS cope
 | calls from native code | Eluant: Lua's allocator, C functions and finalizers; the SDL startup callback | Lua: each map and mission script | Eluant hands Lua delegates of instance methods; Mono needs a wrapper for each, made ahead of time or by the interpreter; checked on the device first |
 | `Process.Start` | `Platform.GetCurrentPlatform` (`uname`), links, restarts | startup; a click | iOS refuses it. The `uname` call is caught and the platform is reported as unknown; the others run only on a click that the spike doesn't make |
 | reflection over generic types | `FieldLoader`, `ObjectCreator`, `TypeDictionary` | rules load | what the compiler didn't see ahead of time goes to the interpreter |
+| `FileSystemWatcher` | `MapCache`: each map folder | mod load | iOS has none; patch 0121 lets a folder show the maps it holds at startup (D-255) |
+| `GCSettings.LargeObjectHeapCompactionMode` | `Game.StartGame` | each map's load | Mono can't compact that heap; patch 0122 runs the collection without it (D-256) |
 
-Our `OpenRA.Mods.RA2`, `OpenRA.Mods.YR` and `OpenRA.Platforms.Metal` use none of these.
+The last two showed up only when the game ran: both setters throw
+`PlatformNotSupportedException` on iOS. Our `OpenRA.Mods.RA2`, `OpenRA.Mods.YR` and
+`OpenRA.Platforms.Metal` use none of these.
 
 If the interpreter turns out too slow for `Sync.cs`, M13 can give `Sync` a path without
 emitted code. If Eluant's callbacks fail on the device, the fix is a build of Eluant (MIT)
@@ -176,9 +190,13 @@ maintained now. SDL 3 runs scenes since 3.4.0, and its later releases fix more o
 API, which `SDL2-CS` binds:
 
 - **Plan: SDL 3 under sdl2-compat**, SDL's own implementation of the SDL 2 API on SDL 3,
-  as `SDL2.framework`, with `SDL3.framework` beside it. Its release has no iOS build: its
-  CMake links AppKit, and it looks for SDL 3 only where a Mac keeps frameworks. Both fixes
-  are small patches of the kind upstream takes, and later iOS fixes come with SDL 3.
+  as `SDL2.framework`, with `SDL3.framework` beside it. Its release had never been built
+  for iOS: its CMake links AppKit, it includes desktop OpenGL's headers, two of its
+  iOS-only declarations don't compile, and it looks for SDL 3 only where a Mac keeps
+  frameworks. `platform/ios/native/patches/sdl2-compat-ios.patch` fixes all five in a few
+  lines each, of the kind upstream takes, and later iOS fixes come with SDL 3. The app's
+  `Info.plist` names SDL 3's scene delegate in a scene manifest, which .NET's iOS SDK
+  requires of an app built with the iOS 27 SDK (error MT7199).
 - **Fallback: SDL 2 with SDL 3's scene support backported**, about 240 lines in two of its
   UIKit files. It keeps one library at the Mac's version, but every later iOS fix would be
   ours to backport.
@@ -195,14 +213,32 @@ needs nothing of macOS. `platform/ios/native/build-yrmetal.sh` builds the packag
 library for the device and the simulator. Plan B, only if Plan A is blocked, would be SDL
 with OpenGL ES 3 or ANGLE. The report says which one runs.
 
+The engine lays out and renders at one pixel per point, and the drawable, two or three
+pixels per point, takes the frame scaled up. The engine treats a window as high-density
+only where its platform is macOS; on iOS its platform is unknown. Rendering at the screen's
+own density needs the engine's SDL window to take the drawable's size as it does on the
+Mac: a small engine patch for M13, which also sets the UI scale.
+
+## Building
+
+`build-app.sh` keeps the app's output folder from one build to the next. .NET's iOS SDK
+keeps stamps of what it has signed in `YRHost/obj` and its ahead-of-time compiler's cache
+in the output: with the output gone, it copies its runtime's libraries back with their old
+dates, takes them for signed, and iOS kills the app as it loads the first one. The script
+therefore checks each library's own signature after a build (`codesign --deep` doesn't look
+at libraries in the app's top folder). LLVM compiles the device's code only: it takes most
+of a quarter of an hour, and the simulator builds in a minute and a half without it.
+
 ## Lifecycle
 
 SDL's UIKit backend sends a window event for each change of the app's state: a minimized
 window as the app resigns active, a restored one as it returns. The engine already draws
 nothing while its window is minimized (`Renderer.WindowIsSuspended`). iOS then suspends the
-app, main thread and all, so the game stops with it. The spike checks this by sending the
-app to the background and back on the simulator. Pausing the game and saving it in the
-background are M13's (PLAN.md, M13, item 5).
+app, main thread and all, so the game stops with it. The spike checked this on the iPad
+simulator: in the background the process took almost no CPU time and the game's clock
+stood still, and back in front the same process went on. Pausing the game and saving it
+in the background are M13's (PLAN.md, M13, item 5), as is the audio session: the app
+keeps iOS's default category for now.
 
 ## Signing
 
@@ -215,9 +251,10 @@ bundle identifier to get one. No entitlements beyond those Xcode gives a develop
 ## Risks, in the order the spike retires them
 
 0. SDL with UIKit's scene life cycle (above), without which no app built with this SDK
-   launches.
+   launches. Retired: SDL 3 under sdl2-compat runs it (D-254).
 1. The host starts through `SDL_UIKitRunApp`, and the engine boots to the menu in the
-   simulator, where Mono may still compile at run time.
+   simulator, where Mono may still compile at run time. Retired on both simulators, with a
+   skirmish map loaded.
 2. The device, where nothing compiles at run time: `Sync.cs`'s emitted code, the compiled
    conditions, and Eluant's callbacks from Lua.
 3. Frame rate and memory on the device, against iOS's memory limit for an app.
