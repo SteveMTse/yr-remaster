@@ -29,8 +29,9 @@ namespace OpenRA.Platforms.Metal
 	/// Hands every input on to the engine, and raises iOS's keyboard only for a field that a touch or a key gave the
 	/// keyboard's focus (docs/design/touch-input.md), once the engine has handled the input:
 	/// - a press that lands inside the widget which has the focus;
-	/// - a release that gives the focus to a widget it lands inside: a list that a finger drags holds a press on its
-	///   items back, and gives it to the item only with the release (engine patch 0131);
+	/// - a release or a move that gives the focus to a widget it lands inside: a list that a finger drags holds a
+	///   press on its items back, and gives it to the item with the release, or with a move across the list
+	///   (engine patch 0131);
 	/// - a key that gives a widget the focus, as the chat key does. Keys come from a hardware keyboard, with which iOS
 	///   shows no keyboard of its own, so this lets what is typed reach the field.
 	/// A press anywhere else lowers the keyboard, and so does that widget's losing the focus. The engine gives a text
@@ -87,7 +88,7 @@ namespace OpenRA.Platforms.Metal
 				else if (raisedFor != null)
 					Lower();
 			}
-			else if (input.Event == MouseInputEvent.Up && onFocused && focused != focusBefore)
+			else if (onFocused && focused != focusBefore)
 				Raise(focused);
 		}
 

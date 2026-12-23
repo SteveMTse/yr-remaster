@@ -22,7 +22,7 @@ namespace OpenRA.Platforms.Metal
 	/// <summary>
 	/// The engine's SDL window on iOS, whose fingers go to the gesture recognizer (docs/design/touch-input.md): SDL would
 	/// make the first finger a mouse, which can't hold, pinch or tap with two fingers. It also raises iOS's keyboard,
-	/// which the engine never does, for a press on a text field.
+	/// which the engine never does, for a touch or a key that gives a text field the focus.
 	/// </summary>
 	sealed class TouchWindow : IPlatformWindow, ITextInput
 	{

@@ -210,6 +210,18 @@ namespace OpenRA.Platforms.Metal.Tests
 		}
 
 		[Test]
+		public void AMoveThatGivesAFieldTheFocusRaisesTheKeyboard()
+		{
+			engine.TakesAtMove = field;
+			Press(150, 510);
+			Assert.That(textInput.Take(), Is.Empty);
+			Give(MouseInputEvent.Move, 180, 510);
+			Assert.That(textInput.Take(), Is.EqualTo(new[] { "start 100,500 300x25" }));
+			Give(MouseInputEvent.Up, 180, 510);
+			Assert.That(textInput.Take(), Is.Empty);
+		}
+
+		[Test]
 		public void AKeyThatGivesAFieldTheFocusRaisesTheKeyboard()
 		{
 			engine.FocusedByKey = field;
@@ -225,6 +237,20 @@ namespace OpenRA.Platforms.Metal.Tests
 			focus = field;
 			PressKey();
 			Assert.That(textInput.Take(), Is.Empty);
+		}
+
+		[Test]
+		public void AKeyThatTakesTheFocusAwayLowersTheKeyboardOnlyOnce()
+		{
+			focus = field;
+			Press(150, 510);
+			Assert.That(textInput.Take(), Is.EqualTo(new[] { "start 100,500 300x25" }));
+			engine.KeyTakesFocusAway = true;
+			PressKey();
+			Assert.That(focus, Is.Null);
+			Assert.That(textInput.Take(), Is.Empty);
+			keyboard.Update();
+			Assert.That(textInput.Take(), Is.EqualTo(new[] { "stop" }));
 		}
 
 		[Test]
@@ -295,8 +321,14 @@ namespace OpenRA.Platforms.Metal.Tests
 			/// <summary>A widget that every release gives the focus, as a button that opens a panel with a field does.</summary>
 			public Widget FocusedByRelease;
 
+			/// <summary>A widget that a move onto it gives the focus: a field that a drag across a list hands a press.</summary>
+			public Widget TakesAtMove;
+
 			/// <summary>A widget that every key gives the focus, as the chat key does.</summary>
 			public Widget FocusedByKey;
+
+			/// <summary>Whether every key takes the focus away, as Escape does in a field.</summary>
+			public bool KeyTakesFocusAway;
 
 			public Engine(IInputHandler recorded, Action<Widget> giveFocus)
 			{
@@ -308,7 +340,9 @@ namespace OpenRA.Platforms.Metal.Tests
 
 			void IInputHandler.OnKeyInput(KeyInput input)
 			{
-				if (FocusedByKey != null)
+				if (KeyTakesFocusAway)
+					giveFocus(null);
+				else if (FocusedByKey != null)
 					giveFocus(FocusedByKey);
 
 				recorded.OnKeyInput(input);
@@ -322,6 +356,7 @@ namespace OpenRA.Platforms.Metal.Tests
 				{
 					MouseInputEvent.Down => Takes,
 					MouseInputEvent.Up => TakesAtRelease,
+					MouseInputEvent.Move => TakesAtMove,
 					_ => null
 				};
 
