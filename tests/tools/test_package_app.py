@@ -25,6 +25,7 @@ from output_paths import write_atomically
 REPO = pathlib.Path(__file__).resolve().parents[2]
 SCRIPT = "platform/macos/package-app.sh"
 START_SCRIPT = "platform/macos/start-game.sh"
+GAME_DATA = "platform/apple/game-data.sh"
 ENGINE_SOURCES = "engine/packaging"
 # Not where mod.config has it, so that a path which the script doesn't take from there leads nowhere.
 ENGINE = "another-engine"
@@ -94,7 +95,7 @@ def imported_files() -> list[str]:
 def make_checkout(root: pathlib.Path) -> pathlib.Path:
     """A checkout with everything the script reads, small stand-ins for the game and its build among it."""
     checkout = root / "a checkout"
-    for name in [SCRIPT, START_SCRIPT, "tools/macos/check_app.py", "Makefile", "mod.config"]:
+    for name in [SCRIPT, START_SCRIPT, GAME_DATA, "tools/macos/check_app.py", "Makefile", "mod.config"]:
         (checkout / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(REPO / name, checkout / name)
     shutil.copytree(REPO / "packaging" / "artwork", checkout / "packaging" / "artwork")
