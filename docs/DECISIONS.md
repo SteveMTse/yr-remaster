@@ -3596,3 +3596,19 @@ test: the autosave stays in the Load menu.
 Consequences: resuming plays the game again from its start, as every OpenRA save does, which takes time
 in a long game; the Mac carries the trait unused; the state machine is tested with NUnit, apart from the
 world.
+
+## D-274 — Touch follows the scheme Wenbo approved, read from SDL's finger events by a gesture recognizer in C# (2026-12-23, M13)
+Context: M13 makes the skirmish playable by touch, and PLAN.md asks for the scheme to be approved before
+it is built. M12 let SDL turn one finger into a mouse, which gives no camera, zoom, hold or deselect.
+Decision: the scheme of `design/touch-controls.md`, which Wenbo approved on 23 December with its three
+choices as proposed: a press and hold on the map opens a ring of four commands, one finger dragged on the
+map draws a selection box, and a two-finger tap deselects. On iOS SDL stops making mouse events of
+touches; a gesture recognizer in C# takes the finger events out of SDL's queue and gives each gesture as
+the mouse input, or the context-menu key, that it stands for, so that the engine's own widgets do the
+rest.
+Rejected: UIKit's gesture recognizers, which would fight SDL over every finger, split a gesture's timing
+between Swift and C#, and can't be tested on the Mac; touch events handed to every widget, a large engine
+patch where mouse input and one key say everything the gestures mean.
+Consequences: the recognizer is pure logic, tested with NUnit by scripted touches; a mouse, trackpad or
+keyboard on an iPad never passes through it; the ring of commands and the control-group strip are widgets
+of `OpenRA.Mods.YR`.

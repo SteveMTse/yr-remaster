@@ -1,6 +1,7 @@
 # Touch controls (M13)
 
-**Status:** a proposal, for Wenbo's approval before any of it is built (PLAN.md, M13 item 1).
+**Status:** approved by Wenbo on 23 December 2026, with the three choices as proposed (D-274). M13b
+builds it.
 
 The game takes a finger's touches as the classic mouse style takes clicks, the style of the original
 game, where the left button both selects and gives orders. The M12 spike played that way on the iPad,

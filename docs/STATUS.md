@@ -117,7 +117,8 @@ Branch `m13-ios-port`, on M12, which #105 merged into main: the iOS full port, a
 23 Dec. Design notes: `design/touch-controls.md` for the touch scheme, and `design/ios-port.md` for
 the rest. Its parts are PRs of their own, in this order:
 
-- [ ] The touch scheme (`design/touch-controls.md`), with Wenbo for his approval before it is built
+- [x] The touch scheme (`design/touch-controls.md`), approved by Wenbo on 23 Dec with its three
+      choices as proposed (D-274)
 - [x] M13a, iOS foundations (D-270–D-273): Retina, 60 FPS and 30 on low power or heat, the audio
       session, `Content/` kept out of backups, autosave on leaving and resume at the next start,
       `resign.sh`. Built and tested on the iPad and iPhone simulators (`reports/M13a.md`); the
