@@ -48,7 +48,14 @@ def palette(tileset: str | None, file: str, shadow: list[int], player: list[int]
 
 
 def use(file: str, tileset: str, drawn_in: str | None, **others: Any) -> dict[str, Any]:
-    fields = {"Frames": None, "Image": "cat", "Sequence": "idle", "IsBody": False, "IsJoined": False}
+    fields = {
+        "Frames": None,
+        "Image": "cat",
+        "Sequence": "idle",
+        "IsBody": False,
+        "IsJoined": False,
+        "DeckStep": None,
+    }
     return {"Filename": file, "Tileset": tileset, "Palette": drawn_in, **fields, **others}
 
 
@@ -139,6 +146,37 @@ def test_one_use_is_enough_to_make_a_file_a_bodys_or_joined() -> None:
         (False, True, False),
         (False, False, True),
     ]
+
+
+def test_a_frame_that_a_deck_repeats_has_the_step_to_the_next_piece() -> None:
+    """Two uses that agree on a frame's step are one. A frame that a deck repeats is upscaled among its
+    copies also where another use draws it on its own, as a frame is joined if one of its uses is. A
+    use of all the frames, as a sequence of any length has, gives each of them its step."""
+    deck, whole = drawn_files(
+        listing(
+            use("deck.shp", "SNOW", "own", Frames=[0], IsJoined=True, DeckStep={"X": 3, "Y": 1}),
+            use("deck.shp", "URBAN", "own", Frames=[0, 3], IsJoined=True, DeckStep={"X": 3, "Y": 1}),
+            use("deck.shp", "SNOW", "own", Frames=[2], IsJoined=True, DeckStep={"X": -3, "Y": 1}),
+            use("deck.shp", "SNOW", "own", Frames=[1], IsJoined=True),
+            use("deck.shp", "SNOW", "own", Frames=[3]),
+            use("whole.shp", "SNOW", "own", IsJoined=True, DeckStep={"X": -3, "Y": 1}),
+        )
+    )[0]
+
+    assert [deck.step_of(frame) for frame in range(5)] == [(3, 1), None, (-3, 1), (3, 1), None]
+    assert [whole.step_of(frame) for frame in range(3)] == [(-3, 1)] * 3
+
+
+@pytest.mark.parametrize(("first", "second"), [([0], [1, 0]), (None, [2])])
+def test_a_frame_that_decks_lead_from_two_ways_is_refused(first: list[int] | None, second: list[int]) -> None:
+    """It could only be upscaled for one of them."""
+    with pytest.raises(ListingError, match=re.escape("deck.shp")):
+        drawn_files(
+            listing(
+                use("deck.shp", "SNOW", "own", Frames=first, DeckStep={"X": 3, "Y": 1}),
+                use("deck.shp", "SNOW", "own", Frames=second, DeckStep={"X": -3, "Y": 1}),
+            )
+        )
 
 
 @pytest.mark.parametrize(
@@ -234,6 +272,31 @@ def test_a_joined_sprite_keeps_its_outline(source: pathlib.Path) -> None:
     assert rounded != kept
 
 
+def test_a_pieces_deck_goes_through_the_model_in_the_pieces_palettes(
+    source: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """After the frames, each deck with its own frame, whose palettes may be others than the next deck's
+    frame's: the model of each palette sees its frames and their decks, and no other."""
+    asked = []
+
+    class Model:
+        def __call__(self, pictures: Sequence[Picture], scale: int) -> list[bytes]:
+            asked.append([set(picture.entries) - {0} for picture in pictures])
+            return scale2x(pictures, scale)
+
+    monkeypatch.setattr("make_hd_art.RealEsrgan", lambda *_: Model())
+    sprite = make_shp(4, 4, [ShpFrameSpec(1, 1, 1, 1, (bytes([entry]),)) for entry in (9, 7, 5)])
+    frames = (frozenset({0}), frozenset({1}), frozenset({2}))
+    steps = ((frozenset({0}), (1, 0)), (frozenset({1}), (1, 0)))
+    file = DrawnFile("deck.shp", (SNOW, CITY, SNOW), True, True, False, frames, steps=steps)
+    made = Maker({"deck.shp": file}, source, 2, "a-model", source, source)(
+        Job("deck.shp", source, source), sprite
+    )
+
+    assert asked == [[{9}, {5}, {9}], [{7}, {7}]]
+    assert [set(frame.pixels) - {0} for frame in read_shp(made)] == [{9}, {7}, {5}]
+
+
 def test_a_tile_becomes_a_larger_tile(source: pathlib.Path) -> None:
     size = sum(diamond_widths(8, 4))
     template = make_tmp(1, 1, 8, 4, [TmpTileSpec(bytes([9]) * size, bytes(size))])
@@ -293,6 +356,9 @@ def test_the_recipe_changes_with_all_that_a_file_depends_on(source: pathlib.Path
         DrawnFile("cat.shp", (SNOW,), True, True, False),
         DrawnFile("cat.shp", (SNOW,), True, False, True),
         DrawnFile("cat.shp", (DrawnPalette("snow.pal", frozenset(), frozenset({7})),), True, False, False),
+        DrawnFile("cat.shp", (SNOW,), True, True, False, steps=((frozenset({0}), (3, 1)),)),
+        DrawnFile("cat.shp", (SNOW,), True, True, False, steps=((None, (3, 1)),)),
+        DrawnFile("cat.shp", (SNOW,), True, True, False, steps=((frozenset({0}), (-3, 1)),)),
     ]
     recipes = {maker(source, file).recipe(file) for file in files}
     before = maker(source, files[0]).recipe(files[0])
@@ -302,6 +368,28 @@ def test_the_recipe_changes_with_all_that_a_file_depends_on(source: pathlib.Path
 
     assert len(recipes) == len(files)
     assert maker(source, files[0]).recipe(files[0]) != before
+
+
+SNOW_PRINT = "8370c7ed7f6671c519b4b6c482dad4e49c6f4971d39c68fb7886f5edf10e12d7"
+CITY_PRINT = "fd3bbac965b1be1296f62c4c6ade35c84ebad17d6e362bbcc8d7db1090486559"
+
+
+@pytest.mark.parametrize(
+    ("file", "recipe"),
+    [
+        (DrawnFile("cat.shp", (SNOW,), True, True, False), f'[[["{SNOW_PRINT}", [1], [7]]], true, false]'),
+        (
+            DrawnFile("cat.shp", (CITY, SNOW), True, True, False, (frozenset({0}), None)),
+            f'[[["{CITY_PRINT}", [1], []], ["{SNOW_PRINT}", [1], [7]]], true, false, [[0], null]]',
+        ),
+    ],
+)
+def test_a_file_that_no_deck_repeats_has_the_recipe_that_it_had(
+    source: pathlib.Path, file: DrawnFile, recipe: str
+) -> None:
+    """Word for word the recipe that the batch gave it before decks were listed, so that no file is
+    made again but the pieces of decks: with palettes for all its frames, and for some."""
+    assert maker(source, file).recipe(file) == recipe
 
 
 def folder_with(path: pathlib.Path, **files: bytes) -> pathlib.Path:

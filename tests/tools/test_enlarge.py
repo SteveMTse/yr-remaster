@@ -180,6 +180,251 @@ def test_a_wall_keeps_its_corners_inside_its_canvas() -> None:
     assert frame.pixels == art("5555") * 4
 
 
+def _neighbour_or_own(p: Picture, x: int, y: int, own: int) -> int:
+    """The entry at `x`, `y` of the picture, or `own` where there is none or it is nothing."""
+    return (p.entries[y * p.width + x] if x < p.width and y < p.height else 0) or own
+
+
+def towards_the_right_and_down(pictures: Sequence[Picture], scale: int) -> list[bytes]:
+    """Stands in for an upscaler that mixes each pixel with what lies beside it and below it. Of a
+    classic pixel's larger ones, the lower half take the entry of its neighbour below, the upper right
+    quarter that of its neighbour on the right, and the rest its own, as do those that have no such
+    neighbour."""
+    half = scale // 2
+    larger = []
+    for p in pictures:
+        made = bytearray()
+        for y in range(p.height):
+            for row in range(scale):
+                for x in range(p.width):
+                    own = p.entries[y * p.width + x]
+                    if row >= half:
+                        made += bytes([_neighbour_or_own(p, x, y + 1, own)]) * scale
+                    else:
+                        made += bytes([own]) * half + bytes([_neighbour_or_own(p, x + 1, y, own)]) * (
+                            scale - half
+                        )
+        larger.append(bytes(made))
+    return larger
+
+
+@pytest.mark.parametrize(("step", "upper"), [((2, 0), "12213444"), ((-2, 0), "12233443")])
+def test_a_piece_of_a_deck_meets_its_neighbours_as_the_deck_shows_them(
+    step: tuple[int, int], upper: str
+) -> None:
+    """Where the piece shows in its deck, its edges take what lies beyond them there, its neighbour's
+    pixels; what a later piece draws over, and a deck's last piece shows, is the piece's own."""
+    piece = ShpFrame(10, 2, 3, 0, 4, 2, art("1234", "1234"))
+
+    [alone] = enlarge_sprite([piece], 2, towards_the_right_and_down, hard_edges=True)
+    [in_deck] = enlarge_sprite([piece], 2, towards_the_right_and_down, hard_edges=True, steps={0: step})
+
+    assert alone.pixels == art("12233444", "11223344") * 2
+    assert in_deck.pixels == art(upper, "11223344") * 2
+
+
+@pytest.mark.parametrize("scale", [2, 4])
+@pytest.mark.parametrize(
+    ("step", "pixels"),
+    [
+        ((2, 1), ("12233444", "55661122", "56617888", "55667788")),
+        ((-2, 1), ("12233447", "33447788", "56677888", "55667788")),
+    ],
+)
+def test_a_piece_takes_from_its_deck_the_rows_where_it_lies_there(
+    step: tuple[int, int], pixels: tuple[str, ...], scale: int
+) -> None:
+    """A step that leads down as well as across, as every step on an isometric grid does: each row of
+    the piece takes the deck's rows where that row of it lies, and the part of its second row that the
+    next piece covers stays its own."""
+    piece = ShpFrame(4, 2, 0, 0, 4, 2, art("1234", "5678"))
+
+    [alone] = enlarge_sprite([piece], scale, towards_the_right_and_down)
+    [in_deck] = enlarge_sprite([piece], scale, towards_the_right_and_down, steps={0: step})
+
+    assert alone.pixels == scale_nearest(
+        art("12233444", "55667788", "56677888", "55667788"), 8, 4, 1, scale // 2
+    )
+    assert in_deck.pixels == scale_nearest(art(*pixels), 8, 4, 1, scale // 2)
+
+
+@pytest.mark.parametrize(
+    ("piece", "step", "deck"),
+    [
+        (
+            ShpFrame(3, 1, 0, 0, 2, 1, art("12")),
+            (1, 0),
+            Picture(art("........", ".111112.", "........"), 8, 3),
+        ),
+        (
+            ShpFrame(1, 3, 0, 0, 1, 2, art("1", "2")),
+            (0, 1),
+            Picture(art("...", ".1.", ".1.", ".1.", ".1.", ".1.", ".2.", "..."), 3, 8),
+        ),
+        (
+            ShpFrame(3, 1, 0, 0, 3, 1, art(".12")),
+            (1, 0),
+            Picture(art(".........", "..111112.", "........."), 9, 3),
+        ),
+        (
+            ShpFrame(7, 1, 0, 0, 7, 1, art("1.....2")),
+            (2, 0),
+            Picture(art("." * 21, ".1.1.1.1.1.1.1.2.2.2.", "." * 21), 21, 3),
+        ),
+        (
+            ShpFrame(1, 1, 0, 0, 1, 1, art("1")),
+            (1, 0),
+            Picture(art(".......", ".11111.", "......."), 7, 3),
+        ),
+        (
+            ShpFrame(6, 1, 0, 0, 6, 1, art("1....2")),
+            (2, 0),
+            Picture(art("." * 20, ".1.1.1212121212.2.2.", "." * 20), 20, 3),
+        ),
+        (
+            ShpFrame(9, 1, 0, 0, 9, 1, art("1.1.....2")),
+            (2, 0),
+            Picture(art("." * 27, ".1.1.1.1.1.1.1.1.1.1.2.2.2.", "." * 27), 27, 3),
+        ),
+        (
+            ShpFrame(7, 4, 0, 0, 7, 4, art("1......", ".......", ".....2.", ".......")),
+            (2, 1),
+            Picture(
+                art(
+                    ".....................",
+                    ".1...................",
+                    "...1.................",
+                    ".....12..............",
+                    ".......12............",
+                    ".........12..........",
+                    "...........12........",
+                    ".............12......",
+                    "................2....",
+                    "..................2..",
+                    ".....................",
+                    ".....................",
+                ),
+                21,
+                12,
+            ),
+        ),
+        (
+            ShpFrame(9, 1, 0, 0, 9, 1, art("1.......2")),
+            (2, 0),
+            Picture(art("." * 27, ".1.1.1.1.1.1.1.1.1.2.2.2.2.", "." * 27), 27, 3),
+        ),
+        (
+            ShpFrame(7, 4, 0, 0, 7, 4, art(".......", "1......", ".......", "......2")),
+            (2, 1),
+            Picture(
+                art(
+                    ".....................",
+                    ".....................",
+                    ".1...................",
+                    "...1.................",
+                    ".....1.2.............",
+                    ".......1.2...........",
+                    ".........1.2.........",
+                    "...........1.2.......",
+                    ".............1.2.....",
+                    ".................2...",
+                    "...................2.",
+                    ".....................",
+                ),
+                21,
+                12,
+            ),
+        ),
+        (
+            ShpFrame(6, 5, 0, 0, 6, 5, art(".....1", "......", "......", "......", "2.....")),
+            (-2, 1),
+            Picture(
+                art(
+                    "....................",
+                    "..................1.",
+                    "................1...",
+                    "..............1.....",
+                    "............1.......",
+                    "..........1..2......",
+                    "........1..2........",
+                    "......1..2..........",
+                    ".......2............",
+                    ".....2..............",
+                    "...2................",
+                    ".2..................",
+                    "....................",
+                ),
+                20,
+                13,
+            ),
+        ),
+    ],
+)
+def test_the_upscaler_sees_a_pieces_deck_after_the_frames(
+    piece: ShpFrame, step: tuple[int, int], deck: Picture
+) -> None:
+    """Copies on either side of the piece, each a step on from the one before it and drawn over it where
+    it draws, as the engine lays a deck, with a pixel of nothing around them all: at least two, also where
+    the second doesn't reach the piece, and out to the farthest copy that still draws on the piece or
+    beside it, across or diagonally, past one that doesn't, from below or, as in the last case, from above."""
+    painter = Painter()
+    other = ShpFrame(3, 1, 0, 0, 1, 1, art("5"))
+
+    enlarge_sprite([other, piece], 2, painter, steps={1: step})
+
+    assert painter.got[2:] == [deck]
+    assert len(painter.got) == 3
+
+
+def test_a_piece_takes_from_its_deck_only_what_it_draws_and_no_later_copy_draws_over() -> None:
+    """Holes cover nothing: where the next copy has one, the piece shows, and meets its neighbours as the
+    deck shows them; where that copy draws, the piece keeps its own pixels, and its own holes stay
+    holes."""
+    piece = ShpFrame(3, 1, 0, 0, 3, 1, art(".12"))
+
+    [alone] = enlarge_sprite([piece], 2, towards_the_right_and_down, hard_edges=True)
+    [in_deck] = enlarge_sprite([piece], 2, towards_the_right_and_down, hard_edges=True, steps={0: (1, 0)})
+
+    assert alone.pixels == art("..1222..", "..1122..", "........", "........")
+    assert in_deck.pixels == art("..1122..", "..1122..", "........", "........")
+
+
+@pytest.mark.parametrize("piece", [ShpFrame(3, 1, 0, 0, 2, 1, art("12")), ShpFrame(3, 1, 0, 0, 0, 0, b"")])
+def test_a_deck_whose_pieces_lie_on_one_another_is_refused(piece: ShpFrame) -> None:
+    """Its step leads nowhere, so no copy of the piece would lie beside it, whether the piece draws or
+    not."""
+    with pytest.raises(ValueError, match="on one another"):
+        enlarge_sprite([piece], 2, repeated, steps={0: (0, 0)})
+
+
+def test_the_decks_come_in_frame_order() -> None:
+    """Whatever order the steps are in, as the caller tells the upscaler's pictures apart by it."""
+    painter = Painter()
+    pieces = [ShpFrame(3, 1, 0, 0, 1, 1, art("5")), ShpFrame(3, 1, 0, 0, 1, 1, art("6"))]
+
+    enlarge_sprite(pieces, 2, painter, steps={1: (1, 0), 0: (1, 0)})
+
+    assert [set(p.entries) - {0} for p in painter.got[2:]] == [{5}, {6}]
+
+
+def test_with_hard_edges_a_pieces_deck_has_no_holes() -> None:
+    """As the frame's own picture: no edge of the deck mixes with nothing."""
+    painter = Painter()
+    piece = ShpFrame(3, 1, 0, 0, 2, 1, art("12"))
+
+    enlarge_sprite([piece], 2, painter, hard_edges=True, steps={0: (1, 0)})
+
+    assert 0 not in painter.got[1].entries
+
+
+def test_an_empty_piece_has_an_empty_deck() -> None:
+    empty = ShpFrame(4, 4, 0, 0, 0, 0, b"")
+    painter = Painter()
+
+    assert enlarge_sprite([empty], 2, painter, steps={0: (1, 0)}) == enlarge_sprite([empty], 2, repeated)
+    assert painter.got == [Picture(b"", 0, 0)] * 2
+
+
 SHADOW = {1}
 CORNERS = [
     ("5555....", "555.....", "55......", "5.......", "........"),
