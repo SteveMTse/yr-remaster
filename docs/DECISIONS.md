@@ -2637,6 +2637,16 @@ sake of two lines.
 Consequences: the patch can go once upstream's host returns the code. Upstream's `utility.m`
 drops it in the same way, but our app doesn't hold that program.
 
+## D-244 — Radiation's tint shows at every level (2026-12-23, M5)
+Context: D-157's tint ran from an alpha of 4 at the least radiation to 64 at the most, placeholders that
+M5j-3 left for Wenbo to judge, as at a low level the tint couldn't be told from grass. On 23 December he left
+it to Claude.
+Decision: `Darkest` 48 and `Brightest` 144, the defaults of `RadiationLayerInfo`: in pictures of the test
+map `radiation`, the least radiation still shows on grass, and the ground still shows through the most.
+Rejected: the original's light, which our maps can't show (D-157); a tint that hides the ground at its most,
+and with it what stands there.
+Consequences: only the look changes, and the tint shows a site for as long as it harms.
+
 ## D-139 — A garrisoned building lets its soldiers in itself (2026-12-20, M5)
 Context: the original's soldiers walk into civilian buildings, which become theirs, fire from
 them in turn, and leave them neutral again. The engine boards passengers only into allied

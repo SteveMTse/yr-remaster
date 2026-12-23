@@ -267,7 +267,7 @@ namespace OpenRA.Mods.YR.Tests
 		[TestCase("ApplicationDelay", "0", "ApplicationDelay must be at least 1, was 0.")]
 		[TestCase("LevelFactor", "-1", "LevelFactor must be at least 0, was -1.")]
 		[TestCase("Darkest", "256", "Darkest must be from 0 to 255, was 256.")]
-		[TestCase("Brightest", "2", "Brightest must be from 4 to 255, was 2.")]
+		[TestCase("Brightest", "47", "Brightest must be from 48 to 255, was 47.")]
 		public void TheLayerRefusesANumberOutOfItsRange(string field, string value, string message)
 		{
 			var error = Assert.Throws<YamlException>(() => CheckLayer((field, value)));

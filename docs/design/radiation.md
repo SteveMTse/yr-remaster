@@ -48,8 +48,8 @@ Soldiers, vehicles, ships and aircraft have `DamagedByRadiation`, as every unit 
 warhead harms what is on the ground or water, so an aircraft takes radiation where it has landed.
 
 The ground shows a site's cells tinted in the layer's colour, the more the higher their radiation, as upstream's
-cells do. A cell under fog shows what the player last saw of it, and a change there shows once the player sees the
-cell again.
+cells do: from `Darkest`, which still shows on grass, to `Brightest`, through which the ground still shows (D-244). A
+cell under fog shows what the player last saw of it, and a change there shows once the player sees the cell again.
 
 ## Rejected
 
