@@ -3177,3 +3177,15 @@ own and the player's, before any mod code runs, and `mod.yaml` is the same on ev
 watch.
 Consequences: on iOS a map that reaches the player's folder while the game runs, such as one copied in
 through the Finder, shows after the next start.
+
+## D-256 — On iOS a game starts without compacting the large object heap (2026-12-23, M12)
+Context: once a game has loaded, `Game.StartGame` has the garbage collector compact the large object heap,
+so that the garbage of loading leaves no holes in it. Mono, which runs .NET on iOS, never moves a large
+object: setting `GCSettings.LargeObjectHeapCompactionMode` throws a `PlatformNotSupportedException`
+there, and on the simulator it kept the shell map, the first game, from starting.
+Decision: engine patch 0122 sets the mode where the runtime takes it; on Mono the collection runs without
+it. The Mac, on CoreCLR, is unchanged.
+Rejected: a mod-side fix, which doesn't exist: the call is in the engine's game start, before any code of
+the mod runs; and CoreCLR on iOS, which can compact, and comes only with .NET 11.
+Consequences: on iOS a long session's large objects may leave memory fragmented where the Mac's are
+compacted; the spike measures the memory of one skirmish, not of a session of many games.
