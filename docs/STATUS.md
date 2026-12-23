@@ -113,15 +113,15 @@ approval first; the report's sixteen risks are its starting list.
 
 ## M13 tasks
 
-Branch `m13-ios-port`, stacked on M12's #105: the iOS full port, at Wenbo's word of 23 Dec. Design
-notes: `design/touch-controls.md` for the touch scheme, and `design/ios-port.md` for the rest. Its
-parts are PRs of their own, in this order:
+Branch `m13-ios-port`, on M12, which #105 merged into main: the iOS full port, at Wenbo's word of
+23 Dec. Design notes: `design/touch-controls.md` for the touch scheme, and `design/ios-port.md` for
+the rest. Its parts are PRs of their own, in this order:
 
 - [ ] The touch scheme (`design/touch-controls.md`), with Wenbo for his approval before it is built
-- [ ] M13a, iOS foundations (D-270–D-273): Retina, 60 FPS and 30 on low power or heat, the audio
+- [x] M13a, iOS foundations (D-270–D-273): Retina, 60 FPS and 30 on low power or heat, the audio
       session, `Content/` kept out of backups, autosave on leaving and resume at the next start,
       `resign.sh`. Built and tested on the iPad and iPhone simulators (`reports/M13a.md`); the
-      review and the PR are next. On the devices with M13e
+      independent review approves; up for merge as #107. On the devices with M13e
 - [ ] M13b, the touch controls as approved, with a device test of every gesture
 - [ ] M13c, the adaptive UI: the iPhone's drawer, 44-point targets, the safe area, the iPad's
       layout, and the UI scale that Wenbo picks from screenshots
