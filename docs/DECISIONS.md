@@ -3144,3 +3144,22 @@ the engine's mod loading; and a list of assemblies in the engine, which is the h
 alternative exists: both loads happen in the engine before any mod code runs.
 Consequences: the iOS host maps the four assemblies of `yr`'s manifest and the Metal renderer's. A mod
 that names another assembly must be added to the host's map, and the host says which is missing.
+
+## D-253 — The iOS app's native libraries are frameworks named as the DllImports ask (2026-12-22, M12)
+Context: the engine and its bindings call five native libraries by DllImport name: `SDL2`, `soft_oal`
+(OpenAL Soft), `freetype6`, `lua51` and `yrmetal`, the Metal renderer's Swift layer. On the Mac they are
+dylibs beside the assemblies. An iOS app carries native code either linked into its executable or as signed
+frameworks in its `Frameworks` folder, the form that Apple's and .NET's tools build, embed and sign.
+Decision: the scripts in `platform/ios/native/` build each library from its pinned source release as a
+dynamic framework whose binary has the DllImport's name (`SDL2.framework/SDL2`, …) and join its device and
+simulator slices into an `.xcframework`. The app embeds the five, and the host installs a `NativeLibrary`
+import resolver on each binding assembly that maps a name to `Frameworks/<name>.framework/<name>`, so the
+lookup doesn't depend on the runtime's probing rules.
+Rejected: linking all five statically into the executable and binding them as `__Internal`, which needs a
+resolver as well, since the bindings (SDL2-CS, OpenAL-CS, Eluant) are third-party code whose names we don't
+change, and leaves every function the engine calls at the mercy of the linker's dead stripping; the Swift
+layer would also bring the Swift runtime's link flags into the .NET build. A framework keeps its exports as
+its own build made them, and each script checks after the build that the functions the engine calls are
+exported.
+Consequences: five frameworks to load at launch and to sign; a library that the engine asks for under a new
+name needs a script and a line in the host's list of frameworks.
