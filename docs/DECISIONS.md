@@ -2937,9 +2937,10 @@ way, and the desolator keeps upstream's deploy timing.
 
 ## D-158 — The industrial plant discounts without power, as the original's does (2026-12-23, M5)
 Context: ModEnc counts it a bug of the original that a factory plant goes on discounting while its owner's
-power is low; it is the only source found, and no primary source shows the original's code either way. Ours
-gave the `industrialplant` prerequisite only with power, a rule with no source at all, and
-`docs/design/discounts.md` left the choice to Wenbo, who left it to Claude on 23 December.
+power is low. ModEnc alone is no source (D-153), but where Ares's code said otherwise in D-156, here no
+primary source shows the original's code either way, and the rule it would replace has none at all: ours gave
+the `industrialplant` prerequisite only with power. `docs/design/discounts.md` left the choice to Wenbo, who
+left it to Claude on 23 December.
 Decision: copy the original. `naindp` gives the prerequisite whatever the power; a shortage still stops its
 assembly line. The test map `plant`'s `low-power` case buys a tank without power at the discounted price.
 Rejected: keeping the fix, which would make one building follow a rule of ours where the numbers and timings
