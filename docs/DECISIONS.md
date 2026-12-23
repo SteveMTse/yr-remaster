@@ -3081,6 +3081,22 @@ Consequences: a side is out of buildings with its last own one. It isn't out of 
 of its soldiers stands. The question is on the mission player's list of what to compare with the
 original.
 
+## D-207 — A house's base plan puts up what nobody builds otherwise (2026-12-21, M7, found in M8)
+Context: a computer's house put up only the buildings of its plan that it could build in one of its
+queues, and none that nobody is to build. The original's plans may list a building that no queue
+lists, or one that nobody is to build, and a mission may wait for such a building to be gone once
+its enemy has had the time to put it up. While it was never there, such a mission was won before a
+goal that came on the way was given. Playing the missions goal by goal (D-220) showed it. ModEnc
+says that the computer doesn't ask what a type of its plan asks for beside it.
+Decision: the plan doesn't ask whether anybody may build a type. A type with a queue goes up in it,
+as before. One with none goes up in a queue of the house's construction yard, in the time and for
+the money that the engine gives a buildable with its defaults, paid as the work goes on and slowed
+down by low power, as a listed one is.
+Rejected: giving such types a buildable in each mission's rules, which the mission builder can't
+tell apart without the engine's rules; and copying all of the engine's production item, which can't
+be made for a type without a buildable. The new project repeats what of it a base building needs.
+Consequences: what the house builds for its teams still keeps to what somebody may build.
+
 ## D-210 — A trigger can darken a part of the map (2026-12-21, M8)
 Context: an action of the later campaigns has the player forget what they explored around a
 waypoint. The engine's shroud can explore some cells and forget all of them, but not forget some.
@@ -3273,3 +3289,19 @@ of its kind one whose list names none, while the original asks of the factory a 
 the type; in no mission does that let the player build a type in a factory that the original wouldn't
 let make it. The rules diff compares which countries may build each type by the game's rules and by ours
 (docs/design/fidelity-harness.md, "Who builds a type").
+
+## D-220 — A mission is played goal by goal when nobody plays it (2026-12-21, M8)
+Context: M7's driver brought about at once whatever any trigger on the way to the end was waiting
+for. It won every mission that way, also the Soviet ones, in which units hadn't counted as lost once
+they were taken, a team ended as it changed sides and a second house obeyed nobody. The goals that
+hang on these never came, and no run said so.
+Decision: the way to a win is a list of stages, one for each time that a goal is given or reached,
+and the driver brings about only what the next one needs. A run in which a stage is passed over
+fails, though the mission be won. A goal that no difficulty, each by itself, lets come fails the run
+too; one that the player needn't reach isn't missed if it never comes. What the player must lose on
+the way, as a hero to the enemy's mind control, the driver leaves to the enemy.
+Rejected: a walk-through by hand for each mission, as before (docs/design/mission-maps.md); and the
+driver of M7 with a check of the goals at the end, since it destroys at the start what a later goal
+needs.
+Consequences: a goal's triggers have to be named in `mission.yaml` where the game shows the goal. A
+run takes longer, as a mission's own clocks run one after the other.

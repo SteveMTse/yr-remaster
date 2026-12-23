@@ -1,0 +1,14 @@
+# A base on the moon, Yuri's command centre there, and then all that is left of his.
+World:
+	MissionGoals:
+		Goals:
+			base:
+				Text: csf-mission-buildbase
+				ReachedBy: 0994422C
+			command:
+				Text: csf-mission-destroylunarcommand
+				GivenBy: 09944C8C
+				ReachedBy: 0951F89C
+			yuri:
+				Text: csf-mission-destroyyuri06s
+				GivenBy: 0951F89C

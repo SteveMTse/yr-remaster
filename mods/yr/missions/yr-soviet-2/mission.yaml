@@ -1,0 +1,10 @@
+# The Allied outposts, then the laboratory and its chronosphere.
+World:
+	MissionGoals:
+		Goals:
+			outposts:
+				Text: csf-mission-sov2obj1
+				ReachedBy: 08D2F8BC, 094B91CC, 094BA1DC
+			laboratory:
+				Text: csf-mission-sov2obj2
+				GivenBy: 0883E72C

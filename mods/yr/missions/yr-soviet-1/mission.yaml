@@ -1,0 +1,23 @@
+# The guns on the coast, the time machine's defences and its power, the wait until it is charged, then the end of the
+# dominator.
+World:
+	MissionGoals:
+		Goals:
+			coast:
+				Text: csf-mission-sov1obj1
+				ReachedBy: 08E4940C
+			defences:
+				Text: csf-mission-sov1obj2
+				GivenBy: 0B8A231C
+				ReachedBy: 07EF7AEC
+			power:
+				Text: csf-mission-sov1obj3
+				GivenBy: 094A4ADC
+				ReachedBy: 08E495DC
+			charge:
+				Text: csf-mission-sov1obj5
+				GivenBy: 0952F87C
+				ReachedBy: 0BDE333C
+			dominator:
+				Text: csf-mission-sov1obj4
+				GivenBy: 044163EC
