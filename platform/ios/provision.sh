@@ -7,13 +7,17 @@
 # again when it has expired, then build the app again.
 #
 # Usage: platform/ios/provision.sh TEAM DEVICE
-#   TEAM    the ten-character ID of the team that the Apple ID added in Xcode's Settings > Accounts has
+#   TEAM    the ten-character ID of the team of the Apple ID in Xcode's Settings > Accounts, which no
+#           pane of Xcode shows. The first time, run this script with any ten capitals, open the project
+#           it leaves in build/ios/provisioning/ in Xcode and pick the team under Signing & Capabilities:
+#           Xcode writes the ID into the project as DEVELOPMENT_TEAM. Later it is the OU that
+#           `security find-certificate -c "Apple Development" -p | openssl x509 -noout -subject` shows.
 #   DEVICE  the name or identifier of the connected iPhone or iPad, as `xcrun devicectl list devices`
 #           shows them
 set -euo pipefail
 
 usage() {
-	sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
+	sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 if [[ ${1:-} == -h || ${1:-} == --help ]]; then

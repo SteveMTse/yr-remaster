@@ -265,6 +265,11 @@ device, makes the certificate and the profile, and `build-app.sh device VERSION`
 them. When the profile has expired, the two run again. No entitlements beyond those Xcode
 gives a development build.
 
+The script needs the team's ID, which Xcode 27 shows in none of its panes and `xcodebuild`
+can't list. So the first time, the team is picked once by hand, under Signing & Capabilities
+of the placeholder project, and Xcode writes its ID there; afterwards the ID is the OU of the
+Apple Development certificate that Xcode made. The script's help says both.
+
 ## Risks, in the order the spike retires them
 
 0. SDL with UIKit's scene life cycle (above), without which no app built with this SDK
