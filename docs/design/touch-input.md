@@ -10,7 +10,7 @@ gesture work and places its few new controls where the iPad's layout has room.
 |------|-------|--------------|
 | The gesture recognizer | `OpenRA.Platforms.Metal/TouchGestures.cs` | Pure logic: fingers and the time in; the mouse input and the key that each gesture stands for out |
 | The touch window | `OpenRA.Platforms.Metal/TouchWindow.cs` | On iOS only, the engine's SDL window, whose fingers an SDL event watch hands to the recognizer |
-| The keyboard | `OpenRA.Platforms.Metal/OnScreenKeyboard.cs` | Raises iOS's keyboard for a press that a text field takes, and lowers it for a press elsewhere |
+| The keyboard | `OpenRA.Platforms.Metal/OnScreenKeyboard.cs` | Raises iOS's keyboard for a touch or a key that gives a text field the focus, and lowers it for a press elsewhere |
 | The hold and the ring | `OpenRA.Mods.YR/Widgets/CommandRingWidget.cs` | A hold on the map opens the ring of four commands; a hold elsewhere is a right click |
 | The control-group strip | `OpenRA.Mods.YR/Widgets/ControlGroupButtonWidget.cs`, `Logic/ControlGroupStripLogic.cs` | Ten buttons that fold away: a tap selects a group, a second tap shows it, a hold makes the selection that group |
 | The minimap | `OpenRA.Mods.YR/Widgets/MinimapTouchWidget.cs` | A tap on the minimap moves the view there, and a drag moves it along |
@@ -51,8 +51,10 @@ new gesture, whose tap counts one.
 
 The two-finger drag is a right-button drag, the engine's scroll button in the classic style. The view takes
 the drag's release once it has scrolled, which is once the pointer has gone past its deadzone
-(`MouseScrollDeadzone`, in the UI's units); the touch window keeps the drag distance beyond that at any UI
-scale, so the drag's first move scrolls, and the drag neither deselects nor cancels a building's placement.
+(`MouseScrollDeadzone`, in the UI's units); the touch window keeps the drag distance three units beyond that
+at any UI scale, so the drag's first move scrolls, and the drag neither deselects nor cancels a building's
+placement. The view measures from the press to the move in whole units, rounded down, and the two are rounded to
+whole units, which can take up to the square root of 2 off the distance between them.
 One that begins over a build icon holds that production, as a mouse's right-button drag there does; the
 middle button, which the view could take instead, would cancel it.
 
@@ -116,13 +118,18 @@ that SDL makes a mouse of neither the first finger nor an Apple Pencil, which co
 
 The engine gives a text field the keyboard's focus with no press too: the lobby's chat field takes it as the
 lobby opens. A keyboard that came up then would cover half of an iPhone's screen, so the keyboard follows
-presses, not the focus. Every input of the frame, a finger's or a mouse's, passes `OnScreenKeyboard` on its
-way to the engine. After the engine has handled a press, the keyboard comes up if the press lies inside the
-widget that has the keyboard's focus, which a text field takes when pressed; SDL's text input is started with
-that widget's bounds, and SDL moves the view up to keep it clear of the keyboard. Any other press lowers the
-keyboard, and so does the widget's losing the focus, which the keyboard checks once a frame. The engine's
-focus is never changed, so a field keeps it as on the Mac; but iOS gives text only while SDL takes it, so an
-iPad's hardware keyboard types into a field once it has been tapped too.
+touches and keys, not the focus alone. Every input of the frame, a finger's or a mouse's, passes
+`OnScreenKeyboard` on its way to the engine. After the engine has handled a press, the keyboard comes up if the
+press lies inside the widget that has the keyboard's focus, which a text field takes when pressed; SDL's text
+input is started with that widget's bounds, and SDL moves the view up to keep it clear of the keyboard. A
+release raises it too if it gave the focus to a widget that it lies inside: a list that a finger drags holds a
+press on its items back and hands it to the item with the release (patch 0131), so a field in a list that
+scrolls takes the focus only then. So does a key that gives a widget the focus, as the chat key does: keys come
+from a hardware keyboard, with which iOS shows no keyboard of its own, and what it types reaches a field only
+while SDL takes text. Any other press lowers the keyboard, and so does the widget's losing the focus, which the
+keyboard checks once a frame. The engine's focus is never changed, so a field keeps it as on the Mac; but iOS
+gives text only while SDL takes it, so an iPad's hardware keyboard types into a field that took the focus by
+itself only once it has been tapped.
 
 ## The hold and the ring
 
@@ -159,7 +166,8 @@ button's too, so that a hold there never reaches the map, where its right click 
 The engine's minimap moves the view for the cancel button only, and takes the action button, which a tap is
 in the classic style, as an order at the spot. `MinimapTouchWidget` lies over the minimap and hands it each
 input of the action button as the cancel button's, so that a tap moves the view and a drag moves it along.
-It holds the pointer from the press, so a drag that leaves the minimap goes on moving the view, and it takes
+It holds the pointer from the press, so the rest of a drag that leaves the minimap orders nothing in the
+world, though the view stops at the minimap's edge: the minimap moves it only for a point on its map. It takes
 nothing while the minimap is hidden. `RadarWidget` is sealed, so the widget wraps it rather than extends it.
 
 ## Lists
@@ -198,8 +206,8 @@ that a change in the settings menu can't break a gesture; M13c's settings hide t
 
 | What | How |
 |------|-----|
-| The recognizer | NUnit: each gesture of the table from scripted fingers, each boundary of the thresholds, double and triple taps, a pinch out and in with the rest of a step kept, a drag and a pinch together, a third finger, a finger lifted mid-gesture, a cancel mid-drag, fingers it doesn't know, and fingers that vanish in each phase |
-| The keyboard's rule | NUnit: presses through `OnScreenKeyboard` with a recorded text input and an engine that gives a pressed field the focus: a focus with no press raises nothing, a press on the field raises it, a press elsewhere or a lost focus lowers it |
+| The recognizer | NUnit: each gesture of the table from scripted fingers, each boundary of the thresholds, double and triple taps, a pinch out and in with the rest of a step kept, a drag and a pinch together, a third finger, a finger lifted mid-gesture, a cancel mid-drag, fingers it doesn't know, fingers that vanish in each phase, and a two-finger drag whose first move is past the view's deadzone from every start and in every direction |
+| The keyboard's rule | NUnit: presses, releases and keys through `OnScreenKeyboard` with a recorded text input and an engine that gives a field the focus at a press, a release or a key: a focus with no press raises nothing; a press on the field raises it, and so do a release on it and a key that give it the focus, but not those that leave the focus where it was, or a release elsewhere; a press elsewhere or a lost focus lowers it |
 | The window, the ring, the strip, the minimap | `platform/ios/device-test.sh TEAM DEVICE TouchTests` on the iPad and iPhone simulators: XCUITest plays the touch test map, whose Lua checks what reaches the simulation and logs `TEST touch` lines. A tap selects and orders, a double tap selects every unit of a type, a drag draws a box, a hold on the strip makes a group and a tap selects it, a two-finger tap deselects, a hold opens the ring, whose force-move and attack-move order a unit to the spot held, a hold on the fold button keeps the selection, and a tap on the minimap moves the view. The screen after each step is kept, and a person judges the two that Lua can't see: a hold on a build icon holds its production, and a pinch zooms |
 | The keyboard on a device | `device-test.sh TEAM DEVICE KeyboardTests`: in the skirmish lobby, whose chat field has the focus, no keyboard shows until the field is tapped; a tap elsewhere and the return key lower it. A simulator with the Mac's keyboard connected shows no keyboard: there XCUITest sees only that SDL takes text, and the return key isn't played. Skipped on a screen smaller than the lobby, which M13c fits to the iPhone |
 | Lists | `device-test.sh TEAM DEVICE ListTests`: in the skirmish lobby, a finger dragged over the faction dropdown's list scrolls it and chooses nothing, and a tap then chooses the item under it. The game draws the list, which XCUITest doesn't see, so the screens kept show it. Skipped as `KeyboardTests` is. On the Mac the patch's switch is off, and its lists are as before |
