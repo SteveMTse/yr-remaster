@@ -41,7 +41,7 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M9 | RA2 Allied campaign | ⬜ | |
 | M10 | RA2 Soviet campaign | ⬜ | |
 | M11 | macOS .app — Mac version complete | 🟡 M11a, the package and its first start, up for merge (D-087), built for real; the rest waits for the campaigns and M6's art | [M11a](reports/M11a.md) |
-| M12 | iOS feasibility spike | 🟡 runs on the iPad and iPhone simulators; the device waits for Wenbo's Apple ID (D-250) | |
+| M12 | iOS feasibility spike | 🟡 passes on the iPad and iPhone simulators, units ordered included; the device waits for Wenbo's Apple ID in Xcode and a connected device (D-250) | |
 | M13 | iOS full port | ⬜ | |
 | M14 | Cutscenes (stretch) | ⬜ | |
 
@@ -85,10 +85,13 @@ Branch `m12-ios-spike`: the iOS feasibility spike, beside the campaigns (D-250).
       stale docs, a test that keeps `platform/`'s scripts executable
 - [x] `platform/ios/provision.sh`: the device's development profile, from an empty Xcode
       project; it runs once Wenbo's team is in Xcode
-- [ ] **Waits for Wenbo:** units ordered on a simulator (the iOS Simulator panel's setup, or
-      computer use for Device Hub)
-- [ ] **Waits for Wenbo:** one device, signed with his free Apple ID team (he adds it in Xcode,
-      connects the device and turns on Developer Mode)
+- [x] Units ordered on both simulators, by clicks in Device Hub (23 Dec): on the iPad from the
+      menu through the skirmish lobby; on the iPhone, whose 402 points the first start's settings
+      window and the lobby overrun, on a map started with `Launch.Map`; the engine's classic mouse
+      style, as a touch is a left click
+- [ ] **Waits for Wenbo:** one device, signed with his free Apple ID team. His yes to the
+      certificate and profile came on 23 Dec; he adds his Apple ID in Xcode, connects the device
+      and turns on Developer Mode
 - [ ] Frame rate and memory on the device; report M12 with the go/no-go; review; PR
 
 ## M5 tasks
