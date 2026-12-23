@@ -25,6 +25,7 @@ namespace OpenRA.Mods.YR.Widgets
 		public string Minimap = "RADAR_MINIMAP";
 
 		Widget minimap;
+		bool lookedForMinimap;
 
 		public MinimapTouchWidget()
 		{
@@ -66,6 +67,17 @@ namespace OpenRA.Mods.YR.Widgets
 			return true;
 		}
 
-		Widget FindMinimap() => minimap ??= Ui.Root.GetOrNull(Minimap);
+		// Once: the player's chrome is loaded before this, and with no minimap of its own a search of the whole widget
+		// tree at every input would find none either.
+		Widget FindMinimap()
+		{
+			if (!lookedForMinimap)
+			{
+				minimap = Ui.Root.GetOrNull(Minimap);
+				lookedForMinimap = true;
+			}
+
+			return minimap;
+		}
 	}
 }
