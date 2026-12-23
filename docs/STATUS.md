@@ -41,7 +41,7 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M3 | YR Allied + Soviet | ✅ merged: M3a (#15–#18), M3b (#20, #21), M3c (#22–#24) | [M3a](reports/M3a.md), [M3b](reports/M3b.md), [M3c](reports/M3c.md) |
 | M4 | Yuri faction | 🟡 M4a (#25, #26), M4b (#33–#36) and M4c (#37, #38) merged; M4d (#40), M4e (#43–#45), M4f (#46–#50) and M4g up for merge (D-087) | [M4a](reports/M4a.md), [M4b](reports/M4b.md), [M4c](reports/M4c.md), [M4d](reports/M4d.md), [M4e](reports/M4e.md), [M4f](reports/M4f.md), [M4g](reports/M4g.md) |
 | M5 | Skirmish complete + fidelity | 🟡 M5a (#39, #41, #42) and M5b up for merge, beside M4 (D-087) | [M5a](reports/M5a.md), [M5b](reports/M5b.md) |
-| M6 | HD art | 🟡 M6a (#54–#56), M6b (#65, #66) and M6c (#96) merged, in the two styles you picked (D-162); M6d, Scale2x for files whose colours drift (D-166), up for merge | [M6a](reports/M6a.md), [M6b](reports/M6b.md) |
+| M6 | HD art | 🟡 M6a (#54–#56), M6b (#65, #66) and M6c (#96) merged, in the two styles you picked (D-162); M6d, Scale2x for files whose colours drift (D-166), and M6e, the listing's odd palettes, up for merge | [M6a](reports/M6a.md), [M6b](reports/M6b.md) |
 | M7 | Campaign framework + YR Allied | 🟡 finished, up for merge as fifteen PRs on top of M5c (D-190) | [M7](reports/M7.md) |
 | M8 | YR Soviet campaign | ⬜ | |
 | M9 | RA2 Allied campaign | ⬜ | |
@@ -251,6 +251,19 @@ whose colours drift from its classic one's (D-166; [design](design/hd-art.md), "
 - [x] The measure and each model's limit, from sheets of both styles' files on either side of it
 - [x] Installing draws the files past their model's limit with Scale2x; tests
 - [x] Installed on this Mac, and sheets of the files it picked for Wenbo; three reviews; PR, whose body is the report
+
+M6e, the listing's odd palettes (task 123, found by M6d's third review): the art listing gave a few
+fields the wrong palette or none, so the batch made some of their art in colours that the game doesn't
+draw it in, and measured some in too few palettes ([design](design/hd-art.md), "The batch").
+
+- [x] Garrisoned soldiers' muzzle flashes, the footprint of a power that grants a condition, an order's
+      flash, the tiles that show where a building goes and a sequence preview's own sequence, each in the
+      palette that the game draws it in; a test for each, and one that every field the tables name is
+      declared where they say
+- [x] The tiles that the engine looks up by theater, in each theater as it does; of what a wall, a
+      gate or a low bridge draws, only its body joined to its neighbours (elevated bridges: task 127)
+- [x] The files that changed made again and installed, and checked on a sheet
+- [x] Four reviews; PR, whose body is the report
 
 ## M7 tasks
 
