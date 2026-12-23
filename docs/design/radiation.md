@@ -48,8 +48,8 @@ Soldiers, vehicles, ships and aircraft have `DamagedByRadiation`, as every unit 
 warhead harms what is on the ground or water, so an aircraft takes radiation where it has landed.
 
 The ground shows a site's cells tinted in the layer's colour, the more the higher their radiation, as upstream's
-cells do. A cell under fog shows what the player last saw of it, and a change there shows once the player sees the
-cell again.
+cells do: from `Darkest`, which still shows on grass, to `Brightest`, through which the ground still shows (D-244). A
+cell under fog shows what the player last saw of it, and a change there shows once the player sees the cell again.
 
 ## Rejected
 
@@ -57,7 +57,8 @@ cell again.
   original's fall evenly to nothing over a time that the level sets, and a shot adds to every cell, not to a site.
 - Phobos's sums over several kinds of radiation, each held to its own most, and its harm to buildings: Yuri's
   Revenge has one kind, and harms no building.
-- The original's light: our maps have no lighting that a site could change, and the tint stands for it.
+- The original's light, which the engine's `TerrainLighting` could draw as it draws the lamps' imported light: a light
+  for each site that fades with it is a feature of its own, not a brightness to pick, and the tint stands for it.
 
 ## Edge cases
 

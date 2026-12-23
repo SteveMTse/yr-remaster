@@ -267,11 +267,23 @@ namespace OpenRA.Mods.YR.Tests
 		[TestCase("ApplicationDelay", "0", "ApplicationDelay must be at least 1, was 0.")]
 		[TestCase("LevelFactor", "-1", "LevelFactor must be at least 0, was -1.")]
 		[TestCase("Darkest", "256", "Darkest must be from 0 to 255, was 256.")]
-		[TestCase("Brightest", "2", "Brightest must be from 4 to 255, was 2.")]
 		public void TheLayerRefusesANumberOutOfItsRange(string field, string value, string message)
 		{
 			var error = Assert.Throws<YamlException>(() => CheckLayer((field, value)));
 			Assert.That(error.Message, Is.EqualTo("RadiationLayer's " + message));
+		}
+
+		[Test]
+		public void TheLayerRefusesATintBrighterAtItsLeastThanAtItsMost()
+		{
+			var error = Assert.Throws<YamlException>(() => CheckLayer(("Darkest", "10"), ("Brightest", "9")));
+			Assert.That(error.Message, Is.EqualTo("RadiationLayer's Brightest must be from 10 to 255, was 9."));
+		}
+
+		[Test]
+		public void TheLayerTakesATintAsBrightAtItsLeastAsAtItsMost()
+		{
+			Assert.DoesNotThrow(() => CheckLayer(("Darkest", "10"), ("Brightest", "10")));
 		}
 
 		[TestCase("LevelMax", "1073741824", "DurationMultiple", "2")]

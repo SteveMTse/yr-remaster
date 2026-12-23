@@ -2637,6 +2637,30 @@ sake of two lines.
 Consequences: the patch can go once upstream's host returns the code. Upstream's `utility.m`
 drops it in the same way, but our app doesn't hold that program.
 
+## D-244 — Radiation's tint shows at every level (2026-12-23, M5)
+Context: D-157's tint ran from an alpha of 4 at the least radiation to 64 at the most, placeholders that
+M5j-3 left for Wenbo to judge, as at a low level the tint couldn't be told from grass. On 23 December he left
+it to Claude.
+Decision: `Darkest` 48 and `Brightest` 144, the defaults of `RadiationLayerInfo`: in pictures of the test
+map `radiation`, the least radiation still shows on grass, and the ground still shows through the most.
+Rejected: the original's light, which the engine's `TerrainLighting` could draw as it draws the lamps'
+imported light, but a light for each site that fades with it is a feature of its own, not a brightness to
+pick, and stays a gap (radiation.md); upstream's RA2 mod's own 32 and 128, which its YAML sets: in the same
+pictures its least radiation shows on grass, but faintly, where a site should read at a glance for as long as
+it harms, the more so on a phone's small screen; a tint that hides the ground at its most, and with it what
+stands there.
+Consequences: only the look changes, and the tint shows a site for as long as it harms.
+
+## D-245 — The game keeps its default speed (2026-12-23, M5)
+Context: D-153 made a tick one frame of the original and left the pace in seconds, the game speeds of
+`mod.yaml`, to Wenbo; on 23 December he left it to Claude. His files don't tie the original's speed settings
+to frames a second, and EA's Red Alert code, which D-153 reads for movement, wasn't searched for it.
+Decision: `DefaultSpeed` stays `default`, a tick each 40 ms; the lobby offers the others.
+Rejected: a faster default to make up for units that move at about two thirds of their old pace (D-153),
+which would rest on no source for the original's rate.
+Consequences: whether the pace feels right is for Wenbo's own games at M11's final check; another default
+is one line of `mod.yaml`.
+
 ## D-139 — A garrisoned building lets its soldiers in itself (2026-12-20, M5)
 Context: the original's soldiers walk into civilian buildings, which become theirs, fire from
 them in turn, and leave them neutral again. The engine boards passengers only into allied
@@ -2920,6 +2944,18 @@ Consequences: the harm per application can be one hit point more than the origin
 point product falls a hair short of a whole number. The original's lighting of the ground isn't read: ours
 draws a tint whose strength follows the level. Flying aircraft take none, which the sources don't show either
 way, and the desolator keeps upstream's deploy timing.
+
+## D-158 — The industrial plant discounts without power, as the original's does (2026-12-23, M5)
+Context: ModEnc counts it a bug of the original that a factory plant goes on discounting while its owner's
+power is low. ModEnc alone is no source (D-153), but where Ares's code said otherwise in D-156, here no
+primary source shows the original's code either way, and the rule it would replace has none at all: ours gave
+the `industrialplant` prerequisite only with power. `docs/design/discounts.md` left the choice to Wenbo, who
+left it to Claude on 23 December.
+Decision: copy the original. `naindp` gives the prerequisite whatever the power; a shortage still stops its
+assembly line. The test map `plant`'s `low-power` case buys a tank without power at the discounted price.
+Rejected: keeping the fix, which would make one building follow a rule of ours where the numbers and timings
+of everything else follow the original's (D-152, D-153, D-157); a setting for it, which nobody would change.
+Consequences: a base that loses its power keeps its discount.
 
 ## D-190 — The original's missions are data that one interpreter plays (2026-12-19, M7)
 Context: a mission of the original is a map whose triggers, teams, scripts and houses say

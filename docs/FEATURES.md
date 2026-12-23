@@ -503,7 +503,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `GAFWLL` | GDI, Nod, ThirdSide | N | Yuri wall | M4 | done, test maps `yuri-base` and `yuri-only` |
 | `YAGGUN` | GDI, Nod, ThirdSide | N | gattling defence: fire rate rises while firing | M4 | done; test map `gattling` |
 | `YAPSYT` | GDI, Nod, ThirdSide | N | defence that mind-controls attackers | M4 | done, test maps `mind-control`, `yuri-base` and `yuri-only` |
-| `NAINDP` | GDI, Nod, ThirdSide | N | Soviet plant that lowers vehicle costs | M3 | done; test map `plant` |
+| `NAINDP` | GDI, Nod, ThirdSide | N | Soviet plant that makes what its owner builds cheaper and quicker | M3 | done; test map `plant` |
 | `YAGRND` | GDI, Nod, ThirdSide | N | recycles units into money | M4 | done, test maps `grinder`, `grinder-orders`, `yuri-base` and `yuri-only` |
 | `YAGNTC` | GDI, Nod, ThirdSide | N | power: turns infantry in an area into melee units | M4 | done, test map `genetic-mutation` |
 | `CASLAB` | — | N | tech building: unlocks a random unit for the owner | M5 | done; test map `tech-buildings` |

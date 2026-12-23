@@ -29,7 +29,9 @@ actor-ggi =
       Weak vs Structures
 
 actor-naindp =
-    .description = Makes vehicles and ships cheaper and quicker to build while powered.
+    .description =
+    Makes what you build cheaper and quicker to make,
+    each kind by its discount in the game's rules.
 
 actor-garobo =
     .description = Runs robot tanks while powered.
