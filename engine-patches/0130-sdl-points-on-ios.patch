@@ -14,8 +14,8 @@ density; an iOS app's screen keeps its density. The workarounds for
 macOS's legacy full-screen mode are left as they were.
 
 diff -ruN a/OpenRA.Platforms.Default/Sdl2Input.cs b/OpenRA.Platforms.Default/Sdl2Input.cs
---- a/OpenRA.Platforms.Default/Sdl2Input.cs	2026-12-23 12:18:17
-+++ b/OpenRA.Platforms.Default/Sdl2Input.cs	2026-12-23 12:18:17
+--- a/OpenRA.Platforms.Default/Sdl2Input.cs
++++ b/OpenRA.Platforms.Default/Sdl2Input.cs
 @@ -45,14 +45,14 @@
  			// On Windows and Linux (X11) events are given in surface coordinates
  			// These must be scaled to our effective window coordinates
@@ -35,8 +35,8 @@ diff -ruN a/OpenRA.Platforms.Default/Sdl2Input.cs b/OpenRA.Platforms.Default/Sdl
  				var s = device.NativeWindowScale / device.EffectiveWindowScale;
  				return new int2((int)(Math.Sign(x) / 2f + x * s), (int)(Math.Sign(x) / 2f + y * s));
 diff -ruN a/OpenRA.Platforms.Default/Sdl2PlatformWindow.cs b/OpenRA.Platforms.Default/Sdl2PlatformWindow.cs
---- a/OpenRA.Platforms.Default/Sdl2PlatformWindow.cs	2026-12-23 12:18:17
-+++ b/OpenRA.Platforms.Default/Sdl2PlatformWindow.cs	2026-12-23 12:18:17
+--- a/OpenRA.Platforms.Default/Sdl2PlatformWindow.cs
++++ b/OpenRA.Platforms.Default/Sdl2PlatformWindow.cs
 @@ -20,6 +20,10 @@
  {
  	sealed class Sdl2PlatformWindow : ThreadAffine, IPlatformWindow
