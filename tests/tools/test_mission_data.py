@@ -721,9 +721,82 @@ def test_only_an_animation_starts_with_a_sound() -> None:
 
 # What a script plays: a sound or a speech, by its number in the original's list -----------------------
 
+# The lists that a step's number counts through, from 0, in the order their names stand. Their keys are
+# only labels.
+LISTED = SoundLists(
+    parse_ini("[SoundList]\n5=TBeep\n2=THorn\n" + SOUNDS + "[TBeep]\nSounds=tbeep\n", "soundmd.ini"),
+    parse_ini("[DialogList]\n1=TGone\n0=TReady\n" + SPEECHES, "evamd.ini"),
+    LISTS.themes,
+    "Allied",
+    LISTS.art,
+)
+
 
 # The example's trigger without what it plays itself: what is written then is what the script plays.
 QUIET: list[dict[str, Any]] = [{"action": "reinforce-at", "team": TEAM, "waypoint": 7}]
+
+
+def _scripted(*steps: dict[str, Any], plays: list[dict[str, Any]] = QUIET) -> tuple[str, list[str]]:
+    """The rules as text, and what was left out, of the example whose script has these steps and whose
+    trigger these actions."""
+    dump = _dump(scripts={SCRIPT: {"steps": list(steps)}}, triggers={TRIGGER: {"actions": plays}})
+    rules = m.convert(dump, LISTED, None)
+    return render(rules.tree, "").lstrip("\n"), rules.left_out
+
+
+def _steps(text: str) -> list[str]:
+    return _block(text, "World", "MissionTeams", "Scripts", SCRIPT, "Steps")
+
+
+def test_a_step_names_the_sound_and_the_speech_that_its_number_counts_to() -> None:
+    text, left_out = _scripted(
+        {"step": "play-sound", "sound-number": 1}, {"step": "play-speech", "speech-number": 1}
+    )
+    assert left_out == []
+    assert _steps(text) == ["0: PlaySound", "\tSound: THorn", "1: PlaySpeech", "\tSpeech: TReady"]
+
+
+def test_what_only_a_script_plays_is_written_as_what_a_trigger_plays() -> None:
+    text, _ = _scripted(
+        {"step": "play-sound", "sound-number": 1}, {"step": "play-speech", "speech-number": 1}
+    )
+    assert _block(text, "World", "MissionSounds") == [
+        "Sounds:",
+        "\tTHorn:",
+        "\t\tFiles: thorna.wav, thornb.wav",
+        "\t\tVolume: 70",
+        "Speeches:",
+        "\tTReady: tall01.wav",
+    ]
+
+
+def test_a_sound_that_a_trigger_and_a_script_both_play_is_written_once() -> None:
+    plays = [*QUIET, {"action": "play-sound", "sound": "THorn"}]
+    text, _ = _scripted({"step": "play-sound", "sound-number": 1}, plays=plays)
+    assert _block(text, "World", "MissionSounds", "Sounds").count("THorn:") == 1
+
+
+@pytest.mark.parametrize("number", [2, -1])
+def test_a_step_whose_number_the_list_hasn_t_got_goes_on_to_the_next_line(number: int) -> None:
+    text, left_out = _scripted({"step": "play-sound", "sound-number": number}, {"step": "deploy"})
+    assert left_out == [f"script 01000020, line 1: there is no sound {number}"]
+    assert _steps(text) == ["0: JumpToLine", "\tLine: 2", "1: Deploy"]
+
+
+def test_a_step_that_counts_to_a_speech_without_a_file_goes_on_to_the_next_line() -> None:
+    text, left_out = _scripted(
+        {"step": "deploy"}, {"step": "play-speech", "speech-number": 0}, {"step": "deploy"}
+    )
+    assert left_out == ["script 01000020, line 2: there is no speech TGone"]
+    assert _steps(text) == ["0: Deploy", "1: JumpToLine", "\tLine: 3", "2: Deploy"]
+    assert "Speeches:" not in text
+
+
+def test_what_only_a_script_that_no_team_follows_plays_isn_t_written() -> None:
+    dump = _dump(triggers={TRIGGER: {"actions": QUIET}})
+    dump["scripts"]["01000021"] = {"name": "Unused", "steps": [{"step": "play-sound", "sound-number": 1}]}
+    rules = m.convert(dump, LISTED, None)
+    assert _block(render(rules.tree, "").lstrip("\n"), "World", "MissionSounds") == []
 
 
 def test_only_teams_that_something_makes_and_their_scripts_are_written() -> None:

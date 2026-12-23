@@ -212,13 +212,16 @@ def select_parts(dump: Thing, lists: SoundLists, left_out: list[str]) -> Parts:
     )
     teams = {name: team for name, team in teams.items() if name in made}
     followed = followed_scripts(teams, dump["scripts"])
+    listed = Listed.of(lists)
     scripts: Things = {
-        name: {**script, "steps": _select_steps(name, script["steps"], dump["waypoints"], left_out)}
+        name: {**script, "steps": _select_steps(name, script["steps"], dump["waypoints"], listed, left_out)}
         for name, script in dump["scripts"].items()
         if name in followed
     }
-    sounds = sound_nodes(_named(triggers, "sound"), lists.sounds)
-    speeches = speech_nodes(_named(triggers, "speech"), lists.speeches, lists.side)
+    sounds = sound_nodes([*_named(triggers, "sound"), *_named_in_steps(scripts, "sound")], lists.sounds)
+    speeches = speech_nodes(
+        [*_named(triggers, "speech"), *_named_in_steps(scripts, "speech")], lists.speeches, lists.side
+    )
     return Parts(triggers, tags, teams, scripts, ai_triggers, sounds, speeches, music)
 
 
@@ -258,6 +261,11 @@ def followed_scripts(teams: Things, scripts: Things) -> set[str]:
 def _named(triggers: Things, kind: str) -> list[str]:
     """The things of some kind that the actions of these triggers name."""
     return [action[kind] for trigger in triggers.values() for action in trigger["actions"] if kind in action]
+
+
+def _named_in_steps(scripts: Things, kind: str) -> list[str]:
+    """The things of some kind that the steps of these scripts name."""
+    return [step[kind] for script in scripts.values() for step in script["steps"] if kind in step]
 
 
 def select_triggers(dump: Thing, left_out: list[str]) -> tuple[Things, dict[str, list[str]]]:
@@ -377,18 +385,71 @@ def _is_on(ai_trigger: Thing) -> bool:
 
 
 def _select_steps(
-    script: str, steps: Iterable[Thing], waypoints: Mapping[str, object], left_out: list[str]
+    script: str,
+    steps: Iterable[Thing],
+    waypoints: Mapping[str, object],
+    listed: Listed,
+    left_out: list[str],
 ) -> list[Thing]:
     """A script's steps. One to a waypoint that isn't there goes on to the next line instead, so that those
-    after it keep the numbers that other steps know them by."""
+    after it keep the numbers that other steps know them by. A step that plays a sound or a speech by its
+    number in the original's list plays it by its name, and one whose number counts to nothing that can play
+    goes on to the next line as well."""
     selected: list[Thing] = []
     for line, step in enumerate(steps, start=1):
-        if "waypoint" in step and str(step["waypoint"]) not in waypoints:
-            left_out.append(f"script {script}, line {line}: there is no waypoint {step['waypoint']}")
+        reason = _lack(step, waypoints, listed)
+        if reason:
+            left_out.append(f"script {script}, line {line}: there is no {reason}")
             selected.append({"step": "jump-to-line", "line": line + 1})
-        else:
-            selected.append(step)
+            continue
+        selected.append(_as_name(step, listed))
     return selected
+
+
+NUMBERED = {"sound-number": "sound", "speech-number": "speech"}  # a step's key for a number -> for the name
+
+
+@dataclass(frozen=True)
+class Listed:
+    """The original's lists that a step's number counts through, from 0, by the kind of what they hold."""
+
+    names: Mapping[str, Sequence[str]]
+    playable: Mapping[str, Container[str]]  # the names in each that our mission can play
+
+    @classmethod
+    def of(cls, lists: SoundLists) -> Listed:
+        names = {
+            "sound": lists.sounds.type_list("SoundList"),
+            "speech": lists.speeches.type_list("DialogList"),
+        }
+        playable = {
+            "sound": sound_nodes(names["sound"], lists.sounds),
+            "speech": speech_nodes(names["speech"], lists.speeches, lists.side),
+        }
+        return cls(names, playable)
+
+
+def _lack(step: Thing, waypoints: Mapping[str, object], listed: Listed) -> str | None:
+    """Why a step can't be played: `"waypoint 7"`, `"sound 5"`, `"speech TGone"`, or None."""
+    if "waypoint" in step and str(step["waypoint"]) not in waypoints:
+        return f"waypoint {step['waypoint']}"
+    for number_key, kind in NUMBERED.items():
+        if number_key in step:
+            number, names = step[number_key], listed.names[kind]
+            if not 0 <= number < len(names):
+                return f"{kind} {number}"
+            if names[number] not in listed.playable[kind]:
+                return f"{kind} {names[number]}"
+    return None
+
+
+def _as_name(step: Thing, listed: Listed) -> Thing:
+    """The step with the name that its number counts to, in place of the number."""
+    for number_key, kind in NUMBERED.items():
+        if number_key in step:
+            rest = {key: value for key, value in step.items() if key != number_key}
+            return {**rest, kind: listed.names[kind][step[number_key]]}
+    return step
 
 
 def houses_by_country(dump: Thing) -> dict[str, str]:
