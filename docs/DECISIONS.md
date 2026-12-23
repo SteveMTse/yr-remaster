@@ -3684,3 +3684,23 @@ synthesize any touch, which could also play the two-finger drag, but which a new
 Consequences: on a device an empty folder of maps stays, which the engine skips at each start with one
 line in `debug.log`. The two-finger drag, which XCUITest's public API can't make, is tested by NUnit, by
 the simulator's two fingers by hand, and by Wenbo on his devices.
+
+## D-277 — The touch window reads its fingers from an SDL event watch, and the keyboard follows presses (2026-12-23, M13)
+Context: the review of M13b found that a finger's lift could be lost. The touch window took the fingers out of
+SDL's queue after its own pump, but SDL pumps again on the engine's first poll of the frame, and the engine
+throws away every finger event that it finds; SDL 2's compatibility layer also drops the event of a touch that
+iOS cancels. A lost lift left the recognizer waiting for that finger, and every gesture after it with it. The
+review also found that the keyboard, which followed the engine's keyboard focus, came up uninvited: the lobby's
+chat field takes the focus as the lobby opens.
+Decision: an SDL event watch, an `UnmanagedCallersOnly` method passed as a function pointer, copies each finger
+event as SDL queues it, in whichever pump; once a frame the window gives the recognizer SDL's list of the fingers
+on the screen, and a counted finger that has gone ends its gesture as a cancel does. The keyboard comes up for a
+press that lands on the widget with the keyboard's focus once the engine has handled it, and goes down for any
+other press, for the return key, or when that widget loses the focus; the engine's focus itself is left as it is.
+Rejected: a delegate passed to SDL2-CS's `SDL_AddEventWatch`, which native code on iOS calls through Xamarin's
+`MonoPInvokeCallback` mark, which the Metal platform doesn't reference; patching SDL 2's compatibility layer to
+pass the cancel on, a native fork for one event; clearing the engine's focus when a field takes it unpressed,
+which would take an iPad's hardware keyboard away from the field until it is tapped.
+Consequences: a text field that the engine focuses by itself shows no on-screen keyboard until it is tapped, and
+takes no typing from an iPad's hardware keyboard either until then, since iOS gives text only to a field that takes
+it; its keys, such as return, still reach the engine.

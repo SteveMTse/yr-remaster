@@ -10,6 +10,9 @@
 #endregion
 
 using System;
+using System.Collections.Generic;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using OpenRA.Primitives;
 using OpenRA.Widgets;
 using SDL2;
@@ -17,12 +20,11 @@ using SDL2;
 namespace OpenRA.Platforms.Metal
 {
 	/// <summary>
-	/// The engine's SDL window on iOS, with the fingers taken out of SDL's queue for the gesture recognizer
-	/// (docs/design/touch-input.md). SDL would make the first finger a mouse, which can't hold, pinch or tap with
-	/// two fingers; and the engine never raises iOS's keyboard, which this window does while a text field has the
-	/// keyboard's focus.
+	/// The engine's SDL window on iOS, whose fingers go to the gesture recognizer (docs/design/touch-input.md): SDL would
+	/// make the first finger a mouse, which can't hold, pinch or tap with two fingers. It also raises iOS's keyboard,
+	/// which the engine never does, for a press on a text field.
 	/// </summary>
-	sealed class TouchWindow : IPlatformWindow
+	sealed class TouchWindow : IPlatformWindow, ITextInput
 	{
 		// The gestures' distances in points, Apple's unit for a finger, which the window turns into the UI's units.
 		const float SlopPoints = 10;
@@ -31,20 +33,35 @@ namespace OpenRA.Platforms.Metal
 		readonly IPlatformWindow inner;
 		readonly TouchGestureSettings settings = new();
 		readonly TouchGestures gestures;
-		readonly SDL.SDL_Event[] events = new SDL.SDL_Event[16];
+		readonly OnScreenKeyboard keyboard;
+		readonly HashSet<long> fingersOnScreen = new();
+		GCHandle self;
 
+		// The finger events that SDL has queued since they were last handed on, in their order, and those being handed on.
+		List<SDL.SDL_Event> queued = new();
+		List<SDL.SDL_Event> handing = new();
+
+		float unitsPerPoint = 1;
 		long lastTime;
 		bool hadInputFocus;
-		Widget lastKeyboardFocus;
 
-		public TouchWindow(IPlatformWindow inner)
+		public unsafe TouchWindow(IPlatformWindow inner)
 		{
 			this.inner = inner;
 			gestures = new TouchGestures(settings);
+			keyboard = new OnScreenKeyboard(this, () => Ui.KeyboardFocusWidget);
 
-			// The fingers are the recognizer's alone, and a trackpad's or mouse's pointer stays a mouse.
+			// The fingers are the recognizer's alone, and a trackpad's or mouse's pointer stays a mouse. An Apple Pencil
+			// comes as a finger, which SDL would also make a mouse.
 			SDL.SDL_SetHint(SDL.SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
 			SDL.SDL_SetHint(SDL.SDL_HINT_MOUSE_TOUCH_EVENTS, "0");
+			SDL.SDL_SetHint("SDL_PEN_MOUSE_EVENTS", "0");
+
+			// The keyboard's return key lowers it: an iPhone's keyboard has no key of its own for that.
+			SDL.SDL_SetHint("SDL_RETURN_KEY_HIDES_IME", "1");
+
+			self = GCHandle.Alloc(this);
+			AddEventWatch(&WatchFingers, GCHandle.ToIntPtr(self));
 		}
 
 		public IGraphicsContext Context => inner.Context;
@@ -68,95 +85,134 @@ namespace OpenRA.Platforms.Metal
 
 		public void PumpInput(IInputHandler inputHandler)
 		{
-			var unitsPerPoint = (float)inner.EffectiveWindowSize.Width / inner.NativeWindowSize.Width;
-			UpdateSettings(unitsPerPoint);
+			unitsPerPoint = (float)inner.EffectiveWindowSize.Width / inner.NativeWindowSize.Width;
+			UpdateSettings();
 
-			// The engine's own pump takes every event that is left, fingers included, so the fingers go first.
-			PumpFingers(inputHandler);
+			// Every input passes the keyboard, which sees the presses: a finger's and a mouse's.
+			keyboard.Engine = inputHandler;
+
+			// The watch takes the fingers that this pump queues. The engine's own pump queues more, which wait for the
+			// next frame, and throws away its copies with every other event it doesn't know.
+			SDL.SDL_PumpEvents();
+			HandFingersOn(keyboard);
+			ForgetVanishedFingers(keyboard);
 			lastTime = Math.Max(lastTime, SDL.SDL_GetTicks());
-			gestures.Tick(lastTime, inputHandler);
-			inner.PumpInput(inputHandler);
+			gestures.Tick(lastTime, keyboard);
+			inner.PumpInput(keyboard);
 
 			if (hadInputFocus && !inner.HasInputFocus)
-				gestures.Cancel(inputHandler);
+				gestures.Cancel(keyboard);
 
 			hadInputFocus = inner.HasInputFocus;
-			FollowKeyboardFocus(unitsPerPoint);
+			keyboard.Update();
 		}
 
-		// The UI's scale and the zoom speed may change in the settings at any time.
-		void UpdateSettings(float unitsPerPoint)
+		// The UI's scale and the engine's settings may change at any time.
+		void UpdateSettings()
 		{
 			settings.Slop = SlopPoints * unitsPerPoint;
 			settings.DoubleTapDistance = DoubleTapDistancePoints * unitsPerPoint;
+
+			// The view takes a right-button drag's release, so that it doesn't deselect, once the drag has scrolled it:
+			// past its deadzone, which the drag's first move then is, even with both of its locations rounded.
+			settings.TwoFingerDragDistance = Math.Max(settings.Slop, Game.Settings.Game.MouseScrollDeadzone + 2);
 			settings.ZoomStep = Game.Settings.Game.ZoomSpeed;
 			gestures.Modifiers = MakeModifiers((int)SDL.SDL_GetModState());
 		}
 
-		void PumpFingers(IInputHandler inputHandler)
+		// The fingers of the screen itself: an indirect device is a trackpad, whose fingers move a pointer.
+		void HandFingersOn(IInputHandler input)
 		{
-			SDL.SDL_PumpEvents();
+			// The watch may queue more while these are handed on.
+			(queued, handing) = (handing, queued);
 			var size = inner.EffectiveWindowSize;
-			int count;
-			do
+			foreach (var e in handing)
 			{
-				count = SDL.SDL_PeepEvents(events, events.Length, SDL.SDL_eventaction.SDL_GETEVENT,
-					SDL.SDL_EventType.SDL_FINGERDOWN, SDL.SDL_EventType.SDL_FINGERMOTION);
+				var finger = e.tfinger;
+				if (SDL.SDL_GetTouchDeviceType(finger.touchId) != SDL.SDL_TouchDeviceType.SDL_TOUCH_DEVICE_DIRECT)
+					continue;
 
-				for (var i = 0; i < count; i++)
+				var position = new float2(finger.x * size.Width, finger.y * size.Height);
+				lastTime = Math.Max(lastTime, finger.timestamp);
+				switch (e.type)
 				{
-					var finger = events[i].tfinger;
-
-					// Only the screen's own fingers: an indirect device is a trackpad, whose fingers move a pointer.
-					if (SDL.SDL_GetTouchDeviceType(finger.touchId) != SDL.SDL_TouchDeviceType.SDL_TOUCH_DEVICE_DIRECT)
-						continue;
-
-					var position = new float2(finger.x * size.Width, finger.y * size.Height);
-					lastTime = Math.Max(lastTime, finger.timestamp);
-					switch (events[i].type)
-					{
-						case SDL.SDL_EventType.SDL_FINGERDOWN:
-							gestures.FingerDown(finger.fingerId, position, lastTime, inputHandler);
-							break;
-						case SDL.SDL_EventType.SDL_FINGERMOTION:
-							gestures.FingerMoved(finger.fingerId, position, lastTime, inputHandler);
-							break;
-						case SDL.SDL_EventType.SDL_FINGERUP:
-							gestures.FingerUp(finger.fingerId, position, lastTime, inputHandler);
-							break;
-					}
+					case SDL.SDL_EventType.SDL_FINGERDOWN:
+						gestures.FingerDown(finger.fingerId, position, lastTime, input);
+						break;
+					case SDL.SDL_EventType.SDL_FINGERMOTION:
+						gestures.FingerMoved(finger.fingerId, position, lastTime, input);
+						break;
+					case SDL.SDL_EventType.SDL_FINGERUP:
+						gestures.FingerUp(finger.fingerId, position, lastTime, input);
+						break;
 				}
 			}
-			while (count == events.Length);
+
+			handing.Clear();
 		}
 
-		// iOS shows its keyboard only while SDL takes text, so text input follows the keyboard's focus, and the
-		// keyboard keeps clear of the field that has it.
-		void FollowKeyboardFocus(float unitsPerPoint)
+		// A finger can leave the screen with no lift: SDL 2's compatibility layer drops the event of a touch that iOS
+		// cancels, as for a gesture of the system's, but SDL's list of the fingers down loses it all the same.
+		unsafe void ForgetVanishedFingers(IInputHandler input)
 		{
-			var focused = Ui.KeyboardFocusWidget;
-			if (focused == lastKeyboardFocus)
+			if (!gestures.AnyFingerDown)
 				return;
 
-			lastKeyboardFocus = focused;
-			if (focused == null)
+			fingersOnScreen.Clear();
+			var devices = SDL.SDL_GetNumTouchDevices();
+			for (var d = 0; d < devices; d++)
 			{
-				SDL.SDL_StopTextInput();
-				return;
+				var device = SDL.SDL_GetTouchDevice(d);
+				var fingers = SDL.SDL_GetNumTouchFingers(device);
+				for (var f = 0; f < fingers; f++)
+				{
+					var finger = (SDL.SDL_Finger*)SDL.SDL_GetTouchFinger(device, f);
+					if (finger != null)
+						fingersOnScreen.Add(finger->id);
+				}
 			}
 
-			var bounds = focused.RenderBounds;
+			gestures.KeepOnly(fingersOnScreen, input);
+		}
+
+		// SDL calls a watch as it queues each event, in whichever pump that is, on the main thread, where the game runs.
+		[UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+		static unsafe int WatchFingers(IntPtr userdata, IntPtr sdlEvent)
+		{
+			var e = (SDL.SDL_Event*)sdlEvent;
+			if (e->type is SDL.SDL_EventType.SDL_FINGERDOWN or SDL.SDL_EventType.SDL_FINGERMOTION
+				or SDL.SDL_EventType.SDL_FINGERUP)
+				((TouchWindow)GCHandle.FromIntPtr(userdata).Target).queued.Add(*e);
+
+			// SDL ignores what a watch returns.
+			return 1;
+		}
+
+		// SDL2-CS takes the watch as a delegate, which native code on iOS can call only through an entry that Mono's
+		// ahead-of-time compiler makes for a method marked for it; .NET's own mark is UnmanagedCallersOnly, whose method
+		// is passed as a function pointer.
+		[DllImport("SDL2", CallingConvention = CallingConvention.Cdecl, EntryPoint = "SDL_AddEventWatch")]
+		static extern unsafe void AddEventWatch(delegate* unmanaged[Cdecl]<IntPtr, IntPtr, int> watch, IntPtr userdata);
+
+		[DllImport("SDL2", CallingConvention = CallingConvention.Cdecl, EntryPoint = "SDL_DelEventWatch")]
+		static extern unsafe void DelEventWatch(delegate* unmanaged[Cdecl]<IntPtr, IntPtr, int> watch, IntPtr userdata);
+
+		// iOS shows its keyboard while SDL takes text, and SDL moves the view up to keep the field clear of it.
+		void ITextInput.Start(Rectangle field)
+		{
 			var rect = new SDL.SDL_Rect
 			{
-				x = (int)(bounds.X / unitsPerPoint),
-				y = (int)(bounds.Y / unitsPerPoint),
-				w = (int)(bounds.Width / unitsPerPoint),
-				h = (int)(bounds.Height / unitsPerPoint)
+				x = (int)(field.X / unitsPerPoint),
+				y = (int)(field.Y / unitsPerPoint),
+				w = (int)(field.Width / unitsPerPoint),
+				h = (int)(field.Height / unitsPerPoint)
 			};
 
 			SDL.SDL_SetTextInputRect(ref rect);
 			SDL.SDL_StartTextInput();
 		}
+
+		void ITextInput.Stop() => SDL.SDL_StopTextInput();
 
 		// As the engine's own SDL input reads them.
 		static Modifiers MakeModifiers(int raw)
@@ -178,6 +234,12 @@ namespace OpenRA.Platforms.Metal
 		public void SetWindowTitle(string title) => inner.SetWindowTitle(title);
 		public void SetRelativeMouseMode(bool mode) => inner.SetRelativeMouseMode(mode);
 		public void SetScaleModifier(float scale) => inner.SetScaleModifier(scale);
-		public void Dispose() => inner.Dispose();
+
+		public unsafe void Dispose()
+		{
+			DelEventWatch(&WatchFingers, GCHandle.ToIntPtr(self));
+			self.Free();
+			inner.Dispose();
+		}
 	}
 }

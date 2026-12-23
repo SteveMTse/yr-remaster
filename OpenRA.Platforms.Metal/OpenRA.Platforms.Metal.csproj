@@ -24,7 +24,8 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<!-- The tests check the uniform packing and the P/Invoke declarations, which are internal. -->
+		<!-- The tests check the uniform packing, the P/Invoke declarations, the touch gestures and the on-screen keyboard,
+		     which are internal. -->
 		<InternalsVisibleTo Include="OpenRA.Platforms.Metal.Tests" />
 	</ItemGroup>
 
