@@ -254,8 +254,11 @@ keeps iOS's default category for now.
 The simulator needs no signing identity. A device needs a development signature from
 Wenbo's free Apple ID team, which he adds in Xcode himself. A free team's profiles expire
 after seven days, and a device takes only a few such apps. Xcode makes the profile for a
-project of its own, so the first device build uses an empty Xcode project with the app's
-bundle identifier to get one. No entitlements beyond those Xcode gives a development build.
+project of its own, so `platform/ios/provision.sh TEAM DEVICE` writes an empty Xcode project
+with the app's bundle identifier and has Xcode build it for the device: Xcode registers the
+device, makes the certificate and the profile, and `build-app.sh device VERSION` signs with
+them. When the profile has expired, the two run again. No entitlements beyond those Xcode
+gives a development build.
 
 ## Risks, in the order the spike retires them
 
