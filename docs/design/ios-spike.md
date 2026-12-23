@@ -276,6 +276,25 @@ can't list. So the first time, the team is picked once by hand, under Signing & 
 of the placeholder project, and Xcode writes its ID there; afterwards the ID is the OU of the
 Apple Development certificate that Xcode made. The script's help says both.
 
+## On a device
+
+`xcrun devicectl device install app` puts the signed app on the device, and `xcrun devicectl
+device copy to --domain-type appDataContainer --domain-identifier dev.yrremaster.ios` copies
+each content folder into its `Documents/Content/`, which an install over an earlier one
+keeps. `xcrun devicectl device process launch --console` starts the game and shows its log;
+the iOS runtime hands the game only the arguments written as `--app-arg=SETTING`. `devicectl`
+also takes screenshots and the device's crash reports (its `systemCrashLogs` domain), and
+Instruments' Activity Monitor template (`xcrun xctrace record --all-processes`) records the
+app's memory and CPU.
+
+`platform/ios/device-test.sh TEAM DEVICE` plays the order of the milestone's acceptance with
+XCUITest's taps, which reach the game as a finger's touches do. Xcode builds a bundle of UI
+tests and installs two apps on the device, signed for the team as the game is: the one that
+runs the tests, and an empty app under test, without which Xcode installs UI tests only as
+Apple's internal devices allow. That is two more of the ten app identifiers a free team may
+register in a week. XCUITest can read nothing in the game's view, which Metal draws, so the
+test keeps the screen from before and after the order, for a person to compare.
+
 ## Risks, in the order the spike retires them
 
 0. SDL with UIKit's scene life cycle (above), without which no app built with this SDK

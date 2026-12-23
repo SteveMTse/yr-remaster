@@ -34,6 +34,8 @@ device=$2
 cd "$(dirname "$0")/../.."
 # shellcheck source=platform/ios/native/common.sh
 . platform/ios/native/common.sh
+# shellcheck source=platform/ios/xcode-project.sh
+. platform/ios/xcode-project.sh
 
 bundle_id=$(sed -n 's|.*<ApplicationId>\(.*\)</ApplicationId>.*|\1|p' platform/ios/YRHost/YRHost.csproj)
 if [[ -z $bundle_id ]]; then
@@ -42,136 +44,11 @@ if [[ -z $bundle_id ]]; then
 fi
 project=build/ios/provisioning
 rm -rf "$project"
-mkdir -p "$project/Placeholder.xcodeproj"
-
-cat >"$project/Placeholder.swift" <<'SWIFT'
-// Never installed: only its signing matters.
-import UIKit
-
-@main
-final class Placeholder: UIResponder, UIApplicationDelegate {}
-SWIFT
-
-cat >"$project/Placeholder.xcodeproj/project.pbxproj" <<PBXPROJ
-// !\$*UTF8*\$!
-{
-	archiveVersion = 1;
-	classes = {
-	};
-	objectVersion = 56;
-	objects = {
-		0A0000000000000000000001 = {isa = PBXBuildFile; fileRef = 0A0000000000000000000002; };
-		0A0000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Placeholder.swift; sourceTree = "<group>"; };
-		0A0000000000000000000003 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Placeholder.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		0A0000000000000000000004 = {
-			isa = PBXGroup;
-			children = (
-				0A0000000000000000000002,
-				0A0000000000000000000005,
-			);
-			sourceTree = "<group>";
-		};
-		0A0000000000000000000005 = {
-			isa = PBXGroup;
-			children = (
-				0A0000000000000000000003,
-			);
-			name = Products;
-			sourceTree = "<group>";
-		};
-		0A0000000000000000000006 = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = 0A0000000000000000000007;
-			buildPhases = (
-				0A0000000000000000000008,
-			);
-			buildRules = (
-			);
-			dependencies = (
-			);
-			name = Placeholder;
-			productName = Placeholder;
-			productReference = 0A0000000000000000000003;
-			productType = "com.apple.product-type.application";
-		};
-		0A0000000000000000000008 = {
-			isa = PBXSourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-				0A0000000000000000000001,
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-		0A0000000000000000000009 = {
-			isa = PBXProject;
-			buildConfigurationList = 0A000000000000000000000A;
-			compatibilityVersion = "Xcode 14.0";
-			developmentRegion = en;
-			hasScannedForEncodings = 0;
-			knownRegions = (
-				en,
-			);
-			mainGroup = 0A0000000000000000000004;
-			productRefGroup = 0A0000000000000000000005;
-			projectDirPath = "";
-			projectRoot = "";
-			targets = (
-				0A0000000000000000000006,
-			);
-		};
-		0A0000000000000000000007 = {
-			isa = XCConfigurationList;
-			buildConfigurations = (
-				0A000000000000000000000B,
-			);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
-		};
-		0A000000000000000000000A = {
-			isa = XCConfigurationList;
-			buildConfigurations = (
-				0A000000000000000000000C,
-			);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
-		};
-		0A000000000000000000000B = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = $team;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				PRODUCT_BUNDLE_IDENTIFIER = $bundle_id;
-				PRODUCT_NAME = Placeholder;
-				TARGETED_DEVICE_FAMILY = "1,2";
-			};
-			name = Release;
-		};
-		0A000000000000000000000C = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				ALWAYS_SEARCH_USER_PATHS = NO;
-				IPHONEOS_DEPLOYMENT_TARGET = $IOS_DEPLOYMENT_TARGET;
-				SDKROOT = iphoneos;
-				SWIFT_VERSION = 5.0;
-			};
-			name = Release;
-		};
-	};
-	rootObject = 0A0000000000000000000009;
-}
-PBXPROJ
-
-# A UDID is hexadecimal, with a dash in newer devices' own; anything else is the device's name.
-if [[ $device =~ ^[0-9A-Fa-f-]{25,40}$ ]]; then
-	destination="platform=iOS,id=$device"
-else
-	destination="platform=iOS,name=$device"
-fi
+mkdir -p "$project"
+write_xcode_project "$project" Placeholder empty-app "$bundle_id" "$team"
 
 xcodebuild -project "$project/Placeholder.xcodeproj" -scheme Placeholder -configuration Release \
-	-destination "$destination" -derivedDataPath "$project/DerivedData" -allowProvisioningUpdates \
+	-destination "$(xcode_destination "$device")" -derivedDataPath "$project/DerivedData" -allowProvisioningUpdates \
 	-allowProvisioningDeviceRegistration build >"$project/xcodebuild.log" 2>&1 || {
 	echo "Xcode couldn't sign for team $team; the end of $project/xcodebuild.log:" >&2
 	tail -n 20 "$project/xcodebuild.log" >&2
