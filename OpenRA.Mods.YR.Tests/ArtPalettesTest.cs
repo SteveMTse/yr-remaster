@@ -19,6 +19,7 @@ using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.Common.Traits.Radar;
 using OpenRA.Mods.Common.Traits.Render;
 using OpenRA.Mods.Common.Warheads;
+using OpenRA.Mods.YR.Missions;
 using OpenRA.Mods.YR.Traits;
 using OpenRA.Traits;
 
@@ -89,7 +90,13 @@ overlay:
 
 		static List<ArtUse> UsesIn(string sequences, params ActorInfo[] actors)
 		{
-			return ArtPalettes.Uses(actors, Enumerable.Empty<GameRules.WeaponInfo>(), MiniYaml.FromString(sequences, ""), Tilesets).ToList();
+			return UsesIn(sequences, null, actors);
+		}
+
+		static List<ArtUse> UsesIn(string sequences, IReadOnlyDictionary<string, PixelStep> deckSteps, params ActorInfo[] actors)
+		{
+			var nodes = MiniYaml.FromString(sequences, "");
+			return ArtPalettes.Uses(actors, Enumerable.Empty<GameRules.WeaponInfo>(), nodes, Tilesets, deckSteps).ToList();
 		}
 
 		static (string Palette, bool IsBody)[] Of(IEnumerable<ArtUse> uses, string filename)
@@ -196,14 +203,80 @@ overlay:
 			Assert.That(IsJoined(Body(), new WithSpriteBodyInfo()), Is.EqualTo(new[] { false }));
 		}
 
+		static RadarColorFromTerrainInfo Radar(string terrain)
+		{
+			return TraitYaml.Load<RadarColorFromTerrainInfo>(("Terrain", terrain));
+		}
+
 		// A high bridge's pieces have no trait of a bridge, but their radar colour is the bridge's terrain.
 		[Test]
 		public void AHighBridgesPieceMeetsItsNeighbours()
 		{
-			static RadarColorFromTerrainInfo Radar(string terrain) => TraitYaml.Load<RadarColorFromTerrainInfo>(("Terrain", terrain));
-
 			Assert.That(IsJoined(Body(), new WithSpriteBodyInfo(), Radar("Bridge")), Is.EqualTo(new[] { true }));
 			Assert.That(IsJoined(Body(), new WithSpriteBodyInfo(), Radar("Clear")), Is.EqualTo(new[] { false }));
+		}
+
+		static PixelStep[] DeckStepsOf(string filename, IReadOnlyDictionary<string, PixelStep> steps, params TraitInfo[] traits)
+		{
+			return UsesIn(Sequences, steps, new ActorInfo("cat", traits))
+				.Where(use => use.Filename == filename && use.Palette != null).Select(use => use.DeckStep).Distinct().ToArray();
+		}
+
+		// A deck repeats a high bridge's piece from cell to cell. What of it meets its neighbours gives where the next piece
+		// is drawn: not what another trait draws, of its own image or another, nor a piece that doesn't meet its neighbours.
+		// A sequence of its own image that no trait plays is listed as the piece's own, so it gives the step if the piece
+		// meets its neighbours.
+		[Test]
+		public void APieceOfADeckGivesWhereTheNextPieceIsDrawn()
+		{
+			var steps = new Dictionary<string, PixelStep> { { "cat", new PixelStep(3, -1) } };
+			var puff = TraitYaml.Load<WithIdleOverlayInfo>(("Image", "puff"), ("Sequence", "small"));
+			var ash = TraitYaml.Load<WithIdleOverlayInfo>(("Sequence", "die"));
+			var step = new PixelStep[] { new PixelStep(3, -1) };
+			var none = new PixelStep[] { null };
+
+			Assert.That(DeckStepsOf("cat.shp", steps, Body(), new WithSpriteBodyInfo(), Radar("Bridge"), puff, ash), Is.EqualTo(step));
+			Assert.That(DeckStepsOf("puff.shp", steps, Body(), new WithSpriteBodyInfo(), Radar("Bridge"), puff), Is.EqualTo(none));
+			Assert.That(DeckStepsOf("ash.shp", steps, Body(), new WithSpriteBodyInfo(), Radar("Bridge"), ash), Is.EqualTo(none));
+			Assert.That(DeckStepsOf("ash.shp", steps, Body(), new WithSpriteBodyInfo(), Radar("Bridge")), Is.EqualTo(step));
+			Assert.That(DeckStepsOf("ash.shp", steps, Body(), new WithSpriteBodyInfo(), Radar("Clear")), Is.EqualTo(none));
+			Assert.That(DeckStepsOf("cat.shp", steps, Body(), new WithSpriteBodyInfo(), Radar("Clear")), Is.EqualTo(none));
+			Assert.That(DeckStepsOf("cat.shp", new Dictionary<string, PixelStep>(), Body(), new WithSpriteBodyInfo(), Radar("Bridge")),
+				Is.EqualTo(none));
+		}
+
+		// As the engine draws cells on an isometric grid: a cell's neighbour along x lies half a tile right and half down.
+		[TestCase(1, 0, 24, 12)]
+		[TestCase(0, 1, -24, 12)]
+		[TestCase(-1, 0, -24, -12)]
+		[TestCase(1, 1, 0, 24)]
+		public void ACellsNeighbourIsDrawnWhereTheGridLaysItOut(int x, int y, int right, int down)
+		{
+			Assert.That(ArtPalettes.StepOf(new Primitives.Size(48, 24), new CVec(x, y)), Is.EqualTo(new PixelStep(right, down)));
+		}
+
+		// A piece that the table names twice has one step.
+		[Test]
+		public void EachPieceOfADeckStepsAlongItsWay()
+		{
+			var pieces = new[]
+			{
+				new HighBridgePiece("cat", HighBridgeWay.X),
+				new HighBridgePiece("dog", HighBridgeWay.Y),
+				new HighBridgePiece("cat", HighBridgeWay.X),
+			};
+			var steps = new Dictionary<string, PixelStep> { { "cat", new PixelStep(24, 12) }, { "dog", new PixelStep(-24, 12) } };
+
+			Assert.That(ArtPalettes.DeckSteps(MapGridType.RectangularIsometric, new Primitives.Size(48, 24), pieces), Is.EquivalentTo(steps));
+		}
+
+		// On a rectangular grid, the engine would draw the pieces of a deck along x in no set order.
+		[Test]
+		public void NoDeckGetsAStepOnARectangularGrid()
+		{
+			var pieces = new[] { new HighBridgePiece("cat", HighBridgeWay.X), new HighBridgePiece("dog", HighBridgeWay.Y) };
+
+			Assert.That(ArtPalettes.DeckSteps(MapGridType.Rectangular, new Primitives.Size(48, 24), pieces), Is.Empty);
 		}
 
 		[TestCase("DeathSequence", "DeathSequencePalette")]

@@ -532,6 +532,7 @@ def test_main_reports_a_missing_buildings_file(
 
 
 COMMITTED_SEQUENCES = s.REPO_ROOT / "mods" / "yr" / "sequences"
+UPSTREAM_SEQUENCES = s.REPO_ROOT / "mods" / "ra2" / "sequences"
 
 
 def _fields(node: content_spec.YamlNode) -> dict[str, str | None]:
@@ -575,6 +576,28 @@ def test_the_bunkers_plate_follows_the_grounds_depth(name: str) -> None:
     plate = _committed_sequences()["natbnk"][name]
     assert plate.get("ZRamp") == "1"
     assert plate.get("DepthSprite", "inherited") is None
+
+
+def _images(path: pathlib.Path) -> list[content_spec.YamlNode]:
+    return content_spec.parse_miniyaml(path.read_text(encoding="utf-8"), str(path))
+
+
+def test_every_piece_of_a_low_bridge_gets_the_lift() -> None:
+    """Upstream lifts a low bridge's pieces half a pixel above the ground, where HD showed the ground through
+    every other row, and yr's defaults lift its template a pixel more (D-169). That reaches a piece only while
+    it inherits the template and sets no offset of its own, so an upstream that renamed the template, or moved
+    a piece off it, would undo the lift without an error."""
+    upstream = [image for path in sorted(UPSTREAM_SEQUENCES.glob("*.yaml")) for image in _images(path)]
+    inherits = {(image.key, f.value) for image in upstream for f in image.children if f.key == "Inherits"}
+    heirs = [image for image in upstream if (image.key, "^bridge") in inherits]
+    pieces = {image.key for image in upstream if image.key.startswith("lobrd")}
+    assert pieces and {image.key for image in heirs} == pieces
+    for image in heirs:
+        for node in image.children:
+            assert all(f.key != "Offset" for f in node.children), f"{image.key} {node.key} sets an offset"
+    template = next(node for node in _images(COMMITTED_SEQUENCES / "defaults.yaml") if node.key == "^bridge")
+    defaults = next(node for node in template.children if node.key == "Defaults")
+    assert _fields(defaults).get("Offset") == "0, 0, 1.5"
 
 
 def test_each_listed_soldier_has_committed_sequences() -> None:

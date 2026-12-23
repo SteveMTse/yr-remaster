@@ -40,7 +40,8 @@ namespace OpenRA.Mods.YR.Tests
 		static string Unjoined(string piece)
 		{
 			return $"{piece}: the mission importer places it as a piece of a high bridge, but its radar colour isn't "
-				+ "the bridge's terrain, so the art listing doesn't join it to its neighbours (D-167).";
+				+ "the bridge's terrain, so the art listing neither joins it to its neighbours (D-167) nor gives where "
+				+ "the next piece of its deck is drawn (D-168).";
 		}
 
 		[Test]

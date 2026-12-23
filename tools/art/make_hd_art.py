@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import functools
+import itertools
 import json
 import pathlib
 import sys
@@ -90,6 +91,10 @@ class DrawnPalette:
     player: frozenset[int]
 
 
+# For the frames of a piece that a deck repeats (None for all of them), where the next piece is drawn.
+DeckSteps = tuple[tuple[frozenset[int] | None, tuple[int, int]], ...]
+
+
 @dataclass(frozen=True)
 class DrawnFile:
     """An art file and all that the mod draws it with, wherever it does: its palettes, whether it belongs to a
@@ -97,7 +102,8 @@ class DrawnFile:
     palettes are for different frames, `frames` has each one's, in their order, or None for all of them.
     `drawn` has the frames that anything that the listing sees draws, in a palette of the game's files or in
     another, such as one that a trait makes, or None for all of them; it gives no palette to a sequence
-    that nothing it sees plays."""
+    that nothing it sees plays. `steps` has, for the frames of a piece that a deck repeats from cell to
+    cell (None for all of them), where the next piece of the deck is drawn from it, in pixels."""
 
     name: str
     palettes: tuple[DrawnPalette, ...]
@@ -106,10 +112,15 @@ class DrawnFile:
     is_terrain: bool
     frames: tuple[frozenset[int] | None, ...] = ()
     drawn: frozenset[int] | None = None
+    steps: DeckSteps = ()
 
     def draws(self, frame: int) -> bool:
         """Whether anything that the listing sees draws the frame."""
         return self.drawn is None or frame in self.drawn
+
+    def step_of(self, frame: int) -> tuple[int, int] | None:
+        """Where the next piece of a deck is drawn from the frame, in pixels, if a deck repeats it."""
+        return next((step for frames, step in self.steps if frames is None or frame in frames), None)
 
     def palettes_of(self, frame: int) -> tuple[DrawnPalette, ...]:
         """The palettes that a frame is drawn in: all the file's for one that no palette of the game's files
@@ -158,11 +169,30 @@ def _drawn_files(listing: Mapping[str, Any]) -> tuple[list[DrawnFile], list[str]
                     any(use["Image"] is None for use in its),
                     frames if len(set(frames)) > 1 else (),
                     _together(use["Frames"] for use in its if use["Palette"] is not None),
+                    _steps(name, its),
                 )
             )
         else:
             classic.append(name)
     return drawn, classic
+
+
+def _steps(name: str, uses: Iterable[Mapping[str, Any]]) -> DeckSteps:
+    """Where the next piece of a deck is drawn from each frame that one repeats. A frame that decks lead
+    away from two ways could only be upscaled for one of them, so such a listing is refused."""
+    found = {
+        (
+            None if use["Frames"] is None else frozenset(use["Frames"]),
+            (use["DeckStep"]["X"], use["DeckStep"]["Y"]),
+        )
+        for use in uses
+        if use["DeckStep"] is not None
+    }
+    steps = sorted(found, key=lambda each: (each[0] is not None, sorted(each[0] or ()), each[1]))
+    for (frames, step), (others, other) in itertools.combinations(steps, 2):
+        if step != other and (frames is None or others is None or frames & others):
+            raise ListingError(f"decks lead two ways from a frame of {name}")
+    return tuple(steps)
 
 
 def _together(frames: Iterable[list[int] | None]) -> frozenset[int] | None:
@@ -196,14 +226,27 @@ class Maker:
             [fingerprint("", self._palette(p)), sorted(p.shadow), sorted(p.player)] for p in file.palettes
         ]
         frames = [None if some is None else sorted(some) for some in file.frames]
-        return json.dumps([palettes, file.is_joined, file.is_terrain, *([frames] if frames else [])])
+        steps = [[None if some is None else sorted(some), list(step)] for some, step in file.steps]
+        return json.dumps(
+            [
+                palettes,
+                file.is_joined,
+                file.is_terrain,
+                *([frames] if frames else []),
+                *([{"steps": steps}] if steps else []),
+            ]
+        )
 
     def __call__(self, job: Job, source: bytes) -> bytes:
         file = self.files[job.name]
         if file.is_terrain:
             return write_tmp(enlarge_template(read_tmp(source), self.scale, self._upscaler(file.palettes)))
         frames = read_shp(source)
+        steps = {frame: step for frame in range(len(frames)) if (step := file.step_of(frame)) is not None}
+        # enlarge_sprite gives the upscaler each stepped frame's deck after all the frames, in frame order,
+        # and a deck is drawn in its frame's palettes, so theirs follow in that order.
         drawn_in = [file.palettes_of(frame) for frame in range(len(frames))]
+        drawn_in += [drawn_in[frame] for frame in sorted(steps)]
 
         def upscale(pictures: Sequence[Picture], scale: int) -> list[bytes]:
             larger = [b""] * len(pictures)
@@ -216,7 +259,12 @@ class Maker:
 
         return write_shp(
             enlarge_sprite(
-                frames, self.scale, upscale, hard_edges=file.is_joined, shadow=_shadow(file.palettes)
+                frames,
+                self.scale,
+                upscale,
+                hard_edges=file.is_joined,
+                shadow=_shadow(file.palettes),
+                steps=steps,
             )
         )
 
