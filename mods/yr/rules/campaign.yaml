@@ -64,6 +64,7 @@ World:
 		BlastWeapon: MissionBlast
 		ExplosionWeapon: MissionExplosion
 		DeathTypes: ExplosionDeath
+		UnpoweredCondition: lowpower
 		Crates:
 			Money: crate.money
 			Unit: crate.unit

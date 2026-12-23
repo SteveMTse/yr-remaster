@@ -62,6 +62,9 @@ namespace OpenRA.Mods.YR.Traits
 		[Desc("The damage types of the kill when a trigger destroys an actor.")]
 		public readonly BitSet<DamageType> DeathTypes = default;
 
+		[Desc("The condition that a building has without power, which a trigger gives one that it turns off.")]
+		public readonly string UnpoweredCondition = null;
+
 		[PaletteReference]
 		[Desc("The palette of the animations that triggers play.")]
 		public readonly string AnimationPalette = "effect";

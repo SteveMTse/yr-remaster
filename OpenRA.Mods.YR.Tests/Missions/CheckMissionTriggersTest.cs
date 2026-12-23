@@ -278,6 +278,15 @@ Speeches:
 		}
 
 		[Test]
+		public void ATurnOffNeedsTheConditionOfABuildingWithoutPower()
+		{
+			var triggers = Triggers.Replace("EnableTrigger\n\t\t\t\t\t\tTrigger: A", "TurnOffBuilding");
+			Assert.That(Errors(Map, triggers, Teams, Houses, Goals),
+				Is.EqualTo(new[] { "Trigger A's action 0, TurnOffBuilding, needs an UnpoweredCondition in MissionTriggers." }));
+			Assert.That(Errors(Map, "UnpoweredCondition: lowpower" + triggers, Teams, Houses, Goals), Is.Empty);
+		}
+
+		[Test]
 		public void ATeamThatATriggerMakesHasOnlyMembersThatAMissionKnows()
 		{
 			var triggers = Triggers.Replace("EnableTrigger\n\t\t\t\t\t\tTrigger: A", "CreateTeam\n\t\t\t\t\t\tTeam: G");

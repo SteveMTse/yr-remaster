@@ -315,6 +315,9 @@ namespace OpenRA.Mods.YR.Lint
 					if (action is ExplosionAction && triggers.ExplosionWeapon == null)
 						emitError($"{place}'s action {i}, Explosion, needs an ExplosionWeapon in MissionTriggers.");
 
+					if (action is TurnOffBuildingAction && triggers.UnpoweredCondition == null)
+						emitError($"{place}'s action {i}, TurnOffBuilding, needs an UnpoweredCondition in MissionTriggers.");
+
 					if (action is ResizeViewAction { Bounds: var view } && (!map.Area.Contains(view) || view.Width < 2 || view.Height < 1))
 						emitError($"{place}'s action {i}, ResizeView, shows {view}, which is no part of the map.");
 

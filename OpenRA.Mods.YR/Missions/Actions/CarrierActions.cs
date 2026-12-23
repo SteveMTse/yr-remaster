@@ -85,4 +85,13 @@ namespace OpenRA.Mods.YR.Missions
 				posture.Take(Posture.Guard);
 		}
 	}
+
+	[Desc("Each building stands without power from now on, however much its owner has.")]
+	public sealed class TurnOffBuildingAction : CarrierAction
+	{
+		protected override void Act(Actor carrier, MissionTriggers mission)
+		{
+			carrier.Trait<MissionActor>().TurnOff(mission.Info.UnpoweredCondition);
+		}
+	}
 }

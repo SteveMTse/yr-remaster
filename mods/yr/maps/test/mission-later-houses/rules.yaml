@@ -1,0 +1,78 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, yr|scripts/trigger-test.lua, mission-later-houses.lua
+	MissionData:
+		Briefing: Regression test for what the triggers of the later campaigns do to houses and to the countdown. Runs by itself and writes its results to lua.log.
+	# Every mission names it, though no team walks here.
+	MissionTeams:
+		StrayDistance: 2c0
+	MissionGoals:
+		Goals:
+			Watch:
+				Text: mission-later-houses-goal
+
+# The two soldiers stand within reach of each other and outlive the case. Neither sees as far as the plant of the
+# other's house.
+e1:
+	Health:
+		HP: 9973
+	RevealsShroud:
+		Range: 4c512
+	Armament@primary:
+		Weapon: QuickRifle
+
+# The plants of the two houses that become allies see no more of the map than their surroundings. Of what the
+# missile's house can aim at, its enemy's plant of this type is cheaper than the other and nearer to the silo, and the
+# factory is dearer than both and no plant, as it draws power. None of them falls to a missile.
+gapowr:
+	Valued:
+		Cost: 317
+	Health:
+		HP: 9011
+	Power:
+		Amount: 123
+	RevealsShroud:
+		Range: 4c512
+
+napowr:
+	Valued:
+		Cost: 883
+	Health:
+		HP: 9011
+	Power:
+		Amount: 167
+
+naweap:
+	Valued:
+		Cost: 2459
+	Health:
+		HP: 9011
+	Power:
+		Amount: -37
+
+# Draws no power, so that its house has all that it needs without a plant.
+namisl:
+	Power:
+		Amount: 0
+	NukePower:
+		MissileWeapon: TestNuke
+
+# Each coil sees its vehicle and none of the other's, strikes it every 30 ticks or so, and draws no power, so that its
+# house has all that it needs.
+tesla:
+	RevealsShroud:
+		Range: 3c768
+	Armament:
+		Weapon: TestBolt
+	AttackTesla:
+		MaxCharges: 2
+		ReloadDelay: 23
+		InitialChargeDelay: 7
+		ChargeDelay: 4
+	Power:
+		Amount: 0
+
+# What the coils strike outlives the case.
+amcv:
+	Health:
+		HP: 99991

@@ -90,5 +90,78 @@ namespace OpenRA.Mods.YR.Tests
 		{
 			Assert.That(MissionTime.SecondsLeft(ticks), Is.EqualTo(seconds));
 		}
+
+		static MissionCountdown RunFor(int seconds, int ticks)
+		{
+			var countdown = new MissionCountdown();
+			countdown.Set(seconds);
+			for (var i = 0; i < ticks; i++)
+				countdown.Tick();
+
+			return countdown;
+		}
+
+		[Test]
+		public void ExtendedWhileItRunsItGoesOnRunningWithTheTimeAdded()
+		{
+			var countdown = RunFor(3, 5);
+			countdown.Extend(2);
+			Assert.That(countdown.IsRunning, Is.True);
+			Assert.That(countdown.TicksLeft, Is.EqualTo(MissionTime.Ticks(5) - 5));
+		}
+
+		[Test]
+		public void ExtendedWhileItIsStoppedItStandsWithTheTimeAdded()
+		{
+			var countdown = RunFor(3, 5);
+			countdown.Stop();
+			countdown.Extend(2);
+			Assert.That(countdown.IsRunning, Is.False);
+			Assert.That(countdown.Tick(), Is.False);
+			Assert.That(countdown.TicksLeft, Is.EqualTo(MissionTime.Ticks(5) - 5));
+		}
+
+		[Test]
+		public void ExtendedAfterItRanOutItStandsUntilItIsStartedAndRunsOutAgain()
+		{
+			var countdown = RunFor(1, MissionTime.TicksPerSecond);
+			countdown.Extend(2);
+			Assert.That(countdown.IsRunning, Is.False);
+			Assert.That(countdown.TicksLeft, Is.EqualTo(MissionTime.Ticks(2)));
+
+			countdown.Start();
+			for (var i = 1; i < MissionTime.Ticks(2); i++)
+				Assert.That(countdown.Tick(), Is.False);
+
+			Assert.That(countdown.Tick(), Is.True, "it runs out once more");
+		}
+
+		[Test]
+		public void ExtendedBeforeItWasEverSetItStandsWithThatTime()
+		{
+			var countdown = new MissionCountdown();
+			countdown.Extend(2);
+			Assert.That(countdown.IsRunning, Is.False);
+			Assert.That(countdown.TicksLeft, Is.EqualTo(MissionTime.Ticks(2)));
+		}
+
+		[Test]
+		public void ShortenedBelowNoneItHasNoneLeftAndRunsOutAtOnce()
+		{
+			var countdown = RunFor(3, 5);
+			countdown.Extend(-4);
+			Assert.That(countdown.TicksLeft, Is.Zero);
+			Assert.That(countdown.Tick(), Is.True);
+		}
+
+		[Test]
+		public void ExtendedByNothingAfterItRanOutItCannotBeStarted()
+		{
+			var countdown = RunFor(1, MissionTime.TicksPerSecond);
+			countdown.Extend(0);
+			countdown.Start();
+			Assert.That(countdown.IsRunning, Is.False);
+			Assert.That(countdown.Tick(), Is.False);
+		}
 	}
 }

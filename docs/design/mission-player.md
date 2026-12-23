@@ -105,8 +105,8 @@ house; an event with a house of its own speaks of that one. Where a house has to
 
 **Difficulty.** A trigger that the mission's difficulty leaves out isn't there at all, and an action on it does nothing.
 
-**The countdown** runs from the moment its time is set. The timer's own actions stop it and have it run on. It runs out
-once, and then stands, whatever starts it, until it is set again.
+**The countdown** runs from the moment its time is set. The timer's own actions stop it, have it run on and add to its
+time. It runs out once, and then stands, whatever starts it, until it is set again or has time added.
 
 **As it was then.** By the time that a trigger looks at an occurrence, the carrier may be dead, and have neither health
 nor owner. So whoever raises one says with it whose the carrier was and what health it had.
@@ -236,6 +236,7 @@ trigger's.
 | | `DestroyTag` (`Tag`) | the tag and every trigger it carries are gone |
 | `VariableActions.cs` | `SetLocal`, `ClearLocal`, `SetGlobal` (`Variable`) | as named |
 | `CountdownActions.cs` | `SetTimer` (`Seconds`), `StartTimer`, `StopTimer`, `TimerText` (`Text`) | setting it starts it; the text stands beside it on the screen |
+| | `ExtendTimer` (`Seconds`) | adds to its time, though never below none; it runs or stands as before, and one that ran out and has time again stands until it is started |
 | `OutcomeActions.cs` | `Win`, `Lose` (`House`) | the player wins when `Win` names the player's house or `Lose` another, and loses otherwise |
 | | `AnnounceLose` | the player loses |
 | `TeamActions.cs` | `CreateTeam` (`Team`) | a house makes a team, of the units it has first ([whose](#teams)) |
@@ -247,15 +248,17 @@ trigger's.
 | | `FireSale` (`House`) | the house sells its buildings, and its units hunt, also those that it gets from then on, such as the buildings' crews |
 | | `AllChangeHouse` (`House`) | everything of its house's becomes the one named's |
 | | `MakeEnemy` (`House`) | its house and the one named are enemies |
+| | `MakeAlly` (`House`) | they are allies, both ways, and each sees what the other sees |
 | | `ProductionBegins`, `AITriggersBegin`, `AITriggersStop` (`House`) | the house's plan (below) starts or stops |
 | | `DestroyAllOf`, `DestroyBuildingsOf`, `DestroyLandUnitsOf`, `DestroyNavalUnitsOf` (`House`) | kills them, as an explosion does (`DeathTypes`); aircraft go with all. Who sits in something shares its fate, and lives on in what isn't destroyed |
 | | `CreateBuilding` (`Type`, `Waypoint`) | its house gets the building there, at once, unless another stands there |
 | | `RestoreStartingBuildingsOf` (`House`) | each building that the map gave the house is whole again, or stands again |
 | | `SetBaseCenter`, `SetPreferredTarget` (`Waypoint`), `ClearPreferredTarget` | where its base counts as being; where its superweapons aim |
+| | `PreferTarget` (`Target`) | the kind of thing that its superweapons aim at where no target is set ([which](#houses)); `None` for none |
 | | `SetSuperweaponCharge` (`Power`, `Percent`), `SetSuperweaponRecharge` (`Power`, `Ticks`) | of its house's superweapon |
 | | `SetTechLevelOf` (`Type`, `Level`) | the houses whose level is as high can build the type from now on, and no others |
 | | `Cheer` (`House`) | those of its infantry cheer who have nothing to do |
-| `CarrierActions.cs` | `ChangeHouse` (`House`), `DestroyAttached`, `SellBuilding`, `EvictOccupiers`, `WakeSelf` | done to every carrier of the trigger's tag; who is destroyed dies as above, and a lamp, which has no health to lose, is gone. The tank in a bunker is no occupier and stays |
+| `CarrierActions.cs` | `ChangeHouse` (`House`), `DestroyAttached`, `SellBuilding`, `EvictOccupiers`, `WakeSelf`, `TurnOffBuilding` | done to every carrier of the trigger's tag; who is destroyed dies as above, and a lamp, which has no health to lose, is gone. The tank in a bunker is no occupier and stays. A building that is turned off has the condition of one without power (`UnpoweredCondition`) for good, whatever power its owner has; a unit is left as it is |
 | `ViewActions.cs` | `RevealMap`, `ReshroudMap`, `RevealAround`, `RevealZoneOf` (`Waypoint`) | of the player's shroud |
 | | `ReshroudAround` (`Waypoint`) | what the player explored around a waypoint is dark again, but for what their units and buildings see |
 | | `MoveCamera` (`Speed`, `Waypoint`), `JumpCamera` (`Waypoint`), `LockInput`, `UnlockInput`, `ResizeView` (`Bounds`) | what the player sees and may do |
@@ -510,8 +513,9 @@ original's computer does, and look about once a second, each in a tick of its ow
   without one. It has to be for the house and its side, and for no more technology than the house has. The rules say for
   each difficulty how long it is between two looks, how many teams of this kind a house has at one time, and how many
   that are there to defend its base.
-- **Superweapons** are fired as they are ready, at the preferred target if a trigger has set one, and else at the
-  dearest of the enemy's buildings.
+- **Superweapons** are fired as they are ready, at the preferred target if a trigger has set one. Else they aim at the
+  enemy's dearest thing of the kind that a trigger prefers (`PreferTarget`), a kind as a team's script means it, and if
+  the enemy has none, or no kind is preferred, at the dearest of the enemy's buildings.
 - **Money** comes from the plan's credits and from its own miners, as a skirmish house's does.
 - **The enemy** of a house is the player's house if they are enemies, and else the first in the map's order that is.
 - **Teleported** by `TeleportAll`, a house's units stand near the waypoint at once, as far as there is room within the
@@ -595,11 +599,12 @@ Namespace `OpenRA.Mods.YR.Missions`; the traits are in `OpenRA.Mods.YR.Traits`.
 - `MissionHouses`: `Of(player)`, `BaseCenter(player)` (null without a base), `Enemy(player)` (null without one),
   `IsPersons(player)` (whether the player has the house or commands it).
 - `MissionHouse`, what `Of` gives: `Player`, `Info`, `Superweapons`, `IsDiscovered`, and what the triggers change:
-  `Produces`, `MakesTeams`, `IsHunting`, `BaseCenter`, `PreferredTarget`.
+  `Produces`, `MakesTeams`, `IsHunting`, `BaseCenter`, `PreferredTarget`, `PreferredKind`.
 - `HouseSuperweapons`: `SetCharge(name, percent)`, `SetRecharge(name, ticks)`, `IsCharged(name, percent)`,
   `Fire(name, cell, source)`, by the original's names; only the chronosphere has a source. A time to recharge that is
   set for a weapon that the house hasn't got yet counts once it gets it, and a charge does not (D-191).
-- `Quarries`: `Nearest(team, kind, suits)`, the nearest thing that a script means by an `AttackTarget`.
+- `Quarries`: `Nearest(team, kind, suits)`, the nearest thing that a script means by an `AttackTarget`, and
+  `Dearest(houses, house, enemy, kind)`, the enemy's dearest, at which a house's superweapons aim.
 - `MissionStep`: `Begin(team)`, `IsDone(team)`, `OnJoined(team, member)`, `OnAttacked(team, member, attacker)`.
   `MemberStep` gives each member a part, in `Act(team, member)`, and is done once nobody is at one any more. Its parts
   say whether a member has to move for one (`HasToMove`), is near enough (`IsCloseEnough`), did it (`IsThrough`) and
@@ -613,7 +618,8 @@ Namespace `OpenRA.Mods.YR.Missions`; the traits are in `OpenRA.Mods.YR.Traits`.
 - `MissionTeleports`, the teams' `Teleports`: `Send(unit, cell)`, `HoldsUp(team)` (whether a member has yet to jump).
 - `MissionActor`: `Tag`, `Carry(tag)`, `Team`, `CanJoin(team)`, `Join(team, type)`, `LeaveTeam()`, `GiveTo(house)` (as a
   trigger does), `BeTaken(from, by)` (as an enemy does), `Destroy()`, `Vanish()`, `Salvos` (fired so far),
-  `Owner`, `Place`, `TryDiscover(player, record)` (raises the discovery once the player has discovered it).
+  `Owner`, `Place`, `TryDiscover(player, record)` (raises the discovery once the player has discovered it),
+  `TurnOff(condition)` (gives a building the condition of one without power, for good).
 - `MissionPosture`: `Take(posture)`, `TakeDefault()`.
 - `ClickOrders`: `Give(actor, target)` gives the order that a player's click would, `Pick` only says which. Null where
   there is none, or where the actor can't make the target out.
@@ -883,8 +889,9 @@ the carriers of its tag, and says so.
 - a waypoint that lies elsewhere than the map's own, since two importers convert it;
 - a team without a waypoint that arrives at its own, one without a house that a trigger makes for the house of its type,
   and a jump to a line that the script doesn't have;
-- a blast without a `BlastWeapon`, an `Explosion` without an `ExplosionWeapon`, the chronosphere's screen without
-  `ChronoScreen`, and an AI trigger for a side that `Sides` doesn't name;
+- a blast without a `BlastWeapon`, an `Explosion` without an `ExplosionWeapon`, a building turned off without an
+  `UnpoweredCondition`, the chronosphere's screen without `ChronoScreen`, and an AI trigger for a side that `Sides`
+  doesn't name;
 - a view (`ResizeView`) that is no part of the map, or too narrow to look at;
 - whatever is `NotPlayed`.
 
@@ -1041,6 +1048,9 @@ How a mission's map, its rules, its players and its ground come from the player'
 | A trigger destroys a lamp | it is gone, with its light, and what waits for its end springs | test map |
 | A waypoint lies outside the map | its units arrive on the nearest cell inside | test map |
 | The unit of a crate fits on no cell around it | the crate gives nothing, and is gone, as the engine's own | — |
+| Time is added to a countdown that ran out | it stands with that time until a trigger starts it, and then runs out once more | unit test, test map |
+| A house prefers a kind of thing that its enemy has none of | its superweapons aim at the enemy's dearest building | test map |
+| A building that a trigger turned off changes hands | it stays off, as an actor keeps its conditions when it changes hands | test map |
 | The mission ends while a trigger runs | the rest of its actions still run; nothing springs after, and the clock and the countdown stand still | unit test |
 | The last required goal is reached before the win | it stays open until the win, or until another is given | unit test |
 | A trigger wins a mission that the player has just given up, or that is lost | nothing: a mission ends once | test map |
@@ -1057,10 +1067,10 @@ that the record of what the player explores copies, also when a sight looks anew
 bounds, what a darkening forgets, a cell that the edge of the map cuts) have none, as a `Map` needs the mod's data.
 Breaks in `mission-discovery` catch the first two: the bounds are one rule for what the record marks and what it
 answers, either of which alone keeps a cell beyond them unexplored, so a break takes out both. The third needs a raised
-cell at the edge of a map, which no test map has, and is checked by hand against the engine's `Map.Contains`. Eleven
+cell at the edge of a map, which no test map has, and is checked by hand against the engine's `Map.Contains`. Twelve
 test maps with made-up data play the rest, each with breaks that its cases must catch: `mission-triggers`,
-`mission-teams`, `mission-later-triggers`, `mission-later-events`, `mission-later-steps` and `mission-later-errands`
-(what only the later campaigns have of triggers, events and steps), `mission-arrivals` (planes, transports that leave,
+`mission-teams`, `mission-later-triggers`, `mission-later-events`, `mission-later-steps`, `mission-later-errands` and
+`mission-later-houses` (what only the later campaigns have of triggers, events, steps and actions), `mission-arrivals` (planes, transports that leave,
 tank bunkers and mind control), `mission-houses` and `mission-second-house` (one that the player commands),
 `mission-guarding-miners` (the miners of a house that guards its area) and `mission-discovery` (what the player
 discovers by their own means). None has a case for `FlashTeam`, a line that calls what other cases check, nor for
