@@ -3417,3 +3417,21 @@ Rejected: a mod-side fix, which doesn't exist: the call is in the engine's game 
 the mod runs; and CoreCLR on iOS, which can compact, and comes only with .NET 11.
 Consequences: on iOS a long session's large objects may leave memory fragmented where the Mac's are
 compacted; the spike measures the memory of one skirmish, not of a session of many games.
+
+## D-257 — The iOS host is C# that calls only .NET and SDL (2026-12-23, M12)
+Context: D-014 makes all of our Apple-native code Swift and names the iOS host app among it. .NET's iOS
+SDK builds an app around a managed `Main`, with a native launcher of its own making that starts the runtime
+(D-251), and SDL runs UIKit's application and scene delegates (D-254). What is left for the host is to
+start SDL, tell the engine where its files are and how large the screen is, and run it. Its first form
+asked Foundation and UIKit, through .NET's bindings, for the Documents folder, the frameworks folder and
+the screen's size.
+Decision: the host stays C#, `platform/ios/YRHost/Program.cs`, and calls no Apple API itself: .NET gives
+it `Documents/` (`Environment.SpecialFolder.MyDocuments`) and the app's folder (`AppContext.BaseDirectory`),
+and SDL gives it the screen's size. Our Apple-native code stays Swift behind a C API, as D-014 has it:
+the Metal layer now, and a C function of that layer for whatever Apple API the host may need later.
+Rejected: a Swift host that starts the runtime itself, which would replace the launcher that .NET's SDK
+generates, signs and keeps in step with each Xcode, for a few lines that need no Apple API; and calls into
+UIKit through .NET's bindings, which are Apple-native code outside Swift.
+Consequences: of D-014's list, the iOS host app holds no Apple-native code now; CLAUDE.md §7 still names
+it among the Swift parts, which the M12 report puts to Wenbo. An app's own folder and its Documents are
+found the same way on the device and in the simulator.

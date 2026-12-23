@@ -14,7 +14,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
-using Foundation;
 
 namespace OpenRA.Ios
 {
@@ -37,7 +36,8 @@ namespace OpenRA.Ios
 			if (Array.IndexOf(FrameworkNames, libraryName) < 0)
 				return IntPtr.Zero;
 
-			return NativeLibrary.Load(Path.Combine(NSBundle.MainBundle.PrivateFrameworksPath, libraryName + ".framework", libraryName));
+			// The app's own folder, where its assemblies are.
+			return NativeLibrary.Load(Path.Combine(AppContext.BaseDirectory, "Frameworks", libraryName + ".framework", libraryName));
 		}
 	}
 }

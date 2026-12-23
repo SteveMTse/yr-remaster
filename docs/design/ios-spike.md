@@ -50,18 +50,27 @@ into the host once the application has launched. The callback, a static method m
 `MonoPInvokeCallback` as Mono's ahead-of-time compiler requires for calls from native
 code, then:
 
-1. registers the assemblies that the host has built in (engine patch 0120, below);
-2. runs `Game.InitializeAndRun` with `Game.Mod=yr`, `Game.Platform=Metal`,
-   `Engine.SupportDir=<Documents>`, the two settings below, and then the arguments that
-   the app was launched with, which take precedence. .NET's iOS runtime hands `Main` only
+1. writes a fatal error to the exception log, as the engine's launcher does;
+2. makes `Documents/` the support folder before anything is logged, so that an error of
+   the steps below lands there too (the engine then refuses `Engine.SupportDir` among the
+   launch arguments);
+3. registers the assemblies that the host has built in (engine patch 0120, below);
+4. runs `Game.InitializeAndRun` with `Game.Mod=yr`, `Game.Platform=Metal`, the two
+   settings below, and then the arguments that the app was launched with, which take
+   precedence. .NET's iOS runtime hands `Main` only
    those given as `--app-arg=VALUE`, so `run-simulator.sh` passes settings such as
    `Game.UseClassicMouseStyle=True` in that form. The engine folder and the mods' folder
    default to the folder of the assemblies, which is the app bundle.
 
+The host calls no Apple API itself (D-257): .NET gives it `Documents/`
+(`Environment.SpecialFolder.MyDocuments`) and the app's own folder, which holds the
+frameworks, and SDL gives it the screen's size.
+
 The two settings:
 - `Graphics.FullscreenSize`, the screen's size in points, landscape. The app runs in
   landscape only, but iOS turns its scene only once the scene is active, and until then
-  SDL reports the portrait size, which the engine's window would keep for good.
+  SDL reports the portrait size, which the engine's window would keep for good. The host
+  starts SDL's video to ask it; the engine starts it again later and finds it running.
 - `Game.ViewportEdgeScroll=False`. A touch screen has no pointer that hovers: SDL leaves
   the mouse where the last touch was, at first in the top-left corner, and the engine
   would scroll the map toward that edge for as long as the mouse stays there.

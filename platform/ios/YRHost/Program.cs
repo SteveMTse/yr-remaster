@@ -14,7 +14,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using Eluant;
-using Foundation;
 using ObjCRuntime;
 using OpenAL;
 using OpenRA.Mods.Cnc.Traits;
@@ -24,12 +23,12 @@ using OpenRA.Mods.YR.Installer;
 using OpenRA.Platforms.Default;
 using OpenRA.Platforms.Metal;
 using SDL2;
-using UIKit;
 
 namespace OpenRA.Ios
 {
 	// On iOS, SDL runs the app's UIKit life cycle: Main hands the app over to it, and SDL calls RunGame on the main thread
-	// once the app has launched. The game then runs its own loop there, as it does on the Mac.
+	// once the app has launched. The game then runs its own loop there, as it does on the Mac. The host calls no Apple API
+	// of its own: what it needs to know of the system it asks .NET and SDL (D-257).
 	static class Program
 	{
 		// SDL keeps the native pointer made from this delegate for as long as the app runs, so the delegate must live as long.
@@ -60,32 +59,30 @@ namespace OpenRA.Ios
 		[MonoPInvokeCallback(typeof(SDL.SDL_main_func))]
 		static int RunGame(int argc, IntPtr argv)
 		{
-			// The engine would load these from files, which iOS doesn't run (D-252).
-			Platform.BuiltInAssemblies = AssembliesOf(
-				typeof(MobileInfo),
-				typeof(ChronoshiftableInfo),
-				typeof(CarrierChildInfo),
-				typeof(GameFolderSourceResolver),
-				typeof(MetalPlatform));
-
-			// The bundle is read only. The app's Documents folder holds the content, settings, logs and saves, and the
-			// Finder shows it when the device is connected.
-			var documents = NSFileManager.DefaultManager.GetUrls(NSSearchPathDirectory.DocumentDirectory, NSSearchPathDomain.User)[0].Path;
-
-			// A touch screen has no pointer that hovers. SDL leaves the mouse where the last touch was, at first in the
-			// top-left corner, and the engine would scroll the map towards the edge it rests on for as long as it stays.
-			var args = new[]
-			{
-				"Game.Mod=yr", "Game.Platform=Metal", "Engine.SupportDir=" + documents, LandscapeScreenSize(),
-				"Game.ViewportEdgeScroll=False",
-			}.Concat(launchArguments).ToArray();
-
 			// As the engine's launcher does: a fatal error is written to the exception log.
 			AppDomain.CurrentDomain.UnhandledException += (_, e) => ExceptionHandler.HandleFatalError((Exception)e.ExceptionObject);
 
 			RunStatus status;
 			try
 			{
+				// The bundle is read only. The app's Documents folder holds the content, settings, logs and saves, and the
+				// Finder shows it when the device is connected. It comes first, so that an error of the steps below is
+				// logged there too; the engine then refuses Engine.SupportDir among the launch arguments.
+				Platform.OverrideSupportDir(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
+
+				// The engine would load these from files, which iOS doesn't run (D-252).
+				Platform.BuiltInAssemblies = AssembliesOf(
+					typeof(MobileInfo),
+					typeof(ChronoshiftableInfo),
+					typeof(CarrierChildInfo),
+					typeof(GameFolderSourceResolver),
+					typeof(MetalPlatform));
+
+				// A touch screen has no pointer that hovers. SDL leaves the mouse where the last touch was, at first in the
+				// top-left corner, and the engine would scroll the map towards the edge it rests on for as long as it stays.
+				var args = new[] { "Game.Mod=yr", "Game.Platform=Metal", LandscapeScreenSize(), "Game.ViewportEdgeScroll=False" }
+					.Concat(launchArguments).ToArray();
+
 				status = Game.InitializeAndRun(args);
 			}
 			catch (Exception e)
@@ -104,13 +101,15 @@ namespace OpenRA.Ios
 		}
 
 		// The screen's size in points, landscape, as the engine's full screen window takes it. The app runs in landscape
-		// only (Info.plist), but iOS turns its scene only once it is active: until then SDL gives the engine the portrait
-		// size, which the engine's window would keep.
+		// only (Info.plist), but iOS turns its scene only once it is active: until then SDL reports the screen in portrait,
+		// the size that the engine's window would otherwise take, and keep. The engine starts SDL's video itself later and
+		// finds it started; the Metal renderer asks nothing of SDL before that.
 		static string LandscapeScreenSize()
 		{
-			var scene = UIApplication.SharedApplication.ConnectedScenes.OfType<UIWindowScene>().First();
-			var size = scene.Screen.Bounds.Size;
-			return $"Graphics.FullscreenSize={(int)Math.Max(size.Width, size.Height)},{(int)Math.Min(size.Width, size.Height)}";
+			if (SDL.SDL_Init(SDL.SDL_INIT_VIDEO) != 0 || SDL.SDL_GetCurrentDisplayMode(0, out var mode) != 0)
+				throw new InvalidOperationException("SDL can't tell the screen's size: " + SDL.SDL_GetError());
+
+			return $"Graphics.FullscreenSize={Math.Max(mode.w, mode.h)},{Math.Min(mode.w, mode.h)}";
 		}
 
 		// The assemblies of the given types, by their file names. Types rather than names, so that the compiler checks that
