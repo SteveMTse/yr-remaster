@@ -19,6 +19,7 @@ using ObjCRuntime;
 using OpenAL;
 using OpenRA.Mods.Cnc.Traits;
 using OpenRA.Mods.Common.Traits;
+using OpenRA.Mods.Common.Widgets;
 using OpenRA.Mods.RA2.Traits;
 using OpenRA.Mods.YR.Installer;
 using OpenRA.Platforms.Default;
@@ -87,6 +88,9 @@ namespace OpenRA.Ios
 				// top-left corner, and the engine would scroll the map towards the edge it rests on for as long as it stays.
 				var args = new[] { "Game.Mod=yr", "Game.Platform=Metal", LandscapeScreenSize(), "Game.ViewportEdgeScroll=False" }
 					.Concat(launchArguments).ToArray();
+
+				// A finger scrolls a list by dragging its items (D-275).
+				ScrollPanelWidget.ScrollByDragging = true;
 
 				status = Game.InitializeAndRun(args);
 			}

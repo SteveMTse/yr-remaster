@@ -3612,3 +3612,21 @@ patch where mouse input and one key say everything the gestures mean.
 Consequences: the recognizer is pure logic, tested with NUnit by scripted touches; a mouse, trackpad or
 keyboard on an iPad never passes through it; the ring of commands and the control-group strip are widgets
 of `OpenRA.Mods.YR`.
+
+## D-275 — A finger drags a list through engine patch 0131 (2026-12-23, M13)
+Context: On a touch screen a list is scrolled by dragging its items, but an OpenRA scroll panel can't be:
+an item takes a press before the panel sees it, and the moves that follow, so a finger dragged over a
+list moves nothing, and the scroll bar's thumb is too small for a finger. The settings, the lobby, the
+map chooser and the save browser are all such lists.
+Decision: patch 0131 makes `Widget.HandleMouseInputOuter` virtual and gives `ScrollPanelWidget` a switch,
+`ScrollByDragging`, that the iOS host turns on. A panel with more than it shows then holds back a press
+on its items: a drag up or down past the engine's scroll deadzone scrolls the list, and a release before
+it, or a drag across, gives the item the press and then what followed, so a tap clicks and a slider's
+thumb still slides. A touch tap comes as a press and a release together, so holding a press back never
+delays one.
+Rejected: a panel of the mod's own, for which every list of the engine's and the ra2 mod's chrome would
+have to be replaced; a recognizer that knows the widgets and turns a drag over a list into wheel steps,
+which would make the platform depend on the mods' widgets and move the list in steps, not with the
+finger.
+Consequences: with the switch off, as on the Mac, nothing changes. A mouse on an iPad drags lists too,
+and clicks an item when it is released rather than when it is pressed.

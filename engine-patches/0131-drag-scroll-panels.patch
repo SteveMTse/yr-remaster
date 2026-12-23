@@ -1,0 +1,121 @@
+Lets a scroll panel's list be dragged, as on a touch screen (D-275).
+
+On a touch screen the pointer is a finger, and a list is scrolled by
+dragging its items. A scroll panel can't do that: its items take a press
+before the panel sees it, and the moves that follow. A host can now turn
+on ScrollPanelWidget.ScrollByDragging. A panel that has more than it shows
+then holds back a press on its items until it is clearly not a drag up or
+down. Such a drag scrolls the list, and the items never see it; a release
+before it, or a drag across, such as of a slider's thumb, gives the item
+the press and then what came after it. A press on the scroll bar works as
+before. Widget.HandleMouseInputOuter becomes virtual, so that the panel
+can see a press before its items do. Nothing changes while the switch is
+off, as it is by default.
+
+diff -ruN a/OpenRA.Game/Widgets/Widget.cs b/OpenRA.Game/Widgets/Widget.cs
+--- a/OpenRA.Game/Widgets/Widget.cs
++++ b/OpenRA.Game/Widgets/Widget.cs
+@@ -421,7 +421,7 @@
+ 		/// <param name="mi">Mouse input data.</param>
+ 		public virtual bool HandleMouseInput(MouseInput mi) { return false; }
+ 
+-		public bool HandleMouseInputOuter(MouseInput mi)
++		public virtual bool HandleMouseInputOuter(MouseInput mi)
+ 		{
+ 			// Are we able to handle this event?
+ 			if (!(HasMouseFocus || (IsVisible() && EventBoundsContains(mi.Location))))
+diff -ruN a/OpenRA.Mods.Common/Widgets/ScrollPanelWidget.cs b/OpenRA.Mods.Common/Widgets/ScrollPanelWidget.cs
+--- a/OpenRA.Mods.Common/Widgets/ScrollPanelWidget.cs
++++ b/OpenRA.Mods.Common/Widgets/ScrollPanelWidget.cs
+@@ -63,6 +63,12 @@
+ 		// Fraction of the remaining scroll-delta to move in 40ms
+ 		public float SmoothScrollSpeed = 0.333f;
+ 
++		/// <summary>
++		/// Whether dragging a panel's items up or down scrolls it, as on a touch screen. Its items then get a press only
++		/// once it is clearly not such a drag. For a host whose pointer is a finger.
++		/// </summary>
++		public static bool ScrollByDragging;
++
+ 		protected bool upPressed;
+ 		protected bool downPressed;
+ 		protected bool upDisabled;
+@@ -332,10 +338,78 @@
+ 		public override bool YieldMouseFocus(MouseInput mi)
+ 		{
+ 			upPressed = downPressed = thumbPressed = false;
++			heldPress = null;
++			isDraggingList = false;
+ 			return base.YieldMouseFocus(mi);
+ 		}
+ 
+ 		int2 lastMouseLocation;
++
++		// A press on the items, held back from them while it may still turn into a drag of the list.
++		MouseInput? heldPress;
++		bool isDraggingList;
++		int dragStartY;
++		float dragStartListOffset;
++
++		public override bool HandleMouseInputOuter(MouseInput mi)
++		{
++			if (!ScrollByDragging || mi.Button != MouseButton.Left)
++				return base.HandleMouseInputOuter(mi);
++
++			if (isDraggingList)
++				return DragList(mi);
++
++			if (heldPress.HasValue)
++				return HandleHeldPress(heldPress.Value, mi);
++
++			if (mi.Event == MouseInputEvent.Down && CanDragList(mi.Location) && TakeMouseFocus(mi))
++			{
++				heldPress = mi;
++				dragStartY = mi.Location.Y;
++				dragStartListOffset = currentListOffset;
++				return true;
++			}
++
++			return base.HandleMouseInputOuter(mi);
++		}
++
++		bool CanDragList(int2 location)
++		{
++			return ContentHeight > Bounds.Height && IsVisible() && EventBoundsContains(location) && !scrollbarRect.Contains(location);
++		}
++
++		bool HandleHeldPress(MouseInput press, MouseInput mi)
++		{
++			if (mi.Event == MouseInputEvent.Move)
++			{
++				var moved = mi.Location - press.Location;
++				if (moved.Length <= Game.Settings.Game.MouseScrollDeadzone)
++					return true;
++
++				if (Math.Abs(moved.Y) >= Math.Abs(moved.X))
++				{
++					heldPress = null;
++					isDraggingList = true;
++					return DragList(mi);
++				}
++			}
++
++			// A release before a drag is a click on an item, and a drag across, such as of a slider's thumb, is the item's
++			// own: the item gets the press that was held back, and then this.
++			YieldMouseFocus(mi);
++			base.HandleMouseInputOuter(press);
++			return Ui.MouseFocusWidget != null && Ui.MouseFocusWidget.HandleMouseInputOuter(mi);
++		}
++
++		bool DragList(MouseInput mi)
++		{
++			if (mi.Event == MouseInputEvent.Up)
++				return YieldMouseFocus(mi);
++
++			var offset = dragStartListOffset + mi.Location.Y - dragStartY;
++			SetListOffset(Math.Min(0, Math.Max(Bounds.Height - ContentHeight, offset)), false);
++			return true;
++		}
+ 
+ 		public override bool HandleMouseInput(MouseInput mi)
+ 		{
