@@ -10,7 +10,8 @@
 #   KeyboardTests   M13b's on-screen keyboard in the skirmish lobby
 #   ListTests       M13b's lists: a finger drags the lobby's faction list, and a tap chooses from it
 # The lobby's two need a screen that the lobby fits, such as an iPad's, and skip themselves on others; their
-# settings are kept aside and put back as for TouchTests.
+# settings are kept aside and put back as for TouchTests, and so is the skirmish lobby that the engine saves at each
+# change in it, so that they start from the engine's own lobby.
 # The game's content must be in its Documents already: run-simulator.sh puts it there on a simulator, and on a
 # device see docs/design/ios-spike.md, "On a device". The app that runs the tests is signed for TEAM as the game
 # is; on a device Xcode makes its profile on the first run, which needs this Mac unlocked, and the device must be
@@ -147,6 +148,11 @@ version=$(sed -n -E 's/^[[:space:]]+Version: (.+)$/\1/p' "$game/mods/yr/mod.yaml
 map=Documents/maps/yr/$version/touch
 settings=Documents/settings.yaml
 saved_settings=$project/settings.yaml
+# The engine opens the skirmish lobby as it last saved it (SkirmishLogic). To the engine an empty file is no lobby
+# saved, and it stands in for a missing one on a device, whose files can only be copied over.
+lobby=Documents/skirmish.yr.yaml
+saved_lobby=$project/skirmish.yr.yaml
+no_lobby=$project/no-lobby.yaml
 
 # Puts the game's files back as they were before the test, each whether or not the one before could be, then reads
 # the touch test map's verdicts.
@@ -159,6 +165,16 @@ finish_test() {
 		fi
 	elif [[ $platform == simulator ]]; then
 		remove_app_file "$settings"
+	fi
+	if [[ $test != TouchTests ]]; then
+		if [[ -f $saved_lobby ]]; then
+			put_app_file "$lobby" "$saved_lobby" ||
+				echo "The game keeps the test's skirmish lobby; its own is in $saved_lobby" >&2
+		elif [[ $platform == simulator ]]; then
+			remove_app_file "$lobby"
+		else
+			put_app_file "$lobby" "$no_lobby" || echo "The game keeps the test's skirmish lobby" >&2
+		fi
 	fi
 	[[ $test == TouchTests ]] || exit "$status"
 	remove_app_file "$map" || echo "The touch test map is still in the game's folder of maps" >&2
@@ -187,9 +203,15 @@ if [[ $test != UnitOrderTests ]]; then
 	if ! get_app_file "$settings" "$saved_settings"; then
 		rm -f "$saved_settings"
 	fi
+	if [[ $test != TouchTests ]] && ! get_app_file "$lobby" "$saved_lobby"; then
+		rm -f "$saved_lobby"
+	fi
+	: >"$no_lobby"
 	trap finish_test EXIT
 	if [[ $test == TouchTests ]]; then
 		put_app_file "$map" mods/yr/maps/test/touch
+	else
+		put_app_file "$lobby" "$no_lobby"
 	fi
 fi
 # The screens that a failed test kept show how far it came, so they are kept too.

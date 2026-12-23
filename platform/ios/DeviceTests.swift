@@ -290,8 +290,9 @@ final class KeyboardTests: LobbyTestCase {
 
 /// M13b's lists (docs/design/touch-input.md, engine patch 0131): a finger dragged over a list's items scrolls it and
 /// chooses nothing, and a tap on an item still chooses it. The test plays the list of the local player's faction
-/// dropdown in the lobby, longer than the 154 points that it is given. The game draws the list, which XCUITest
-/// doesn't see: the screens kept show whether it scrolled and what was chosen.
+/// dropdown in the lobby, longer than the 154 points that it is given. It drags the list to its end, so the row that
+/// it taps is the list's last, wherever the list began. The game draws the list, which XCUITest doesn't see: the
+/// screens kept show whether it scrolled and what was chosen.
 @MainActor
 final class ListTests: LobbyTestCase {
 	func testFingerDragsAList() throws {
@@ -305,11 +306,20 @@ final class ListTests: LobbyTestCase {
 		wait(2)
 		keepScreen(named: "list")
 
-		lobby(dropdownX + 50, listTop + 130).press(forDuration: 0.1, thenDragTo: lobby(dropdownX + 50, listTop + 30))
-		wait(2)
+		// Two drags of 200 points take the list to its end, from wherever it began: the lobby opens it at the faction
+		// chosen last. Each ends within the lobby, which every screen that the lobby fits has room for.
+		let dragStart = lobby(dropdownX + 50, listTop + 140)
+		let dragEnd = lobby(dropdownX + 50, listTop - 60)
+		for _ in 0..<2 {
+			dragStart.press(forDuration: 0.1, thenDragTo: dragEnd)
+			wait(1)
+		}
+		wait(1)
 		keepScreen(named: "list-dragged")
 
-		lobby(dropdownX + 50, listTop + 80).tap()
+		// The middle of the last row, 25 points high, which ends 2 points above the bottom of the list's 154: the
+		// scroll panel's spacing at its top and bottom.
+		lobby(dropdownX + 50, listTop + 154 - 2 - 12).tap()
 		wait(2)
 		keepScreen(named: "list-chosen")
 		XCTAssertEqual(game.state, .runningForeground, "the game stopped")
