@@ -3542,9 +3542,10 @@ times, so text and the UI were soft (M12's risk 1). SDL measures windows and the
 in points on macOS and iOS alike, but the engine takes a window's scale from its drawable, and keeps input
 positions in points, only where its platform is macOS, and on iOS its platform is unknown.
 Decision: engine patch 0130 gives the SDL window a flag for "measured in points", true on macOS and iOS,
-and uses it where the window's scale is set, where it is set again as the window changes size, and where
-input positions are scaled. The workarounds for macOS's legacy full screen and the cursor's doubling stay
-macOS-only.
+and uses it where the window's scale is set, where input positions are scaled, and where the hardware
+cursor is doubled on dense screens, which only a window measured in pixels needs. Taking the scale again
+as the window changes size, and the workarounds for macOS's legacy full screen, stay macOS-only: an iOS
+app's screen keeps its density, and its window keeps its size.
 Rejected: reporting iOS as macOS, which would also bring those workarounds, which turn the dense screen
 off, and the macOS ways of opening folders and links; and scaling in our Metal platform, which can't
 change the scale that the engine's layout and fonts take from the window.
@@ -3583,8 +3584,9 @@ Context: iOS suspends an app in the background and may end it there without warn
 autosave in the background and a restore on relaunch. OpenRA saves a game as its orders, which the
 server writes and the client hears of as `GameSaved`.
 Decision: the host watches SDL's app events. As the app resigns active it asks iOS for background time,
-and the world trait `ResumableGame` saves the game as `autosave.orasav`, pauses it unless the player had,
-and marks the save once it is written, when the host gives the time back. As the app becomes active
+and the world trait `ResumableGame`, through the state machine `TimeAway`, saves the game as
+`autosave.orasav`, pauses it unless the player had, and marks the save once it is written, when the host
+gives the time back. As the app becomes active
 again, the game it saved goes on and the mark goes. At a start without a game in the launch arguments,
 a marked save is loaded once the menu's map has loaded, the mark deleted first.
 Rejected: saving only on entering the background, which leaves a locked phone little time; a launch
@@ -3592,4 +3594,5 @@ argument for saves, an engine patch where a call once the menu's map has loaded 
 autosave by itself when a game's loopback connection dies in the background, which nothing here can
 test: the autosave stays in the Load menu.
 Consequences: resuming plays the game again from its start, as every OpenRA save does, which takes time
-in a long game; the Mac carries the trait unused.
+in a long game; the Mac carries the trait unused; the state machine is tested with NUnit, apart from the
+world.

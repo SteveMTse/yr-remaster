@@ -19,17 +19,20 @@ M12's report ends with sixteen risks. M13a settles risks 1 (Retina), 11 (120 Hz)
 On iOS the engine lays out and draws at one pixel per point, and the drawable is stretched two or three
 times onto the screen, so text and the UI look soft. SDL measures windows, sizes and positions in
 points on macOS and iOS alike, but the engine expects points only on macOS: `Platform.CurrentPlatform`
-is `OSX` there and `Unknown` on iOS. That matters in four places, which engine patch 0130 makes hold
+is `OSX` there and `Unknown` on iOS. That matters in three places, which engine patch 0130 makes hold
 on iOS as well:
 
 - the window's scale, the drawable's pixels over the window's points (`Sdl2PlatformWindow`'s
   constructor);
-- the scale again, when the window changes size (`WindowSizeChanged`);
 - positions of input events, which on other platforms come in pixels and are scaled down
   (`Sdl2Input.EventPosition`);
-- the cursor, which other platforms double in size on dense screens.
+- the hardware cursor, which the engine doubles in size on dense screens where SDL measures in
+  pixels: macOS scales it itself, and iOS shows none.
 
-The two workarounds for macOS's legacy full-screen mode stay macOS-only.
+The scale is taken again as the window changes size (`WindowSizeChanged`) on macOS alone, where a
+window can move to a display of another density. An iOS app's screen keeps its density, and the app's
+window keeps its size: it is full screen, in landscape. The two workarounds for macOS's legacy
+full-screen mode stay macOS-only.
 
 Layout keeps counting in points, so nothing changes size; fonts and the UI are drawn at the screen's own
 density. The world is drawn into a buffer at the artwork's resolution whatever the window's scale
@@ -156,10 +159,13 @@ Deleting first means a save that fails to load can't trap the app in a loop. It 
 launch arguments start a game of their own. The game then opens on its in-game menu, as every loaded save
 does (`LoadWidgetAtGameStart`), and the player goes on with Resume.
 
-The parts:
-- the world trait `ResumableGame`, with the save, the pause and the start's resume, in `OpenRA.Mods.YR`
-  (portable, inert where nothing calls it). The engine keeps its current world to itself, so the trait
-  names the one on the screen, from the moment it has loaded until it is disposed;
+The parts, all but the host's in `OpenRA.Mods.YR`, portable and inert where nothing calls them:
+- `TimeAway`, the game's side of the time away apart from the world: the save and the pause as the app
+  leaves, the mark once the save is written, the return. It acts through an interface of steps and is
+  tested with NUnit, as the audio session's state machine is with Swift's tests;
+- the world trait `ResumableGame`, which says whether the game can be saved, takes those steps on the
+  world and the files, and resumes a marked save at the start. The engine keeps its current world to
+  itself, so the trait names the one on the screen, from the moment it has loaded until it is disposed;
 - `InterruptedGame`, the save's and the marker's files, tested with NUnit;
 - the event watch, the background time and the resume once the menu's map has loaded, in the host.
 
@@ -199,5 +205,5 @@ nothing while the code hasn't changed.
 | Frame pacing | Swift tests of the interval the presenter chooses. Then frame rates on the device, normally and in Low Power Mode, which only Wenbo can turn on |
 | Backups | A Swift test on the Mac: a folder's mark, read back. On the simulator, the mark on `Documents/Content` |
 | Audio session | Swift tests of the state machine. By hand on the device: sound after a timer's alarm |
-| Life cycle | NUnit tests of the save's and the marker's files. On the simulators, driven by `simctl`: home and back (the save and its marker, the marker gone again, the game timer going on, the pause and unpause in the next save's orders), then home and ended (the next start resumes the game). Then the same on the iPhone |
+| Life cycle | NUnit tests of the state machine and of the save's and the marker's files. On the simulators, driven by `simctl`: home and back (the save and its marker, the marker gone again, the game timer going on, the pause and unpause in the next save's orders), then home and ended (the next start resumes the game). Then the same on the iPhone |
 | Re-signing | `resign.sh` on a copy of the device build, with the profile's renewal and the install left out. Then on Wenbo's iPhone: the app starts, its files still there |
