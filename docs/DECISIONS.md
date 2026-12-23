@@ -2472,6 +2472,25 @@ unit palette for everything, which would mix up the entries of effects and cameo
 the mod has to be built and its data imported before the batch runs. A file that nothing draws in
 a palette from the game's files stays classic, and the tool says how many those are.
 
+## D-166 — An HD file whose colours drift is drawn with Scale2x (2026-12-22, M6)
+Context: a model can turn a pattern finer than it can follow into another one, in other colours:
+the desert pyramid's fine brown stripes become black and yellow bands. Measured over every file,
+some of the natural style's files drift visibly from their classic ones, and more of the crisp
+style's (task 117). Decision: Wenbo's pick of three ways put to him, on 22 December. Installing
+measures each file against its classic one (`drift.py`: the earth mover's distance between the
+spreads of their colours in OkLab, on each axis) and installs Scale2x's file instead where it
+lies farther off than its model's limit: 0.07 for natural, 0.09 for crisp. Why: Scale2x only
+repeats the classic entries, so its colours can't drift, and its file has the HD size, which a
+tileset needs in every file. The limits sit where the files on sheets from either side of them
+began to look wrong, at x2. Rejected: keeping such files classic, which takes their whole tileset
+back; another model for them, hours of the GPU for each try with no sign that it would follow such
+patterns; for the crisp style, leaving the file out so that the game draws the natural model's, a
+softer file among the crisp ones where Wenbo's pick covers both styles; averages of the colours,
+which miss the pyramid; and a check in each job, which would have made every file again.
+Consequences: installing reads and measures every made file; another limit needs no new run; the
+models' own files stay in `generated/hd/`; a frame that only something the art listing doesn't see
+draws, such as a mission's animation, is made but not measured.
+
 ## D-240 — A script of ours has the packaged game draw with Metal (2026-12-19, M11)
 Context: the engine picks its renderer before it loads a mod, and draws with OpenGL unless
 `Game.Platform=Metal` is among its arguments (D-025). The dev app's launcher is a script of

@@ -5,8 +5,10 @@ from __future__ import annotations
 
 import json
 import pathlib
+import re
 import sys
 from collections.abc import Sequence
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -17,6 +19,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "
 import make_hd_art
 from art_builders import ShpFrameSpec, TmpTileSpec, diamond_widths, make_pal, make_shp, make_tmp
 from batch import BatchError, Job
+from colour import oklab
 from enlarge import Picture
 from entries import Colours, Kind
 from hd_methods import scale2x
@@ -24,6 +27,7 @@ from make_hd_art import (
     STYLES,
     DrawnFile,
     DrawnPalette,
+    DriftCheck,
     ListingError,
     Maker,
     drawn_files,
@@ -31,6 +35,7 @@ from make_hd_art import (
     larger_name,
     main,
 )
+from palette import widened
 from shp_ts import read_shp
 from tmp_ts import read_tmp
 
@@ -80,10 +85,13 @@ def test_each_palette_goes_with_the_frames_that_are_drawn_in_it() -> None:
             use("b.shp", "SNOW", "fire"),
             use("c.shp", "SNOW", "own", Frames=[2]),
             use("c.shp", "SNOW", "fire", Frames=[2]),
+            use("d.shp", "SNOW", "own", Frames=[0]),
+            use("d.shp", "SNOW", "made-by-a-trait", Frames=[1]),
+            use("d.shp", "SNOW", None, Frames=[2]),
         )
     )
 
-    a, b, c = drawn
+    a, b, c, d = drawn
     assert [[p.file for p in a.palettes_of(frame)] for frame in range(5)] == [
         ["snow.pal"],
         ["snow.pal"],
@@ -97,6 +105,12 @@ def test_each_palette_goes_with_the_frames_that_are_drawn_in_it() -> None:
     ]
     assert c.frames == ()
     assert c.palettes_of(0) == c.palettes
+    assert (a.drawn, b.drawn, c.drawn) == (frozenset({0, 1, 3, 4}), None, frozenset({2}))
+    assert [c.draws(frame) for frame in range(4)] == [False, False, True, False]
+    # A trait's palette draws d's second frame; its third is of a sequence that nothing that the listing
+    # sees plays.
+    assert d.palettes == (SNOW,)
+    assert [d.draws(frame) for frame in range(3)] == [True, True, False]
 
 
 @pytest.mark.parametrize("unknown", [None, "made-by-a-trait"])
@@ -282,6 +296,8 @@ def test_the_recipe_changes_with_all_that_a_file_depends_on(source: pathlib.Path
     ]
     recipes = {maker(source, file).recipe(file) for file in files}
     before = maker(source, files[0]).recipe(files[0])
+    # Which frames are drawn matters to the check at install alone, so a new listing makes no file again.
+    assert maker(source, files[0]).recipe(replace(files[0], drawn=frozenset({0}))) == before
     (source / "snow.pal").write_bytes((source / "city.pal").read_bytes())
 
     assert len(recipes) == len(files)
@@ -338,6 +354,199 @@ def test_installing_makes_the_content_folder(tmp_path: pathlib.Path) -> None:
 
     assert installed(made, tmp_path / "deep" / "content") == (1, 0)
     assert names(tmp_path / "deep" / "content") == {"a@2x.shp": b"new"}
+
+
+ROCK = DrawnFile("rock.shp", (SNOW,), False, False, False)
+CLEARING = DrawnFile("clear.sno", (SNOW,), False, False, True)
+# The snow palette's greys, of which entry 100 is the rock's.
+GREY = 100
+# A limit for these tests alone: what they make drifts either not at all or far past it.
+LIMIT = 0.05
+
+
+def sprite(*entries: int) -> bytes:
+    """A sprite with a frame of 10 by 10 pixels for each entry, all of it, enough for its colours to count."""
+    return make_shp(10, 10, [ShpFrameSpec(0, 0, 10, 10, (bytes([entry]) * 10,) * 10) for entry in entries])
+
+
+@pytest.fixture
+def rock(source: pathlib.Path) -> Job:
+    """A rock of a hundred pixels of one grey."""
+    (source / "rock.shp").write_bytes(sprite(GREY))
+    return Job("rock.shp", source / "rock.shp", source / "rock@2x.shp")
+
+
+def recolouring(old: int, new: int) -> Any:
+    """A model that draws what Scale2x does, with one entry in place of another; it takes the arguments
+    that RealEsrgan does."""
+
+    def upscale(pictures: Sequence[Picture], scale: int) -> list[bytes]:
+        return [larger.replace(bytes([old]), bytes([new])) for larger in scale2x(pictures, scale)]
+
+    return lambda *_: upscale
+
+
+def grey_lightness(entry: int) -> float:
+    level = widened(entry // 4)
+    return oklab((level, level, level))[0]
+
+
+def between_limits() -> int:
+    """A grey that lies farther off from the rock's than the natural model's limit, and not the crisp
+    one's."""
+    natural, crisp = STYLES["natural"].drift_limit, STYLES["crisp"].drift_limit
+    assert natural is not None and crisp is not None
+    return next(
+        entry for entry in range(GREY, 256) if natural < grey_lightness(entry) - grey_lightness(GREY) < crisp
+    )
+
+
+def made_by_model(source: pathlib.Path, file: DrawnFile, job: Job, data: bytes) -> tuple[Maker, bytes]:
+    """The maker of a style with a model, and the file that it made of `data`, which it also writes."""
+    model = Maker({file.name: file}, source, 2, "a-model", source, source)
+    made = model(job, data)
+    job.output.write_bytes(made)
+    return model, made
+
+
+def test_a_file_whose_colours_drift_is_installed_as_scale2x_draws_it(
+    source: pathlib.Path, rock: Job, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(make_hd_art, "RealEsrgan", recolouring(GREY, 40))
+    model, made = made_by_model(source, ROCK, rock, rock.source.read_bytes())
+    check = DriftCheck(model, LIMIT, {rock.output: rock})
+
+    installed = check(rock.output)
+    assert installed != made
+    assert installed == maker(source, ROCK)(rock, rock.source.read_bytes())
+    assert check.redrawn == ["rock.shp"]
+    assert rock.output.read_bytes() == made
+
+
+def test_a_file_that_keeps_its_colours_is_installed_as_the_model_made_it(
+    source: pathlib.Path, rock: Job, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Entry 101 has entry 100's grey, so the file differs from Scale2x's in its entries alone."""
+    monkeypatch.setattr(make_hd_art, "RealEsrgan", recolouring(GREY, GREY + 1))
+    model, made = made_by_model(source, ROCK, rock, rock.source.read_bytes())
+    check = DriftCheck(model, LIMIT, {rock.output: rock})
+
+    assert check(rock.output) == made != maker(source, ROCK)(rock, rock.source.read_bytes())
+    assert check.redrawn == []
+
+
+def test_a_file_that_lies_as_far_off_as_the_limit_is_kept(
+    source: pathlib.Path, rock: Job, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(make_hd_art, "RealEsrgan", recolouring(GREY, 40))
+    model, made = made_by_model(source, ROCK, rock, rock.source.read_bytes())
+    limit = model.drift(rock, rock.source.read_bytes(), made)
+
+    assert DriftCheck(model, limit, {rock.output: rock})(rock.output) == made
+
+
+def test_each_model_has_a_limit_of_its_own(
+    source: pathlib.Path, rock: Job, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A grey that lies between the two limits is too far off for the natural model's files, and not for
+    the crisp one's, which lie farther off where they look right."""
+    monkeypatch.setattr(make_hd_art, "RealEsrgan", recolouring(GREY, between_limits()))
+    model, made = made_by_model(source, ROCK, rock, rock.source.read_bytes())
+
+    assert DriftCheck(model, STYLES["natural"].drift_limit, {rock.output: rock})(rock.output) != made
+    assert DriftCheck(model, STYLES["crisp"].drift_limit, {rock.output: rock})(rock.output) == made
+
+
+@pytest.mark.parametrize("kept_in_place", [0, 1, 7], ids=["nothing", "shadow", "player"])
+def test_nothing_the_shadow_and_the_players_colour_do_not_count(
+    source: pathlib.Path, rock: Job, monkeypatch: pytest.MonkeyPatch, kept_in_place: int
+) -> None:
+    """A model that puts nothing, or the snow palette's shadow or player entry, in place of half of the
+    rock's grey leaves the grey alone among the colours that count."""
+
+    def halving(pictures: Sequence[Picture], scale: int) -> list[bytes]:
+        pair, half = bytes([GREY, GREY]), bytes([GREY, kept_in_place])
+        return [larger.replace(pair, half) for larger in scale2x(pictures, scale)]
+
+    monkeypatch.setattr(make_hd_art, "RealEsrgan", lambda *_: halving)
+    model, made = made_by_model(source, ROCK, rock, rock.source.read_bytes())
+
+    assert DriftCheck(model, LIMIT, {rock.output: rock})(rock.output) == made
+
+
+@pytest.mark.parametrize(("second", "kept"), [(GREY, True), (8, False)], ids=["grey", "the-first-ones"])
+def test_each_frame_is_measured_in_the_palettes_that_draw_it(
+    source: pathlib.Path, monkeypatch: pytest.MonkeyPatch, second: int, kept: bool
+) -> None:
+    """The model draws entry 8 as 9, which look alike in the snow palette alone. That one draws only the
+    first frame, of entry 8; the city's draws the second, which drifts there if it is of entry 8 too."""
+    data = sprite(8, second)
+    (source / "rubble.shp").write_bytes(data)
+    rubble = DrawnFile("rubble.shp", (SNOW, CITY), False, False, False, (frozenset({0}), frozenset({1})))
+    job = Job("rubble.shp", source / "rubble.shp", source / "rubble@2x.shp")
+    monkeypatch.setattr(make_hd_art, "RealEsrgan", recolouring(8, 9))
+    model, made = made_by_model(source, rubble, job, data)
+
+    assert (DriftCheck(model, LIMIT, {job.output: job})(job.output) == made) == kept
+
+
+@pytest.mark.parametrize(("drawn", "kept"), [(frozenset({0}), True), (None, False)], ids=["first", "all"])
+def test_a_frame_that_nothing_draws_does_not_count(
+    source: pathlib.Path, monkeypatch: pytest.MonkeyPatch, drawn: frozenset[int] | None, kept: bool
+) -> None:
+    """The second frame is the one that drifts."""
+    data = sprite(GREY, GREY + 4)
+    (source / "rock.shp").write_bytes(data)
+    rock = replace(ROCK, drawn=drawn)
+    job = Job("rock.shp", source / "rock.shp", source / "rock@2x.shp")
+    monkeypatch.setattr(make_hd_art, "RealEsrgan", recolouring(GREY + 4, 40))
+    model, made = made_by_model(source, rock, job, data)
+
+    assert (DriftCheck(model, LIMIT, {job.output: job})(job.output) == made) == kept
+
+
+@pytest.mark.parametrize(
+    ("made", "why"),
+    [(sprite(GREY, GREY), "the larger file has 2 frames, the classic one 1"), (b"\0\0cut short", "")],
+    ids=["frames", "cut-short"],
+)
+def test_a_made_file_that_cannot_be_measured_is_named(
+    source: pathlib.Path, rock: Job, made: bytes, why: str
+) -> None:
+    rock.output.write_bytes(made)
+    check = DriftCheck(maker(source, ROCK), LIMIT, {rock.output: rock})
+
+    with pytest.raises(ValueError, match=rf"^rock\.shp: {re.escape(why)}"):
+        check(rock.output)
+
+
+def test_without_a_limit_every_file_is_installed_as_it_was_made(
+    source: pathlib.Path, rock: Job, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(make_hd_art, "RealEsrgan", recolouring(GREY, 40))
+    model, made = made_by_model(source, ROCK, rock, rock.source.read_bytes())
+    check = DriftCheck(model, None, {rock.output: rock})
+
+    assert check(rock.output) == made
+    assert check.redrawn == []
+
+
+def test_a_template_whose_colours_drift_is_installed_as_scale2x_draws_it(
+    source: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Scale2x's template has the HD size, so a tileset with it stays HD."""
+    size = sum(diamond_widths(16, 8))
+    template = make_tmp(1, 1, 16, 8, [TmpTileSpec(bytes([GREY]) * size, bytes(size))])
+    (source / "clear.sno").write_bytes(template)
+    job = Job("clear.sno", source / "clear.sno", source / "clear@2x.sno")
+    monkeypatch.setattr(make_hd_art, "RealEsrgan", recolouring(GREY, 40))
+    model, made = made_by_model(source, CLEARING, job, template)
+    check = DriftCheck(model, LIMIT, {job.output: job})
+
+    installed = check(job.output)
+    assert installed == maker(source, CLEARING)(job, template) != made
+    assert (read_tmp(installed).tile_width, read_tmp(installed).tile_height) == (32, 16)
+    assert check.redrawn == ["clear.sno"]
 
 
 @pytest.fixture
@@ -491,7 +700,59 @@ def test_the_command_installs(
     assert not content.exists()
     assert main([*command, "--install", "--content", str(content)]) == 0
     assert list(names(content)) == ["cat@2x.shp"]
-    assert "copied 1 files, and took away 0; 1 are still to be made, 0 can't be" in capsys.readouterr().out
+    said = capsys.readouterr().out
+    assert "copied 1 files, and took away 0; 1 are still to be made, 0 can't be" in said
+    assert "Scale2x drew" not in said
+
+
+def test_the_command_draws_with_scale2x_the_files_whose_colours_drift(
+    mod: pathlib.Path,
+    source: pathlib.Path,
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The effect is darker, and enough of it is drawn to count; the unit's sprite is too small to."""
+    (source / "puff.shp").write_bytes(sprite(GREY))
+    monkeypatch.setattr(make_hd_art, "RealEsrgan", recolouring(GREY, 40))
+    command = ["--style", "natural", "--out", str(mod)]
+    content = tmp_path / "content"
+    assert main(command) == 0
+    made = names(mod / "natural2x")
+
+    assert main([*command, "--install", "--content", str(content), "--dry-run"]) == 0
+    assert not content.exists()
+    assert "Scale2x would draw 1, as their colours drift: puff.shp" in capsys.readouterr().out
+    assert main([*command, "--install", "--content", str(content)]) == 0
+    assert "Scale2x drew 1, as their colours drift: puff.shp" in capsys.readouterr().out
+    installed = names(content)
+    assert installed["cat@2x.shp"] == made["cat@2x.shp"]
+    assert installed["puff@2x.shp"] != made["puff@2x.shp"]
+    assert names(mod / "natural2x") == made
+
+
+def test_the_command_measures_each_style_against_its_own_limit(
+    mod: pathlib.Path,
+    source: pathlib.Path,
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The unit's sprite drifts too far for the natural model's files, and not for the crisp one's. So does
+    the effect, which the mod's extraction gives the same pixels; the crisp style has no file of it."""
+    (source / "cat.shp").write_bytes(sprite(GREY))
+    monkeypatch.setattr(make_hd_art, "RealEsrgan", recolouring(GREY, between_limits()))
+    content = tmp_path / "content"
+    for style in ("natural", "crisp"):
+        assert main(["--style", style, "--out", str(mod)]) == 0
+        assert main(["--style", style, "--out", str(mod), "--install", "--content", str(content)]) == 0
+    made, installed = names(mod / "crisp2x") | names(mod / "natural2x"), names(content)
+
+    assert installed["cat@crisp2x.shp"] == made["cat@crisp2x.shp"]
+    assert installed["cat@2x.shp"] != made["cat@2x.shp"]
+    said = capsys.readouterr().out
+    assert "Scale2x drew 2, as their colours drift: cat.shp puff.shp" in said
+    assert "Scale2x drew none, as no file's colours drift" in said
 
 
 def test_a_batch_that_has_begun_anew_leaves_the_installed_files(

@@ -41,7 +41,7 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M3 | YR Allied + Soviet | ✅ merged: M3a (#15–#18), M3b (#20, #21), M3c (#22–#24) | [M3a](reports/M3a.md), [M3b](reports/M3b.md), [M3c](reports/M3c.md) |
 | M4 | Yuri faction | 🟡 M4a (#25, #26), M4b (#33–#36) and M4c (#37, #38) merged; M4d (#40), M4e (#43–#45), M4f (#46–#50) and M4g up for merge (D-087) | [M4a](reports/M4a.md), [M4b](reports/M4b.md), [M4c](reports/M4c.md), [M4d](reports/M4d.md), [M4e](reports/M4e.md), [M4f](reports/M4f.md), [M4g](reports/M4g.md) |
 | M5 | Skirmish complete + fidelity | 🟡 M5a (#39, #41, #42) and M5b up for merge, beside M4 (D-087) | [M5a](reports/M5a.md), [M5b](reports/M5b.md) |
-| M6 | HD art | 🟡 M6a and M6b up for merge (D-087), in the two styles you picked (D-162) | [M6a](reports/M6a.md), [M6b](reports/M6b.md) |
+| M6 | HD art | 🟡 M6a (#54–#56), M6b (#65, #66) and M6c (#96) merged, in the two styles you picked (D-162); M6d, Scale2x for files whose colours drift (D-166), up for merge | [M6a](reports/M6a.md), [M6b](reports/M6b.md) |
 | M7 | Campaign framework + YR Allied | 🟡 finished, up for merge as fifteen PRs on top of M5c (D-190) | [M7](reports/M7.md) |
 | M8 | YR Soviet campaign | ⬜ | |
 | M9 | RA2 Allied campaign | ⬜ | |
@@ -244,6 +244,13 @@ M6b, the batch and the run time, for both styles:
 - [x] All art made and installed in both styles
 - [x] Player colour and edges in HD (screenshots); texture memory measured at x2 and x4
 - [x] Four reviews and their fixes; report; two PRs
+
+M6d, the files whose colours drift (task 117): Wenbo's pick of 22 December, Scale2x for any HD file
+whose colours drift from its classic one's (D-166; [design](design/hd-art.md), "Colours that drift").
+
+- [x] The measure and each model's limit, from sheets of both styles' files on either side of it
+- [x] Installing draws the files past their model's limit with Scale2x; tests
+- [x] Installed on this Mac, and sheets of the files it picked for Wenbo; three reviews; PR, whose body is the report
 
 ## M7 tasks
 
