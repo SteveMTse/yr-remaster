@@ -123,7 +123,14 @@ the rest. Its parts are PRs of their own, in this order:
       session, `Content/` kept out of backups, autosave on leaving and resume at the next start,
       `resign.sh`. Built and tested on the iPad and iPhone simulators (`reports/M13a.md`); the
       independent review approves; up for merge as #107. On the devices with M13e
-- [ ] M13b, the touch controls as approved, with a device test of every gesture
+- [ ] M13b, the touch controls as approved, with a device test of every gesture. Branch
+      `m13b-touch-controls`, on M13a; design note `design/touch-input.md` (D-275, D-276):
+  - [x] the gesture recognizer and its tests, the touch window, engine patch 0131 for lists
+  - [x] the command ring, the control-group strip, their chrome and their loading
+  - [x] the touch test map, played by XCUITest on the iPad and iPhone simulators: all seven
+        cases pass on both
+  - [ ] every gesture on Wenbo's iPhone and iPad
+  - [ ] review, report, PR
 - [ ] M13c, the adaptive UI: the iPhone's drawer, 44-point targets, the safe area, the iPad's
       layout, and the UI scale that Wenbo picks from screenshots
 - [ ] M13d, game files installed from the Files app, checked by name and hash
