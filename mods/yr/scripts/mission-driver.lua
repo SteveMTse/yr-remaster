@@ -37,6 +37,7 @@ local TanksPerStrike = 3
 local StrikesAtOnce = 6
 local StrikeTime = DateTime.Seconds(25)
 local ScoutTime = DateTime.Seconds(30)
+local FinishTime = DateTime.Seconds(30)
 local LookInterval = DateTime.Seconds(1)
 local ReportInterval = DateTime.Minutes(1)
 local GuardRange = WDist.FromCells(10)
@@ -59,6 +60,7 @@ local HadOwn = false
 local BereftSince = nil
 local Withheld = { }
 local Built = { }
+local Finished = { }
 local Helped = 0
 local KeptOff = 0
 local Clicks = 0
@@ -208,15 +210,25 @@ local function IsOrHoldsUnit(actor)
 	return IsUnit(actor) or (actor.HasProperty("HasPassengers") and actor.HasPassengers)
 end
 
--- Puts something up on the nearest free land to something of a house's; nil where there is none or the house has
--- nothing.
-local function PutUp(owner, type)
+-- Something of a house's that stands, any one; nil if it has nothing.
+local function AnyOwn(owner)
 	local own = Utils.Where(owner.GetActors(), function(actor) return actor.HasProperty("Health") and Stands(actor) end)
 	if #own == 0 then
 		return nil
 	end
 
-	local cells = FreeCells(Utils.Random(own).Location, 3, FarthestLand, 1)
+	return Utils.Random(own)
+end
+
+-- Puts something up on the nearest free land to something of a house's; nil where there is none or the house has
+-- nothing.
+local function PutUp(owner, type)
+	local own = AnyOwn(owner)
+	if own == nil then
+		return nil
+	end
+
+	local cells = FreeCells(own.Location, 3, FarthestLand, 1)
 	if #cells == 0 then
 		return nil
 	end
@@ -238,6 +250,32 @@ local function Provide(house, type, count)
 	end
 
 	Built[key] = standing
+end
+
+-- Has a house finish a building as near something of theirs as it can, as if they had built it, for a trigger's event
+-- that waits for that. The trigger remembers the event as soon as it has heard of it, so one is enough even if it soon
+-- goes; but one that starts over forgets it, so the house tries again while the trigger still waits, half a minute
+-- after each try. Where the trigger has heard it and waits for something else, that is a building more each time,
+-- which a test can bear.
+local function Finish(event)
+	local finished = Finished[event] or { }
+	if event.House == nil or (finished.Since ~= nil and DateTime.GameTime - finished.Since < FinishTime) then
+		return
+	end
+
+	finished.Since = DateTime.GameTime
+	Finished[event] = finished
+	local owner = Player.GetPlayer(event.House)
+	local own = AnyOwn(owner)
+	local hasRoom = own ~= nil and Mission.Build(event.Type, owner, own.Location, function(building)
+		Say("finishes " .. event.House .. " " .. event.Type)
+		Made[#Made + 1] = building
+	end)
+
+	if not hasRoom and not finished.Told then
+		finished.Told = true
+		Say("finds nowhere for " .. event.House .. " to finish " .. event.Type)
+	end
 end
 
 -- Gives a house one more plant at each look, until it has the power that it uses.
@@ -347,10 +385,12 @@ local BringAbout = {
 	["all-destroyed"] = function(_, event) StrikeHouse(event.House, Anything) end,
 	["all-buildings-destroyed"] = function(_, event) StrikeHouse(event.House, CountsAmong("Buildings")) end,
 	["all-units-destroyed"] = function(_, event) StrikeHouse(event.House, IsOrHoldsUnit) end,
+	["all-naval-units-destroyed"] = function(_, event) StrikeHouse(event.House, CountsAmong("Ships")) end,
 	["entered-by"] = function(trigger, event) SendScout(trigger, event.House) end,
 	["selected-by-player"] = SelectCarrier,
 	["discovered-by-player"] = Discover,
 	["building-exists"] = function(_, event) Provide(event.House, event.Type) end,
+	["building-built"] = function(_, event) Finish(event) end,
 	["type-exists"] = function(_, event) Provide(Plan.Player, event.Type, event.Count) end,
 	["full-power"] = function(_, event) Power(event.House) end
 }

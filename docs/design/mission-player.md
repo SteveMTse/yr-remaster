@@ -150,8 +150,8 @@ its fields are its values in `triggers.yaml`. M7 plays these; each later campaig
 | `NoFactoriesLeft`, `CreditsBelow` | state | the trigger's house has no building that produces; has less than `Credits` |
 | `LowPower`, `FullPower` | state | `House` uses more power than it makes; doesn't |
 | `HouseDiscovered` | state | the player has discovered something of `House`'s since the mission began, whatever has become of it |
-| `BuildingBuilt` | occurrence | the trigger's house finished a building of `Type` |
-| `UnitBuilt`, `InfantryTrained`, `AircraftBuilt` | occurrence | the trigger's house finished a unit of `Type`; the three are one event under three names |
+| `BuildingBuilt` | occurrence | the trigger's house finished a building of `Type`: placed it, or deployed a unit into it, as a construction yard comes of nothing else |
+| `UnitBuilt`, `InfantryTrained`, `AircraftBuilt` | occurrence | the trigger's house finished a unit of `Type`, which the vehicle that a building becomes again is not; the three are one event under three names |
 | `BuildingExists`, `BuildingGone` | state | the trigger's house has one of `Type`; has none |
 | `TypeExists`, `TypeGone` | state | at least `Count` of `Type` are in the world, whoever's; none is |
 | `BridgeDestroyed` | occurrence | the part of a bridge that lies over a cell with the tag falls |
@@ -630,10 +630,13 @@ Namespace `OpenRA.Mods.YR.Missions`; the traits are in `OpenRA.Mods.YR.Traits`.
   map leaves out is null, and whoever reads the init supplies the default, as the engine makes an init without running
   its constructor.
 - For scripts, a global `Mission`: `OnSprung(trigger, func)`, `Force(trigger)`, `Enable`, `Disable`, `IsEnabled`,
-  `Carriers(trigger)`, `Cells(trigger)`, `Local(n)`, `SetLocal(n, value)`, `Waypoint(n)`, `Kill(actor, by)`, and
-  `CountsAmong(actor, forces)`, whether the census counts the actor among a house's forces of that kind, as the events
-  that ask what a house has left do. The mission driver asks it, so that it strikes a building that can be neither sold
-  nor repaired, as a civilian's can't, as well.
+  `Carriers(trigger)`, `Cells(trigger)`, `Local(n)`, `SetLocal(n, value)`, `Waypoint(n)`, `Kill(actor, by)`,
+  `Build(type, owner, cell, func)`, which has the owner finish a building at the end of the tick, at the nearest place
+  to the cell where it can stand then, as if they had built and placed it, so that the triggers hear that they finished
+  it, and hands it to `func`; and `CountsAmong(actor, forces)`, whether the census counts the actor among a house's
+  forces of that kind, as the events that ask what a house has left do. The mission driver asks the last, so that it
+  strikes a building that can be neither sold nor repaired, as a civilian's can't, as well; and it has a house `Build` a
+  building that a trigger waits to see it finish.
 - For test maps alone, a global `Controls`, which does what the player at this machine does with the mouse and the keys,
   as far as the engine lets them: `Selected`, `Drag(from, to)`, `Click(cell)`, `WouldSendTo(actor)`, `SelectAll()`,
   `MakeGroup(n)`, `SelectGroup(n)`. What is selected is no part of the simulation, so no mission's script may go by it.

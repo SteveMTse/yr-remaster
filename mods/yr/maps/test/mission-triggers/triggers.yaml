@@ -700,6 +700,24 @@ World:
 							0: BuildingBuilt
 								Type: gapowr
 						Actions:
+					blues-yard-built:
+						House: Blue
+						Events:
+							0: BuildingBuilt
+								Type: gacnst
+						Actions:
+					blues-refinery-built:
+						House: Blue
+						Events:
+							0: BuildingBuilt
+								Type: yarefn
+						Actions:
+					blues-miner-built:
+						House: Blue
+						Events:
+							0: UnitBuilt
+								Type: smin
+						Actions:
 			puts-up:
 				Repeat: Always
 				Triggers:

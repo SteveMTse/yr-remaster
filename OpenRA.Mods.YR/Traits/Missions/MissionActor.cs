@@ -385,6 +385,10 @@ namespace OpenRA.Mods.YR.Traits
 
 		void INotifyTransform.AfterTransform(Actor toActor)
 		{
+			// A building that a unit deploys into is one that its house finished: a construction yard comes of nothing else.
+			if (toActor.Info.HasTraitInfo<BuildingInfo>())
+				mission?.ReportBuilt(toActor);
+
 			var successor = toActor.TraitOrDefault<MissionActor>();
 			if (successor == null)
 				return;

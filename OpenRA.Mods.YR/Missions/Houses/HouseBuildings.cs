@@ -111,12 +111,14 @@ namespace OpenRA.Mods.YR.Missions
 			return !UnitsOn(tiles).Any();
 		}
 
-		/// <summary>The nearest cell to another at which a building of a type can stand now, or null if none near it can.</summary>
-		public CPos? NearestPlace(string type, CPos cell)
+		/// <summary>
+		/// The nearest cell to another, within a range of it, at which a building of a type can stand now; null if none can.
+		/// </summary>
+		public CPos? NearestPlace(string type, CPos cell, int range = NearbyCells)
 		{
 			var world = player.World;
 			var building = world.Map.Rules.Actors[type];
-			return world.Map.FindTilesInCircle(cell, NearbyCells)
+			return world.Map.FindTilesInCircle(cell, range)
 				.Where(c => world.CanPlaceBuilding(c, building, building.TraitInfo<BuildingInfo>(), null))
 				.Select(c => (CPos?)c)
 				.FirstOrDefault();

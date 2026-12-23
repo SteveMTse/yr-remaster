@@ -205,12 +205,12 @@ the run's difficulty never gives is no stage, as the game counts only a goal tha
 `mods/yr/scripts/mission-driver.lua` reads that plan and looks once a second at what the stage still needs. Where a
 trigger sleeps or waits for a variable, others have to spring first. The rest the driver brings about itself: it lands
 tanks beside what has to go, sends a soldier to where one has to come or to see somebody, puts up the building that is
-waited for. What has to go is what the mission counts, so a house's buildings include those that can be neither sold nor
-repaired. What its tanks can't destroy in time it kills, and the verdict counts how often. A variable of the campaign
-or the countdown it can't read: it waits for these once a trigger that changes them has sprung. A stage is over once one
-of its triggers has sprung. If nothing new has sprung for longer than any trigger of the plan waits by a clock or sets
-the countdown to, and at least twelve minutes, the driver goes on to the next stage, and the run fails in the end even
-if the mission is won.
+waited for, and has a house finish one where a trigger waits to see it finish it. What has to go is what the mission
+counts, so a house's buildings include those that can be neither sold nor repaired. What its tanks can't destroy in time
+it kills, and the verdict counts how often. A variable of the campaign or the countdown it can't read: it waits for
+these once a trigger that changes them has sprung. A stage is over once one of its triggers has sprung. If nothing new
+has sprung for longer than any trigger of the plan waits by a clock or sets the countdown to, and at least twelve
+minutes, the driver goes on to the next stage, and the run fails in the end even if the mission is won.
 
 To win it harms nothing of the player's, though triggers may wait for such a loss: that is for the enemy to bring about,
 as it is in a mission whose hero is taken and has to be freed. It also keeps enemies off whatever the player loses with,
