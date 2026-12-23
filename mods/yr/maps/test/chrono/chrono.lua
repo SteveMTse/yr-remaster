@@ -109,11 +109,6 @@ BlastDelay = DateTime.Seconds(1)
 -- this; in ticks, as the polls that use it look every tick.
 EraseTimeout = EraseTicks + DateTime.Seconds(10)
 
--- True once the actor has lost any health, or died.
-IsHurt = function(actor)
-	return actor.IsDead or actor.Health < actor.MaxHealth
-end
-
 -- Calls onErased with the tick the target died on and the actor credited with it, once it has died; fails the case
 -- if it hasn't within timeout.
 WhenErased = function(case, target, timeout, onErased)
@@ -484,9 +479,9 @@ RunSplashHarmless = function(onDone)
 			barrel.Kill()
 
 			Trigger.AfterDelay(BlastDelay, function()
-				if IsHurt(held) then
+				if TestMap.IsHurt(held) then
 					TestMap.Report(case, false, "the blast hurt the held tank")
-				elseif not IsHurt(free) then
+				elseif not TestMap.IsHurt(free) then
 					TestMap.Report(case, false, "the blast missed the free tank too, so the case shows nothing")
 				else
 					TestMap.Report(case, true, "the blast hurt the free tank but not the held one")
@@ -515,14 +510,14 @@ RunBuildingErased = function(onDone)
 		-- Shots that killed the legionnaire would end its beam, and the gun would never be erased, so they are looked
 		-- for long before the erase as well as at it.
 		Trigger.AfterDelay(OrderDelay + HoldDelay, function()
-			if IsHurt(soldier) or IsHurt(legionnaire) then
+			if TestMap.IsHurt(soldier) or TestMap.IsHurt(legionnaire) then
 				TestMap.Report(case, false, "the held sentry gun fired")
 				return
 			end
 
 			WhenErased(case, gun, EraseTimeout, function(erasedAt)
 				local took = erasedAt - orderedAt
-				if IsHurt(soldier) or IsHurt(legionnaire) then
+				if TestMap.IsHurt(soldier) or TestMap.IsHurt(legionnaire) then
 					TestMap.Report(case, false, "the held sentry gun fired")
 				elseif took < EraseTicks or took > EraseTicks + OrderDelay then
 					TestMap.Report(case, false, "the sentry gun took " .. took .. " ticks to erase")
@@ -848,7 +843,7 @@ RunRadiationHarmless = function(onDone)
 			desolator.GrantCondition("deployed")
 
 			Trigger.AfterDelay(HoldDelay, function()
-				if IsHurt(held) then
+				if TestMap.IsHurt(held) then
 					TestMap.Report(case, false, "the radiation hurt the held soldier")
 					return
 				end
@@ -923,7 +918,7 @@ RunHeldMidLeap = function(onDone)
 						return
 					end
 
-					if IsHurt(tank) then
+					if TestMap.IsHurt(tank) then
 						TestMap.Report(case, false, "the held drone hurt the tank")
 						return
 					end
@@ -960,7 +955,7 @@ RunHeldBiteMidLeap = function(onDone)
 			WhenLanded(case, drone, soldier, function()
 				-- A free drone bites as it lands.
 				Trigger.AfterDelay(DateTime.Seconds(2), function()
-					if IsHurt(soldier) then
+					if TestMap.IsHurt(soldier) then
 						TestMap.Report(case, false, "the held drone bit the soldier")
 						return
 					end
@@ -997,13 +992,13 @@ RunHeldDesolatorHarmless = function(onDone)
 			desolator.GrantCondition("deployed")
 
 			Trigger.AfterDelay(HoldDelay, function()
-				if IsHurt(soldier) then
+				if TestMap.IsHurt(soldier) then
 					TestMap.Report(case, false, "the held desolator's radiation hurt the soldier")
 					return
 				end
 
 				WhenReleased(legionnaire, function()
-					TestMap.WaitFor(case, function() return IsHurt(soldier) end, HoldDelay, function()
+					TestMap.WaitFor(case, function() return TestMap.IsHurt(soldier) end, HoldDelay, function()
 						TestMap.Report(case, true, "the held desolator gave off no radiation, and did once let go")
 						onDone()
 					end, "the desolator gave off no radiation once the beam let go")

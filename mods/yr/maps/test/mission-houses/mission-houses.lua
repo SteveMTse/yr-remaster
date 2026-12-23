@@ -115,10 +115,6 @@ HurtBadly = function(actor)
 	actor.Health = math.floor(actor.MaxHealth / 10)
 end
 
-IsHurt = function(actor)
-	return actor.IsDead or actor.Health < actor.MaxHealth
-end
-
 IsAlive = function(actor)
 	return not actor.IsDead
 end
@@ -294,7 +290,7 @@ Mends = function()
 		TestMap.Report("sells-unrepaired", Player.GetPlayer("Mender").BuildingsLost == 0, "nobody destroyed it")
 	end, "it still stands")
 
-	Await("repairs", function() return not IsHurt(MendedPlant) and not IsHurt(UnsoldPlant) end, function()
+	Await("repairs", function() return not TestMap.IsHurt(MendedPlant) and not TestMap.IsHurt(UnsoldPlant) end, function()
 		TestMap.Report("repairs", true, "both are whole")
 	end, "one is still hurt")
 end
@@ -305,7 +301,7 @@ Sells = function()
 		TestMap.Report("sells-lost", Player.GetPlayer("Seller").BuildingsLost == 0, "it is gone, and nobody destroyed it")
 		Trigger.AfterDelay(SettleDelay, function()
 			local spared = Utils.Where({ KeptPlant, TaggedPlant, SoundPlant, SellersYard }, IsStanding)
-			TestMap.Report("spares", #spared == 4 and Utils.All({ KeptPlant, TaggedPlant, SellersYard }, IsHurt),
+			TestMap.Report("spares", #spared == 4 and Utils.All({ KeptPlant, TaggedPlant, SellersYard }, TestMap.IsHurt),
 				#spared .. " of four still stand")
 		end)
 	end, "it still stands")
@@ -416,14 +412,14 @@ end
 FiresSuperweapon = function()
 	Mission.Force("aim")
 	Mission.Force("charge")
-	Await("fires-at-target", function() return IsHurt(CheapPlant) end, function()
-		TestMap.Report("fires-at-target", not IsHurt(DearWorks), "the dearest building is whole: " ..
-			tostring(not IsHurt(DearWorks)))
+	Await("fires-at-target", function() return TestMap.IsHurt(CheapPlant) end, function()
+		TestMap.Report("fires-at-target", not TestMap.IsHurt(DearWorks), "the dearest building is whole: " ..
+			tostring(not TestMap.IsHurt(DearWorks)))
 
 		local health = CheapPlant.Health
 		Mission.Force("aim-no-more")
 		Mission.Force("recharge")
-		Await("fires-at-dearest", function() return IsHurt(DearWorks) end, function()
+		Await("fires-at-dearest", function() return TestMap.IsHurt(DearWorks) end, function()
 			TestMap.Report("fires-at-dearest", CheapPlant.Health == health, "the other plant was left alone: " ..
 				tostring(CheapPlant.Health == health))
 			Silo.Destroy()
@@ -438,8 +434,8 @@ CurtainsTeam = function()
 	Await("goes-on-uncurtained", function() return #OwnedBy("Curtain", "amcv") == 1 end, function()
 		local unshielded = OwnedBy("Curtain", "amcv")[1]
 		Trigger.AfterDelay(SettleDelay, function()
-			TestMap.Report("goes-on-uncurtained", Mission.Local(80) and IsHurt(unshielded), "it went on: " ..
-				tostring(Mission.Local(80)) .. ", it is hurt: " .. tostring(IsHurt(unshielded)))
+			TestMap.Report("goes-on-uncurtained", Mission.Local(80) and TestMap.IsHurt(unshielded), "it went on: " ..
+				tostring(Mission.Local(80)) .. ", it is hurt: " .. tostring(TestMap.IsHurt(unshielded)))
 
 			Mission.Force("curtain-nearly")
 			Mission.Force("shielded")
@@ -467,7 +463,7 @@ LeavesPersonsPower = function()
 	WhenSet(case, 84, function()
 		local member = OwnedBy("Tester", "amcv")[1]
 		Trigger.AfterDelay(SettleDelay, function()
-			TestMap.Report(case, IsHurt(member), "the rifle beside it hurt it: " .. tostring(IsHurt(member)))
+			TestMap.Report(case, TestMap.IsHurt(member), "the rifle beside it hurt it: " .. tostring(TestMap.IsHurt(member)))
 		end)
 	end)
 end
@@ -506,7 +502,7 @@ SellsOut = function()
 			end
 
 			Await("crews-hunt", function()
-				return IsAtPlant(QuittersTank) and Utils.All(crews, IsAtPlant) and IsHurt(HuntedPlant)
+				return IsAtPlant(QuittersTank) and Utils.All(crews, IsAtPlant) and TestMap.IsHurt(HuntedPlant)
 			end, function()
 				TestMap.Report("crews-hunt", true, "all are there")
 			end, #Utils.Where(crews, IsAtPlant) .. " of " .. #crews .. " soldiers came")
@@ -527,9 +523,10 @@ DropsGround = function()
 				Trigger.AfterDelay(tick, function() Mission.Force("shooter-hunts") end)
 			end
 
-			Await("drops-ground", function() return IsHurt(QuarryPlant) end, function()
-				TestMap.Report("drops-ground", wasBusy and not IsHurt(ShootersPlant),
-					"it was about to fire at the ground: " .. tostring(wasBusy) .. ", and did: " .. tostring(IsHurt(ShootersPlant)))
+			Await("drops-ground", function() return TestMap.IsHurt(QuarryPlant) end, function()
+				TestMap.Report("drops-ground", wasBusy and not TestMap.IsHurt(ShootersPlant),
+					"it was about to fire at the ground: " .. tostring(wasBusy) .. ", and did: " ..
+						tostring(TestMap.IsHurt(ShootersPlant)))
 			end, "it never attacked the plant")
 		end)
 	end)
@@ -538,7 +535,7 @@ end
 MakesEnemies = function()
 	local friend, fellow = Player.GetPlayer("Friend"), Player.GetPlayer("Fellow")
 	Trigger.AfterDelay(SettleDelay, function()
-		local wereFriends = friend.IsAlliedWith(fellow) and not IsHurt(FellowsSoldier)
+		local wereFriends = friend.IsAlliedWith(fellow) and not TestMap.IsHurt(FellowsSoldier)
 		Mission.Force("fall-out")
 		Await("makes-enemies", function() return FellowsSoldier.IsDead end, function()
 			TestMap.Report("makes-enemies", wereFriends and not friend.IsAlliedWith(fellow) and not fellow.IsAlliedWith(friend),
@@ -572,8 +569,8 @@ GivesAndTakes = function()
 			Mission.Force("restore")
 			Trigger.AfterDelay(2, function()
 				local isBack = BuildingAt("Owner", "gapowr", felledAt) ~= nil
-				TestMap.Report("restores-buildings", not IsHurt(WornPlant) and isBack and TakenPlant.Owner == taker
-					and IsHurt(TakenPlant), "the lost one is back: " .. tostring(isBack))
+				TestMap.Report("restores-buildings", not TestMap.IsHurt(WornPlant) and isBack and TakenPlant.Owner == taker
+					and TestMap.IsHurt(TakenPlant), "the lost one is back: " .. tostring(isBack))
 
 				local types = { "gapowr", "napowr", "e2" }
 				local had = #owner.GetActorsByTypes(types)

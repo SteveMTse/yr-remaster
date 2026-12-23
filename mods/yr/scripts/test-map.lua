@@ -94,6 +94,11 @@ TestMap.Look = function(cell)
 	Camera.Position = Map.CenterOfCell(cell)
 end
 
+-- True once the actor has lost any health, or died.
+TestMap.IsHurt = function(actor)
+	return actor.IsDead or actor.Health < actor.MaxHealth
+end
+
 -- Calls check at once and then every interval ticks until it returns true, and calls onTrue; once limit ticks
 -- have gone by without that, it calls onLimit instead. The wait is counted by adding each interval to a tally as
 -- the polls go by rather than by a timer of its own, which would still fire after the case had passed or failed.
