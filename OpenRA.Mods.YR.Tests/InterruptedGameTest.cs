@@ -115,6 +115,21 @@ namespace OpenRA.Mods.YR.Tests
 		}
 
 		[Test]
+		public void ClearingBeforeAnySaveIsHarmless()
+		{
+			// The server makes the folder with its first save, which may still be on its way as the app returns.
+			var game = new InterruptedGame(Path.Combine(folder, "not made yet"));
+			Assert.DoesNotThrow(() => game.Clear());
+		}
+
+		[Test]
+		public void NothingIsTakenBeforeAnySave()
+		{
+			var game = new InterruptedGame(Path.Combine(folder, "not made yet"));
+			Assert.That(game.Take(), Is.Null);
+		}
+
+		[Test]
 		public void MarkingTwiceStillTakesOnce()
 		{
 			WriteSave("save data");
@@ -148,11 +163,9 @@ namespace OpenRA.Mods.YR.Tests
 		[Test]
 		public void TheMarkIsNoSaveForTheLoadMenu()
 		{
-			var game = new InterruptedGame(folder);
-			game.Mark();
-			Assert.That(File.Exists(MarkPath), Is.True);
-			Assert.That(Path.GetFileName(MarkPath), Is.EqualTo("autosave.resume"));
-			Assert.That(Path.GetExtension(MarkPath), Is.Not.EqualTo(".orasav"));
+			new InterruptedGame(folder).Mark();
+			Assert.That(Directory.GetFiles(folder), Has.Length.EqualTo(1));
+			Assert.That(Directory.GetFiles(folder, "*.orasav", SearchOption.AllDirectories), Is.Empty);
 		}
 	}
 }

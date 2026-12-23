@@ -54,7 +54,10 @@ namespace OpenRA.Mods.YR
 		/// <summary>Forgets the mark: the app came back to the game, which it still has.</summary>
 		public void Clear()
 		{
-			File.Delete(MarkPath);
+			// The server makes the folder with its first save, which may still be on its way, and File.Delete fails in a
+			// folder that isn't there.
+			if (File.Exists(MarkPath))
+				File.Delete(MarkPath);
 		}
 
 		/// <summary>
