@@ -2552,18 +2552,25 @@ world's (D-163). A piece's depth slopes evenly across those two, so on the upper
 quarter of a pixel further back than in classic and lost the test: the ground showed through every
 other row of both kinds of low bridge, ramps included (task 129). Decision: yr's sequence defaults
 lift every image of `^bridge` a pixel more, to a pixel and a half. Why: on one recording of the new
-low-bridges test map, classic draws every pixel as before, and natural and crisp draw both decks and
-their ramps whole, with the units on them drawn over them and the tanks' shadows on them. A lift of
-one pixel drew the decks whole too, but on the upper rows it clears the ground's step by less than
-half a pixel, as half a pixel less lost; a pixel and a half clears it by at least half. Rejected: no
-slope (`ZRamp: 0`), which stands the pieces up, so that each drew over the next in teeth; the same
-lift on each of the sixteen images that inherit `^bridge`, which the template already shares; half
-steps in the HD tiles' depth images, which hold whole pixels of the world; and an engine patch, for
-one kind of actor that a line of YAML mends. Consequences: only the images that inherit `^bridge`
-change, and all of them are a low bridge's; high bridges and walls set their own depth. Where two
-pieces of a concrete low bridge meet, its centre lines still jog in HD, and in the natural style a
-faint light line shows where two of `cakrmw`'s meet: each piece is upscaled on its own, as a high
-bridge's were before D-168 (known gaps).
+low-bridges test map, classic draws the bridges and every unit as before, tanks facing eight ways
+included, and natural and crisp draw both decks and their ramps whole, with the units on them drawn
+whole over them and the tanks' shadows on them. A lift of one pixel drew the decks whole too, but
+leaves under half a pixel to spare on the upper rows, since half a pixel less lost there; a pixel
+and a half leaves at least half, since one won. Rejected: no slope (`ZRamp: 0`), which stands the
+pieces up, so that each drew over the next in teeth; the same lift on each of the sixteen images
+that inherit `^bridge`, which the template already shares; half steps in the HD tiles' depth images,
+which hold whole pixels of the world; an engine patch, for one kind of actor that a line of YAML
+mends; and a lift of two, which draws the bridges no better and would reach the height of ore, two
+pixels up, so that a ramp hid the ore on its cells. Consequences: only the images that inherit
+`^bridge` change, and all of them are a low bridge's; high bridges and walls set their own depth. In
+classic too, a scorch or crater on a ramp's cells, which keep their own ground, lay over the ramp,
+since the smudge layers draw a pixel up before any actor; it now lies under it, and shows only where
+the ramp leaves the ground bare. A fallen piece's cells keep their own ground too, under a wreck
+that the template lifts as well, while a standing deck's become bridge ground, which takes no
+smudges. A test holds every piece to the lift, should upstream rename the template or give a piece
+an offset of its own. Where two pieces of a concrete low bridge meet, its centre lines still jog in
+HD, and in the natural style a faint light line shows where two of `cakrmw`'s meet: each piece is
+upscaled on its own, as a high bridge's were before D-168 (known gaps).
 
 ## D-240 — A script of ours has the packaged game draw with Metal (2026-12-19, M11)
 Context: the engine picks its renderer before it loads a mod, and draws with OpenGL unless
