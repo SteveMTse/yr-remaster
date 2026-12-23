@@ -246,6 +246,8 @@ test: all
 	@$(DOTNET) test OpenRA.Platforms.Metal.Tests --nologo --verbosity quiet
 	@echo "Running the Metal renderer's native tests..."
 	@./platform/apple/metal/build.sh test
+	@echo "Running the tests of the iOS app's Swift layer..."
+	@./platform/apple/services/test.sh
 
 # See docs/design/pre-commit-hook.md for why the hooks are copied launchers.
 hooks:

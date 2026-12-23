@@ -48,7 +48,8 @@ data=build/ios/data
 output="$PWD/build/ios/$target"
 
 # A library's framework is built once: delete it from build/ios/native/out to build it again. The Metal
-# layer's is built each time, from this checkout's Swift code. build-sdl2.sh makes both SDL frameworks.
+# layer's and the app's own Swift layer's are built each time, from this checkout's Swift code; the latter
+# links OpenAL Soft's. build-sdl2.sh makes both SDL frameworks.
 build_frameworks() {
 	local library
 	for library in sdl2:SDL3 sdl2:SDL2 openal:soft_oal freetype:freetype6 lua:lua51; do
@@ -57,6 +58,7 @@ build_frameworks() {
 		fi
 	done
 	platform/ios/native/build-yrmetal.sh
+	platform/ios/native/build-yrservices.sh
 }
 
 stage_data() {
