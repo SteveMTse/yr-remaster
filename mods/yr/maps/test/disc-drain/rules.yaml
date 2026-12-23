@@ -69,6 +69,9 @@ tesla:
 	-GrantConditionOnPowerState@LOWPOWER:
 	AttackTesla:
 		ReloadDelay: 25
+	ProvidesPrerequisite@charged:
+		Prerequisite: test-coil-charged
+		RequiresCondition: charged
 
 # A building no drain takes anything from, whatever the import makes it: its drainable target type is one no weapon
 # names. The laser burns it, and the tank beside it, by its damage a shot.

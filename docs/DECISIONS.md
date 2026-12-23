@@ -2730,6 +2730,25 @@ their old pace, and every timed goal of a mission depends on that. `JumpjetSpeed
 weapon's `Speed` stay unimported, but for a leaping unit's, which ModEnc gives in leptons a frame;
 for the others no source ties a unit to the game's code.
 
+## D-154 — Troopers charge a Tesla coil by the original's count (2026-12-22, M5)
+Context: upstream's coil took any trooper's charge as enough to keep it working without power and to fire its
+charged bolt, and D-124 kept that. The original counts its chargers: Phobos replaces the code that does
+(`BuildingClass_AI_UpdateOverpower`, 0x4400F9; `BuildingClass_IsPowerOnline_Overpower`, 0x4555E4 and 0x45563B)
+with settings whose defaults keep it, and with them two chargers keep a building online when its owner is short
+of power, and it fires its charged weapon with three, or with one while its owner's power is full.
+Decision: the coil's `ExternalCondition@CHARGED` takes one token from each trooper (`SourceCap: 1`), so `charged`
+counts the troopers that keep at it; `tesla-online` (full power, or two) runs the attack and the powered overlay,
+and `overpowered` (three, or one with full power) picks the charged bolt. These two numbers are the engine's, not
+the files'. A trooper charges only by aiming its charge at the coil: upstream's charge of a coil it stands beside
+(`ProximityExternalCondition`) is gone. A `[[removal]]` row takes the charge from a type whose `Overpowerable` says
+it has none (docs/design/tesla-charge.md).
+Ours reads a disc's drain as a shortage of power, as D-124 does: the original asks of the building its own power
+too (`HasPower`), and no source says whether a drain takes it.
+Rejected: a trait that counts the units aiming at the coil, as the original does. The main difference is that a
+trooper that turns away counts until its last token runs out, and the engine's condition needs no new code.
+Consequences: one trooper no longer keeps a coil working through a shortage of power or a disc's drain; two do,
+and a lone trooper's charge then gives nothing. D-124's charged coil needs two.
+
 ## D-190 — The original's missions are data that one interpreter plays (2026-12-19, M7)
 Context: a mission of the original is a map whose triggers, teams, scripts and houses say
 what happens, nearly all of it in numbers. PLAN's step 5 of M7 has a local model translate

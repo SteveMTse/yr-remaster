@@ -107,7 +107,7 @@ def _imported(
 # --- the committed rows ---------------------------------------------------------
 
 
-@pytest.mark.parametrize("flag", ["Capturable", "Crewed", "RevealToAll"])
+@pytest.mark.parametrize("flag", ["Capturable", "Crewed", "RevealToAll", "Overpowerable"])
 def test_the_committed_flags_give_nothing_to_a_building_that_leaves_them_out(flag: str) -> None:
     (row,) = [row for row in MAPPING.removal_rows if row.ini == flag]
     assert (row.lists, row.removes_if, row.default) == ((), False, False)
@@ -123,6 +123,20 @@ def test_the_committed_crews_stand_for_every_side_of_ours() -> None:
 
 
 # --- what a flag gives and takes ------------------------------------------------
+
+
+def test_only_an_overpowerable_building_takes_a_troopers_charge() -> None:
+    """TYARD says it is overpowerable and keeps its charge; THUT leaves the flag out and loses it (D-154)."""
+    charge = {"ExternalCondition@CHARGED": _node(Condition=_node("charged"))}
+    tree = _imported(RULES.replace("Sight=9\n", "Sight=9\nOverpowerable=yes\n"), _building(**charge))[0]
+    assert "-ExternalCondition@CHARGED" not in tree.get("tyard", {})
+    assert tree["thut"]["-ExternalCondition@CHARGED"] is None
+
+
+def test_a_building_cleared_of_overpowering_loses_its_charge() -> None:
+    charge = {"ExternalCondition@CHARGED": _node(Condition=_node("charged"))}
+    tree = _imported(RULES.replace("Sight=9\n", "Sight=9\nOverpowerable=no\n"), _building(**charge))[0]
+    assert tree["tyard"]["-ExternalCondition@CHARGED"] is None
 
 
 def test_a_building_keeps_what_its_flags_give_it() -> None:

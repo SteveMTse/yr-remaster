@@ -252,6 +252,7 @@ def test_the_committed_removals_name_the_lists_that_have_each_ability() -> None:
         "Capturable": (),
         "Crewed": (),
         "RevealToAll": (),
+        "Overpowerable": (),
     }
 
 

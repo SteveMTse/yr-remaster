@@ -464,7 +464,7 @@ terror:
 
 tesla:
 	AttackTesla:
-		PauseOnCondition: (lowpower && !charged) || chronodisable
+		PauseOnCondition: !tesla-online || chronodisable
 
 tnkd:
 	AttackFrontal:
