@@ -288,12 +288,18 @@ Instruments' Activity Monitor template (`xcrun xctrace record --all-processes`) 
 app's memory and CPU.
 
 `platform/ios/device-test.sh TEAM DEVICE` plays the order of the milestone's acceptance with
-XCUITest's taps, which reach the game as a finger's touches do. Xcode builds a bundle of UI
-tests and installs two apps on the device, signed for the team as the game is: the one that
-runs the tests, and an empty app under test, without which Xcode installs UI tests only as
-Apple's internal devices allow. That is two more of the ten app identifiers a free team may
-register in a week. XCUITest can read nothing in the game's view, which Metal draws, so the
-test keeps the screen from before and after the order, for a person to compare.
+XCUITest's taps, which reach the game as a finger's touches do (D-259). Xcode installs UI tests
+on a device only with an app under test, which it builds itself, and the game isn't Xcode's to
+build: the script's project has an empty stand-in with the game's bundle identifier, signed
+with the game's profile, and after `xcodebuild build-for-testing` the script puts the game
+that `build-app.sh` built in the stand-in's place, so that `xcodebuild test-without-building`
+installs the game, over the copy on the device, whose Documents stay. The app that runs the
+tests is the one new identifier, one of the ten a free team may register in a week; Xcode
+registers it and makes its profile on the first run, which needs the Mac unlocked, as Xcode
+can't read the Apple account from the keychain while the screen is locked. The device must be
+unlocked, with UI Automation on in its Developer settings. XCUITest can read nothing in the
+game's view, which Metal draws, so the test keeps the screen from before and after the order,
+for a person to compare.
 
 ## Risks, in the order the spike retires them
 

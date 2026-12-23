@@ -3456,3 +3456,22 @@ one 18); and having `make` give the files in `engine/bin` new dates, which chang
 one consumer of it.
 Consequences: every simulator build takes its minute and a half, and every device build its twenty
 minutes, as before.
+
+## D-259 — A device plays M12's unit order through XCUITest, with the game as the app under test (2026-12-23, M12)
+Context: M12's acceptance asks for units that move when ordered on a real device. `devicectl` installs,
+starts and photographs an app but can't touch its screen, and a person's taps can't be run again.
+XCUITest's taps reach an app as a finger's do, but Xcode installs UI tests on a device only with an app
+under test that its project builds, and the game is built by .NET's SDK. A free team may register ten
+app identifiers a week, and Xcode can't register one while the Mac's screen is locked, as it can't read
+the Apple account from the keychain then.
+Decision: `device-test.sh` writes a project whose app under test is an empty stand-in with the game's
+bundle identifier, which signs with the game's profile; it builds the tests, puts the game in the
+stand-in's place and runs them without building, so that the run installs the game. The test starts the
+game on a map, taps the MCV and the ground, and keeps the screen from before and after.
+Rejected: an empty app under test with an identifier of its own, beside which the tests drive the game by
+the game's identifier: it costs an identifier, which Xcode registers only while the Mac is unlocked;
+WebDriverAgent or idb, tools from outside Apple that work through XCUITest too; and asserting where the
+unit went, which the test can't read from a view that Metal draws without a hook in the game that tells
+it, more than the spike needs.
+Consequences: a second app, the runner, stays on the device beside the game; the device needs UI
+Automation on in its Developer settings; a person compares the two screens.
