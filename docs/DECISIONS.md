@@ -3630,3 +3630,21 @@ which would make the platform depend on the mods' widgets and move the list in s
 finger.
 Consequences: with the switch off, as on the Mac, nothing changes. A mouse on an iPad drags lists too,
 and clicks an item when it is released rather than when it is pressed.
+
+## D-276 — The touch test map reaches the app through its user maps, for one run (2026-12-23, M13)
+Context: M13b's gestures are proved on the touch test map, whose Lua checks what each gesture orders, but
+the app's bundle leaves the test maps out (`game-data.sh`), so that a player never finds them among the
+missions, and the bundle is signed and read only. XCUITest can't read the game's view, which Metal draws,
+and the engine saves at every start the settings that launch arguments change, such as the zoom that the
+test needs to know where the units stand.
+Decision: `device-test.sh TEAM DEVICE TouchTests` puts the map into the game's folder of user maps in its
+Documents for the run, keeps the game's settings aside and puts them back after it, and reads the map's
+verdicts back from `Logs/lua.log`. On a simulator the folder is this Mac's; on a device `devicectl`
+copies to and from the app's container, and as it removes nothing, the map's folder is emptied after
+the run.
+Rejected: a build of the app that keeps the test map, which would test another bundle than the one that
+Wenbo plays; leaving the map, which would show among his missions; the private XCTest classes that
+synthesize any touch, which could also play the two-finger drag, but which a new Xcode may change.
+Consequences: on a device an empty folder of maps stays, which the engine skips at each start with one
+line in `debug.log`. The two-finger drag, which XCUITest's public API can't make, is tested by NUnit, by
+the simulator's two fingers by hand, and by Wenbo on his devices.
