@@ -203,6 +203,9 @@ and Soviet bots, M5f the Yuri bot, the four-player game and Wenbo's play-test.
 - [x] M5j part 3, on `m5j-values`: turn rates held to 127, the derrick's pay and capture sum, the gap's
       reach (D-156), and radiation as the original leaves it ([design](design/radiation.md), D-157); test map
       `radiation`; [report](reports/M5j-3.md)
+- [x] M5k, on `m5k-four-choices`: what Wenbo left to Claude on 23 December. The industrial plant discounts
+      without power, as the original's does (D-158); radiation's tint shows at every level (D-244); the game
+      keeps its default speed (D-245); [report](reports/M5k.md)
 - [ ] The rest of the values that nothing compares: how a unit aims (primary sources found), what a hit does
       beside its damage and the abilities whose unit only ModEnc gives
 - [ ] Wenbo's two skirmishes; his notes become issues

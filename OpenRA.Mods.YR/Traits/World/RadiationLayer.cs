@@ -44,11 +44,11 @@ namespace OpenRA.Mods.YR.Traits
 		[Desc("Colour of the ground that has radiation.")]
 		public readonly Color Color = Color.FromArgb(0, 255, 0);
 
-		[Desc("Alpha of a cell with the least radiation.")]
-		public readonly int Darkest = 4;
+		[Desc("Alpha of a cell with the least radiation: enough to show on grass (D-244).")]
+		public readonly int Darkest = 48;
 
-		[Desc("Alpha of a cell with the most radiation.")]
-		public readonly int Brightest = 64;
+		[Desc("Alpha of a cell with the most radiation: little enough to show the ground under it (D-244).")]
+		public readonly int Brightest = 144;
 
 		[Desc("Height above the ground at which the tint is drawn.")]
 		public readonly int ZOffset = 512;

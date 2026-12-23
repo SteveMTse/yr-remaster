@@ -173,7 +173,7 @@ where the importer already reads the art rules.
 - **Guardian GI.** `ggi` inherits `e1`'s deploy structure: deployed, it stops, turns its
   turret, and fires its secondary weapon (`MissileLauncher`, elite `MissileLauncherE`) at
   ground and air targets.
-- **Industrial plant.** `naindp` provides `industrialplant` while it is powered.
+- **Industrial plant.** `naindp` provides `industrialplant`, with power or without, as the original's does (D-158).
 - **Robot tank.** `garobo` provides `robotcontrol` while its owner's power is normal. `robo`
   has a `GrantConditionOnPrerequisite` for it, and without the condition its movement,
   turret, attack and weapon pause. It doesn't inherit `^MindControllable`. Whether it gains

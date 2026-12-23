@@ -1,6 +1,6 @@
-# Soviet industrial plant: vehicles and ships cost its owner less while its owner's power is normal. Its name, cost,
-# health, armor, sight and power are upstream's battle lab's until the importer replaces them with the original's, and
-# sizes it from its art.
+# Soviet industrial plant: what its owner builds costs less, as the game's files say for each kind, with power or
+# without, as in the original (D-158); a shortage only stops its assembly line. Its name, cost, health, armor, sight and
+# power are upstream's battle lab's until the importer replaces them with the original's, and sizes it from its art.
 naindp:
 	Inherits: ^BaseBuilding
 	Tooltip:
@@ -25,7 +25,6 @@ naindp:
 		ValidPowerStates: Low, Critical
 	ProvidesPrerequisite@industrialplant:
 		Prerequisite: industrialplant
-		RequiresCondition: !lowpower
 	WithIdleOverlay@assembly:
 		Sequence: idle-assembly
 		PauseOnCondition: lowpower

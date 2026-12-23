@@ -39,9 +39,9 @@
 	InaccuracyMultiplier@ELITE:
 		Modifier: 100
 
-# What a player builds costs less while they have a powered industrial plant. The multiplier is a placeholder the
-# importer replaces with the original's discount for the unit's kind, a building's by whether its BuildCat puts it
-# on the original's combat tab (docs/design/discounts.md); 100 is none.
+# What a player builds costs less while they have an industrial plant, with power or without (D-158). The multiplier
+# is a placeholder the importer replaces with the original's discount for the unit's kind, a building's by whether its
+# BuildCat puts it on the original's combat tab (docs/design/discounts.md); 100 is none.
 ^IndustrialPlantDiscount:
 	ProductionCostMultiplier@industrialplant:
 		Multiplier: 100
