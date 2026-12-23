@@ -15,8 +15,9 @@
      ring-force-move   with the group still selected, a hold on open ground opens the ring there, and its
                        force-move sends the tanks to the spot held;
      ring-attack-move  the same with the ring's attack-move;
-     fold-hold         a hold on the strip's fold button leaves the group selected, and a tap sends it.
-   A base stands off the screen, so that the sidebar has icons for a person to hold.
+     fold-hold         a hold on the strip's fold button leaves the group selected, and a tap sends it;
+     minimap           a tap on the minimap moves the view there, and sends nothing.
+   A base stands off the screen, so that the sidebar has icons for a person to hold and the radar shows the minimap.
 ]]
 
 Centre = CPos.New(80, 40) --          0, 0
@@ -34,6 +35,16 @@ FoldSpot = CPos.New(80, 42) --      -60, 30
 -- The device test waits for each step to show before it plays the next, so a case that gets nowhere in this
 -- long never will.
 CaseTime = DateTime.Minutes(3)
+
+-- The minimap's centre, which the device test taps, is cells away from the centre cell: the view has moved once
+-- it looks this far away. A unit that the tap sent would have left in the time that the case waits after that.
+ViewMoved = WDist.FromCells(10).Length
+MinimapOrderTime = DateTime.Seconds(5)
+
+-- Lua's world vectors have no length of their own.
+FartherThan = function(vector, distance)
+	return vector.X * vector.X + vector.Y * vector.Y > distance * distance
+end
 
 Near = function(actor, cell, cells)
 	return not actor.IsDead and (actor.Location - cell).Length <= cells
@@ -85,7 +96,7 @@ end
 WorldLoaded = function()
 	local tester = Player.GetPlayer("Tester")
 	TestMap.Start("touch", { "tap", "double-tap", "box", "strip", "deselect", "ring-force-move", "ring-attack-move",
-		"fold-hold" })
+		"fold-hold", "minimap" })
 	TestMap.Look(Centre)
 
 	local tanks = PlaceAll("mtnk", tester, TankCells)
@@ -93,6 +104,8 @@ WorldLoaded = function()
 	Actor.Create("gacnst", true, { Owner = tester, Location = CPos.New(92, 24) })
 	Actor.Create("gapowr", true, { Owner = tester, Location = CPos.New(98, 24) })
 	Actor.Create("gapile", true, { Owner = tester, Location = CPos.New(92, 31) })
+	Actor.Create("gaairc", true, { Owner = tester, Location = CPos.New(98, 31) })
+	Actor.Create("gapowr", true, { Owner = tester, Location = CPos.New(101, 24) })
 	tester.Cash = 10000
 
 	local tankWentToDeselectSpot = false
@@ -125,5 +138,19 @@ WorldLoaded = function()
 		Arrival("fold-hold", function() return AnyNear(tanks, FoldSpot, 1) end,
 			"the group stayed selected through the hold on the fold button, and went to the ground tapped",
 			"no tank reached the ground tapped after the hold on the fold button"),
+		function(onPassed)
+			local centre = Map.CenterOfCell(Centre)
+			TestMap.WaitFor("minimap", function() return FartherThan(Camera.Position - centre, ViewMoved) end, CaseTime,
+				function()
+					Trigger.AfterDelay(MinimapOrderTime, function()
+						local stayed = AllNear(tanks, FoldSpot, 2)
+						TestMap.Report("minimap", stayed, stayed and "the tap on the minimap moved the view and sent nothing"
+							or "the tap on the minimap moved the view and sent the group there")
+						if stayed then
+							onPassed()
+						end
+					end)
+				end, "the tap on the minimap never moved the view")
+		end,
 	})
 end

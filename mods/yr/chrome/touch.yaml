@@ -1,5 +1,6 @@
 # The touch controls (docs/design/touch-input.md), which the world's TouchControls trait loads on iOS: the strip of
-# control groups, at the top left beside ra2's column of support powers, and the ring of commands that a hold opens.
+# control groups, at the top left beside ra2's column of support powers, the minimap's taps, which move the view, and
+# the ring of commands that a hold opens.
 Container@TOUCH_CONTROLS:
 	Width: WINDOW_WIDTH
 	Height: WINDOW_HEIGHT
@@ -33,6 +34,7 @@ Container@TOUCH_CONTROLS:
 							Width: 38
 							Height: 36
 							Font: Bold
+		MinimapTouch@MINIMAP_TOUCH:
 		CommandRing@COMMAND_RING:
 			Width: WINDOW_WIDTH
 			Height: WINDOW_HEIGHT

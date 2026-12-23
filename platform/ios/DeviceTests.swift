@@ -124,6 +124,12 @@ final class TouchTests: XCTestCase {
 		wait(10)
 		keepScreen(named: "fold-hold")
 
+		// minimap: a tap on the minimap's centre moves the view there and sends nothing; the script waits five
+		// seconds after the view has moved before it looks at the group.
+		minimapCentre.tap()
+		wait(7)
+		keepScreen(named: "minimap")
+
 		// A tap on the sidebar's first build icon starts its production, and a hold puts it on hold.
 		firstBuildIcon.tap()
 		wait(1)
@@ -148,6 +154,12 @@ final class TouchTests: XCTestCase {
 	/// The strip's fold button, left of its group buttons.
 	private var foldButton: XCUICoordinate {
 		screen(80 + 12, 10 + 18)
+	}
+
+	/// The centre of the minimap, in the sidebar's top right corner (mods/ra2/chrome/ingame-player.yaml): 219 to 17
+	/// points from the right edge, 49 to 206 from the top.
+	private var minimapCentre: XCUICoordinate {
+		game.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0)).withOffset(CGVector(dx: -118, dy: 127))
 	}
 
 	/// The first icon of the sidebar's production palette (mods/ra2/chrome/ingame-player.yaml), 210 points from the
