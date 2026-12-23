@@ -13,20 +13,21 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using OpenRA.Mods.Common.Lint;
-using OpenRA.Mods.YR.UtilityCommands;
+using OpenRA.Mods.YR.Missions;
 
 namespace OpenRA.Mods.YR.Lint
 {
 	/// <summary>
 	/// Checks that each actor that the mission importer places as a piece of a high bridge is in the rules, and that the art
 	/// listing knows it as a piece of a bridge, by its radar colour (D-167). Upstream's rules give the pieces that colour;
-	/// should they stop, the HD batch would make the pieces with soft edges again, and nothing else would fail.
+	/// should they stop, the HD batch would make the pieces with soft edges again, each upscaled on its own rather than among
+	/// copies of itself (D-168), and nothing else would fail.
 	/// </summary>
 	public class CheckHighBridgePieces : ILintRulesPass
 	{
 		void ILintRulesPass.Run(Action<string> emitError, Action<string> emitWarning, ModData modData, Ruleset rules)
 		{
-			Check(emitError, rules.Actors, ImportMissionCommand.HighBridges.Values);
+			Check(emitError, rules.Actors, HighBridgeDecks.Pieces.Values.Select(piece => piece.Actor));
 		}
 
 		/// <summary>
@@ -43,7 +44,8 @@ namespace OpenRA.Mods.YR.Lint
 						+ "but the rules have no such actor.");
 				else if (!ArtPalettes.IsBridgePiece(actor))
 					emitError($"{piece}: the mission importer places it as a piece of a high bridge, but its radar colour isn't "
-						+ "the bridge's terrain, so the art listing doesn't join it to its neighbours (D-167).");
+						+ "the bridge's terrain, so the art listing neither joins it to its neighbours (D-167) nor gives where "
+						+ "the next piece of its deck is drawn (D-168).");
 			}
 		}
 	}

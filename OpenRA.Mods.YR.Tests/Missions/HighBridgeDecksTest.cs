@@ -92,5 +92,20 @@ namespace OpenRA.Mods.YR.Tests
 		{
 			Assert.That(Find(new Dictionary<CPos, HighBridgeWay>()), Is.Empty);
 		}
+
+		[TestCase(HighBridgeWay.X, 1, 0)]
+		[TestCase(HighBridgeWay.Y, 0, 1)]
+		public void EachWayLeadsAlongItsAxis(HighBridgeWay way, int x, int y)
+		{
+			Assert.That(HighBridgeDecks.Along(way), Is.EqualTo(new CVec(x, y)));
+		}
+
+		// By upstream's names, as the art of each piece is drawn for its deck's way.
+		[Test]
+		public void APieceWhoseNameEndsIn1LiesOnADeckAlongX()
+		{
+			foreach (var piece in HighBridgeDecks.Pieces.Values)
+				Assert.That(piece.Way, Is.EqualTo(piece.Actor.EndsWith('1') ? HighBridgeWay.X : HighBridgeWay.Y), piece.Actor);
+		}
 	}
 }
