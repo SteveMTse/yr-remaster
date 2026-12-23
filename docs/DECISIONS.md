@@ -3163,3 +3163,17 @@ its own build made them, and each script checks after the build that the functio
 exported.
 Consequences: five frameworks to load at launch and to sign; a library that the engine asks for under a new
 name needs a script and a line in the host's list of frameworks.
+
+## D-255 — On iOS a map folder shows the maps it holds at startup (2026-12-22, M12)
+Context: the engine's map cache watches each folder that a mod's `MapFolders` names with a
+`FileSystemWatcher`, so that maps added, changed or deleted while the game runs appear at once
+(`MapDirectoryTracker`). .NET has no `FileSystemWatcher` on iOS: its constructor throws a
+`PlatformNotSupportedException`, and the first run on the simulator stopped there as the mod loaded.
+Decision: engine patch 0121 lets `MapCache` go on without a watcher for a folder where the platform can't
+watch one. On iOS each folder then shows the maps that it holds when the game starts; the Mac is unchanged.
+Rejected: a mod-side fix, which doesn't exist: the cache creates the watchers for every folder, the mod's
+own and the player's, before any mod code runs, and `mod.yaml` is the same on every platform; and a test of
+`OperatingSystem.IsIOS()`, which would name one platform where the runtime itself says which ones can't
+watch.
+Consequences: on iOS a map that reaches the player's folder while the game runs, such as one copied in
+through the Finder, shows after the next start.

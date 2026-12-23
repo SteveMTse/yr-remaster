@@ -1,0 +1,28 @@
+Lets the map cache start where a folder can't be watched (D-255).
+
+MapCache watches each of the mod's map folders with a FileSystemWatcher,
+to show the maps that are added, changed or deleted while the game runs.
+iOS has no FileSystemWatcher: its constructor throws a
+PlatformNotSupportedException, which stopped the game as it loaded its
+mod. There each folder now shows the maps that it holds when the game
+starts. Elsewhere nothing changes.
+
+diff -ruN a/OpenRA.Game/Map/MapCache.cs b/OpenRA.Game/Map/MapCache.cs
+--- a/OpenRA.Game/Map/MapCache.cs
++++ b/OpenRA.Game/Map/MapCache.cs
+@@ -121,7 +121,14 @@
+ 				}
+ 
+ 				mapLocations.Add(package, classification);
+-				mapDirectoryTrackers.Add(new MapDirectoryTracker(mapGrid, package, classification));
++				try
++				{
++					mapDirectoryTrackers.Add(new MapDirectoryTracker(mapGrid, package, classification));
++				}
++				catch (PlatformNotSupportedException)
++				{
++					// iOS can't watch a folder for changes: there a folder shows the maps that it holds at startup.
++				}
+ 			}
+ 
+ 			// PERF: Load the mod YAML once outside the loop, and reuse it when resolving each maps custom YAML.
