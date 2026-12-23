@@ -177,6 +177,11 @@ PLIST
 require_exports() {
 	local name=$1 platform=$2 binary exports symbol missing=0
 	shift 2
+	# A list that a caller read from somewhere and found empty would check nothing.
+	if (($# == 0)); then
+		echo "require_exports $name: no symbols to look for" >&2
+		return 1
+	fi
 	binary="$NATIVE_ROOT/work/$name/$platform/$name.framework/$name"
 	exports=$(nm -gU "$binary" | awk '{ print $NF }')
 	for symbol in "$@"; do
