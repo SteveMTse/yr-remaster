@@ -36,7 +36,7 @@ The engine's other content mods stay out: they offer downloads of game files.
    and ends by checking that the imported files are the game's and not placeholders.
 2. The app is put together in `build/package-app/`. Our mods take VERSION in place of
    `{DEV_VERSION}`. The test maps stay behind, as the player would find them among the
-   missions; their folder doesn't, as the mod mounts it.
+   missions, and so does their folder: the mod mounts it only where it exists.
 3. Its files are opened to every account of the Mac, since the importers write theirs for
    one account alone. `tools/macos/check_app.py` then looks for what a trial run on this Mac
    would hide or not explain: a part that is missing or empty, a start script that isn't

@@ -3365,14 +3365,15 @@ Decision: the scripts in `platform/ios/native/` build each library from its pinn
 dynamic framework whose binary has the DllImport's name (`SDL2.framework/SDL2`, …) and join its device and
 simulator slices into an `.xcframework`. The app embeds the five, and the host installs a `NativeLibrary`
 import resolver on each binding assembly that maps a name to `Frameworks/<name>.framework/<name>`, so the
-lookup doesn't depend on the runtime's probing rules.
+lookup doesn't depend on the runtime's probing rules. SDL 3 comes as a sixth framework, which `SDL2`
+loads itself (D-254).
 Rejected: linking all five statically into the executable and binding them as `__Internal`, which needs a
 resolver as well, since the bindings (SDL2-CS, OpenAL-CS, Eluant) are third-party code whose names we don't
 change, and leaves every function the engine calls at the mercy of the linker's dead stripping; the Swift
 layer would also bring the Swift runtime's link flags into the .NET build. A framework keeps its exports as
 its own build made them, and each script checks after the build that the functions the engine calls are
 exported.
-Consequences: five frameworks to load at launch and to sign; a library that the engine asks for under a new
+Consequences: six frameworks to load at launch and to sign; a library that the engine asks for under a new
 name needs a script and a line in the host's list of frameworks.
 
 ## D-254 — The iOS app runs SDL 3 under sdl2-compat for UIKit's scene life cycle (2026-12-22, M12)

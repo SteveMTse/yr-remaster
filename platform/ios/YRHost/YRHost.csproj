@@ -47,7 +47,8 @@
 
 	<ItemGroup>
 		<!-- The engine's assemblies, but the programs (launcher, server, utility), the renderer and mods that yr doesn't
-		     use, and the System.Text.Json that .NET 6 lacked and .NET 10 brings. -->
+		     use, and System.Text.Json with its kin: the engine's packages put version 6 of them there, and .NET 10
+		     provides its own. -->
 		<Reference Include="$(EngineBin)/*.dll" Exclude="$(EngineBin)/OpenRA.dll;$(EngineBin)/OpenRA.Server.dll;$(EngineBin)/OpenRA.Utility.dll;$(EngineBin)/OpenRA.Platforms.Null.dll;$(EngineBin)/OpenRA.Mods.D2k.dll;$(EngineBin)/System.Text.Json.dll;$(EngineBin)/System.Text.Encodings.Web.dll" />
 	</ItemGroup>
 

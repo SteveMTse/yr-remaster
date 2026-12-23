@@ -41,7 +41,7 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M9 | RA2 Allied campaign | ⬜ | |
 | M10 | RA2 Soviet campaign | ⬜ | |
 | M11 | macOS .app — Mac version complete | 🟡 M11a, the package and its first start, up for merge (D-087), built for real; the rest waits for the campaigns and M6's art | [M11a](reports/M11a.md) |
-| M12 | iOS feasibility spike | ⬜ | |
+| M12 | iOS feasibility spike | 🟡 runs on the iPad and iPhone simulators; the device waits for Wenbo's Apple ID (D-250) | |
 | M13 | iOS full port | ⬜ | |
 | M14 | Cutscenes (stretch) | ⬜ | |
 
@@ -80,6 +80,11 @@ Branch `m12-ios-spike`: the iOS feasibility spike, beside the campaigns (D-250).
       what iOS lacks (D-255, D-256); the test maps' folder optional
 - [x] The app on the iPad and iPhone simulators: the menu, a skirmish map, the background and
       back; landscape size and no edge scrolling from the host
+- [x] `main` merged in again (23 December) and imported anew; the review's findings answered:
+      the host calls no Apple API (D-257) and logs its own setup's errors into Documents, the
+      stale docs, a test that keeps `platform/`'s scripts executable
+- [x] `platform/ios/provision.sh`: the device's development profile, from an empty Xcode
+      project; it runs once Wenbo's team is in Xcode
 - [ ] **Waits for Wenbo:** units ordered on a simulator (the iOS Simulator panel's setup, or
       computer use for Device Hub)
 - [ ] **Waits for Wenbo:** one device, signed with his free Apple ID team (he adds it in Xcode,

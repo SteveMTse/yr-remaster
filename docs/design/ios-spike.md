@@ -176,11 +176,12 @@ renderer still loads from `bin`.
 | `yrmetal` | `OpenRA.Platforms.Metal.dll` | `yrmetal.framework` | `platform/apple/metal` |
 | `libX11`, `user32.dll` | `OpenRA.Platforms.Default.dll` | none | called only on Linux and Windows |
 
-The versions are those of the libraries that the Mac build runs. Each script in
-`platform/ios/native/` downloads one source release into `build/ios/native/`, checks its
-SHA-256 against the one pinned in the script, builds it for `ios-arm64` and
-`ios-arm64-simulator`, and joins both into an `.xcframework` with `xcodebuild
--create-xcframework`.
+The versions are those of the libraries that the Mac build runs. The scripts in
+`platform/ios/native/` download each library's source release into `build/ios/native/`
+(the SDL script two, SDL 3's and sdl2-compat's; the Metal layer comes from this
+repository), check each one's SHA-256 against the one pinned in the script, build it for
+`ios-arm64` and `ios-arm64-simulator`, and join both into an `.xcframework` with
+`xcodebuild -create-xcframework`.
 
 Each library is a **dynamic framework** named after its `DllImport` name, embedded in the
 app. A resolver that the host installs on each assembly with such imports maps a name to
@@ -242,12 +243,16 @@ of a quarter of an hour, and the simulator builds in a minute and a half without
 
 SDL's UIKit backend sends a window event for each change of the app's state: a minimized
 window as the app resigns active, a restored one as it returns. The engine already draws
-nothing while its window is minimized (`Renderer.WindowIsSuspended`). iOS then suspends the
-app, main thread and all, so the game stops with it. The spike checked this on the iPad
-simulator: in the background the process took almost no CPU time and the game's clock
-stood still, and back in front the same process went on. Pausing the game and saving it
-in the background are M13's (PLAN.md, M13, item 5), as is the audio session: the app
-keeps iOS's default category for now.
+nothing while its window is minimized (`Renderer.WindowIsSuspended`). In the background iOS
+then suspends the app, main thread and all, so the game stops with it. The spike checked
+this on the iPad simulator: in the background the process took almost no CPU time and the
+game's clock stood still, and back in front the same process went on.
+
+PLAN.md asks M12 to pause the game as well (item 5). That is still open for the time an app
+is inactive but on the screen: while Control Center or the app switcher covers it, and on
+its way to the background, the engine draws nothing but its game goes on. A pause on the
+minimized window is left to M13, with the autosave in the background (M13, item 5) and the
+audio session; the app keeps iOS's default audio category for now.
 
 ## Signing
 
