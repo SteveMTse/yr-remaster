@@ -2643,8 +2643,10 @@ M5j-3 left for Wenbo to judge, as at a low level the tint couldn't be told from 
 it to Claude.
 Decision: `Darkest` 48 and `Brightest` 144, the defaults of `RadiationLayerInfo`: in pictures of the test
 map `radiation`, the least radiation still shows on grass, and the ground still shows through the most.
-Rejected: the original's light, which our maps can't show (D-157); a tint that hides the ground at its most,
-and with it what stands there.
+Rejected: the original's light, which our maps can't show (D-157); upstream's RA2 mod's own 32 and 128, which
+its YAML sets: in the same pictures its least radiation shows on grass, but faintly, where a site should read
+at a glance for as long as it harms, the more so on a phone's small screen; a tint that hides the ground at
+its most, and with it what stands there.
 Consequences: only the look changes, and the tint shows a site for as long as it harms.
 
 ## D-139 — A garrisoned building lets its soldiers in itself (2026-12-20, M5)
