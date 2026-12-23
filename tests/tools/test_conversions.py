@@ -193,6 +193,44 @@ def test_scaled_values() -> None:
     assert c.leptons(" 7 ") == 28
 
 
+@pytest.mark.parametrize(("text", "expected"), [("0", 0), ("0.2", 20), (".05", 5), ("1.5", 150), ("2", 200)])
+def test_an_exact_share_is_a_whole_percentage(text: str, expected: int) -> None:
+    assert c.exact_percent(text) == expected
+
+
+@pytest.mark.parametrize("text", ["0.125", "-0.2", "20%", "x", ""])
+def test_a_share_that_a_percentage_cant_hold_is_refused(text: str) -> None:
+    with pytest.raises(c.ConversionError):
+        c.exact_percent(text)
+
+
+@pytest.mark.parametrize(("text", "expected"), [("0", 0), ("0.99", 0), ("1", 1), ("2.5", 2), ("3.999", 3)])
+def test_whole_cells_drop_the_fraction(text: str, expected: int) -> None:
+    assert c.whole_cells(text) == expected
+
+
+@pytest.mark.parametrize("text", ["50%", "x", ""])
+def test_whole_cells_refuse_what_isnt_a_distance(text: str) -> None:
+    with pytest.raises(c.ConversionError):
+        c.whole_cells(text)
+
+
+@pytest.mark.parametrize(("text", "expected"), [("1", 0), ("2", 0), ("3", 1), ("450", 448)])
+def test_a_trickle_pays_after_the_frames_given(text: str, expected: int) -> None:
+    assert c.trickle_interval(text) == expected
+
+
+@pytest.mark.parametrize("text", ["0", "-1", "x"])
+def test_a_trickle_needs_a_frame_between_payments(text: str) -> None:
+    with pytest.raises(c.ConversionError):
+        c.trickle_interval(text)
+
+
+@pytest.mark.parametrize(("text", "expected"), [("126", 504), ("127", 508), ("128", 508), ("255", 508)])
+def test_a_turn_rate_is_held_to_the_originals_most(text: str, expected: int) -> None:
+    assert c.facing_rate(text) == expected
+
+
 @pytest.mark.parametrize("function", [c.frames_to_ticks, c.speed, c.facing_rate, c.leptons])
 def test_scaled_values_reject_negatives(function: Callable[[str], int]) -> None:
     with pytest.raises(c.ConversionError):
@@ -284,6 +322,7 @@ def test_conversions_by_name() -> None:
         "cells",
         "sight",
         "frames",
+        "trickle_interval",
         "build_limit",
         "guard_range",
         "leptons",
@@ -293,6 +332,8 @@ def test_conversions_by_name() -> None:
         "armor",
         "minutes",
         "percent",
+        "exact_percent",
+        "whole_cells",
         "reciprocal_percent",
         "whole_percent",
         "build_pace",
@@ -603,6 +644,7 @@ def test_omni_crush_resistance_keeps_the_vehicle_class(text: str, classes: str) 
         ("cells", "1.5", "1c512"),
         ("sight", "11.5", "10c0"),
         ("frames", "20", "20"),
+        ("trickle_interval", "20", "18"),
         ("speed", "6", "60"),
         ("leptons", "64", "256"),
         ("facing_rate", "5", "20"),
@@ -610,6 +652,8 @@ def test_omni_crush_resistance_keeps_the_vehicle_class(text: str, classes: str) 
         ("minutes", "10", "15000"),
         ("percent", "0.75", "75"),
         ("percent", "25%", "25"),
+        ("exact_percent", "0.35", "35"),
+        ("whole_cells", "2.9", "2"),
         ("whole_percent", "35", "35"),
         ("csf_key", "Name:E1", "csf-name-e1"),
         ("occupier_cargo", "yes", "Occupier"),

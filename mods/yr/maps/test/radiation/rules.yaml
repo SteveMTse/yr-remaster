@@ -1,0 +1,52 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, radiation.lua
+	MissionData:
+		Briefing: Regression test for radiation. Runs by itself and writes its results to lua.log.
+	# The test's own numbers, whatever the import gives (D-157): a site lasts twice its level in ticks, falling a step
+	# each twenty, and harms what stands on it every five ticks by a tenth of its level.
+	RadiationLayer:
+		DurationMultiple: 2
+		LevelDelay: 20
+		LevelMax: 400
+		ApplicationDelay: 5
+		LevelFactor: 10
+
+# The soldier whose death leaves a site of the test's level, reaching two cells, where he stands. He takes no harm
+# from it himself.
+radbomb:
+	Inherits: e1
+	RenderSprites:
+		Image: e1
+	-DamagedByRadiation:
+	FireWarheadsOnDeath@radiation:
+		Weapon: RadTestShot
+		EmptyWeapon: RadTestShot
+
+# The units on a site outlive it, and take its harm in full.
+htnk:
+	Health:
+		HP: 3000
+	Armor:
+		Type: None
+
+e1:
+	Health:
+		HP: 3000
+	Armor:
+		Type: None
+
+# A tank immune to radiation, as the import marks the types the game's rules name.
+radimmune:
+	Inherits: htnk
+	RenderSprites:
+		Image: htnk
+	RenderVoxels:
+		Image: htnk
+	-DamagedByRadiation:
+
+bus:
+	Health:
+		HP: 3000
+	Armor:
+		Type: None

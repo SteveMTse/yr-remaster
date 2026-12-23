@@ -25,6 +25,9 @@ SPEED_SHARE_WHOLE = 100
 LEPTONS_AT_WHOLE_SPEED = 256
 MOST_SPEED_LEPTONS = 255
 FACING_RATE_FACTOR = 4
+# The original turns a body or a turret by at most this many of its 256 facings a frame, whatever ROT says
+# (YRpp, `FacingClass::SetROT`).
+MOST_FACING_RATE = 127
 TICKS_PER_MINUTE = 1500
 # The minute that the original counts its production and its animations by.
 FRAMES_PER_MINUTE = 900
@@ -325,6 +328,19 @@ def frames_to_ticks(text: str) -> int:
     return value
 
 
+def trickle_interval(text: str) -> int:
+    """Read a building's `ProduceCashDelay` as the engine's `CashTrickler` interval.
+
+    The original pays when its timer of that many frames has one left, and starts it anew, so it pays every
+    frame short of the delay, and every frame for a delay of one; the engine pays one tick after its interval
+    runs out.
+    """
+    value = integer(text)
+    if value < 1:
+        raise ConversionError(f"not a time between payments: {text!r}")
+    return max(value - 2, 0)
+
+
 def build_limit(text: str) -> int:
     """Read how many of a type a player may have at once.
 
@@ -356,11 +372,11 @@ def speed(text: str) -> int:
 
 
 def facing_rate(text: str) -> int:
-    """Read an INI turn rate and scale it from 256 RA2 facings to WAngle."""
+    """Read an INI turn rate, held to the original's most, and scale it from 256 RA2 facings to WAngle."""
     value = integer(text)
     if value < 0:
         raise ConversionError(f"not a facing rate: {text!r}")
-    return value * FACING_RATE_FACTOR
+    return min(value, MOST_FACING_RATE) * FACING_RATE_FACTOR
 
 
 def _decimal(text: str, what: str) -> Fraction:
@@ -380,6 +396,21 @@ def light(text: str) -> Fraction:
     amount = text.strip().replace(",", ".")
     size = _decimal(amount.removeprefix("-"), "an amount of light")
     return -size if amount.startswith("-") else size
+
+
+def exact_percent(text: str) -> int:
+    """Read a share that the original holds as a floating point number, such as how much each level of
+    radiation harms, as a whole percentage, refusing one that a percentage can't hold exactly."""
+    share = _decimal(text, "a share") * HUNDRED_PERCENT
+    if share.denominator != 1:
+        raise ConversionError(f"not a whole percentage: {text!r}")
+    return int(share)
+
+
+def whole_cells(text: str) -> int:
+    """Read a distance in cells as the whole cells that the original counts a radiation site's reach in,
+    dropping the fraction."""
+    return math.floor(_decimal(text, "a distance in cells"))
 
 
 def _round_half_up(value: Fraction) -> int:
@@ -606,6 +637,18 @@ def _frames_yaml(text: str) -> str:
     return str(frames_to_ticks(text))
 
 
+def _trickle_interval_yaml(text: str) -> str:
+    return str(trickle_interval(text))
+
+
+def _exact_percent_yaml(text: str) -> str:
+    return str(exact_percent(text))
+
+
+def _whole_cells_yaml(text: str) -> str:
+    return str(whole_cells(text))
+
+
 def _build_limit_yaml(text: str) -> str:
     return str(build_limit(text))
 
@@ -695,6 +738,7 @@ CONVERSIONS: dict[str, Callable[[str], str]] = {
     "cells": cells_to_wdist,
     "sight": sight,
     "frames": _frames_yaml,
+    "trickle_interval": _trickle_interval_yaml,
     "build_limit": _build_limit_yaml,
     "guard_range": _guard_range_yaml,
     "leptons": _leptons_yaml,
@@ -703,6 +747,8 @@ CONVERSIONS: dict[str, Callable[[str], str]] = {
     "armor": armor,
     "minutes": _minutes_yaml,
     "percent": _percent_yaml,
+    "exact_percent": _exact_percent_yaml,
+    "whole_cells": _whole_cells_yaml,
     "count": count,
     "engineer_chance": engineer_chance,
     "yes_percent": _yes_percent_yaml,

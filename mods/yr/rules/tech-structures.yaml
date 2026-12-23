@@ -152,3 +152,12 @@ caairp:
 		CameraActor: camera
 		Prerequisites: ~techparadrops.yuri
 		ArrowSequence: arrow
+
+# The oil derrick pays only a holder who plays, so its time starts anew when an engineer takes it from a neutral
+# holder, and its taker gets a sum at once (D-156). The import gives it the original's pay, time and sum.
+caoild:
+	GrantConditionOnCombatantOwner:
+		Condition: combatant-owner
+	CashTrickler:
+		RequiresCondition: combatant-owner
+	GivesCashOnCapture:

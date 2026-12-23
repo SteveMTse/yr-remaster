@@ -246,6 +246,7 @@ def test_the_committed_removals_name_the_lists_that_have_each_ability() -> None:
         "Parasiteable": ("VehicleTypes",),
         "Warpable": ("InfantryTypes", "VehicleTypes", "BuildingTypes"),
         "ImmuneToPsionics": ("InfantryTypes", "VehicleTypes"),
+        "ImmuneToRadiation": ("InfantryTypes", "VehicleTypes", "AircraftTypes"),
         "BaseNormal": ("BuildingTypes",),
         "Bunkerable": ("VehicleTypes",),
         "ClickRepairable": ("BuildingTypes",),

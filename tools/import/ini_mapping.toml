@@ -378,6 +378,13 @@ traits = [
 ]
 lists = ["InfantryTypes", "VehicleTypes"]
 
+# A unit immune to radiation takes no harm from it (D-157).
+[[removal]]
+ini = "ImmuneToRadiation"
+removes_if = true
+traits = ["DamagedByRadiation"]
+lists = ["InfantryTypes", "VehicleTypes", "AircraftTypes"]
+
 # A building that doesn't count as part of its owner's base gives no build area: no other building may be placed
 # near it for its sake.
 [[removal]]
@@ -1209,6 +1216,94 @@ trait = "ProvidesMending@vehicles"
 field = "Shares"
 conversion = "integer"
 lists = ["BuildingTypes"]
+
+# M5j part 3 (D-156): a building that makes money pays its holder every so many frames, one short of its
+# delay, and its new holder a sum when it changes hands. Our derrick pays only a holder who plays, which also
+# starts its time anew when a player takes it from a neutral one.
+[[actor]]
+ini = "ProduceCashAmount"
+trait = "CashTrickler"
+field = "Amount"
+conversion = "integer"
+lists = ["BuildingTypes"]
+
+[[actor]]
+ini = "ProduceCashDelay"
+trait = "CashTrickler"
+field = "Interval"
+conversion = "trickle_interval"
+lists = ["BuildingTypes"]
+
+[[actor]]
+ini = "ProduceCashDelay"
+trait = "CashTrickler"
+field = "InitialDelay"
+conversion = "trickle_interval"
+lists = ["BuildingTypes"]
+
+[[actor]]
+ini = "ProduceCashStartup"
+trait = "GivesCashOnCapture"
+field = "Amount"
+conversion = "integer"
+lists = ["BuildingTypes"]
+
+# How far a gap generator hides the map from its holder's enemies, in whole cells (D-156).
+[[actor]]
+ini = "GapRadiusInCells"
+trait = "CreatesShroud"
+field = "Range"
+conversion = "cells"
+lists = ["BuildingTypes"]
+
+# M5j part 3 (D-157): the original's radiation (docs/design/radiation.md). How long a site lasts and fades, the most it
+# holds, how often it harms the units on it and how much each level takes; a weapon's own radiation comes with its
+# warheads, and RadSite takes the Versus of the warhead that harms them.
+[[general]]
+section = "Radiation"
+ini = "RadDurationMultiple"
+actor = "World"
+trait = "RadiationLayer"
+field = "DurationMultiple"
+conversion = "integer"
+
+[[general]]
+section = "Radiation"
+ini = "RadLevelDelay"
+actor = "World"
+trait = "RadiationLayer"
+field = "LevelDelay"
+conversion = "frames"
+
+[[general]]
+section = "Radiation"
+ini = "RadLevelMax"
+actor = "World"
+trait = "RadiationLayer"
+field = "LevelMax"
+conversion = "integer"
+
+[[general]]
+section = "Radiation"
+ini = "RadApplicationDelay"
+actor = "World"
+trait = "RadiationLayer"
+field = "ApplicationDelay"
+conversion = "frames"
+
+[[general]]
+section = "Radiation"
+ini = "RadLevelFactor"
+actor = "World"
+trait = "RadiationLayer"
+field = "LevelFactor"
+conversion = "exact_percent"
+
+[[general_weapon]]
+section = "Radiation"
+prefix = "RadSite"
+weapon = "RadSite"
+fixed_damage = true
 
 [[general]]
 ini = "SelfHealInfantryAmount"
