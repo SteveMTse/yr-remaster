@@ -1,0 +1,5 @@
+World:
+	LuaScript:
+		Scripts: low-bridges.lua
+	MissionData:
+		Briefing: Draws a low bridge of each kind, with units on and beside them, for pictures of each art style. Reports nothing.

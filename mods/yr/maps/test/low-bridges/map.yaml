@@ -1,0 +1,112 @@
+MapFormat: 11
+
+RequiresMod: yr
+
+Title: Test: Low bridges
+
+Author: YR Remaster (upstream ra2's Blank map by Matthias Mailänder)
+
+Tileset: TEMPERATE
+
+MapSize: 130,146
+
+Bounds: 1,1,128,144
+
+Visibility: MissionSelector
+
+Categories: Test
+
+Players:
+	PlayerReference@Neutral:
+		Name: Neutral
+		OwnsWorld: True
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Creeps:
+		Name: Creeps
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Tester:
+		Name: Tester
+		AllowBots: False
+		Playable: True
+		Required: True
+		LockFaction: True
+		Faction: russia
+		LockColor: True
+		Color: 4A7DFF
+		LockSpawn: True
+		LockTeam: True
+
+Actors:
+	# A concrete low bridge whose pieces run along y, between its two ramps, with a tank and a soldier on it and a
+	# soldier on either side of it.
+	ConcreteRampNE: lobrdb_r_ne
+		Owner: Neutral
+		Location: 50,29
+	ConcreteDeck30: lobrdb_a
+		Owner: Neutral
+		Location: 50,30
+	ConcreteDeck31: lobrdb_a
+		Owner: Neutral
+		Location: 50,31
+	ConcreteDeck32: lobrdb_a
+		Owner: Neutral
+		Location: 50,32
+	ConcreteDeck33: lobrdb_a
+		Owner: Neutral
+		Location: 50,33
+	ConcreteDeck34: lobrdb_a
+		Owner: Neutral
+		Location: 50,34
+	ConcreteRampSW: lobrdb_r_sw
+		Owner: Neutral
+		Location: 50,35
+	SoldierOnConcrete: e1
+		Owner: Tester
+		Location: 51,31
+	TankOnConcrete: htnk
+		Owner: Tester
+		Location: 51,33
+	SoldierBehindConcrete: e1
+		Owner: Tester
+		Location: 49,32
+	SoldierBeforeConcrete: e1
+		Owner: Tester
+		Location: 53,32
+	# A wooden one whose pieces run along x, the same.
+	WoodenRampNW: lobrdg_r_nw
+		Owner: Neutral
+		Location: 56,36
+	WoodenDeck57: lobrdg_b
+		Owner: Neutral
+		Location: 57,36
+	WoodenDeck58: lobrdg_b
+		Owner: Neutral
+		Location: 58,36
+	WoodenDeck59: lobrdg_b
+		Owner: Neutral
+		Location: 59,36
+	WoodenDeck60: lobrdg_b
+		Owner: Neutral
+		Location: 60,36
+	WoodenDeck61: lobrdg_b
+		Owner: Neutral
+		Location: 61,36
+	WoodenRampSE: lobrdg_r_se
+		Owner: Neutral
+		Location: 62,36
+	SoldierOnWood: e1
+		Owner: Tester
+		Location: 58,37
+	TankOnWood: htnk
+		Owner: Tester
+		Location: 60,37
+	SoldierBehindWood: e1
+		Owner: Tester
+		Location: 59,35
+	SoldierBeforeWood: e1
+		Owner: Tester
+		Location: 59,39
+
+Rules: yr|rules/test-map.yaml, rules.yaml
