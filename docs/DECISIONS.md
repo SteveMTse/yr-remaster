@@ -2921,6 +2921,16 @@ point product falls a hair short of a whole number. The original's lighting of t
 draws a tint whose strength follows the level. Flying aircraft take none, which the sources don't show either
 way, and the desolator keeps upstream's deploy timing.
 
+## D-158 — The industrial plant discounts without power, as the original's does (2026-12-23, M5)
+Context: ModEnc counts it a bug of the original that a factory plant goes on discounting while its owner's
+power is low. Ours, like upstream's, gave the `industrialplant` prerequisite only with power, and
+`docs/design/discounts.md` left the choice to Wenbo, who left it to Claude on 23 December.
+Decision: copy the original. `naindp` gives the prerequisite whatever the power; a shortage still stops its
+assembly line. The test map `plant`'s `low-power` case buys a tank without power at the discounted price.
+Rejected: keeping the fix, which would make one building follow a rule of ours where the numbers and timings
+of everything else follow the original's (D-152, D-153, D-157); a setting for it, which nobody would change.
+Consequences: a base that loses its power keeps its discount.
+
 ## D-190 — The original's missions are data that one interpreter plays (2026-12-19, M7)
 Context: a mission of the original is a map whose triggers, teams, scripts and houses say
 what happens, nearly all of it in numbers. PLAN's step 5 of M7 has a local model translate

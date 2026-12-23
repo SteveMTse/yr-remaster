@@ -1,8 +1,9 @@
 --[[
    Regression test for the industrial plant's discount (naindp and every vehicle's
    ProductionCostMultiplier@industrialplant): the plant gives its owner the industrialplant
-   prerequisite while it has power, and a vehicle queued while the owner has it costs less and, since
-   the engine's build time follows the price, trains faster by the same ratio.
+   prerequisite, with power or without, as the original does (D-158), and a vehicle queued while the
+   owner has it costs less and, since the engine's build time follows the price, trains faster by the
+   same ratio.
 
    It plays itself. Run
      tools/testmaps/run_test_map.py plant
@@ -14,12 +15,12 @@
      discount            with a powered industrial plant: the tank costs less than the full price, and its
                          training time is the full one scaled by the price;
      infantry-discount   the plant takes the soldiers' share off the conscript's price too;
-     low-power           with the plant but no power plant left: the tank costs the full price again.
+     low-power           with the plant but no power plant left: the tank still costs the discounted
+                         price.
    No tank's price or time is written here: each price is what the tank took from Tester's cash, as the
    game's own files set it, and each time is measured. The conscript's share is the map's own. The cases
-   run one after another. A failed case ends the run and the later ones fail as not run, so low-power,
-   which a plant that never discounts would pass, passes only after discount passed. The camera looks at
-   the war factory, so a run can also be watched.
+   run one after another. A failed case ends the run and the later ones fail as not run. The camera looks
+   at the war factory, so a run can also be watched.
 ]]
 
 Tester = Player.GetPlayer("Tester")
@@ -138,15 +139,15 @@ RunDiscount = function(fullPrice, fullTicks, onDone)
 
 				local detail = "paid " .. price .. " of " .. fullPrice .. ", took " .. ticks .. " ticks"
 				TestMap.Report("discount", true, detail)
-				onDone()
+				onDone(price)
 			end)
 		end)
 	end)
 end
 
--- With its power plants gone the base browns out, and the plant's discount goes with its power. The
--- price is fixed once the tank is queued, so new power plants then let it train at full speed.
-RunLowPower = function(powerPlants, fullPrice)
+-- With its power plants gone the base browns out, but the plant's discount stays, as the original's
+-- does. The price is fixed once the tank is queued, so new power plants then let it train at full speed.
+RunLowPower = function(powerPlants, discountedPrice)
 	for _, plant in ipairs(powerPlants) do
 		plant.Destroy()
 	end
@@ -154,7 +155,8 @@ RunLowPower = function(powerPlants, fullPrice)
 	Trigger.AfterDelay(PowerLossDelay, function()
 		CheckPower("low-power", false, function()
 			BuyTank("low-power", function(price)
-				TestMap.Report("low-power", price == fullPrice, "paid " .. price .. ", full price " .. fullPrice)
+				local detail = "paid " .. price .. ", discounted price " .. discountedPrice
+				TestMap.Report("low-power", price == discountedPrice, detail)
 			end)
 
 			BuildPowerPlants()
@@ -179,9 +181,9 @@ WorldLoaded = function()
 	Trigger.AfterDelay(1, function()
 		RunFullPrice(function(fullPrice, fullTicks)
 			RunInfantryFullPrice(function(infantryPrice)
-				RunDiscount(fullPrice, fullTicks, function()
+				RunDiscount(fullPrice, fullTicks, function(discountedPrice)
 					RunInfantryDiscount(infantryPrice, function()
-						RunLowPower(powerPlants, fullPrice)
+						RunLowPower(powerPlants, discountedPrice)
 					end)
 				end)
 			end)

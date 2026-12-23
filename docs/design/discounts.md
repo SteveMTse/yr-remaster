@@ -12,6 +12,8 @@ From ModEnc (`UnitsCostBonus`, `InfantryCostBonus`, `AircraftCostBonus`, `Buildi
   infantry, aircraft, the buildings of the sidebar's combat tab (`DefensesCostBonus`) and the other buildings
   (`BuildingsCostBonus`). Each is 1.0, no discount, where it is missing.
 - A building's `BuildCat=Combat` puts it on the combat tab; any other value, or none, leaves it on the main one.
+- A plant goes on discounting while its owner's power is low, which ModEnc counts a bug of the original. Ours copies
+  it (D-158).
 - A type sees `Sight` cells into the shroud; a missing key is one cell.
 - A building with `Wall=yes` turns into an overlay as it is placed, and an overlay has no sight.
 
@@ -43,12 +45,11 @@ From ModEnc (`UnitsCostBonus`, `InfantryCostBonus`, `AircraftCostBonus`, `Buildi
 ## Tests
 
 `tests/tools/test_rules_from_ini_discounts.py` has the tabs, the kinds, types nobody builds and a type two rows would
-discount. The test map `plant` buys a conscript before and after the plant is built, at a share of the map's own.
+discount. The test map `plant` buys a conscript before and after the plant is built, at a share of the map's own, and
+its `low-power` case a tank once the power is gone, at the discounted price.
 
 ## Left out
 
 - Whether several plants' discounts add up in the original; ours give one, as before.
-- ModEnc counts it a bug of the original that a plant discounts without power; ours, like upstream's, needs power
-  (the plant map's `low-power` case). Whether to copy the bug is for Wenbo.
 - Buildings can't be bought by a test map's script, so their discount is tested only by the import's tests and its
   report of a discounted type without the multiplier.
