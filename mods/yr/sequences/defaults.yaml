@@ -34,3 +34,12 @@
 ^MindControllable:
 	mindcontrol:
 		TilesetFilenames:
+
+# A low bridge's pieces and ramps lie flat on the ground, and upstream lifts them half a pixel above it. The ground's
+# depth steps once a row of the world, but in HD the world buffer has two rows to each of the world's, and a piece's
+# depth slopes evenly across them: on the upper one it lay a quarter of a pixel further back than in classic, and the
+# ground showed through every other row. A pixel more keeps them above the ground in every style, and classic draws
+# them as before (D-169).
+^bridge:
+	Defaults:
+		Offset: 0, 0, 1.5

@@ -146,6 +146,12 @@ from the ground in pixels of the world, which HD art doesn't change. A depth whe
 outside the diamond is dropped. In an extra image the engine ignores a depth of 32 or more, so the
 format can't hold one there; in a diamond it can.
 
+So the ground's depth still steps once a row of the world, across two rows of the world buffer
+(D-163), while that of a sprite that lies flat on it (`ZRamp: 1`) slopes evenly across them: on the
+upper row, such a sprite lies a quarter of a pixel further back than in classic. Upstream lifts a
+low bridge's pieces only half a pixel above the ground, which the ground then won on every other
+row, so the mod lifts them a pixel more (D-169).
+
 ## The batch
 
 `batch.py` runs one job for each file. It can be stopped and resumed, keeps a log, and lists every
@@ -466,7 +472,8 @@ tool refuses such art.
 | The muzzle flash of a passenger who fires from inside a transport (`AttackGarrisoned`) | listed in the palette that the passenger's armament names, where the transport draws it in its own; the same while both are `effect` | known gap |
 | A sequence that another trait has a joined actor's body play, as a make animation | listed as that trait's, so not joined; no wall, gate or bridge has one | known gap |
 | The ends of a high bridge's deck | a piece is one file wherever it lies on a deck: inside the last pieces, where a later one would cover them, their own pixels meet those taken from their deck, and the first piece's back edge is upscaled as if the deck went on. Neither shows at the ends of the test map's decks, in pictures of the game enlarged two and three times | known gap |
-| Where the pieces of a wall or a low bridge meet | each is upscaled on its own, as a high bridge's pieces were before D-168, so their edges get colours bled from their own pixels: a line may show where they meet; not looked at (task 129) | known gap |
+| A low bridge's pieces and ramps, which lie flat on the ground | lifted a pixel and a half above it, where upstream lifts them half a pixel, which the ground won on every other row in HD (D-169) | the `low-bridges` test map's pictures |
+| Where the pieces of a wall or a low bridge meet | each is upscaled on its own, as a high bridge's pieces were before D-168, so their edges get colours bled from their own pixels. Looked at in each style (task 129): a concrete low bridge's centre lines jog where two pieces meet, and in the natural style a faint light line shows where two of `cakrmw`'s meet; the other walls and the wooden low bridge show none | known gap |
 | A building's placement grid, whose tiles aren't listed as joined | they meet without a seam, but a few single pixels of the natural file overlap a neighbour's near the corners where cells meet, a shade more opaque where they're drawn twice: looked at on a sheet of a 3x3 footprint (task 127); joined, its outline would likely step, as a joined high bridge's sides do | known gap |
 | A made file that can't be read, or has other frames than its classic one | the install stops and names the file | `test_make_hd_art.py`, `test_drift.py` |
 | A larger frame that lost every drawn pixel of a classic one that counts | lies infinitely far off | `test_drift.py` |

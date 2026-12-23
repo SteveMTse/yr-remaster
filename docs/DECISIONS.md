@@ -2543,6 +2543,28 @@ the deck went on. On the high-bridge test map, which now lays a deck of each pie
 game, nor does any line where pieces meet. The crisp style makes only bodies, so it draws the
 natural pieces.
 
+## D-169 — A low bridge lies a pixel and a half above the ground (2026-12-22, M6)
+Context: upstream lays a low bridge's pieces and ramps flat on the ground (`ZRamp: 1`) and lifts
+them half a pixel above it (the `Offset` of `^bridge`), so that they win the depth test against the
+ground beneath. The ground's depth comes from its tiles' depth images, which step once a row of the
+world and are enlarged pixel for pixel in HD, while the world buffer has two rows to each of the
+world's (D-163). A piece's depth slopes evenly across those two, so on the upper one it lay a
+quarter of a pixel further back than in classic and lost the test: the ground showed through every
+other row of both kinds of low bridge, ramps included (task 129). Decision: yr's sequence defaults
+lift every image of `^bridge` a pixel more, to a pixel and a half. Why: on one recording of the new
+low-bridges test map, classic draws every pixel as before, and natural and crisp draw both decks and
+their ramps whole, with the units on them drawn over them and the tanks' shadows on them. A lift of
+one pixel drew the decks whole too, but on the upper rows it clears the ground's step by less than
+half a pixel, as half a pixel less lost; a pixel and a half clears it by at least half. Rejected: no
+slope (`ZRamp: 0`), which stands the pieces up, so that each drew over the next in teeth; the same
+lift on each of the sixteen images that inherit `^bridge`, which the template already shares; half
+steps in the HD tiles' depth images, which hold whole pixels of the world; and an engine patch, for
+one kind of actor that a line of YAML mends. Consequences: only the images that inherit `^bridge`
+change, and all of them are a low bridge's; high bridges and walls set their own depth. Where two
+pieces of a concrete low bridge meet, its centre lines still jog in HD, and in the natural style a
+faint light line shows where two of `cakrmw`'s meet: each piece is upscaled on its own, as a high
+bridge's were before D-168 (known gaps).
+
 ## D-240 — A script of ours has the packaged game draw with Metal (2026-12-19, M11)
 Context: the engine picks its renderer before it loads a mod, and draws with OpenGL unless
 `Game.Platform=Metal` is among its arguments (D-025). The dev app's launcher is a script of
