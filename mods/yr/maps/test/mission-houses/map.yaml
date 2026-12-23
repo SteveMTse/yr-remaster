@@ -73,6 +73,10 @@ Players:
 		Name: Builder
 		Faction: russia
 		Color: A0C040
+	PlayerReference@Edger:
+		Name: Edger
+		Faction: russia
+		Color: C0A040
 	PlayerReference@Unlister:
 		Name: Unlister
 		Faction: russia
@@ -255,6 +259,9 @@ Actors:
 	BuildersYard: nacnst
 		Owner: Builder
 		Location: 62,-53
+	EdgersYard: nacnst
+		Owner: Edger
+		Location: 116,20
 	Loiterer: e2
 		Owner: Builder
 		Location: 71,-52

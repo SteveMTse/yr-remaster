@@ -18,6 +18,9 @@
      builds-nearby             it puts up the second near its place, where another's building stands,
      builds-all                then the third, and pays for just these three;
      rebuilds                  it puts up again what it lost;
+     builds-off-edge           a house puts up a building that its plan has past the map's edge near its place, on
+                               the map,
+     gives-up-off-map          but none that its plan has far beyond the edge, and pays for just the others;
      builds-unlisted           a house puts up what its plan lists though no queue lists it or nobody is to build it,
                                and pays for just those;
      waits-for-money           one that has no money for such a building waits,
@@ -204,6 +207,25 @@ BuildsWalls = function()
 			end, "one of the two was never put up")
 		end)
 	end, "the last was never put up")
+end
+
+-- Edger's plan has its first plant past the map's bottom edge, its second far beyond it and its third on the map.
+BuildsOffEdge = function()
+	local funds = Funds("Edger")
+	local pastEdge, onMap = CPos.New(124, 24), CPos.New(112, 14)
+	Await("builds-off-edge", function() return #OwnedBy("Edger", "napowr") > 0 end, function()
+		local distance = (OwnedBy("Edger", "napowr")[1].Location - pastEdge).Length
+		TestMap.Report("builds-off-edge", distance > 0 and distance <= 10, distance .. " cells from its place")
+
+		Await("gives-up-off-map", function() return BuildingAt("Edger", "napowr", onMap) ~= nil end, function()
+			Trigger.AfterDelay(SettleDelay, function()
+				local spent = funds - Funds("Edger")
+				local isPaid = spent == CostOf("napowr", "napowr")
+				TestMap.Report("gives-up-off-map", #OwnedBy("Edger", "napowr") == 2 and isPaid,
+					spent .. " credits spent")
+			end)
+		end, "the plant on the map was never put up")
+	end, "the plant past the edge was never put up")
 end
 
 BuildsBase = function()
@@ -647,15 +669,15 @@ end
 WorldLoaded = function()
 	TestMap.Start("mission-houses", {
 		"waits-for-production", "builds-for-team", "keeps-harvesting", "replaces-miner", "leaves-miner-lost",
-		"builds-in-order", "builds-nearby", "builds-all", "rebuilds", "builds-unlisted", "waits-for-money",
-		"refunds-unlisted", "slows-unlisted", "builds-walls", "rebuilds-wall", "repairs", "sells-unrepaired", "sells-lost",
-		"spares", "draws-when-told", "keeps-few-defenders", "waits-for-condition", "keeps-to-most",
-		"leaves-others-triggers", "stops-drawing", "draws-again", "gives-up-unfilled", "gives-teams-away",
-		"learns-from-given", "counts-given-to-limit", "fires-at-target", "fires-at-dearest", "goes-on-uncurtained",
-		"waits-for-curtain", "shifts-team", "sells-out", "crews-hunt", "drops-ground", "makes-enemies",
-		"captures-from-former", "creates-building", "restores-buildings", "changes-hands", "frees-captives",
-		"destroys-ships", "destroys-land-units", "destroys-buildings", "destroys-everything", "loses-member",
-		"leaves-persons-power"
+		"builds-in-order", "builds-nearby", "builds-all", "rebuilds", "builds-off-edge", "gives-up-off-map",
+		"builds-unlisted", "waits-for-money", "refunds-unlisted", "slows-unlisted", "builds-walls", "rebuilds-wall",
+		"repairs", "sells-unrepaired", "sells-lost", "spares", "draws-when-told", "keeps-few-defenders",
+		"waits-for-condition", "keeps-to-most", "leaves-others-triggers", "stops-drawing", "draws-again",
+		"gives-up-unfilled", "gives-teams-away", "learns-from-given", "counts-given-to-limit", "fires-at-target",
+		"fires-at-dearest", "goes-on-uncurtained", "waits-for-curtain", "shifts-team", "sells-out", "crews-hunt",
+		"drops-ground", "makes-enemies", "captures-from-former", "creates-building", "restores-buildings",
+		"changes-hands", "frees-captives", "destroys-ships", "destroys-land-units", "destroys-buildings",
+		"destroys-everything", "loses-member", "leaves-persons-power"
 	})
 
 	TestMap.Look(CPos.New(100, -28))
@@ -663,8 +685,8 @@ WorldLoaded = function()
 	-- The mission begins in the tick after the one that loads the script.
 	Trigger.AfterDelay(1, function()
 		Utils.Do({
-			BuildsForTeam, ReplacesMiner, BuildsBase, BuildsUnlisted, SlowsUnlisted, BuildsWalls, Mends, Sells,
-			DrawsTeams, GivesUpUnfilled, GivesTeamsAway, FiresSuperweapon, CurtainsTeam, ShiftsTeam, SellsOut,
+			BuildsForTeam, ReplacesMiner, BuildsBase, BuildsOffEdge, BuildsUnlisted, SlowsUnlisted, BuildsWalls, Mends,
+			Sells, DrawsTeams, GivesUpUnfilled, GivesTeamsAway, FiresSuperweapon, CurtainsTeam, ShiftsTeam, SellsOut,
 			DropsGround, MakesEnemies, GivesAndTakes, FreesCaptives, Destroys, LosesMember, LeavesPersonsPower
 		}, function(scene) scene() end)
 	end)

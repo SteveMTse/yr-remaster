@@ -503,8 +503,9 @@ original's computer does, and look about once a second, each in a tick of its ow
   type that no queue lists goes up in a queue of the yard, in the time and for the money of a buildable with the
   engine's defaults, paid as the work goes on and slowed down by low power, as the others are (D-207). The house's own
   units step aside for the building. If something else is in its place, or they stay, it goes up at the nearest cell
-  with room, as the original's does. A wall doesn't, as it is of no use elsewhere. What finds no place goes up once the
-  rest of the plan stands and there is one.
+  with room, as the original's does. A wall doesn't, as it is of no use elsewhere. A place off the map, where the engine
+  can't keep a building, has no room either. What finds no place goes up once the rest of the plan stands and there is
+  one.
 - **Repairs and sales.** A house that repairs (`RepairsBuildings`) does so to each damaged building as long as it has
   money. One that sells (`SellsBuildings`) sells a building with less than a quarter of its health that it doesn't
   repair, but not its construction yard, nor one with a tag. The map says of each building whether either may happen to
@@ -1049,6 +1050,7 @@ How a mission's map, its rules, its players and its ground come from the player'
 | An action breaks up a team in the tick that brought it in | its members arrive all the same, in no team | test map |
 | The house of a team is defeated | its teams play on | — |
 | Something stands for long where a house's plan has a wall | the house pays for no wall there, goes on with the rest of the plan, and puts that one up once there is room | test map |
+| A house's plan has a building past the map's edge | it goes up at the nearest cell with room on the map, or not at all if none is near, and the house pays for none it doesn't put up | test map |
 | A trigger destroys a lamp | it is gone, with its light, and what waits for its end springs | test map |
 | A waypoint lies outside the map | its units arrive on the nearest cell inside | test map |
 | The unit of a crate fits on no cell around it | the crate gives nothing, and is gone, as the engine's own | — |
