@@ -10,8 +10,10 @@ _Claude Code updates this file at the end of every session and every milestone._
   The nine PRs of 22 December were first merged together in a scratch worktree, where CI's checks and every
   self-checking test map passed.
 - **Up for merge:** M6g, a high bridge's pieces among copies of themselves (task 128, D-168).
-- **Left for the Mac version:** M5's missions played again after the true speeds, and Wenbo's two skirmishes; M6's
-  look at where walls' and low bridges' pieces meet (task 129); M9 and M10; the rest of M11.
+- **Played again after the true speeds:** on `main`, every mission of both campaigns of Yuri's Revenge is still won
+  and lost on hard, now that units move at the original's speeds (task 112).
+- **Left for the Mac version:** Wenbo's two skirmishes for M5; M6's look at where walls' and low bridges' pieces meet
+  (task 129); M9 and M10; the rest of M11.
 - **Scope (22 December):** each milestone stops at PLAN.md's acceptance criteria, and what a review finds beyond them
   is a known gap in its report. Wenbo: "High quality work is still expected. But don't overdo it."
 - **In parallel (D-087):** sessions work in worktrees of their own under the main checkout's git-ignored
@@ -39,7 +41,7 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M2b | Metal renderer in Swift (D-013, D-014) | ✅ merged (#6–#14) | [M2b](reports/M2b.md) |
 | M3 | YR Allied + Soviet | ✅ merged: M3a (#15–#18), M3b (#20, #21), M3c (#22–#24) | [M3a](reports/M3a.md), [M3b](reports/M3b.md), [M3c](reports/M3c.md) |
 | M4 | Yuri faction | ✅ merged: M4a (#25, #26), M4b (#33–#36), M4c (#37, #38), M4d (#40), M4e (#43–#45), M4f (#46–#50), M4g (#51–#53) | [M4a](reports/M4a.md), [M4b](reports/M4b.md), [M4c](reports/M4c.md), [M4d](reports/M4d.md), [M4e](reports/M4e.md), [M4f](reports/M4f.md), [M4g](reports/M4g.md) |
-| M5 | Skirmish complete + fidelity | 🟡 merged: M5a (#39, #41, #42), M5b (#57), M5c (#63, #64), M5d to M5f (#67), M5g (#89), M5h (#91), M5i (#95), M5j (#97, #98, #100); left: the missions played again after the true speeds, and your two skirmishes; the values still unchecked are known gaps (22 Dec) | [M5a](reports/M5a.md), [M5b](reports/M5b.md), [M5c to M5f](reports/M5.md), [M5g](reports/M5g.md), [M5h](reports/M5h.md), [M5i](reports/M5i.md), [M5j](reports/M5j.md), [M5j part 2](reports/M5j-2.md), [M5j part 3](reports/M5j-3.md) |
+| M5 | Skirmish complete + fidelity | 🟡 merged: M5a (#39, #41, #42), M5b (#57), M5c (#63, #64), M5d to M5f (#67), M5g (#89), M5h (#91), M5i (#95), M5j (#97, #98, #100); left: your two skirmishes; the values still unchecked are known gaps (22 Dec) | [M5a](reports/M5a.md), [M5b](reports/M5b.md), [M5c to M5f](reports/M5.md), [M5g](reports/M5g.md), [M5h](reports/M5h.md), [M5i](reports/M5i.md), [M5j](reports/M5j.md), [M5j part 2](reports/M5j-2.md), [M5j part 3](reports/M5j-3.md) |
 | M6 | HD art | 🟡 merged: M6a (#54–#56), M6b (#65, #66), M6c (#96), M6d (#99), M6e (#102) and M6f (#103), in the two styles you picked (D-162); M6g, a high bridge's pieces among copies of themselves (D-168), up for merge | [M6a](reports/M6a.md), [M6b](reports/M6b.md) |
 | M7 | Campaign framework + YR Allied | ✅ merged (#69–#83) | [M7](reports/M7.md) |
 | M8 | YR Soviet campaign | ✅ merged (#84–#88, #90, #92, #94) | [M8](reports/M8.md) |
