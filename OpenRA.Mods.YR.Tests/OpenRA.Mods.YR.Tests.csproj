@@ -16,6 +16,8 @@
 	<ItemGroup>
 		<ProjectReference Include="$(EngineRootPath)/OpenRA.Game/OpenRA.Game.csproj" />
 		<ProjectReference Include="../OpenRA.Mods.YR/OpenRA.Mods.YR.csproj" />
+		<!-- A renderer for the tests of the assemblies that a host builds in (engine patch 0120). -->
+		<ProjectReference Include="../OpenRA.Platforms.Null/OpenRA.Platforms.Null.csproj" />
 		<!-- The versions the engine's own test project (OpenRA.Test) uses. -->
 		<PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.10.0" />
 		<PackageReference Include="NUnit" Version="3.13.3" />

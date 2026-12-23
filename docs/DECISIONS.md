@@ -3126,3 +3126,21 @@ Consequences: M12 builds on the engine and the mods as `main` has them when it s
 in again before its pull request. What it changes for every platform (engine patch 0120) is small and
 leaves the Mac's behaviour as it was. The Mac stays first in what M12 must not break: its build, its
 .NET 6 toolchain and its tests.
+
+## D-252 — A host gives the engine the assemblies it has built in (2026-12-22, M12)
+Context: the engine loads the assemblies that a mod's `Assemblies:` names, and the renderer's
+`OpenRA.Platforms.<Name>.dll`, from files in its binary folder, each into a load context of its own
+(`ObjectCreator`, `Game.CreatePlatform`). iOS runs only code that was compiled into the app and signed with
+it: the app's assemblies are compiled ahead of time and loaded in the default context, and a file loaded
+into another context would have no compiled code (docs/design/ios-spike.md).
+Decision: engine patch 0120 adds `Platform.BuiltInAssemblies`, a map from those file names to assemblies,
+which a host sets before the game starts. When it is set, both places take their assemblies from it and
+read no file; a name it lacks raises a `FileNotFoundException` that names the file, as a missing file does.
+Unset, the engine loads from files as before, so the Mac is unchanged.
+Rejected: a load context of our own that hands back the app's assemblies, which would load each a second
+time beside the default context's copy, the duplication `ObjectCreator`'s comment warns of; replacing
+`ObjectCreator` from the host, which `ModData` creates itself, so it would need a larger patch or a copy of
+the engine's mod loading; and a list of assemblies in the engine, which is the host's to know. No mod-side
+alternative exists: both loads happen in the engine before any mod code runs.
+Consequences: the iOS host maps the four assemblies of `yr`'s manifest and the Metal renderer's. A mod
+that names another assembly must be added to the host's map, and the host says which is missing.

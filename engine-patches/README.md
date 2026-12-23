@@ -32,6 +32,7 @@ alternatives didn't work.
 | `0080-forget-explored-cells.patch` | Has a player forget what they explored of a part of the map, as a trigger of the original's missions does, where the engine could only have them forget all of it | D-210 |
 | `0081-commanded-players.patch` | Lets a map put a player's units under another player's orders, as some of the original's missions do with a second house | D-216 |
 | `0110-macos-host-exit-code.patch` | Has the macOS host return the game's exit code, so that the launcher offers the logs after a fatal error | D-243 |
+| `0120-built-in-assemblies.patch` | Lets a host that runs no code loaded from files, such as one on iOS, give the engine the mods' and the renderer's assemblies that it has built in | D-252 |
 
 `fetch-engine.sh` applies every `*.patch` here, in name order, right after it extracts
 the engine. It then writes their names and checksums to `engine/PATCHES`. When a patch

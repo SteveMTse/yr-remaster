@@ -1,0 +1,97 @@
+Lets a host give the engine the assemblies it has built in (D-252).
+
+ObjectCreator loads each assembly that a mod's manifest names, and
+Game.CreatePlatform the renderer's, from a file in the engine's binary
+directory, through a load context of its own. A host that can't run code
+loaded from files, such as one on iOS, where code exists only if it was
+compiled into the app, has those assemblies loaded already. Such a host
+now sets Platform.BuiltInAssemblies, a map from those file names to its
+own assemblies, before the game starts, and the engine takes them from
+there, reading no file. A name that the map lacks stops the game with a
+FileNotFoundException that names the file. Unset, nothing changes.
+
+diff -ruN a/OpenRA.Game/Game.cs b/OpenRA.Game/Game.cs
+--- a/OpenRA.Game/Game.cs
++++ b/OpenRA.Game/Game.cs
+@@ -427,17 +427,20 @@
+ 
+ 		public static IPlatform CreatePlatform(string platformName)
+ 		{
+-			var rendererPath = Path.Combine(Platform.BinDir, "OpenRA.Platforms." + platformName + ".dll");
++			var rendererFilename = "OpenRA.Platforms." + platformName + ".dll";
+ 
+ #if NET5_0_OR_GREATER
+-			var loader = new AssemblyLoader(rendererPath);
+-			var platformType = loader.LoadDefaultAssembly().GetTypes().SingleOrDefault(t => typeof(IPlatform).IsAssignableFrom(t));
+-
++			var assembly = Platform.BuiltInAssemblies != null
++				? Platform.GetBuiltInAssembly(rendererFilename)
++				: new AssemblyLoader(Path.Combine(Platform.BinDir, rendererFilename)).LoadDefaultAssembly();
+ #else
+ 			// NOTE: This is currently the only use of System.Reflection in this file, so would give an unused using error if we import it above
+-			var assembly = System.Reflection.Assembly.LoadFile(rendererPath);
+-			var platformType = assembly.GetTypes().SingleOrDefault(t => typeof(IPlatform).IsAssignableFrom(t));
++			var assembly = Platform.BuiltInAssemblies != null
++				? Platform.GetBuiltInAssembly(rendererFilename)
++				: System.Reflection.Assembly.LoadFile(Path.Combine(Platform.BinDir, rendererFilename));
+ #endif
++
++			var platformType = assembly.GetTypes().SingleOrDefault(t => typeof(IPlatform).IsAssignableFrom(t));
+ 
+ 			if (platformType == null)
+ 				throw new InvalidOperationException("Platform dll must include exactly one IPlatform implementation.");
+diff -ruN a/OpenRA.Game/ObjectCreator.cs b/OpenRA.Game/ObjectCreator.cs
+--- a/OpenRA.Game/ObjectCreator.cs
++++ b/OpenRA.Game/ObjectCreator.cs
+@@ -34,10 +34,16 @@
+ 			ctorCache = new Cache<Type, ConstructorInfo>(GetCtor);
+ 
+ 			// Allow mods to load types from the core Game assembly, and any additional assemblies they specify.
+-			// Assemblies must exist in the game binary directory next to the main game executable.
++			// Assemblies must exist in the game binary directory next to the main game executable,
++			// unless the host has built them in.
+ 			var assemblyList = new List<Assembly>() { typeof(Game).Assembly };
+ 			foreach (var filename in manifest.Assemblies)
+-				LoadAssembly(assemblyList, Path.Combine(Platform.BinDir, filename));
++			{
++				if (Platform.BuiltInAssemblies != null)
++					assemblyList.Add(Platform.GetBuiltInAssembly(filename));
++				else
++					LoadAssembly(assemblyList, Path.Combine(Platform.BinDir, filename));
++			}
+ 
+ 			AppDomain.CurrentDomain.AssemblyResolve += ResolveAssembly;
+ 			assemblies = assemblyList.SelectMany(asm => asm.GetNamespaces().Select(ns => (asm, ns))).ToArray();
+diff -ruN a/OpenRA.Game/Platform.cs b/OpenRA.Game/Platform.cs
+--- a/OpenRA.Game/Platform.cs
++++ b/OpenRA.Game/Platform.cs
+@@ -10,6 +10,7 @@
+ #endregion
+ 
+ using System;
++using System.Collections.Generic;
+ using System.Diagnostics;
+ using System.IO;
+ using System.Reflection;
+@@ -294,6 +295,21 @@
+ 
+ 				return dir;
+ 			}
++		}
++
++		/// <summary>
++		/// Assemblies that the host has built in, by the file names that mods and renderers are known by.
++		/// A host that can't run code loaded from files, such as one on iOS, sets this before the game starts.
++		/// When null, the default, these assemblies are loaded from <see cref="BinDir"/>.
++		/// </summary>
++		public static IReadOnlyDictionary<string, Assembly> BuiltInAssemblies { get; set; }
++
++		internal static Assembly GetBuiltInAssembly(string filename)
++		{
++			if (BuiltInAssemblies.TryGetValue(filename, out var assembly))
++				return assembly;
++
++			throw new FileNotFoundException($"Assembly `{filename}` is not built into this host.", filename);
+ 		}
+ 
+ 		/// <summary>Replaces special character prefixes with full paths.</summary>
