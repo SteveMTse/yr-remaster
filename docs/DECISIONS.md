@@ -2643,10 +2643,12 @@ M5j-3 left for Wenbo to judge, as at a low level the tint couldn't be told from 
 it to Claude.
 Decision: `Darkest` 48 and `Brightest` 144, the defaults of `RadiationLayerInfo`: in pictures of the test
 map `radiation`, the least radiation still shows on grass, and the ground still shows through the most.
-Rejected: the original's light, which our maps can't show (D-157); upstream's RA2 mod's own 32 and 128, which
-its YAML sets: in the same pictures its least radiation shows on grass, but faintly, where a site should read
-at a glance for as long as it harms, the more so on a phone's small screen; a tint that hides the ground at
-its most, and with it what stands there.
+Rejected: the original's light, which the engine's `TerrainLighting` could draw as it draws the lamps'
+imported light, but a light for each site that fades with it is a feature of its own, not a brightness to
+pick, and stays a gap (radiation.md); upstream's RA2 mod's own 32 and 128, which its YAML sets: in the same
+pictures its least radiation shows on grass, but faintly, where a site should read at a glance for as long as
+it harms, the more so on a phone's small screen; a tint that hides the ground at its most, and with it what
+stands there.
 Consequences: only the look changes, and the tint shows a site for as long as it harms.
 
 ## D-139 — A garrisoned building lets its soldiers in itself (2026-12-20, M5)
@@ -2935,7 +2937,8 @@ way, and the desolator keeps upstream's deploy timing.
 
 ## D-158 — The industrial plant discounts without power, as the original's does (2026-12-23, M5)
 Context: ModEnc counts it a bug of the original that a factory plant goes on discounting while its owner's
-power is low. Ours gave the `industrialplant` prerequisite only with power, and
+power is low; it is the only source found, and no primary source shows the original's code either way. Ours
+gave the `industrialplant` prerequisite only with power, a rule with no source at all, and
 `docs/design/discounts.md` left the choice to Wenbo, who left it to Claude on 23 December.
 Decision: copy the original. `naindp` gives the prerequisite whatever the power; a shortage still stops its
 assembly line. The test map `plant`'s `low-power` case buys a tank without power at the discounted price.

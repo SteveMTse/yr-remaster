@@ -57,7 +57,8 @@ cell under fog shows what the player last saw of it, and a change there shows on
   original's fall evenly to nothing over a time that the level sets, and a shot adds to every cell, not to a site.
 - Phobos's sums over several kinds of radiation, each held to its own most, and its harm to buildings: Yuri's
   Revenge has one kind, and harms no building.
-- The original's light: our maps have no lighting that a site could change, and the tint stands for it.
+- The original's light, which the engine's `TerrainLighting` could draw as it draws the lamps' imported light: a light
+  for each site that fades with it is a feature of its own, not a brightness to pick, and the tint stands for it.
 
 ## Edge cases
 
