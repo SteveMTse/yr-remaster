@@ -112,22 +112,6 @@ build_assemblies() {
 	ENGINE_BIN="$assemblies" platform/apple/metal/build.sh release
 }
 
-copy_data() {
-	local path
-	# The function's loop over its arguments ends at an empty one. Without it, set -u would stop the build.
-	install_data "$ENGINE_DIRECTORY" "$resources" ""
-	for path in $PACKAGING_COPY_ENGINE_FILES; do
-		cp -R "$ENGINE_DIRECTORY/$path" "$resources/$path"
-	done
-	# Links become what they point to, or the app would need the checkout. Finder's attributes are left
-	# behind, because codesign refuses files that have them.
-	cp -LRX mods/* "$resources/mods/"
-	sed -i '' "s|{DEV_VERSION}|$version|" "$resources"/mods/*/mod.yaml
-	# The player would find the test maps among the missions. The mod mounts their folder, so it stays.
-	rm -r "$resources/mods/$MOD_ID/maps/test"
-	mkdir "$resources/mods/$MOD_ID/maps/test"
-}
-
 sign() {
 	# The app is for every account, and codesign adds a file to it with the permissions that the umask leaves.
 	umask 022
@@ -153,12 +137,14 @@ clear_staging
 make ALLOW_IMPORT_PLACEHOLDERS=0
 # shellcheck source=/dev/null
 . "$ENGINE_DIRECTORY/packaging/functions.sh"
+# shellcheck source=platform/apple/game-data.sh
+. platform/apple/game-data.sh
 mkdir -p "$assemblies" "$resources"
 write_info_plist
 build_launcher
 build_icon
 build_assemblies
-copy_data
+copy_game_data "$resources" "$version"
 # The importers write their files for this account alone, and a copy keeps that. An account whose umask lets others
 # write would let them change the app.
 chmod -R a+rX,go-w "$staged"

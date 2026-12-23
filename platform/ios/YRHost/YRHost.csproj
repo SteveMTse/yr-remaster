@@ -1,0 +1,73 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!-- The iOS app: the engine and the yr mod as make builds them for the Mac, compiled ahead of time for iOS, with the
+	     native frameworks that platform/ios/native/ builds and the game's files that build-app.sh stages. Build it with
+	     platform/ios/build-app.sh, which runs .NET 10 from platform/ios (global.json). See docs/design/ios-spike.md. -->
+	<PropertyGroup>
+		<TargetFramework>net10.0-ios</TargetFramework>
+		<OutputType>Exe</OutputType>
+		<SupportedOSPlatformVersion>18.0</SupportedOSPlatformVersion>
+		<RootNamespace>OpenRA.Ios</RootNamespace>
+		<AssemblyName>YRHost</AssemblyName>
+		<ApplicationId>dev.yrremaster.ios</ApplicationId>
+		<ApplicationTitle>YR Remaster</ApplicationTitle>
+		<!-- build-app.sh passes the version it was given; a build without it is 0.0. -->
+		<YRVersion Condition="'$(YRVersion)' == ''">0.0</YRVersion>
+		<ApplicationDisplayVersion>$(YRVersion)</ApplicationDisplayVersion>
+		<ApplicationVersion>$(YRVersion)</ApplicationVersion>
+		<Nullable>disable</Nullable>
+		<ImplicitUsings>disable</ImplicitUsings>
+		<!-- The engine's language version and code style, checked in every configuration: the host is small. -->
+		<LangVersion>9</LangVersion>
+		<TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+		<EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+		<!-- IDE0005 runs in command-line builds only with it: https://github.com/dotnet/roslyn/issues/41640 -->
+		<GenerateDocumentationFile>true</GenerateDocumentationFile>
+		<!-- A device runs no code compiled at run time. Every assembly is compiled ahead of time, and the interpreter runs
+		     the code that the engine makes at run time: the sync hash of each type and the compiled conditions. -->
+		<MtouchInterpreter>-all</MtouchInterpreter>
+		<!-- LLVM speeds up a device's code but takes most of a device build's twenty minutes: the simulator does without. -->
+		<MtouchUseLlvm Condition="'$(RuntimeIdentifier)' == 'iossimulator-arm64'">false</MtouchUseLlvm>
+		<!-- Untrimmed: the engine finds traits, widgets and their fields by reflection. -->
+		<MtouchLink>None</MtouchLink>
+		<!-- The game decodes its PNGs itself; Apple's optimisation would rewrite them in a form only UIKit reads. -->
+		<OptimizePNGs>false</OptimizePNGs>
+		<RepositoryRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../..'))</RepositoryRoot>
+		<EngineBin>$(RepositoryRoot)/engine/bin</EngineBin>
+		<NativeFrameworks>$(RepositoryRoot)/build/ios/native/out</NativeFrameworks>
+		<GameData>$(RepositoryRoot)/build/ios/data</GameData>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<!-- The analyzers that engine/Directory.Build.props gives the engine's projects, at the same versions. -->
+		<PackageReference Include="StyleCop.Analyzers" Version="1.2.0-beta.435" PrivateAssets="All" />
+		<PackageReference Include="Roslynator.Analyzers" Version="4.2.0" PrivateAssets="All" />
+		<PackageReference Include="Roslynator.Formatting.Analyzers" Version="4.2.0" PrivateAssets="All" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<!-- The engine's assemblies, but the programs (launcher, server, utility), the renderer and mods that yr doesn't
+		     use, and System.Text.Json with its kin: the engine's packages put version 6 of them there, and .NET 10
+		     provides its own. -->
+		<Reference Include="$(EngineBin)/*.dll" Exclude="$(EngineBin)/OpenRA.dll;$(EngineBin)/OpenRA.Server.dll;$(EngineBin)/OpenRA.Utility.dll;$(EngineBin)/OpenRA.Platforms.Null.dll;$(EngineBin)/OpenRA.Mods.D2k.dll;$(EngineBin)/System.Text.Json.dll;$(EngineBin)/System.Text.Encodings.Web.dll" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<!-- One framework for each library that the engine's DllImports name (D-253), and SDL 3, which SDL2's,
+		     sdl2-compat, loads and hands every call to (docs/design/ios-spike.md, "UIKit's scene life cycle"). -->
+		<NativeReference Include="$(NativeFrameworks)/SDL2.xcframework" Kind="Framework" />
+		<NativeReference Include="$(NativeFrameworks)/SDL3.xcframework" Kind="Framework" />
+		<NativeReference Include="$(NativeFrameworks)/soft_oal.xcframework" Kind="Framework" />
+		<NativeReference Include="$(NativeFrameworks)/freetype6.xcframework" Kind="Framework" />
+		<NativeReference Include="$(NativeFrameworks)/lua51.xcframework" Kind="Framework" />
+		<NativeReference Include="$(NativeFrameworks)/yrmetal.xcframework" Kind="Framework" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<!-- The engine's and the mods' files, read only, where the engine looks for them: beside the assemblies. -->
+		<BundleResource Include="$(GameData)/**" Exclude="$(GameData)/**/.*" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
+		<!-- The Metal renderer compiles its shaders when it starts (D-020). -->
+		<BundleResource Include="$(RepositoryRoot)/platform/apple/metal/Shaders/*.metal" LogicalName="yrmetal/%(Filename)%(Extension)" />
+	</ItemGroup>
+
+</Project>

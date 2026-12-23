@@ -97,7 +97,8 @@ FileSystem: ContentInstallerFileSystem
 
 MapFolders:
 	ra2|maps: System
-	yr|maps/test: System
+	# The test maps stay out of the Mac and iOS apps (platform/apple/game-data.sh), so their folder may be missing.
+	~yr|maps/test: System
 	yr|maps/campaign: System
 	~^SupportDir|maps/yr/{DEV_VERSION}: User
 

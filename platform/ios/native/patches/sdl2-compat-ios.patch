@@ -1,0 +1,118 @@
+Builds sdl2-compat 2.32.76 for iOS (build-sdl2.sh; docs/design/ios-spike.md, "UIKit's scene life
+cycle"). The release was never built for iOS:
+- its CMake links AppKit, and its Objective-C file uses Cocoa, on every Apple platform: on iOS it links
+  Foundation, and logs a fatal error where a Mac shows an alert;
+- it looks for SDL3 only where a Mac keeps frameworks: on iOS it looks first in the app's Frameworks;
+- it includes desktop OpenGL's headers, which iOS lacks: on iOS it takes OpenGL ES 2's, which have
+  every name that SDL_GL_BindTexture uses;
+- two iOS-only declarations don't compile: the SDL 2 prototype of SDL_iPhoneSetAnimationCallback lacks
+  its last parameter and closing parenthesis, and SDL 3's SDL_SetiOSEventPump is declared with one
+  argument too many.
+
+diff -ru a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -353,8 +353,12 @@
+   target_link_libraries(SDL2 PRIVATE
+     "-Wl,-compatibility_version,${SDL_DYLIB_COMPAT_VERSION}"
+     "-Wl,-current_version,${SDL_DYLIB_CURRENT_VERSION}"
+-    "-Wl,-framework,AppKit"
+   )
++  if(IOS)
++    target_link_libraries(SDL2 PRIVATE "-Wl,-framework,Foundation")
++  else()
++    target_link_libraries(SDL2 PRIVATE "-Wl,-framework,AppKit")
++  endif()
+   set_target_properties(SDL2 PROPERTIES
+       OUTPUT_NAME "SDL2-2.0"
+       SOVERSION "0"
+diff -ru a/src/sdl2_compat.c b/src/sdl2_compat.c
+--- a/src/sdl2_compat.c
++++ b/src/sdl2_compat.c
+@@ -207,8 +207,17 @@
+         SDL3_free(ptr);               \
+     }
+ 
++#ifdef SDL_PLATFORM_IOS
++/* iOS has no desktop OpenGL. SDL_GL_BindTexture needs only what OpenGL ES 2 has as well. */
++#include <SDL3/SDL_opengles2.h>
++#define GLAPIENTRY
++#define GL_TEXTURE0_ARB GL_TEXTURE0
++#define GL_TEXTURE1_ARB GL_TEXTURE1
++#define GL_TEXTURE2_ARB GL_TEXTURE2
++#else
+ #include <SDL3/SDL_opengl.h>
+ #include <SDL3/SDL_opengl_glext.h>
++#endif
+ 
+ /* !!! FIXME: collect all the properties in one place near the top of the source file */
+ #define PROP_WINDOW_BRIGHTNESS "sdl2-compat.window.brightness"
+@@ -405,6 +414,9 @@
+     static bool LoadSDL3Library(void) {
+         /* I don't know if this is the _right_ order to try, but this seems reasonable */
+         static const char * const dylib_locations[] = {
++#ifdef SDL_PLATFORM_IOS
++            "@executable_path/Frameworks/SDL3.framework/SDL3", /* MyApp.app/Frameworks/SDL3.framework, iOS's flat layout */
++#endif
+             "@loader_path/" SDL3_LIBNAME, /* MyApp.app/Contents/MacOS/libSDL3.dylib */
+             "@loader_path/../Frameworks/" SDL3_FRAMEWORK, /* MyApp.app/Contents/Frameworks/SDL3.framework */
+             "@executable_path/" SDL3_LIBNAME, /* MyApp.app/Contents/MacOS/libSDL3.dylib */
+diff -ru a/src/sdl2_compat_objc.m b/src/sdl2_compat_objc.m
+--- a/src/sdl2_compat_objc.m
++++ b/src/sdl2_compat_objc.m
+@@ -22,7 +22,12 @@
+ /* This file contains some macOS-specific support code */
+ 
+ #if defined(__APPLE__)
++#include <TargetConditionals.h>
++#if TARGET_OS_OSX
+ #include <Cocoa/Cocoa.h>
++#else
++#include <Foundation/Foundation.h>
++#endif
+ 
+ #if __GNUC__ >= 4
+ #define SDL2_PRIVATE __attribute__((visibility("hidden")))
+@@ -50,6 +55,7 @@
+ 
+ SDL2_PRIVATE void error_dialog(const char *errorMsg)
+ {
++#if TARGET_OS_OSX
+     NSAlert *alert;
+ 
+     if (NSApp == nil) {
+@@ -66,6 +72,10 @@
+     alert.messageText = @"Fatal error! Cannot continue!";
+     alert.informativeText = [NSString stringWithCString:errorMsg encoding:NSASCIIStringEncoding];
+     [alert runModal];
++#else
++    /* Without SDL3 there is no window to show an alert in: log it. */
++    SDL2Compat_NSLog("sdl2-compat: ", errorMsg);
++#endif
+ }
+ #endif
+ 
+diff -ru a/src/sdl2_protos.h b/src/sdl2_protos.h
+--- a/src/sdl2_protos.h
++++ b/src/sdl2_protos.h
+@@ -64,7 +64,7 @@
+ #endif
+ 
+ #ifdef SDL_PLATFORM_IOS
+-SDL2_PROTO(int,iPhoneSetAnimationCallback,(SDL_Window *a, int b, void (SDLCALL *c)(void *))
++SDL2_PROTO(int,iPhoneSetAnimationCallback,(SDL_Window *a, int b, void (SDLCALL *c)(void *), void *d))
+ SDL2_PROTO(void,iPhoneSetEventPump,(SDL2_bool a))
+ #endif
+ 
+diff -ru a/src/sdl3_syms.h b/src/sdl3_syms.h
+--- a/src/sdl3_syms.h
++++ b/src/sdl3_syms.h
+@@ -75,7 +75,7 @@
+ #endif
+ #ifdef SDL_PLATFORM_IOS
+ SDL3_SYM_RENAMED_RETCODE(bool,iPhoneSetAnimationCallback,SetiOSAnimationCallback,(SDL_Window *a, int b, SDL_iOSAnimationCallback c, void *d),(a,b,c,d),return)
+-SDL3_SYM(void,iPhoneSetEventPump,SetiOSEventPump,(bool a),(a),)
++SDL3_SYM(void,SetiOSEventPump,(bool a),(a),)
+ SDL3_SYM_PASSTHROUGH(void,OnApplicationDidChangeStatusBarOrientation,(void),(),)
+ #endif
+ #ifdef SDL_PLATFORM_LINUX

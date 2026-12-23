@@ -3401,3 +3401,173 @@ driver of M7 with a check of the goals at the end, since it destroys at the star
 needs.
 Consequences: a goal's triggers have to be named in `mission.yaml` where the game shows the goal. A
 run takes longer, as a mission's own clocks run one after the other.
+
+## D-250 — The iOS spike runs now, beside the last campaigns (2026-12-22, M12)
+Context: CLAUDE.md §3 and PLAN.md put the Mac first: M12, the iOS spike, was to start after M11, once
+the Mac version was complete. On 22 December M0 to M4, M7 and M11 were merged, M5, M6 and M8 were being
+merged, and M9 and M10, Red Alert 2's two campaigns, were the Mac's last large work. Two weeks had
+passed since the work began, and Wenbo wanted iOS under way: "you can start the ios version in
+parallel".
+Decision: M12 runs now, in a session and worktree of its own (`build/worktrees/m12`), beside M9 and
+M10, by the parallel tracks' rules: its own numbers (D-250 to D-269, engine patches 0120 to 0129,
+delegation tasks 12000 to 12999) and the shared machine lock. The Mac milestones keep their order and
+their claim on the lock and the local models; M13 still waits for M12's report and Wenbo's go.
+Consequences: M12 builds on the engine and the mods as `main` has them when it starts, and merges `main`
+in again before its pull request. What it changes for every platform (engine patch 0120) is small and
+leaves the Mac's behaviour as it was. The Mac stays first in what M12 must not break: its build, its
+.NET 6 toolchain and its tests.
+
+## D-251 — The iOS app is built by .NET 10 on Mono, beside .NET 6 for the engine (2026-12-22, M12)
+Context: the engine targets `net6.0`, and every milestone builds it with the .NET 6 SDK. .NET 6's iOS
+workload stops at Xcode 14, and this Mac has Xcode 27.3, whose SDK the simulator runtime and the signing for
+Wenbo's devices need. CLAUDE.md §2 makes the .NET version Wenbo's call; he said yes on 22 December.
+Decision: the .NET 10 SDK 10.0.405 and the iOS workload set 10.0.405.2, made for Xcode 27.3, are installed
+beside 6.0 in `~/.dotnet`. Only the iOS host, `platform/ios/YRHost` (`net10.0-ios`), builds with them,
+picked by `platform/ios/global.json`; the repository's `global.json` keeps the engine, the mods and the
+tests on 6.0. The host references the `net6.0` assemblies that `make` builds, and runs them on Mono: every
+assembly compiled ahead of time, the interpreter kept for code made at run time, and trimming off.
+Rejected: moving the engine to .NET 10, an engine-wide change (projects, analyzers, CI) that the spike doesn't
+need while the Mac's milestones build on 6.0; .NET 11, which moves iOS to CoreCLR, new in that release; and
+Native AOT, which trims and has no interpreter, while the engine creates traits and widgets by reflection
+from names in its YAML.
+Consequences: two SDKs on the Mac, and the iOS build needs the network the first time for the workload's
+packages. A new Xcode needs the workload set made for it, so an Xcode update can stop the iOS build until
+the matching set is installed.
+
+## D-252 — A host gives the engine the assemblies it has built in (2026-12-22, M12)
+Context: the engine loads the assemblies that a mod's `Assemblies:` names, and the renderer's
+`OpenRA.Platforms.<Name>.dll`, from files in its binary folder, each into a load context of its own
+(`ObjectCreator`, `Game.CreatePlatform`). iOS runs only code that was compiled into the app and signed with
+it: the app's assemblies are compiled ahead of time and loaded in the default context, and a file loaded
+into another context would have no compiled code (docs/design/ios-spike.md).
+Decision: engine patch 0120 adds `Platform.BuiltInAssemblies`, a map from those file names to assemblies,
+which a host sets before the game starts. When it is set, both places take their assemblies from it and
+read no file; a name it lacks raises a `FileNotFoundException` that names the file, as a missing file does.
+Unset, the engine loads from files as before, so the Mac is unchanged.
+Rejected: a load context of our own that hands back the app's assemblies, which would load each a second
+time beside the default context's copy, the duplication `ObjectCreator`'s comment warns of; replacing
+`ObjectCreator` from the host, which `ModData` creates itself, so it would need a larger patch or a copy of
+the engine's mod loading; and a list of assemblies in the engine, which is the host's to know. No mod-side
+alternative exists: both loads happen in the engine before any mod code runs.
+Consequences: the iOS host maps the four assemblies of `yr`'s manifest and the Metal renderer's. A mod
+that names another assembly must be added to the host's map, and the host says which is missing.
+
+## D-253 — The iOS app's native libraries are frameworks named as the DllImports ask (2026-12-22, M12)
+Context: the engine and its bindings call five native libraries by DllImport name: `SDL2`, `soft_oal`
+(OpenAL Soft), `freetype6`, `lua51` and `yrmetal`, the Metal renderer's Swift layer. On the Mac they are
+dylibs beside the assemblies. An iOS app carries native code either linked into its executable or as signed
+frameworks in its `Frameworks` folder, the form that Apple's and .NET's tools build, embed and sign.
+Decision: the scripts in `platform/ios/native/` build each library from its pinned source release as a
+dynamic framework whose binary has the DllImport's name (`SDL2.framework/SDL2`, …) and join its device and
+simulator slices into an `.xcframework`. The app embeds the five, and the host installs a `NativeLibrary`
+import resolver on each binding assembly that maps a name to `Frameworks/<name>.framework/<name>`, so the
+lookup doesn't depend on the runtime's probing rules. SDL 3 comes as a sixth framework, which `SDL2`
+loads itself (D-254).
+Rejected: linking all five statically into the executable and binding them as `__Internal`, which needs a
+resolver as well, since the bindings (SDL2-CS, OpenAL-CS, Eluant) are third-party code whose names we don't
+change, and leaves every function the engine calls at the mercy of the linker's dead stripping; the Swift
+layer would also bring the Swift runtime's link flags into the .NET build. A framework keeps its exports as
+its own build made them, and each script checks after the build that a sample of the functions the engine
+calls is exported, the Metal layer's script every function its header declares.
+Consequences: six frameworks to load at launch and to sign; a library that the engine asks for under a new
+name needs a script and a line in the host's list of frameworks.
+
+## D-254 — The iOS app runs SDL 3 under sdl2-compat for UIKit's scene life cycle (2026-12-22, M12)
+Context: an app built with the iOS 27 SDK must run UIKit's scene life cycle, or it doesn't launch (Apple's
+TN3187), and .NET's iOS SDK refuses to build one whose `Info.plist` has no scene manifest (MT7199). The
+engine calls SDL 2 through `SDL2-CS`, and SDL 2, only maintained now, has no scene support. SDL 3 has it
+since 3.4.0.
+Decision: the iOS app carries SDL 3.4.22 and, as its `SDL2.framework`, sdl2-compat 2.32.76, SDL's own
+implementation of the SDL 2 API on SDL 3; its `Info.plist` names SDL 3's scene delegate. sdl2-compat had
+never been built for iOS, so `platform/ios/native/patches/sdl2-compat-ios.patch` makes it build there and
+find SDL 3 in the app's `Frameworks` folder (docs/design/ios-spike.md). The Mac keeps SDL 2.
+Rejected: SDL 2 with SDL 3's scene support backported, about 240 lines of SDL's UIKit layer that every
+later iOS fix would have to follow by hand; moving the engine to SDL 3, an engine change beyond a small
+patch and Wenbo's call (CLAUDE.md §2); and an app delegate of our own with SDL kept out of UIKit, which
+would take over the window, input and view handling that the engine gets from SDL.
+Consequences: the Mac and iOS run different SDLs, so a behaviour that differs between SDL 2 and
+sdl2-compat shows only on iOS; each SDL call on iOS passes through one more function. The patch is ours
+until upstream builds sdl2-compat for iOS; its fixes are of the kind upstream takes.
+
+## D-255 — On iOS a map folder shows the maps it holds at startup (2026-12-22, M12)
+Context: the engine's map cache watches each folder that a mod's `MapFolders` names with a
+`FileSystemWatcher`, so that maps added, changed or deleted while the game runs appear at once
+(`MapDirectoryTracker`). .NET has no `FileSystemWatcher` on iOS: its constructor throws a
+`PlatformNotSupportedException`, and the first run on the simulator stopped there as the mod loaded.
+Decision: engine patch 0121 lets `MapCache` go on without a watcher for a folder where the platform can't
+watch one. On iOS each folder then shows the maps that it holds when the game starts; the Mac is unchanged.
+Rejected: a mod-side fix, which doesn't exist: the cache creates the watchers for every folder, the mod's
+own and the player's, before any mod code runs, and `mod.yaml` is the same on every platform; and a test of
+`OperatingSystem.IsIOS()`, which would name one platform where the runtime itself says which ones can't
+watch.
+Consequences: on iOS a map that reaches the player's folder while the game runs, such as one copied in
+through the Finder, shows after the next start.
+
+## D-256 — On iOS a game starts without compacting the large object heap (2026-12-23, M12)
+Context: once a game has loaded, `Game.StartGame` has the garbage collector compact the large object heap,
+so that the garbage of loading leaves no holes in it. Mono, which runs .NET on iOS, never moves a large
+object: setting `GCSettings.LargeObjectHeapCompactionMode` throws a `PlatformNotSupportedException`
+there, and on the simulator it kept the shell map, the first game, from starting.
+Decision: engine patch 0122 sets the mode where the runtime takes it; on Mono the collection runs without
+it. The Mac, on CoreCLR, is unchanged.
+Rejected: a mod-side fix, which doesn't exist: the call is in the engine's game start, before any code of
+the mod runs; and CoreCLR on iOS, which can compact, and comes only with .NET 11.
+Consequences: on iOS a long session's large objects may leave memory fragmented where the Mac's are
+compacted; the spike measures the memory of one skirmish, not of a session of many games.
+
+## D-257 — The iOS host is C# that calls only .NET and SDL (2026-12-23, M12)
+Context: D-014 makes all of our Apple-native code Swift and names the iOS host app among it. .NET's iOS
+SDK builds an app around a managed `Main`, with a native launcher of its own making that starts the runtime
+(D-251), and SDL runs UIKit's application and scene delegates (D-254). What is left for the host is to
+start SDL, tell the engine where its files are and how large the screen is, and run it. Its first form
+asked Foundation and UIKit, through .NET's bindings, for the Documents folder, the frameworks folder and
+the screen's size.
+Decision: the host stays C#, `platform/ios/YRHost/Program.cs`, and calls no Apple API itself: .NET gives
+it `Documents/` (`Environment.SpecialFolder.MyDocuments`) and the app's folder (`AppContext.BaseDirectory`),
+and SDL gives it the screen's size. Our Apple-native code stays Swift behind a C API, as D-014 has it:
+the Metal layer now, and a C function of that layer for whatever Apple API the host may need later.
+Rejected: a Swift host that starts the runtime itself, which would replace the launcher that .NET's SDK
+generates, signs and keeps in step with each Xcode, for a few lines that need no Apple API; and calls into
+UIKit through .NET's bindings, which are Apple-native code outside Swift.
+Consequences: of D-014's list, the iOS host app holds no Apple-native code now; CLAUDE.md §7 still names
+it among the Swift parts, which the M12 report puts to Wenbo. An app's own folder and its Documents are
+found the same way on the device and in the simulator.
+
+## D-258 — iOS builds start from scratch (2026-12-23, M12)
+Context: .NET's iOS SDK builds an app incrementally, judging by file dates, and `build-app.sh` kept the
+app's output between builds, as the SDK's stamps of what it has signed in `YRHost/obj` must go with it.
+The engine's assemblies in `engine/bin` don't keep to file dates: `make check` builds the engine in Debug
+into that folder, and `make` puts the Release build back with the older dates its files have in
+`obj/Release`. The first signed device build, on top of an unsigned one from hours before, kept that
+build's module of `OpenRA.Game`, compiled ahead of time against the Debug assembly, and that assembly in
+the app, while it compiled the generic code that all assemblies share and the yr mod's module against the
+Release one. Mono checks the identity (MVID) of each assembly a module was compiled against, and aborted
+as the app started: a dependency "cannot be found or it is out of date".
+Decision: `build-app.sh` deletes the target's output and its runtime's folder in `YRHost/obj` before each
+build.
+Rejected: keeping incremental builds and starting afresh only when the contents of `engine/bin` change,
+which is more code for no gain, as a device build compiles the shared generic code and runs LLVM over it
+again after any change, most of its twenty minutes (the incremental build took 20 minutes, the first full
+one 18); and having `make` give the files in `engine/bin` new dates, which changes the Mod SDK's build for
+one consumer of it.
+Consequences: every simulator build takes its minute and a half, and every device build its twenty
+minutes, as before.
+
+## D-259 — A device plays M12's unit order through XCUITest, with the game as the app under test (2026-12-23, M12)
+Context: M12's acceptance asks for units that move when ordered on a real device. `devicectl` installs,
+starts and photographs an app but can't touch its screen, and a person's taps can't be run again.
+XCUITest's taps reach an app as a finger's do, but Xcode installs UI tests on a device only with an app
+under test that its project builds, and the game is built by .NET's SDK. A free team may register ten
+app identifiers a week, and Xcode can't register one while the Mac's screen is locked, as it can't read
+the Apple account from the keychain then.
+Decision: `device-test.sh` writes a project whose app under test is an empty stand-in with the game's
+bundle identifier, which signs with the game's profile; it builds the tests, puts the game in the
+stand-in's place and runs them without building, so that the run installs the game. The test starts the
+game on a map, taps the MCV and the ground, and keeps the screen from before and after.
+Rejected: an empty app under test with an identifier of its own, beside which the tests drive the game by
+the game's identifier: it costs an identifier, which Xcode registers only while the Mac is unlocked;
+WebDriverAgent or idb, tools from outside Apple that work through XCUITest too; and asserting where the
+unit went, which the test can't read from a view that Metal draws without a hook in the game that tells
+it, more than the spike needs.
+Consequences: a second app, the runner, stays on the device beside the game; the device needs UI
+Automation on in its Developer settings; a person compares the two screens.

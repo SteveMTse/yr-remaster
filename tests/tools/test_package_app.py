@@ -25,6 +25,7 @@ from output_paths import write_atomically
 REPO = pathlib.Path(__file__).resolve().parents[2]
 SCRIPT = "platform/macos/package-app.sh"
 START_SCRIPT = "platform/macos/start-game.sh"
+GAME_DATA = "platform/apple/game-data.sh"
 ENGINE_SOURCES = "engine/packaging"
 # Not where mod.config has it, so that a path which the script doesn't take from there leads nowhere.
 ENGINE = "another-engine"
@@ -94,7 +95,7 @@ def imported_files() -> list[str]:
 def make_checkout(root: pathlib.Path) -> pathlib.Path:
     """A checkout with everything the script reads, small stand-ins for the game and its build among it."""
     checkout = root / "a checkout"
-    for name in [SCRIPT, START_SCRIPT, "tools/macos/check_app.py", "Makefile", "mod.config"]:
+    for name in [SCRIPT, START_SCRIPT, GAME_DATA, "tools/macos/check_app.py", "Makefile", "mod.config"]:
         (checkout / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(REPO / name, checkout / name)
     shutil.copytree(REPO / "packaging" / "artwork", checkout / "packaging" / "artwork")
@@ -127,7 +128,7 @@ def make_checkout(root: pathlib.Path) -> pathlib.Path:
     for mod in ["ra2", "yr", "yr-content"]:
         write(mods / mod / "mod.yaml", "Metadata:\n\tVersion: {DEV_VERSION}\n")
     with (mods / "yr" / "mod.yaml").open("a", encoding="utf-8") as manifest:
-        manifest.write("MapFolders:\n\tyr|maps/test: System\n\t~^SupportDir|maps/yr/{DEV_VERSION}: User\n")
+        manifest.write("MapFolders:\n\t~yr|maps/test: System\n\t~^SupportDir|maps/yr/{DEV_VERSION}: User\n")
     write(mods / "yr" / "maps" / "test" / "a-test" / "map.yaml")
     mission = mods / "yr" / "maps" / "campaign" / "a-mission" / "map.yaml"
     write(mission)
@@ -325,17 +326,18 @@ def test_our_mods_have_the_apps_version(checkout: pathlib.Path) -> None:
     """The game tells an app from a development build, and one app from another, by the mod's version."""
     mods = checkout / APP / "Contents" / "Resources" / "mods"
     assert (mods / "yr" / "mod.yaml").read_text(encoding="utf-8") == (
-        "Metadata:\n\tVersion: 1.2\nMapFolders:\n\tyr|maps/test: System\n\t~^SupportDir|maps/yr/1.2: User\n"
+        "Metadata:\n\tVersion: 1.2\nMapFolders:\n\t~yr|maps/test: System\n\t~^SupportDir|maps/yr/1.2: User\n"
     )
     assert "Version: 1.2\n" in (mods / "yr-content" / "mod.yaml").read_text(encoding="utf-8")
     assert "Version: release-1\n" in (mods / "ts" / "mod.yaml").read_text(encoding="utf-8")
 
 
 @NEEDS_MAC
-def test_the_test_maps_stay_behind_but_not_their_folder(checkout: pathlib.Path) -> None:
-    """The player would see them among the missions, but without a folder that a mod mounts no game starts."""
-    maps = checkout / APP / "Contents" / "Resources" / "mods" / "yr" / "maps" / "test"
-    assert list(maps.iterdir()) == []
+def test_the_test_maps_stay_behind(checkout: pathlib.Path) -> None:
+    """The player would see them among the missions. The mod mounts their folder only where it is."""
+    maps = checkout / APP / "Contents" / "Resources" / "mods" / "yr" / "maps"
+    assert not (maps / "test").exists()
+    assert (maps / "campaign").is_dir()
 
 
 @NEEDS_MAC

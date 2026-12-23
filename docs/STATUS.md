@@ -48,7 +48,7 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M9 | RA2 Allied campaign | 🟡 in preparation: the triggers, scripts and effects its missions need | |
 | M10 | RA2 Soviet campaign | ⬜ | |
 | M11 | macOS .app — Mac version complete | 🟡 M11a (#61) merged, built for real; the rest waits for the campaigns and M6's art | [M11a](reports/M11a.md) |
-| M12 | iOS feasibility spike | ⬜ | |
+| M12 | iOS feasibility spike | 🟡 up for merge (#105): passes on the iPad and iPhone simulators and on Wenbo's iPhone, the menu, a map, units ordered by touch; a Go for M13 | [M12](reports/M12.md) |
 | M13 | iOS full port | ⬜ | |
 | M14 | Cutscenes (stretch) | ⬜ | |
 
@@ -67,6 +67,49 @@ _Claude Code updates this file at the end of every session and every milestone._
 - [x] Screenshots; the independent reviews and their fixes; report; PR
 
 M3c's report outlines M4e to M4g, which D-087 builds beside M5 and M6.
+
+## M12 tasks
+
+Branch `m12-ios-spike`: the iOS feasibility spike, beside the campaigns (D-250). Design note
+`design/ios-spike.md`.
+
+- [x] Design note; D-250, D-252, D-253; the engine scanned for code made at run time
+- [x] Engine patch 0120: a host gives the engine the assemblies it has built in, with tests
+- [x] The Metal layer built as an iOS framework; the game's files staged by a helper that the
+      Mac app shares
+- [x] The host (`platform/ios/YRHost`), its build and simulator scripts, the native-library
+      resolver and Info.plist, written and reviewed
+- [x] Wenbo: Xcode 27.3's first launch (sudo), .NET 10.0.405 with the iOS workload, CMake and
+      the libraries' source releases (22 December)
+- [x] SDL for UIKit's scene life cycle, which the iOS 27 SDK requires: SDL 3 under sdl2-compat
+      (D-254)
+- [x] The native libraries built and their hashes pinned; engine patches 0121 and 0122 for
+      what iOS lacks (D-255, D-256); the test maps' folder optional
+- [x] The app on the iPad and iPhone simulators: the menu, a skirmish map, the background and
+      back; landscape size and no edge scrolling from the host
+- [x] `main` merged in again (23 December) and imported anew; the review's findings answered:
+      the host calls no Apple API (D-257) and logs its own setup's errors into Documents, the
+      stale docs, a test that keeps `platform/`'s scripts executable
+- [x] `platform/ios/provision.sh`: the device's development profile, from an empty Xcode
+      project; it runs once Wenbo's team is in Xcode
+- [x] Units ordered on both simulators, by clicks in Device Hub (23 Dec): on the iPad from the
+      menu through the skirmish lobby; on the iPhone, whose 402 points the first start's settings
+      window and the lobby overrun, on a map started with `Launch.Map`; the engine's classic mouse
+      style, as a touch is a left click
+- [x] One device, Wenbo's iPhone, signed with his free Apple ID team (23 Dec): his Apple ID in
+      Xcode, the team picked once in `provision.sh`'s placeholder project, as Xcode 27 shows its
+      ID nowhere else; the signed app installed, the content copied into its Documents
+- [x] The app's first start on the device aborted in Mono, on modules compiled ahead of time
+      against two builds of the engine: `build-app.sh` builds from scratch (D-258)
+- [x] On the device (23 Dec): the menu and a skirmish map at 60 frames a second, and the MCV
+      driving where XCUITest's taps sent it (`platform/ios/device-test.sh`, after Wenbo turned on
+      UI Automation in the phone's Developer settings); a footprint of 1.3 GiB at the menu and on
+      the map, about 1 GiB of it the GPU's; no crash since the rebuild
+- [x] Report M12 with the go/no-go, a Go for M13; the independent review, nothing blocking, its
+      findings fixed or answered in the report; every commit checked as CI checks it; PR #105
+
+Next: Wenbo merges #105, then M13, the iOS full port. Its touch scheme and UI scale need his
+approval first; the report's sixteen risks are its starting list.
 
 ## M5 tasks
 
@@ -435,15 +478,17 @@ Checked 2026-12-11 on the MacBook Pro (Apple M5 Max, 64 GB).
 | Tool | Version | Notes |
 |------|---------|-------|
 | macOS | 27.2.1 (26B8132), arm64 | |
-| Xcode | 27.2 (27B52) | installed; `xcode-select` points at the CLT. Switching needs sudo, not needed before M12 |
+| Xcode | 27.3 (27C47), checked 2026-12-22 | installed; `xcode-select` points at the CLT, and scripts pick Xcode with `DEVELOPER_DIR`. Its first-launch components were installed by Wenbo on 22 December (M12); the iOS 27.3 SDK and the iOS 27.2 simulator runtime are there |
 | Swift | 6.4.2 (Xcode 27.2's toolchain, through `DEVELOPER_DIR`; the CLT's is 6.3.1) | `platform/apple/metal` needs Swift 6.4 for `@c @implementation` (D-028); checked 2026-12-12 |
 | Metal Shading Language | 3.2, compiled at run time (D-020) | the offline Metal Toolchain isn't installed |
 | Xcode CLT | xcode-select 2418, Apple clang 21.0.0 | |
-| .NET SDK | 6.0.428 (runtime 6.0.36), osx-arm64, in `~/.dotnet`, on PATH via `~/.zprofile` | matches the pinned engine; no workloads installed (iOS workload comes in M12) |
+| .NET SDK | 6.0.428 (runtime 6.0.36), osx-arm64, in `~/.dotnet`, on PATH via `~/.zprofile` | matches the pinned engine; the repository's `global.json` picks it |
+| .NET SDK for iOS | 10.0.405 (runtime 10.0.16) beside 6.0 in `~/.dotnet`, with the iOS workload set 10.0.405.2 (`ios` 27.3.10074), checked 2026-12-22 | only `platform/ios` builds with it, picked by its own `global.json` (D-251, M12) |
 | OpenRA engine | `release-20250330` since M2 (targets .NET 6, `net6.0`; D-015) | native libs SDL2, FreeType, OpenAL Soft, Lua 5.1 are arm64 |
 | Python | 3.12.16 venv for tooling (`.venv`); Homebrew default 3.15.3; system 3.9.6 | D-008 |
 | Python tooling | ruff 0.17.7, mypy 2.4.1, pytest 9.2.0, pytest-cov 7.1.0, mcp 2.3.0 | CI installs the newest that `requirements-dev.txt` allows: mypy 2.5.0 on 16 December |
 | Homebrew | 7.0.21 | |
+| CMake | 4.5.2 (Homebrew), checked 2026-12-22 | builds the iOS app's native libraries (`platform/ios/native`, M12) |
 | git / gh | 2.50.1 (Apple) / 2.107.0 | `gh` signed in |
 | ShellCheck / Luacheck / Lua | 0.12.0 / 1.2.0 / 5.5.1 (`luac -p` for `make check-scripts`) | |
 | LM Studio / `lms` | 0.4.30+2, server on `localhost:1234` | |

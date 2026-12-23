@@ -1,0 +1,122 @@
+#region Copyright & License Information
+/*
+ * Copyright (c) The OpenRA Developers and Contributors
+ * This file is part of OpenRA, which is free software. It is made
+ * available to you under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of
+ * the License, or (at your option) any later version. For more
+ * information, see COPYING.
+ */
+#endregion
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using Eluant;
+using ObjCRuntime;
+using OpenAL;
+using OpenRA.Mods.Cnc.Traits;
+using OpenRA.Mods.Common.Traits;
+using OpenRA.Mods.RA2.Traits;
+using OpenRA.Mods.YR.Installer;
+using OpenRA.Platforms.Default;
+using OpenRA.Platforms.Metal;
+using SDL2;
+
+namespace OpenRA.Ios
+{
+	// On iOS, SDL runs the app's UIKit life cycle: Main hands the app over to it, and SDL calls RunGame on the main thread
+	// once the app has launched. The game then runs its own loop there, as it does on the Mac. The host calls no Apple API
+	// of its own: what it needs to know of the system it asks .NET and SDL (D-257).
+	static class Program
+	{
+		// SDL keeps the native pointer made from this delegate for as long as the app runs, so the delegate must live as long.
+		static readonly SDL.SDL_main_func RunGameCallback = RunGame;
+
+		// Arguments that the app was launched with, each as --app-arg=VALUE, which is all that .NET's iOS runtime hands
+		// Main (platform/ios/run-simulator.sh): the engine's settings and launch arguments, which take precedence over the
+		// host's.
+		static string[] launchArguments;
+
+		static int Main(string[] args)
+		{
+			launchArguments = args;
+
+			// Before the first call into any of the native libraries, which SDL_UIKitRunApp is.
+			NativeLibraries.Install(new[]
+			{
+				typeof(SDL).Assembly,
+				typeof(AL10).Assembly,
+				typeof(LuaRuntime).Assembly,
+				typeof(DefaultPlatform).Assembly,
+				typeof(MetalPlatform).Assembly,
+			});
+
+			return SDL.SDL_UIKitRunApp(0, IntPtr.Zero, RunGameCallback);
+		}
+
+		[MonoPInvokeCallback(typeof(SDL.SDL_main_func))]
+		static int RunGame(int argc, IntPtr argv)
+		{
+			// As the engine's launcher does: a fatal error is written to the exception log.
+			AppDomain.CurrentDomain.UnhandledException += (_, e) => ExceptionHandler.HandleFatalError((Exception)e.ExceptionObject);
+
+			RunStatus status;
+			try
+			{
+				// The bundle is read only. The app's Documents folder holds the content, settings, logs and saves, and the
+				// Finder shows it when the device is connected. It comes first, so that an error of the steps below is
+				// logged there too; the engine then refuses Engine.SupportDir among the launch arguments.
+				Platform.OverrideSupportDir(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
+
+				// The engine would load these from files, which iOS doesn't run (D-252).
+				Platform.BuiltInAssemblies = AssembliesOf(
+					typeof(MobileInfo),
+					typeof(ChronoshiftableInfo),
+					typeof(CarrierChildInfo),
+					typeof(GameFolderSourceResolver),
+					typeof(MetalPlatform));
+
+				// A touch screen has no pointer that hovers. SDL leaves the mouse where the last touch was, at first in the
+				// top-left corner, and the engine would scroll the map towards the edge it rests on for as long as it stays.
+				var args = new[] { "Game.Mod=yr", "Game.Platform=Metal", LandscapeScreenSize(), "Game.ViewportEdgeScroll=False" }
+					.Concat(launchArguments).ToArray();
+
+				status = Game.InitializeAndRun(args);
+			}
+			catch (Exception e)
+			{
+				ExceptionHandler.HandleFatalError(e);
+				status = RunStatus.Error;
+			}
+			finally
+			{
+				Log.Dispose();
+			}
+
+			// SDL keeps an app running after its main function returns, with nothing left to show.
+			Environment.Exit((int)status);
+			return (int)status;
+		}
+
+		// The screen's size in points, landscape, as the engine's full screen window takes it. The app runs in landscape
+		// only (Info.plist), but iOS turns its scene only once it is active: until then SDL reports the screen in portrait,
+		// the size that the engine's window would otherwise take, and keep. The engine starts SDL's video itself later and
+		// finds it started; the Metal renderer asks nothing of SDL before that.
+		static string LandscapeScreenSize()
+		{
+			if (SDL.SDL_Init(SDL.SDL_INIT_VIDEO) != 0 || SDL.SDL_GetCurrentDisplayMode(0, out var mode) != 0)
+				throw new InvalidOperationException("SDL can't tell the screen's size: " + SDL.SDL_GetError());
+
+			return $"Graphics.FullscreenSize={Math.Max(mode.w, mode.h)},{Math.Min(mode.w, mode.h)}";
+		}
+
+		// The assemblies of the given types, by their file names. Types rather than names, so that the compiler checks that
+		// the app references each assembly and no trimming can take one away.
+		static Dictionary<string, Assembly> AssembliesOf(params Type[] types)
+		{
+			return types.Select(t => t.Assembly).ToDictionary(a => a.GetName().Name + ".dll");
+		}
+	}
+}

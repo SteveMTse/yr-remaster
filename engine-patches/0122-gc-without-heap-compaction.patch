@@ -1,0 +1,29 @@
+Lets a game start on a runtime that can't compact the large object heap (D-256).
+
+Game.StartGame has the garbage collector compact the large object heap
+once a game has loaded. Mono, which runs .NET on iOS, can't: setting
+GCSettings.LargeObjectHeapCompactionMode throws a
+PlatformNotSupportedException, which kept the first game, the shell map,
+from starting. There the collection still runs, without the compaction.
+Elsewhere nothing changes.
+
+diff -ruN a/OpenRA.Game/Game.cs b/OpenRA.Game/Game.cs
+--- a/OpenRA.Game/Game.cs
++++ b/OpenRA.Game/Game.cs
+@@ -222,7 +222,15 @@
+ 			// - We can remove any fragmentation in the LOH caused by temporary loading garbage.
+ 			// - A loading screen is visible, so a delay won't matter to the user.
+ 			//   Much better to clean up now then to drop frames during gameplay for GC pauses.
+-			GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
++			try
++			{
++				GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
++			}
++			catch (PlatformNotSupportedException)
++			{
++				// Mono, which runs the game on iOS, never moves a large object: there the collection is all.
++			}
++
+ 			GC.Collect();
+ 
+ 			// PostLoadComplete is designed for anything that should trigger at the very end of loading.
