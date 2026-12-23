@@ -33,11 +33,7 @@ cd "$(dirname "$0")/../.."
 # shellcheck source=platform/ios/xcode-project.sh
 . platform/ios/xcode-project.sh
 
-bundle_id=$(sed -n 's|.*<ApplicationId>\(.*\)</ApplicationId>.*|\1|p' platform/ios/YRHost/YRHost.csproj)
-if [[ -z $bundle_id ]]; then
-	echo "platform/ios/YRHost/YRHost.csproj names no ApplicationId" >&2
-	exit 1
-fi
+bundle_id=$(app_bundle_id)
 game=build/ios/device/YRHost.app
 if [[ ! -d $game ]]; then
 	echo "No $game: build it with platform/ios/build-app.sh device VERSION" >&2

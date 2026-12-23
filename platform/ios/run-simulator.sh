@@ -30,13 +30,17 @@ shift
 
 cd "$(dirname "$0")/../.."
 app=build/ios/simulator/YRHost.app
-bundle_id=dev.yrremaster.ios
 content="$HOME/Library/Application Support/OpenRA/Content"
 
-# Xcode's tools, as the build picks them.
+# Xcode's tools, as the build picks them, and the app's bundle ID.
 # shellcheck source=platform/ios/native/common.sh
 . platform/ios/native/common.sh
+bundle_id=$(app_bundle_id)
 
+if [[ ! -d $app ]]; then
+	echo "No $app: build it with platform/ios/build-app.sh simulator VERSION" >&2
+	exit 1
+fi
 if [[ ! -d $content/yr ]]; then
 	echo "$content/yr has no content: install it first, with tools/import/install_content.py" >&2
 	exit 1

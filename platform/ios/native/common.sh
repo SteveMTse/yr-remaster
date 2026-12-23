@@ -1,7 +1,8 @@
 # shellcheck shell=bash
 # Shared by the build-*.sh scripts beside it, which build the iOS app's native libraries as dynamic
 # frameworks, one for each name that the engine's DllImports ask for (docs/design/ios-spike.md, D-253), and
-# by platform/ios/build-app.sh and run-simulator.sh, which take Xcode and the frameworks' folder from it.
+# by the scripts in platform/ios that build, run, sign and test the app, which take Xcode, the frameworks'
+# folder, the oldest iOS and the app's bundle ID from it.
 # Source it: it only defines settings and functions. Everything it makes goes into $NATIVE_ROOT, under
 # the git-ignored build/.
 
@@ -13,6 +14,17 @@ IOS_PLATFORMS=(ios-arm64 ios-arm64-simulator)
 native_repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
 # The app's project, platform/ios/YRHost/YRHost.csproj, takes the frameworks from out/ in it.
 NATIVE_ROOT="$native_repo_root/build/ios/native"
+
+# app_bundle_id: prints the app's bundle ID, which its project names.
+app_bundle_id() {
+	local id
+	id=$(sed -n 's|.*<ApplicationId>\(.*\)</ApplicationId>.*|\1|p' "$native_repo_root/platform/ios/YRHost/YRHost.csproj")
+	if [[ -z $id ]]; then
+		echo "platform/ios/YRHost/YRHost.csproj names no ApplicationId" >&2
+		return 1
+	fi
+	echo "$id"
+}
 
 # only_help_argument USAGE ARGUMENT...: the scripts take no argument but -h or --help, which prints USAGE.
 only_help_argument() {
