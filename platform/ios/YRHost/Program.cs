@@ -11,6 +11,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using Eluant;
@@ -51,6 +52,7 @@ namespace OpenRA.Ios
 				typeof(LuaRuntime).Assembly,
 				typeof(DefaultPlatform).Assembly,
 				typeof(MetalPlatform).Assembly,
+				typeof(Program).Assembly,
 			});
 
 			return SDL.SDL_UIKitRunApp(0, IntPtr.Zero, RunGameCallback);
@@ -78,6 +80,9 @@ namespace OpenRA.Ios
 					typeof(GameFolderSourceResolver),
 					typeof(MetalPlatform));
 
+				StartServices();
+				Lifecycle.Start(launchStartsAGame: launchArguments.Any(a => a.StartsWith("Launch.", StringComparison.Ordinal)));
+
 				// A touch screen has no pointer that hovers. SDL leaves the mouse where the last touch was, at first in the
 				// top-left corner, and the engine would scroll the map towards the edge it rests on for as long as it stays.
 				var args = new[] { "Game.Mod=yr", "Game.Platform=Metal", LandscapeScreenSize(), "Game.ViewportEdgeScroll=False" }
@@ -98,6 +103,22 @@ namespace OpenRA.Ios
 			// SDL keeps an app running after its main function returns, with nothing left to show.
 			Environment.Exit((int)status);
 			return (int)status;
+		}
+
+		// Before the engine starts: the game's archives in Content/, most of the app's data, stay out of the device's backups,
+		// and the audio session is set up before the engine opens its sound (docs/design/ios-port.md). The engine's logs open
+		// with the engine, so a failure goes to the console, as the engine's own first lines do.
+		static void StartServices()
+		{
+			var content = Path.Combine(Platform.SupportDir, "Content");
+			Directory.CreateDirectory(content);
+			var backups = Services.ExcludeFromBackup(content);
+			if (backups != 0)
+				Console.WriteLine($"Content/ can't be kept out of backups: error {backups}.");
+
+			var audio = Services.StartAudioSession();
+			if (audio != 0)
+				Console.WriteLine($"The audio session refused its setup: error {audio}.");
 		}
 
 		// The screen's size in points, landscape, as the engine's full screen window takes it. The app runs in landscape

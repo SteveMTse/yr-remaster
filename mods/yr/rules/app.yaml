@@ -1,0 +1,5 @@
+# The iOS app keeps a single-player game across its time in the background (docs/design/ios-port.md). The trait acts
+# only when the app's host calls it, so the Mac's game carries it too, unused.
+
+World:
+	ResumableGame:

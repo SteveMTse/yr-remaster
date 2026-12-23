@@ -111,6 +111,24 @@ Branch `m12-ios-spike`: the iOS feasibility spike, beside the campaigns (D-250).
 Next: Wenbo merges #105, then M13, the iOS full port. Its touch scheme and UI scale need his
 approval first; the report's sixteen risks are its starting list.
 
+## M13 tasks
+
+Branch `m13-ios-port`, on M12, which #105 merged into main: the iOS full port, at Wenbo's word of
+23 Dec. Design notes: `design/touch-controls.md` for the touch scheme, and `design/ios-port.md` for
+the rest. Its parts are PRs of their own, in this order:
+
+- [ ] The touch scheme (`design/touch-controls.md`), with Wenbo for his approval before it is built
+- [x] M13a, iOS foundations (D-270–D-273): Retina, 60 FPS and 30 on low power or heat, the audio
+      session, `Content/` kept out of backups, autosave on leaving and resume at the next start,
+      `resign.sh`. Built and tested on the iPad and iPhone simulators (`reports/M13a.md`); the
+      independent review approves; up for merge as #107. On the devices with M13e
+- [ ] M13b, the touch controls as approved, with a device test of every gesture
+- [ ] M13c, the adaptive UI: the iPhone's drawer, 44-point targets, the safe area, the iPad's
+      layout, and the UI scale that Wenbo picks from screenshots
+- [ ] M13d, game files installed from the Files app, checked by name and hash
+- [ ] M13e, a mid-game skirmish's frame rate and memory; Wenbo's full skirmish on his iPhone and
+      iPad; report; PR
+
 ## M5 tasks
 
 M5, skirmish complete and the faithfulness harness, runs beside M4e to M4g (D-087) on
@@ -451,6 +469,8 @@ rest waits for the campaigns and for M6's art.
 
 ## Blockers / waiting on Wenbo
 
+- **M13's touch scheme** (`design/touch-controls.md`), for your approval before it is built:
+  three choices at its end.
 - **`make import` after pulling `main`:** since M4c, `make` requires the lobby's flags
   image, which the import writes from your files.
 - **The Yuri flag's layout (D-082),** a visual choice: the original's icon keeps its emblem

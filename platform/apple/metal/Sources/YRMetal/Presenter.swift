@@ -22,6 +22,10 @@ protocol Presenter: AnyObject {
 
 	/// Ends a frame, which presented a drawable if `visible`.
 	func endFrame(visible: Bool)
+
+	/// The shortest time the frame being presented stays on the screen before the next one is shown, or
+	/// nil to show each frame as soon as the display can.
+	func minimumFrameDuration() -> CFTimeInterval?
 }
 
 /// The window pass's depth, as large as the window's drawables and made again when they change

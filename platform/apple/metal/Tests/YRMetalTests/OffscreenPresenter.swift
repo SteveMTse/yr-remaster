@@ -54,6 +54,11 @@ final class OffscreenPresenter: Presenter {
 		framesEnded.append(visible)
 	}
 
+	/// Each frame is presented at once, as on a Mac.
+	func minimumFrameDuration() -> CFTimeInterval? {
+		nil
+	}
+
 	/// The last drawable's pixels as rows of `[R, G, B, A]`, top row first as the window shows them. The context's
 	/// work must have completed first: this reads on a queue of its own, which nothing orders after the context's.
 	func lastDrawablePixels() throws -> [[[UInt8]]] {

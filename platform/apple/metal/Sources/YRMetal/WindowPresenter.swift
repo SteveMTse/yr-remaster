@@ -29,6 +29,9 @@ final class WindowPresenter: Presenter {
 	private let device: any MTLDevice
 	private var depth = WindowDepth()
 	private var lastFrame = CACurrentMediaTime()
+	#if os(iOS)
+	private var pacing = Pacing()
+	#endif
 
 	/// Whether presenting waits for the display's refresh.
 	var vsync = true {
@@ -98,6 +101,36 @@ final class WindowPresenter: Presenter {
 		lastFrame = CACurrentMediaTime()
 	}
 
+	#if os(iOS)
+	/// On iOS, at most 60 frames a second, or 30 to save energy (docs/design/ios-port.md, "Frame pacing").
+	/// Low Power Mode and the device's heat can change while the game runs, so they are read again once a
+	/// second: often enough to follow them, and not for every frame.
+	func minimumFrameDuration() -> CFTimeInterval? {
+		let now = CACurrentMediaTime()
+		if now - pacing.checkedAt >= 1 {
+			let process = ProcessInfo.processInfo
+			pacing = Pacing(
+				duration: Self.minimumFrameDuration(lowPowerMode: process.isLowPowerModeEnabled, thermalState: process.thermalState),
+				checkedAt: now)
+		}
+
+		return pacing.duration
+	}
+	#else
+	/// A Mac shows each frame as its display can, as the engine's VSync setting asks.
+	func minimumFrameDuration() -> CFTimeInterval? {
+		nil
+	}
+	#endif
+
+	/// The shortest time between two frames on iOS: a sixtieth of a second, or a thirtieth in Low Power Mode or
+	/// while the device is so hot that iOS asks apps to do less. The simulation ticks 25 times a second at the
+	/// default speed, so frames beyond 60 would only make scrolling smoother, at up to twice the energy.
+	static func minimumFrameDuration(lowPowerMode: Bool, thermalState: ProcessInfo.ThermalState) -> CFTimeInterval {
+		let savesEnergy = lowPowerMode || thermalState == .serious || thermalState == .critical
+		return savesEnergy ? 1.0 / 30 : 1.0 / 60
+	}
+
 	private var refreshRate: Int {
 		guard let view else {
 			return Self.refreshRate(reported: nil)
@@ -124,3 +157,11 @@ final class WindowPresenter: Presenter {
 		return reported
 	}
 }
+
+#if os(iOS)
+/// The frame duration last chosen, and when.
+private struct Pacing {
+	var duration: CFTimeInterval = 1.0 / 60
+	var checkedAt: CFTimeInterval = -.infinity
+}
+#endif

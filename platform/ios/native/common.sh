@@ -205,6 +205,34 @@ require_exports() {
 	return "$missing"
 }
 
+# swift_framework NAME VERSION PACKAGE PREFIX [FRAMEWORK...]: builds the dynamic library product NAME of the
+# Swift package in PACKAGE for each slice as NAME.framework of version VERSION, and joins them into
+# NAME.xcframework. Each slice must export every function whose name starts with PREFIX that the package's C
+# header include/NAME.h declares, since C# calls them by name. The linker finds the FRAMEWORKs that the package
+# links, which must be built already, in $NATIVE_ROOT/out.
+swift_framework() {
+	local name=$1 version=$2 package=$3 prefix=$4 platform scratch framework function
+	shift 4
+	local symbols=() swift_build=()
+	while IFS= read -r function; do
+		symbols+=("_$function")
+	done < <(grep -oh "${prefix}[a-z0-9_]*(" "$package"/Sources/*/include/"$name.h" | tr -d '(' | sort -u)
+	for platform in "${IOS_PLATFORMS[@]}"; do
+		# A scratch folder of its own for each slice, so the Mac's build in the package's .build stays as it is.
+		scratch="$NATIVE_ROOT/work/$name/build-$platform"
+		swift_build=(swift build -c release --package-path "$package" --product "$name" --scratch-path "$scratch"
+			--triple "$(target_for "$platform")" --sdk "$(sdk_path_for "$platform")"
+			-Xlinker -headerpad_max_install_names)
+		for framework in "$@"; do
+			swift_build+=(-Xlinker -F -Xlinker "$NATIVE_ROOT/out/$framework.xcframework/$platform")
+		done
+		"${swift_build[@]}"
+		make_framework "$name" "$version" "$platform" "$("${swift_build[@]}" --show-bin-path)/lib$name.dylib"
+		require_exports "$name" "$platform" "${symbols[@]}"
+	done
+	make_xcframework "$name"
+}
+
 # make_xcframework NAME: $NATIVE_ROOT/out/NAME.xcframework from the slices that make_framework made.
 make_xcframework() {
 	local name=$1 output platform

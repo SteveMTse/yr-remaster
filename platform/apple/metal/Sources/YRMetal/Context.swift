@@ -501,7 +501,17 @@ final class Context {
 
 		let shown = drawable
 		if let shown, let buffer = encodingCommandBuffer() {
+			#if targetEnvironment(simulator)
+			// The simulator's Metal can't hold a frame back, so there frames come at the pace of the Mac's display.
 			buffer.present(shown)
+			#else
+			if let duration = presenter?.minimumFrameDuration() {
+				buffer.present(shown, afterMinimumDuration: duration)
+			} else {
+				buffer.present(shown)
+			}
+			#endif
+
 			stats.shown_frames += 1
 		}
 

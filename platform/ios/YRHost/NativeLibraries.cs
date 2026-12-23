@@ -22,7 +22,7 @@ namespace OpenRA.Ios
 	// never calls here, is left to the runtime.
 	static class NativeLibraries
 	{
-		static readonly string[] FrameworkNames = { "SDL2", "soft_oal", "freetype6", "lua51", "yrmetal" };
+		static readonly string[] FrameworkNames = { "SDL2", "soft_oal", "freetype6", "lua51", "yrmetal", "yrservices" };
 
 		// An assembly takes one resolver only; the engine's assemblies set none.
 		public static void Install(IEnumerable<Assembly> assemblies)

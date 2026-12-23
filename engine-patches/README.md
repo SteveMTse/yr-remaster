@@ -35,6 +35,7 @@ alternatives didn't work.
 | `0120-built-in-assemblies.patch` | Lets a host that runs no code loaded from files, such as one on iOS, give the engine the mods' and the renderer's assemblies that it has built in | D-252 |
 | `0121-map-folders-without-watcher.patch` | Lets the map cache start on a platform that can't watch a folder for changes, such as iOS, where each map folder shows the maps that it holds at startup | D-255 |
 | `0122-gc-without-heap-compaction.patch` | Lets a game start on a runtime that can't compact the large object heap, such as Mono on iOS, where the collection after loading runs without the compaction | D-256 |
+| `0130-sdl-points-on-ios.patch` | Has the engine measure an SDL window in points on iOS as it does on macOS, so that the game is drawn at the screen's own density and input positions stay in points | D-270 |
 
 `fetch-engine.sh` applies every `*.patch` here, in name order, right after it extracts
 the engine. It then writes their names and checksums to `engine/PATCHES`. When a patch

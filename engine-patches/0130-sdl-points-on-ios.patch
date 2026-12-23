@@ -1,0 +1,76 @@
+Has the engine measure an SDL window in points on iOS as it does on macOS (D-270).
+
+SDL measures windows, and the positions of mouse and touch events in them,
+in points on macOS and iOS alike, with a device-dependent number of pixels
+per point. The engine expected points only where its platform is macOS;
+on iOS its platform is unknown, so the window kept a scale of one: the
+game was drawn at one pixel per point and stretched onto the screen, with
+soft text and UI. Now the window takes its scale from the drawable there
+too, input positions stay in points, and the hardware cursor is doubled
+on dense screens only where SDL measures in pixels: macOS scales it
+itself, and iOS shows none. The scale is still taken again on a change
+of size on macOS alone, where a window can move to a display of another
+density; an iOS app's screen keeps its density. The workarounds for
+macOS's legacy full-screen mode are left as they were.
+
+diff -ruN a/OpenRA.Platforms.Default/Sdl2Input.cs b/OpenRA.Platforms.Default/Sdl2Input.cs
+--- a/OpenRA.Platforms.Default/Sdl2Input.cs
++++ b/OpenRA.Platforms.Default/Sdl2Input.cs
+@@ -45,14 +45,14 @@
+ 			// On Windows and Linux (X11) events are given in surface coordinates
+ 			// These must be scaled to our effective window coordinates
+ 			// Round fractional components up to avoid rounding small deltas to 0
+-			if (Platform.CurrentPlatform != PlatformType.OSX && device.EffectiveWindowSize != device.SurfaceSize)
++			if (!Sdl2PlatformWindow.MeasuresInPoints && device.EffectiveWindowSize != device.SurfaceSize)
+ 			{
+ 				var s = 1 / device.EffectiveWindowScale;
+ 				return new int2((int)(Math.Sign(x) / 2f + x * s), (int)(Math.Sign(x) / 2f + y * s));
+ 			}
+ 
+-			// On macOS we must still account for the user-requested scale modifier
+-			if (Platform.CurrentPlatform == PlatformType.OSX && device.EffectiveWindowScale != device.NativeWindowScale)
++			// On macOS and iOS we must still account for the user-requested scale modifier
++			if (Sdl2PlatformWindow.MeasuresInPoints && device.EffectiveWindowScale != device.NativeWindowScale)
+ 			{
+ 				var s = device.NativeWindowScale / device.EffectiveWindowScale;
+ 				return new int2((int)(Math.Sign(x) / 2f + x * s), (int)(Math.Sign(x) / 2f + y * s));
+diff -ruN a/OpenRA.Platforms.Default/Sdl2PlatformWindow.cs b/OpenRA.Platforms.Default/Sdl2PlatformWindow.cs
+--- a/OpenRA.Platforms.Default/Sdl2PlatformWindow.cs
++++ b/OpenRA.Platforms.Default/Sdl2PlatformWindow.cs
+@@ -20,6 +20,10 @@
+ {
+ 	sealed class Sdl2PlatformWindow : ThreadAffine, IPlatformWindow
+ 	{
++		// SDL measures windows, and positions in them, in points on macOS and iOS, with a device-dependent
++		// number of pixels per point, and in pixels everywhere else.
++		internal static readonly bool MeasuresInPoints = Platform.CurrentPlatform == PlatformType.OSX || OperatingSystem.IsIOS();
++
+ 		readonly Sdl2Input input;
+ 
+ 		public IGraphicsContext Context { get; }
+@@ -231,10 +235,9 @@
+ 				}
+ 
+ 				// Enable high resolution rendering for Retina displays
+-				if (Platform.CurrentPlatform == PlatformType.OSX)
++				if (MeasuresInPoints)
+ 				{
+-					// OSX defines the window size in "points", with a device-dependent number of pixels per point.
+-					// The window scale is simply the ratio of drawable pixels / window points.
++					// The window size is in points, so the window scale is simply the ratio of drawable pixels / window points.
+ 					surfaceSize = graphicsApi.GetDrawableSize(Window);
+ 					windowScale = surfaceSize.Width * 1f / windowSize.Width;
+ 				}
+@@ -328,9 +331,9 @@
+ 			VerifyThreadAffinity();
+ 			try
+ 			{
+-				// Pixel double the cursor on non-OSX if the window scale is large enough
+-				// OSX does this for us automatically
+-				if (Platform.CurrentPlatform != PlatformType.OSX && NativeWindowScale > 1.5f)
++				// Pixel double the cursor where SDL measures in pixels if the window scale is large enough
++				// Where it measures in points, macOS does this for us automatically, and iOS shows no cursor
++				if (!MeasuresInPoints && NativeWindowScale > 1.5f)
+ 				{
+ 					data = DoublePixelData(data, size);
+ 					size = new Size(2 * size.Width, 2 * size.Height);
