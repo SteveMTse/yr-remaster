@@ -2510,7 +2510,67 @@ loses it, or is gone, rather than let it go back to soft edges unnoticed. An act
 colour is the bridge's but that doesn't meet its neighbours would keep its classic outline; none
 does. Hard edges keep a piece's outline, not the colours of its edges, as each piece is upscaled on
 its own: on the test map, the lines where pieces meet are fainter in most places, not gone, and the
-deck's sides step as classic's do, which shows little at the game's size (task 128).
+deck's sides step as classic's do, which shows little at the game's size (task 128; amended
+by D-168: a piece is upscaled among copies of itself, and no line shows where pieces meet).
+
+## D-168 — A high bridge's piece is upscaled among copies of itself (2026-12-22, M6)
+Context: the batch upscales each frame on its own, so where two of a high bridge's pieces meet, each
+one's edge gets colours bled from its own pixels, not its neighbour's, and a faint line crosses the
+deck in HD; hard edges keep the outline, not those colours (D-167). Decision: each frame that a deck
+repeats from cell to cell goes through the upscaler a second time, among copies of itself laid as
+the engine lays a deck, each a cell on and drawn over the one before: at least two on either side,
+and as far out as a copy still draws on or beside the frame. Where the frame shows in that picture,
+it takes its pixels; where a later piece covers it, it keeps its own. The art listing gives each
+piece's frames the step to the next piece: a cell on along the way that the importer's table gives
+the piece's deck, as an isometric map grid draws it (`ArtPalettes.DeckSteps`). Only that grid gives
+steps: no mod of ours has a rectangular one, which would draw a deck along x in no set order. The
+table moves to `HighBridgeDecks`, which the importer, the lint and the listing share. Why: a trial
+on the test map's pieces measured each way against the deck upscaled whole. Among its copies, a
+piece meets its neighbours as in the whole deck's picture; upscaled alone, with a wider rim of bled
+colours, or drawn over its copies, it doesn't. Taking every pixel from the deck's picture got the
+joins right, but drew the covered part of the front piece wrong, as the copies show a later piece
+there. The rules don't say which way a piece's deck leads, since upstream's maps give that in the
+world's trait of each deck, so the listing takes it from the table that places the pieces, which a
+test holds to upstream's names. Rejected: telling a deck's way from the art, which would guess what
+the table knows; a trait in the rules for it, which, like the one that D-167 rejected, would put
+into the game's rules what only the batch reads; and whole decks upscaled from the maps, as the HD
+files hold pieces, which the maps lay in decks of any length. Consequences: only the pieces' files
+are made again, as a file that no deck repeats keeps its recipe; a listing whose decks lead away
+from one frame two ways is refused. A piece is one file wherever it lies on a deck, so a deck's ends
+can't match the whole deck's picture: inside the last pieces, where a later one would cover them,
+their own pixels meet those taken from their deck, and the first piece's back edge is upscaled as if
+the deck went on. On the high-bridge test map, which now lays a deck of each piece, neither shows in
+game, nor does any line where pieces meet. The crisp style makes only bodies, so it draws the
+natural pieces.
+
+## D-169 — A low bridge lies a pixel and a half above the ground (2026-12-22, M6)
+Context: upstream lays a low bridge's pieces and ramps flat on the ground (`ZRamp: 1`) and lifts
+them half a pixel above it (the `Offset` of `^bridge`), so that they win the depth test against the
+ground beneath. The ground's depth comes from its tiles' depth images, which step once a row of the
+world and are enlarged pixel for pixel in HD, while the world buffer has two rows to each of the
+world's (D-163). A piece's depth slopes evenly across those two, so on the upper one it lay a
+quarter of a pixel further back than in classic and lost the test: the ground showed through every
+other row of both kinds of low bridge, ramps included (task 129). Decision: yr's sequence defaults
+lift every image of `^bridge` a pixel more, to a pixel and a half. Why: on one recording of the new
+low-bridges test map, classic draws the bridges and every unit as before, tanks facing eight ways
+included, and natural and crisp draw both decks and their ramps whole, with the units on them drawn
+whole over them and the tanks' shadows on them. A lift of one pixel drew the decks whole too, but
+leaves under half a pixel to spare on the upper rows, since half a pixel less lost there; a pixel
+and a half leaves at least half, since one won. Rejected: no slope (`ZRamp: 0`), which stands the
+pieces up, so that each drew over the next in teeth; the same lift on each of the sixteen images
+that inherit `^bridge`, which the template already shares; half steps in the HD tiles' depth images,
+which hold whole pixels of the world; an engine patch, for one kind of actor that a line of YAML
+mends; and a lift of two, which draws the bridges no better and would reach the height of ore, two
+pixels up, so that a ramp hid the ore on its cells. Consequences: only the images that inherit
+`^bridge` change, and all of them are a low bridge's; high bridges and walls set their own depth. In
+classic too, a scorch or crater on a ramp's cells, which keep their own ground, lay over the ramp,
+since the smudge layers draw a pixel up before any actor; it now lies under it, and shows only where
+the ramp leaves the ground bare. A fallen piece's cells keep their own ground too, under a wreck
+that the template lifts as well, while a standing deck's become bridge ground, which takes no
+smudges. A test holds every piece to the lift, should upstream rename the template or give a piece
+an offset of its own. Where two pieces of a concrete low bridge meet, its centre lines still jog in
+HD, and in the natural style a faint light line shows where two of `cakrmw`'s meet: each piece is
+upscaled on its own, as a high bridge's were before D-168 (known gaps).
 
 ## D-240 — A script of ours has the packaged game draw with Metal (2026-12-19, M11)
 Context: the engine picks its renderer before it loads a mod, and draws with OpenGL unless

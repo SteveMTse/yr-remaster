@@ -7,7 +7,7 @@ that much farther from everything, and its tiles meet as the classic ones do. Se
 
 from __future__ import annotations
 
-from collections.abc import Callable, Collection, Iterator, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 
 from layers import bleed, nearest_opaque, scale_nearest
@@ -38,16 +38,27 @@ def enlarge_sprite(
     *,
     hard_edges: bool = False,
     shadow: Collection[int] = (),
+    steps: Mapping[int, tuple[int, int]] | None = None,
 ) -> list[ShpFrame]:
     """The sprite at `scale` times its size. With `hard_edges` it keeps its outline, pixel for pixel, as a
     wall or a bridge must, which joins its neighbours edge to edge. `shadow` has the entries that are
-    drawn as shadow."""
+    drawn as shadow. `steps` has, for each frame that a deck repeats from cell to cell, where the next
+    piece of the deck is drawn from it, in pixels. After the frames' own pictures, the upscaler sees each
+    of those frames among copies of itself, in frame order, and the frame takes what it makes of them
+    where it shows there. A step of (0, 0), which would lay the pieces on one another, is refused."""
+    if (0, 0) in (steps or {}).values():
+        raise ValueError("the pieces of a deck can't lie on one another")
     rims = [_Rim.of(f) for f in frames]
+    decks = {i: _Deck.of(frames[i], step) for i, step in sorted((steps or {}).items())}
     pictures = [rim.put_on(f) for rim, f in zip(rims, frames, strict=True)]
+    pictures += [deck.picture for deck in decks.values()]
     if hard_edges:
         pictures = [replace(p, entries=bleed(p.entries, p.width, p.height)) for p in pictures]
     upscaled = upscale(pictures, scale)
-    enlarged = [rim.taken_off(e, f, scale) for rim, e, f in zip(rims, upscaled, frames, strict=True)]
+    own = upscaled[: len(frames)]
+    enlarged = [rim.taken_off(e, f, scale) for rim, e, f in zip(rims, own, frames, strict=True)]
+    for (i, deck), made in zip(decks.items(), upscaled[len(frames) :], strict=True):
+        enlarged[i] = deck.put_in(enlarged[i], made, frames[i], scale)
     if hard_edges:
         outlines = [scale_nearest(f.pixels, f.width, f.height, 1, scale) for f in frames]
         enlarged = [_cut(entries, outline) for entries, outline in zip(enlarged, outlines, strict=True)]
@@ -124,6 +135,91 @@ def _beside(entries: bytes, frame: ShpFrame, x: int, y: int, scale: int) -> int:
         if entries[near]:
             return entries[near]
     return frame.pixels[y // scale * frame.width + x // scale]
+
+
+# A piece's deck has at least this many copies on either side of it: past its neighbours, so that the
+# edge of what the upscaler sees lies a piece away from where they meet.
+_LEAST_COPIES = 2
+
+
+def _copies(frame: ShpFrame, step: tuple[int, int]) -> int:
+    """How many copies lie on either side of a frame in the picture of its deck: at least `_LEAST_COPIES`,
+    and as far out as a copy still draws on or beside a pixel of the frame, as in a deck it would cover the
+    frame there or meet it. `enlarge_sprite` has refused a step that leads nowhere."""
+    places = [divmod(at, frame.width) for at, entry in enumerate(frame.pixels) if entry]
+    across, down = frame.width + 2, frame.height + 2
+    beside = bytearray(across * down)
+    for y, x in places:
+        for row in range(y, y + 3):
+            beside[row * across + x : row * across + x + 3] = b"\x01\x01\x01"
+
+    def draws_beside(x0: int, y0: int) -> bool:
+        return any(
+            0 <= x + x0 + 1 < across and 0 <= y + y0 + 1 < down and beside[(y + y0 + 1) * across + x + x0 + 1]
+            for y, x in places
+        )
+
+    # A copy that lies farther than the frame's width or height away draws beside none of its pixels. One
+    # as far back draws beside them just where this one does, mirrored, so the later copies tell for both.
+    reach = min(
+        size // abs(along) for size, along in ((frame.width, step[0]), (frame.height, step[1])) if along
+    )
+    further = [n for n in range(_LEAST_COPIES + 1, reach + 1) if draws_beside(n * step[0], n * step[1])]
+    return max([_LEAST_COPIES, *further])
+
+
+@dataclass(frozen=True)
+class _Deck:
+    """A frame among copies of itself, as the engine lays a deck of them: each one a step on from the one
+    before and drawn over it, the frame in the middle and a pixel of nothing around them all. Upscaled
+    alone, a piece's edges get the colours bled from its own pixels, and a line of colour shows where
+    two meet; here they get the neighbours' (D-168). The frame's data starts at `left` and `top` in
+    `picture`; `shown` has a 1 for each pixel that it draws and that no later copy draws over."""
+
+    picture: Picture
+    left: int
+    top: int
+    shown: bytes
+
+    @classmethod
+    def of(cls, frame: ShpFrame, step: tuple[int, int]) -> _Deck:
+        if not frame.pixels:
+            return cls(Picture(b"", 0, 0), 0, 0, b"")
+        around = _copies(frame, step)
+        offsets = [(n * step[0], n * step[1]) for n in range(-around, around + 1)]
+        left = 1 - min(x for x, _ in offsets)
+        top = 1 - min(y for _, y in offsets)
+        width = left + max(x for x, _ in offsets) + frame.width + 1
+        height = top + max(y for _, y in offsets) + frame.height + 1
+        entries = bytearray(width * height)
+        on_top = [0] * (width * height)
+        for copy, (x, y) in enumerate(offsets, start=1):
+            for row in range(frame.height):
+                start = (top + y + row) * width + left + x
+                for at, entry in enumerate(frame.pixels[row * frame.width : (row + 1) * frame.width]):
+                    if entry:
+                        entries[start + at] = entry
+                        on_top[start + at] = copy
+        middle = around + 1
+        shown = bytes(
+            on_top[(top + row) * width + left + at] == middle
+            for row in range(frame.height)
+            for at in range(frame.width)
+        )
+        return cls(Picture(bytes(entries), width, height), left, top, shown)
+
+    def put_in(self, entries: bytes, upscaled: bytes, frame: ShpFrame, scale: int) -> bytes:
+        """The frame's upscaled `entries`, with what the upscaler made of the deck where the frame shows
+        in it."""
+        put = bytearray(entries)
+        across = self.picture.width * scale
+        for at in _positions(self.shown):
+            y, x = divmod(at, frame.width)
+            for row in range(scale):
+                start = ((self.top + y) * scale + row) * across + (self.left + x) * scale
+                to = (y * scale + row) * frame.width * scale + x * scale
+                put[to : to + scale] = upscaled[start : start + scale]
+        return bytes(put)
 
 
 @dataclass(frozen=True)

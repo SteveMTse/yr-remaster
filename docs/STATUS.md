@@ -4,13 +4,20 @@ _Claude Code updates this file at the end of every session and every milestone._
 
 ## Current
 
-- **Milestone:** M8, the Soviet campaign of Yuri's Revenge, is finished and up for merge ([report](reports/M8.md)).
-  M0 to M3 and M4a to M4c are merged into `main` (#3 to #38). What came after them waits for the merge as one stack,
-  from #39 on, each on the one before.
-- **Branch:** `m8h-soviet-campaign`, on `m8g-own-countries`.
-- **Next:** M9, the Allied campaign of the first Red Alert 2.
-- **In parallel (D-087):** M5's comparison of values with the original's, M6b's batch of HD art and M11's package go
-  on in worktrees of their own under the main checkout's git-ignored `build/worktrees/`.
+- **Milestone:** M9, the Allied campaign of the first Red Alert 2, is in preparation. Beside it, at Wenbo's word of
+  22 December, M12, the iOS spike, began in a session and worktree of its own.
+- **Merged into `main`:** everything up to #103 (22 December): M0 to M4, M5a to M5j, M6a to M6f, M7, M8 and M11a.
+  The nine PRs of 22 December were first merged together in a scratch worktree, where CI's checks and every
+  self-checking test map passed.
+- **Up for merge:** M6g, a high bridge's pieces among copies of themselves (task 128, D-168), and the low
+  bridges lifted above the ground, whole in HD (task 129, D-169).
+- **Played again after the true speeds:** on `main`, every mission of both campaigns of Yuri's Revenge is still won
+  and lost on hard, now that units move at the original's speeds (task 112).
+- **Left for the Mac version:** Wenbo's two skirmishes for M5; M9 and M10; the rest of M11.
+- **Scope (22 December):** each milestone stops at PLAN.md's acceptance criteria, and what a review finds beyond them
+  is a known gap in its report. Wenbo: "High quality work is still expected. But don't overdo it."
+- **In parallel (D-087):** sessions work in worktrees of their own under the main checkout's git-ignored
+  `build/worktrees/`, and the local cluster's agent works a queue of its own.
 - **The pause of 16 to 18 December:** Wenbo paused all work to save the plan's allowance, and
   started it again on the evening of 18 December. In between, the local models worked through
   a queue of their own, on drafts for M4e to M11 and reviews of committed code. None of it
@@ -33,14 +40,14 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M2 | Engine, yr skeleton, importers | ✅ merged (#5) | [M2](reports/M2.md) |
 | M2b | Metal renderer in Swift (D-013, D-014) | ✅ merged (#6–#14) | [M2b](reports/M2b.md) |
 | M3 | YR Allied + Soviet | ✅ merged: M3a (#15–#18), M3b (#20, #21), M3c (#22–#24) | [M3a](reports/M3a.md), [M3b](reports/M3b.md), [M3c](reports/M3c.md) |
-| M4 | Yuri faction | 🟡 M4a (#25, #26), M4b (#33–#36) and M4c (#37, #38) merged; M4d (#40), M4e (#43–#45), M4f (#46–#50) and M4g up for merge (D-087) | [M4a](reports/M4a.md), [M4b](reports/M4b.md), [M4c](reports/M4c.md), [M4d](reports/M4d.md), [M4e](reports/M4e.md), [M4f](reports/M4f.md), [M4g](reports/M4g.md) |
-| M5 | Skirmish complete + fidelity | 🟡 M5a (#39, #41, #42) and M5b up for merge, beside M4 (D-087) | [M5a](reports/M5a.md), [M5b](reports/M5b.md) |
-| M6 | HD art | 🟡 M6a (#54–#56), M6b (#65, #66) and M6c (#96) merged, in the two styles you picked (D-162); M6d, Scale2x for files whose colours drift (D-166), M6e, the listing's odd palettes, and M6f, a high bridge's hard edges (D-167), up for merge | [M6a](reports/M6a.md), [M6b](reports/M6b.md) |
-| M7 | Campaign framework + YR Allied | 🟡 finished, up for merge as fifteen PRs on top of M5c (D-190) | [M7](reports/M7.md) |
-| M8 | YR Soviet campaign | 🟡 finished, up for merge as eight PRs on top of M7 (D-207, D-210 to D-220) | [M8](reports/M8.md) |
-| M9 | RA2 Allied campaign | ⬜ | |
+| M4 | Yuri faction | ✅ merged: M4a (#25, #26), M4b (#33–#36), M4c (#37, #38), M4d (#40), M4e (#43–#45), M4f (#46–#50), M4g (#51–#53) | [M4a](reports/M4a.md), [M4b](reports/M4b.md), [M4c](reports/M4c.md), [M4d](reports/M4d.md), [M4e](reports/M4e.md), [M4f](reports/M4f.md), [M4g](reports/M4g.md) |
+| M5 | Skirmish complete + fidelity | 🟡 merged: M5a (#39, #41, #42), M5b (#57), M5c (#63, #64), M5d to M5f (#67), M5g (#89), M5h (#91), M5i (#95), M5j (#97, #98, #100); left: your two skirmishes; the values still unchecked are known gaps (22 Dec) | [M5a](reports/M5a.md), [M5b](reports/M5b.md), [M5c to M5f](reports/M5.md), [M5g](reports/M5g.md), [M5h](reports/M5h.md), [M5i](reports/M5i.md), [M5j](reports/M5j.md), [M5j part 2](reports/M5j-2.md), [M5j part 3](reports/M5j-3.md) |
+| M6 | HD art | 🟡 merged: M6a (#54–#56), M6b (#65, #66), M6c (#96), M6d (#99), M6e (#102) and M6f (#103), in the two styles you picked (D-162); M6g, a high bridge's pieces among copies of themselves (D-168) and the low bridges lifted (D-169), up for merge | [M6a](reports/M6a.md), [M6b](reports/M6b.md) |
+| M7 | Campaign framework + YR Allied | ✅ merged (#69–#83) | [M7](reports/M7.md) |
+| M8 | YR Soviet campaign | ✅ merged (#84–#88, #90, #92, #94) | [M8](reports/M8.md) |
+| M9 | RA2 Allied campaign | 🟡 in preparation: the triggers, scripts and effects its missions need | |
 | M10 | RA2 Soviet campaign | ⬜ | |
-| M11 | macOS .app — Mac version complete | 🟡 M11a, the package and its first start, up for merge (D-087), built for real; the rest waits for the campaigns and M6's art | [M11a](reports/M11a.md) |
+| M11 | macOS .app — Mac version complete | 🟡 M11a (#61) merged, built for real; the rest waits for the campaigns and M6's art | [M11a](reports/M11a.md) |
 | M12 | iOS feasibility spike | 🟡 passes on the iPad and iPhone simulators and on Wenbo's iPhone: the menu, a map, units ordered by touch; report, review and PR next | |
 | M13 | iOS full port | ⬜ | |
 | M14 | Cutscenes (stretch) | ⬜ | |
@@ -309,6 +316,26 @@ batch"; D-167).
       where pieces meet are fainter in most places, not gone, a seam of colour (known gap, task 128)
 - [x] A building's placement grid looked at in HD: no seams; a few single pixels overlap near corners
 - [x] Two reviews; PR, whose body is the report
+
+M6g, a high bridge's pieces among copies of themselves (task 128, M6f's known gap): each piece was
+upscaled on its own, so where two meet, its edges had colours bled from its own pixels, not its
+neighbour's ([design](design/hd-art.md), "The pipeline"; D-168). And task 129, the look at where
+walls' and low bridges' pieces meet, which found the low bridges see-through in HD (D-169).
+
+- [x] A trial against decks upscaled whole: among its copies, a piece meets its neighbours as in the
+      whole deck; alone, with a wider rim, or drawn over its copies, it doesn't
+- [x] The listing gives each piece's frames the step to the next piece, by the importer's table, now
+      shared with the lint, on an isometric grid; the batch upscales each such frame among its copies
+      and takes what shows; tests, and planted bugs
+- [x] The pieces' files made again and installed; the high-bridge test map lays a deck of each
+      piece, and in each style no line shows where pieces meet, nor at a deck's ends
+- [x] Where the pieces of walls and low bridges meet, looked at in each style (task 129): in HD, both
+      kinds of low bridge showed the ground through every other row, which won the depth test against
+      their lift of half a pixel. Lifted a pixel more, they are whole in every style, and classic
+      draws them as before, on the new low-bridges test map (D-169). A concrete low bridge's centre
+      lines still jog where pieces meet, and a faint line shows where `cakrmw`'s meet in the natural
+      style (known gaps)
+- [x] Five reviews; PR, whose body is the report
 
 ## M7 tasks
 

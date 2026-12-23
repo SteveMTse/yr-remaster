@@ -21,7 +21,9 @@ using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.Common.Traits.Radar;
 using OpenRA.Mods.Common.Traits.Render;
 using OpenRA.Mods.YR.Graphics;
+using OpenRA.Mods.YR.Missions;
 using OpenRA.Mods.YR.Traits;
+using OpenRA.Primitives;
 using OpenRA.Traits;
 
 namespace OpenRA.Mods.YR
@@ -42,14 +44,20 @@ namespace OpenRA.Mods.YR
 	/// Something that is drawn from a file: which file, which frames of it or null for all, in which theatre, and in which
 	/// palette, or in none that the rules name. <paramref name="IsBody"/> tells what belongs to a unit or a building from
 	/// the effects, icons and scenery around them, and <paramref name="IsJoined"/> what meets its neighbours edge to edge,
-	/// as walls and bridges do.
+	/// as walls and bridges do. Of joined art that a deck repeats from cell to cell, <paramref name="DeckStep"/> tells where
+	/// the next piece of the deck is drawn from it.
 	/// </summary>
 	public sealed record ArtUse(
-		string Filename, int[] Frames, string Tileset, string Image, string Sequence, string Palette, bool IsBody, bool IsJoined);
+		string Filename, int[] Frames, string Tileset, string Image, string Sequence, string Palette, bool IsBody, bool IsJoined,
+		PixelStep DeckStep = null);
+
+	/// <summary>A step on the screen, in the classic art's pixels: to the right and down.</summary>
+	public sealed record PixelStep(int X, int Y);
 
 	/// <summary>
 	/// Finds out from a mod's rules which palettes each of its art files is drawn in. The sequences don't say it: a palette
-	/// is named by whatever plays the sequence.
+	/// is named by whatever plays the sequence. For the HD batch it also gives where the next piece of a high bridge's deck
+	/// is drawn.
 	/// </summary>
 	public sealed class ArtPalettes
 	{
@@ -145,15 +153,17 @@ namespace OpenRA.Mods.YR
 		readonly IReadOnlyCollection<string> tilesetNames;
 		readonly string[] factions;
 		readonly ILookup<(string Class, string Sequence), string> palettesOfDrawers;
+		readonly IReadOnlyDictionary<string, PixelStep> deckSteps;
 		readonly HashSet<ArtUse> uses = new();
 
 		ArtPalettes(
 			Dictionary<string, Dictionary<string, List<ArtFile>>> images, IReadOnlyCollection<string> tilesetNames,
-			string[] factions, IEnumerable<ActorInfo> actors)
+			string[] factions, IEnumerable<ActorInfo> actors, IReadOnlyDictionary<string, PixelStep> deckSteps)
 		{
 			this.images = images;
 			this.tilesetNames = tilesetNames;
 			this.factions = factions;
+			this.deckSteps = deckSteps;
 			var traits = actors.SelectMany(actor => actor.TraitInfos<TraitInfo>()).ToArray();
 			palettesOfDrawers = OthersPalettes
 				.SelectMany(odd => traits
@@ -166,17 +176,19 @@ namespace OpenRA.Mods.YR
 
 		/// <summary>
 		/// Every use that the rules make of an art file, by the nodes of the mod's sequence files with inheritance resolved.
+		/// <paramref name="deckSteps"/> has, for each actor whose art a deck repeats from cell to cell, where the next piece
+		/// of the deck is drawn.
 		/// </summary>
 		public static IReadOnlyCollection<ArtUse> Uses(
 			IReadOnlyCollection<ActorInfo> actors, IEnumerable<WeaponInfo> weapons, IEnumerable<MiniYamlNode> sequences,
-			ArtTilesets tilesets)
+			ArtTilesets tilesets, IReadOnlyDictionary<string, PixelStep> deckSteps = null)
 		{
 			var images = sequences
 				.Where(image => !image.Key.StartsWith(ActorInfo.AbstractActorPrefix))
 				.ToDictionary(image => image.Key.ToLowerInvariant(), image => FilesBySequence(image.Value, tilesets));
 
 			var factions = actors.SelectMany(actor => actor.TraitInfos<FactionInfo>()).Select(f => f.InternalName).ToArray();
-			var palettes = new ArtPalettes(images, tilesets.Names, factions, actors);
+			var palettes = new ArtPalettes(images, tilesets.Names, factions, actors, deckSteps ?? new Dictionary<string, PixelStep>());
 			var owners = actors.Select(actor => (Actor: actor, Owner: palettes.OwnerOf(actor))).ToArray();
 			foreach (var (actor, owner) in owners)
 				foreach (var trait in actor.TraitInfos<TraitInfo>())
@@ -201,7 +213,7 @@ namespace OpenRA.Mods.YR
 			foreach (var (image, sequence) in unnamed)
 			{
 				var players = named[image].Where(use => sequence.EndsWith("-" + use.Sequence, StringComparison.Ordinal))
-					.Select(use => new Owner(Array.Empty<string>(), use.Palette, use.IsBody, use.IsJoined)).Distinct().ToArray();
+					.Select(use => new Owner(Array.Empty<string>(), use.Palette, use.IsBody, use.IsJoined, use.DeckStep)).Distinct().ToArray();
 				foreach (var player in players)
 					palettes.Add(image, sequence, player);
 
@@ -319,11 +331,41 @@ namespace OpenRA.Mods.YR
 				? Array.Empty<string>()
 				: factions.Prepend(null).Select(faction => body.GetImage(actor, faction).ToLowerInvariant()).Distinct().ToArray();
 
+			var isJoined = actor.TraitInfos<TraitInfo>().Any(trait => JoinedBodies.Contains(trait.GetType().Name)) || IsBridgePiece(actor);
 			return new Owner(
 				own,
 				body == null ? null : body.Palette ?? body.PlayerPalette,
 				actor.HasTraitInfo<MobileInfo>() || actor.HasTraitInfo<AircraftInfo>() || actor.HasTraitInfo<BuildingInfo>(),
-				actor.TraitInfos<TraitInfo>().Any(trait => JoinedBodies.Contains(trait.GetType().Name)) || IsBridgePiece(actor));
+				isJoined,
+				isJoined && deckSteps.TryGetValue(actor.Name, out var step) ? step : null);
+		}
+
+		/// <summary>
+		/// Where the next piece of each of <paramref name="pieces"/>' decks is drawn from it, in pixels, by its actor, on a map
+		/// grid of the type <paramref name="gridType"/> with tiles of <paramref name="tileSize"/>.
+		/// </summary>
+		public static IReadOnlyDictionary<string, PixelStep> DeckSteps(MapGridType gridType, Size tileSize, IEnumerable<HighBridgePiece> pieces)
+		{
+			// The batch has each piece of a deck drawn over the one before, as the engine draws them on an isometric grid,
+			// where a cell on along either axis lies further along the world's y, by which the engine orders what it draws.
+			// With the depth buffer, the next piece still wins: where two pieces overlap their pixels get the same depth, as
+			// their sequences ramp it by one (ZRamp), and both renderers let the later of two equal depths through.
+			// Only that grid gets steps: no mod of ours has a rectangular one, which would draw a deck along x in no set order.
+			if (gridType != MapGridType.RectangularIsometric)
+				return new Dictionary<string, PixelStep>();
+
+			return pieces.Distinct().ToDictionary(piece => piece.Actor, piece => StepOf(tileSize, HighBridgeDecks.Along(piece.Way)));
+		}
+
+		/// <summary>
+		/// Where the art of a cell's neighbour <paramref name="cells"/> away is drawn from the cell's, in pixels, on an
+		/// isometric grid with tiles of <paramref name="tileSize"/>.
+		/// </summary>
+		public static PixelStep StepOf(Size tileSize, CVec cells)
+		{
+			// As Map.CenterOfCell places cells and WorldRenderer.ScreenPosition draws them: a cell's neighbour along x lies
+			// half a tile right and half a tile down, and one along y half a tile left and half down.
+			return new PixelStep((cells.X - cells.Y) * tileSize.Width / 2, (cells.X + cells.Y) * tileSize.Height / 2);
 		}
 
 		// A high bridge's pieces have no trait of a bridge, though upstream's template for them shares its name with the map
@@ -489,9 +531,10 @@ namespace OpenRA.Mods.YR
 				return new Owner(Array.Empty<string>(), palette, false, false);
 
 			var isJoined = owner.IsJoined && drawsBody;
+			var deckStep = isJoined ? owner.DeckStep : null;
 			return palette == owner.Palette
-				? owner with { IsJoined = isJoined }
-				: owner with { Palette = palette, IsBody = false, IsJoined = isJoined };
+				? owner with { IsJoined = isJoined, DeckStep = deckStep }
+				: owner with { Palette = palette, IsBody = false, IsJoined = isJoined, DeckStep = deckStep };
 		}
 
 		void Add(string image, string sequence, Owner owner)
@@ -502,11 +545,11 @@ namespace OpenRA.Mods.YR
 		void Add(string image, string sequence, IEnumerable<ArtFile> files, Owner owner)
 		{
 			foreach (var (tileset, filename, frames) in files)
-				uses.Add(new ArtUse(filename, frames, tileset, image, sequence, owner.Palette, owner.IsBody, owner.IsJoined));
+				uses.Add(new ArtUse(filename, frames, tileset, image, sequence, owner.Palette, owner.IsBody, owner.IsJoined, owner.DeckStep));
 		}
 
 		/// <summary>What the traits of an actor draw with unless they name something else.</summary>
-		sealed record Owner(string[] Images, string Palette, bool IsBody, bool IsJoined);
+		sealed record Owner(string[] Images, string Palette, bool IsBody, bool IsJoined, PixelStep DeckStep = null);
 
 		/// <summary>How the engine finds the sequences that a name stands for.</summary>
 		enum NameLookup { Exact, Prefix, ByTileset }

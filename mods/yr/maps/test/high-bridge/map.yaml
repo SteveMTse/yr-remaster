@@ -89,5 +89,52 @@ Actors:
 	Deck71: bridge1
 		Owner: Neutral
 		Location: 71,22
+	# The other three pieces, each in a short deck of its own on the ground, for the pictures of the HD art: where
+	# the pieces meet, and the deck's two ends. Those whose names end in 2 are drawn for decks along y.
+	Bridge2Deck26: bridge2
+		Owner: Neutral
+		Location: 73,26
+	Bridge2Deck27: bridge2
+		Owner: Neutral
+		Location: 73,27
+	Bridge2Deck28: bridge2
+		Owner: Neutral
+		Location: 73,28
+	Bridge2Deck29: bridge2
+		Owner: Neutral
+		Location: 73,29
+	Bridge2Deck30: bridge2
+		Owner: Neutral
+		Location: 73,30
+	Bridgb1Deck50: bridgb1
+		Owner: Neutral
+		Location: 50,27
+	Bridgb1Deck51: bridgb1
+		Owner: Neutral
+		Location: 51,27
+	Bridgb1Deck52: bridgb1
+		Owner: Neutral
+		Location: 52,27
+	Bridgb1Deck53: bridgb1
+		Owner: Neutral
+		Location: 53,27
+	Bridgb1Deck54: bridgb1
+		Owner: Neutral
+		Location: 54,27
+	Bridgb2Deck29: bridgb2
+		Owner: Neutral
+		Location: 61,29
+	Bridgb2Deck30: bridgb2
+		Owner: Neutral
+		Location: 61,30
+	Bridgb2Deck31: bridgb2
+		Owner: Neutral
+		Location: 61,31
+	Bridgb2Deck32: bridgb2
+		Owner: Neutral
+		Location: 61,32
+	Bridgb2Deck33: bridgb2
+		Owner: Neutral
+		Location: 61,33
 
 Rules: yr|rules/test-map.yaml, rules.yaml

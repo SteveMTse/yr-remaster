@@ -1,0 +1,138 @@
+MapFormat: 11
+
+RequiresMod: yr
+
+Title: Test: Low bridges
+
+Author: YR Remaster (upstream ra2's Blank map by Matthias Mailänder)
+
+Tileset: TEMPERATE
+
+MapSize: 130,146
+
+Bounds: 1,1,128,144
+
+Visibility: MissionSelector
+
+Categories: Test
+
+Players:
+	PlayerReference@Neutral:
+		Name: Neutral
+		OwnsWorld: True
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Creeps:
+		Name: Creeps
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Tester:
+		Name: Tester
+		AllowBots: False
+		Playable: True
+		Required: True
+		LockFaction: True
+		Faction: russia
+		LockColor: True
+		Color: 4A7DFF
+		LockSpawn: True
+		LockTeam: True
+
+Actors:
+	# A concrete low bridge whose pieces run along y, between its two ramps. A tank stands at each corner of its
+	# deck and a soldier in the middle, and a soldier on either side of it.
+	ConcreteRampNE: lobrdb_r_ne
+		Owner: Neutral
+		Location: 50,29
+	ConcreteDeck30: lobrdb_a
+		Owner: Neutral
+		Location: 50,30
+	ConcreteDeck31: lobrdb_a
+		Owner: Neutral
+		Location: 50,31
+	ConcreteDeck32: lobrdb_a
+		Owner: Neutral
+		Location: 50,32
+	ConcreteDeck33: lobrdb_a
+		Owner: Neutral
+		Location: 50,33
+	ConcreteDeck34: lobrdb_a
+		Owner: Neutral
+		Location: 50,34
+	ConcreteRampSW: lobrdb_r_sw
+		Owner: Neutral
+		Location: 50,35
+	Tank0OnConcrete: htnk
+		Owner: Tester
+		Location: 50,30
+		Facing: 0
+	Tank256OnConcrete: htnk
+		Owner: Tester
+		Location: 52,30
+		Facing: 256
+	Tank512OnConcrete: htnk
+		Owner: Tester
+		Location: 50,34
+		Facing: 512
+	Tank768OnConcrete: htnk
+		Owner: Tester
+		Location: 52,34
+		Facing: 768
+	SoldierOnConcrete: e1
+		Owner: Tester
+		Location: 51,32
+	SoldierBehindConcrete: e1
+		Owner: Tester
+		Location: 49,32
+	SoldierBeforeConcrete: e1
+		Owner: Tester
+		Location: 53,32
+	# A wooden one whose pieces run along x, the same, but with its tanks facing the four ways between the others'.
+	WoodenRampNW: lobrdg_r_nw
+		Owner: Neutral
+		Location: 56,36
+	WoodenDeck57: lobrdg_b
+		Owner: Neutral
+		Location: 57,36
+	WoodenDeck58: lobrdg_b
+		Owner: Neutral
+		Location: 58,36
+	WoodenDeck59: lobrdg_b
+		Owner: Neutral
+		Location: 59,36
+	WoodenDeck60: lobrdg_b
+		Owner: Neutral
+		Location: 60,36
+	WoodenDeck61: lobrdg_b
+		Owner: Neutral
+		Location: 61,36
+	WoodenRampSE: lobrdg_r_se
+		Owner: Neutral
+		Location: 62,36
+	Tank128OnWood: htnk
+		Owner: Tester
+		Location: 57,36
+		Facing: 128
+	Tank384OnWood: htnk
+		Owner: Tester
+		Location: 61,36
+		Facing: 384
+	Tank640OnWood: htnk
+		Owner: Tester
+		Location: 57,38
+		Facing: 640
+	Tank896OnWood: htnk
+		Owner: Tester
+		Location: 61,38
+		Facing: 896
+	SoldierOnWood: e1
+		Owner: Tester
+		Location: 59,37
+	SoldierBehindWood: e1
+		Owner: Tester
+		Location: 59,35
+	SoldierBeforeWood: e1
+		Owner: Tester
+		Location: 59,39
+
+Rules: yr|rules/test-map.yaml, rules.yaml

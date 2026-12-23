@@ -38,16 +38,6 @@ namespace OpenRA.Mods.YR.UtilityCommands
 		// A map tells which picture of a wall it has. Each level of damage has one for every way to have walls beside it.
 		const int PicturesPerLevel = 16;
 
-		// The overlays that the decks of high bridges are made of, one for each step along the middle of the deck. The YAML
-		// check makes sure that the art listing joins their actors to their neighbours (CheckHighBridgePieces).
-		internal static readonly IReadOnlyDictionary<byte, string> HighBridges = new Dictionary<byte, string>
-		{
-			{ 0x18, "bridge1" },
-			{ 0x19, "bridge2" },
-			{ 0xED, "bridgb1" },
-			{ 0xEE, "bridgb2" }
-		};
-
 		// The walls. Upstream's importer of maps lacks some of them, and doesn't read how damaged one is.
 		static readonly Dictionary<byte, string> Walls = new()
 		{
@@ -325,11 +315,11 @@ namespace OpenRA.Mods.YR.UtilityCommands
 				return true;
 			}
 
-			if (!HighBridges.TryGetValue(overlayType, out var type))
+			if (!HighBridgeDecks.Pieces.TryGetValue(overlayType, out var piece))
 				return base.TryHandleOverlayToActorInner(cell, overlayPack, overlayIndex, overlayType, out actorReference);
 
-			decks.Add(cell, type.EndsWith('1') ? HighBridgeWay.X : HighBridgeWay.Y);
-			actorReference = NewActor(type, cell, Neutral);
+			decks.Add(cell, piece.Way);
+			actorReference = NewActor(piece.Actor, cell, Neutral);
 			return true;
 		}
 
