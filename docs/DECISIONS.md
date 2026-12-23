@@ -3127,6 +3127,23 @@ in again before its pull request. What it changes for every platform (engine pat
 leaves the Mac's behaviour as it was. The Mac stays first in what M12 must not break: its build, its
 .NET 6 toolchain and its tests.
 
+## D-251 — The iOS app is built by .NET 10 on Mono, beside .NET 6 for the engine (2026-12-22, M12)
+Context: the engine targets `net6.0`, and every milestone builds it with the .NET 6 SDK. .NET 6's iOS
+workload stops at Xcode 14, and this Mac has Xcode 27.3, whose SDK the simulator runtime and the signing for
+Wenbo's devices need. CLAUDE.md §2 makes the .NET version Wenbo's call; he said yes on 22 December.
+Decision: the .NET 10 SDK 10.0.405 and the iOS workload set 10.0.405.2, made for Xcode 27.3, are installed
+beside 6.0 in `~/.dotnet`. Only the iOS host, `platform/ios/YRHost` (`net10.0-ios`), builds with them,
+picked by `platform/ios/global.json`; the repository's `global.json` keeps the engine, the mods and the
+tests on 6.0. The host references the `net6.0` assemblies that `make` builds, and runs them on Mono: every
+assembly compiled ahead of time, the interpreter kept for code made at run time, and trimming off.
+Rejected: moving the engine to .NET 10, an engine-wide change (projects, analyzers, CI) that the spike doesn't
+need while the Mac's milestones build on 6.0; .NET 11, which moves iOS to CoreCLR, new in that release; and
+Native AOT, which trims and has no interpreter, while the engine creates traits and widgets by reflection
+from names in its YAML.
+Consequences: two SDKs on the Mac, and the iOS build needs the network the first time for the workload's
+packages. A new Xcode needs the workload set made for it, so an Xcode update can stop the iOS build until
+the matching set is installed.
+
 ## D-252 — A host gives the engine the assemblies it has built in (2026-12-22, M12)
 Context: the engine loads the assemblies that a mod's `Assemblies:` names, and the renderer's
 `OpenRA.Platforms.<Name>.dll`, from files in its binary folder, each into a load context of its own
