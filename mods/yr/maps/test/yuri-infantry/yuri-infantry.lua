@@ -1,28 +1,18 @@
 --[[
-   Regression test for the Yuri side's infantry: its initiate, the dogs a captured barracks lets it train, and the
-   soldiers its own buildings leave behind when they are sold or destroyed; a building Tester takes from Enemy leaves
-   the crew of that building's builder instead.
+   Regression test for the Yuri side's infantry: its initiate, and the dogs a captured barracks lets it train. The
+   crew that leaves a building is the building-crews map's (D-155).
 
    It plays itself. Run
      tools/testmaps/run_test_map.py yuri-infantry
    which starts the game on this map and prints the "TEST yuri-infantry" lines of the lua log.
    Tester, of the Yuri side, has a power plant and a barracks; Enemy has a Soviet barracks and Allied an Allied one,
-   and both are Tester's enemies. The buildings the cases sell are the map's, as a building a script creates plays
-   its build-up first, during which it can't be sold:
+   and both are Tester's enemies:
      initiate-fires-in-open         an initiate in the open shoots an Enemy conscript that holds its fire;
      initiate-fires-from-garrison   an initiate aboard a bunker shoots an Enemy conscript beside it;
      initiate-fires-from-fortress   an initiate aboard a battle fortress shoots an Enemy conscript beside it;
      elite-initiate-fires-...       the same three, each with an elite initiate, which fires its elite weapons;
      dogs-from-captured-barracks    both dogs are refused until Tester takes a barracks, and then only the dog of
-                                    the side whose barracks it took is trained;
-     crew-on-sale                   a sold Yuri barracks leaves an initiate, each construction yard made for Tester,
-                                    Yuri, Allied or Soviet, its Yuri engineer alone, and each naval yard and the
-                                    Yuri wall nothing;
-     crew-on-death                  every Yuri building, destroyed in turn, leaves its own crew, and the naval yard,
-                                    the psychic tower and the wall none;
-     captured-building-crew         a Soviet barracks that Tester takes from Enemy and sells leaves a conscript.
-   The crew cases count every soldier type a crew could hold, so a crew of the wrong side's soldiers fails as surely
-   as a missing one.
+                                    the side whose barracks it took is trained.
    The map's weapons make the conscript's carbine harmless, and each conscript the initiates shoot wears an armor
    that only the weapon its case checks harms, so a case passes only if the initiate fires that weapon. The cases
    run one after another, and each clears the soldiers it made before passing, so no soldier of one case fights in
@@ -51,55 +41,17 @@ FireTimeout = DateTime.Seconds(20)
 -- The engineer walks to the building and takes it well within this.
 CaptureTimeout = DateTime.Seconds(45)
 
--- A sold building is gone from the world well within this.
-SellTimeout = DateTime.Seconds(30)
-
--- Every soldier type a crew could hold, counted before and after each sale and each death, so a crew of the wrong
--- side's soldiers fails as surely as a missing one.
-CrewTypes = { "init", "yengineer", "e2", "sengineer", "e1", "engineer" }
+-- The soldiers a case may leave behind: its initiates, and the engineers and soldiers that it makes.
+LeftoverTypes = { "init", "yengineer", "e2", "sengineer", "e1", "engineer" }
 
 -- The other soldiers the cases make: the dogs and the conscripts the initiates shoot.
 CaseSoldierTypes = { "ydog", "yadog", "e2.open", "e2.open.elite", "e2.garrison", "e2.garrison.elite" }
-
--- Where crew-on-death creates each building in turn: clear of the map's own, and far from the map's edges, since a
--- crew comes out on its building's cells, and a soldier off the map stops the game.
-DeathCell = CPos.New(90, 4)
-
--- Every Yuri building and the soldiers it leaves when destroyed, as our rules list them (D-086); a type it leaves
--- none of is left out. The naval yard, the psychic tower and the wall leave none.
-Survivors = {
-	{ type = "yacnst", crew = { yengineer = 1, init = 6 } },
-	{ type = "yapowr", crew = { init = 3 } },
-	{ type = "yabrck", crew = { init = 3 } },
-	{ type = "yaweap", crew = { init = 6 } },
-	{ type = "yappet", crew = { init = 7 } },
-	{ type = "yagntc", crew = { init = 7 } },
-	{ type = "yagrnd", crew = { init = 3 } },
-	{ type = "yarefn", crew = { init = 3 } },
-	{ type = "napsis", crew = { init = 3 } },
-	{ type = "yatech", crew = { init = 9 } },
-	{ type = "naclon", crew = { init = 4 } },
-	{ type = "yayard", crew = {} },
-	{ type = "yapsyt", crew = {} },
-	{ type = "gafwll", crew = {} }
-}
 
 -- Enemy's barracks, which the dogs case takes.
 EnemyBarracks = nil
 
 -- Allied's barracks, taken by the dogs case for the allied dog.
 AlliedBarracks = nil
-
--- The barracks, the three construction yards, the three naval yards and the wall that crew-on-sale sells, and the
--- Soviet barracks that captured-building-crew takes and sells, which the map places: a building a script creates
--- plays its build-up first, during which it can't be sold.
--- luacheck: read globals SoldBarracks SoldYard SoldAlliedYard SoldSovietYard TakenBarracks
--- luacheck: read globals SoldAlliedNavalYard SoldSovietNavalYard SoldYuriNavalYard SoldYuriWall
-
--- Returns the number of actors of the type the player owns.
-CountOf = function(player, actorType)
-	return #player.GetActorsByType(actorType)
-end
 
 -- Returns true when the actor is dead or its health is below the given health.
 Hurt = function(actor, health)
@@ -131,7 +83,7 @@ end
 -- calls onCleared() once they have left the world, so every count of the next case starts afresh.
 ClearSoldiers = function(onCleared)
 	for _, player in ipairs({ Tester, Enemy }) do
-		DestroyAll(player, CrewTypes)
+		DestroyAll(player, LeftoverTypes)
 		DestroyAll(player, CaseSoldierTypes)
 	end
 
@@ -276,145 +228,6 @@ RunDogsFromCapturedBarracks = function(onDone)
 	end)
 end
 
--- Counts Tester's soldiers of every crew type, so that a sale or a death is checked for each soldier it could leave.
-CountCrew = function()
-	local counts = {}
-
-	for _, crewType in ipairs(CrewTypes) do
-		counts[crewType] = CountOf(Tester, crewType)
-	end
-
-	return counts
-end
-
--- Returns, for the first crew type of which more or fewer came between the counts before and after than the crew
--- names, how many came and how many it names, none for a type it doesn't name; nil when each came as named.
-CrewDifference = function(before, after, crew)
-	for _, crewType in ipairs(CrewTypes) do
-		local came = after[crewType] - before[crewType]
-		local wanted = crew[crewType] or 0
-
-		if came ~= wanted then
-			return came .. " " .. crewType .. ", expected " .. wanted
-		end
-	end
-
-	return nil
-end
-
--- Sells each building of sales in turn, from position index, and checks the crew it leaves; onSold() runs once all
--- have passed. A sold building's crew joins the world before the building leaves it, so the counts are taken as soon
--- as it is gone.
-SellInTurn = function(case, sales, index, onSold)
-	local sale = sales[index]
-
-	if not sale then
-		onSold()
-		return
-	end
-
-	-- A sold building's properties go with it, so its type is read first.
-	local buildingType = sale.building.Type
-	local before = CountCrew()
-
-	sale.building.Sell()
-
-	TestMap.WaitFor(case, function() return sale.building.IsDead end, SellTimeout,
-		function()
-			local difference = CrewDifference(before, CountCrew(), sale.crew)
-
-			if difference then
-				TestMap.Report(case, false, "the sold " .. buildingType .. " left " .. difference)
-				return
-			end
-
-			SellInTurn(case, sales, index + 1, onSold)
-		end,
-		"the " .. buildingType .. " never died after it was sold")
-end
-
--- Creates and destroys each building of Survivors in turn, from position index, and checks the soldiers it leaves;
--- onKilled() runs once all have passed. The soldiers each leaves are cleared before the next is made, so each count
--- starts afresh.
-KillInTurn = function(case, index, onKilled)
-	local entry = Survivors[index]
-
-	if not entry then
-		onKilled()
-		return
-	end
-
-	local building = Actor.Create(entry.type, true, { Owner = Tester, Location = DeathCell })
-
-	-- It joins the world at the end of the tick. An explosion is a kind of damage every survivor list names.
-	Trigger.AfterDelay(SettleDelay, function()
-		local before = CountCrew()
-
-		building.Kill("ExplosionDeath")
-
-		Trigger.AfterDelay(SettleDelay, function()
-			local difference = CrewDifference(before, CountCrew(), entry.crew)
-
-			if difference then
-				TestMap.Report(case, false, "the destroyed " .. entry.type .. " left " .. difference)
-				return
-			end
-
-			ClearSoldiers(function() KillInTurn(case, index + 1, onKilled) end)
-		end)
-	end)
-end
-
--- The map gives Tester a Yuri barracks and three construction yards, Yuri, Allied and Soviet, each of which leaves
--- its crew when sold, and three naval yards and a Yuri wall, which leave none, as upstream's naval yards and walls
--- leave none to any side. The test's costs (rules.yaml) let the barracks' sale pay for one initiate and each yard's
--- for its Yuri engineer and no initiate, so each count is exact whatever the import gives, and each naval yard's and
--- the wall's for an initiate, which their rules keep back.
-RunCrewOnSale = function(onDone)
-	local case = "crew-on-sale"
-
-	-- The map's actors are globals only once the map runs, so the list is made here.
-	local sales = {
-		{ building = SoldBarracks, crew = { init = 1 } },
-		{ building = SoldYard, crew = { yengineer = 1 } },
-		{ building = SoldAlliedYard, crew = { yengineer = 1 } },
-		{ building = SoldSovietYard, crew = { yengineer = 1 } },
-		{ building = SoldAlliedNavalYard, crew = {} },
-		{ building = SoldSovietNavalYard, crew = {} },
-		{ building = SoldYuriNavalYard, crew = {} },
-		{ building = SoldYuriWall, crew = {} }
-	}
-
-	SellInTurn(case, sales, 1, function()
-		TestMap.Report(case, true,
-			"the sold barracks left an initiate, each sold yard its Yuri engineer alone, and each naval yard and the "
-				.. "wall nothing")
-		ClearSoldiers(onDone)
-	end)
-end
-
--- Every Yuri building, destroyed, leaves its crew, and the naval yard, the psychic tower and the wall none.
-RunCrewOnDeath = function(onDone)
-	local case = "crew-on-death"
-
-	KillInTurn(case, 1, function()
-		TestMap.Report(case, true, "each of the " .. #Survivors .. " Yuri buildings left its own crew")
-		ClearSoldiers(onDone)
-	end)
-end
-
--- A building Tester takes from Enemy leaves the crew of its builder, a conscript at the test's costs, not initiates.
-RunCapturedBuildingCrew = function(onDone)
-	local case = "captured-building-crew"
-
-	Capture(CPos.New(100, 30), TakenBarracks, case, function()
-		SellInTurn(case, { { building = TakenBarracks, crew = { e2 = 1 } } }, 1, function()
-			TestMap.Report(case, true, "the captured barracks left its builder's conscript")
-			ClearSoldiers(onDone)
-		end)
-	end)
-end
-
 WorldLoaded = function()
 	Tester.Cash = StartingCash
 
@@ -431,10 +244,7 @@ WorldLoaded = function()
 		"elite-initiate-fires-from-garrison",
 		"initiate-fires-from-fortress",
 		"elite-initiate-fires-from-fortress",
-		"dogs-from-captured-barracks",
-		"crew-on-sale",
-		"crew-on-death",
-		"captured-building-crew"
+		"dogs-from-captured-barracks"
 	})
 
 	TestMap.Look(CPos.New(70, 24))
@@ -448,10 +258,7 @@ WorldLoaded = function()
 			Ranked(RunInitiateFiresFromGarrison, "elite-initiate-fires-from-garrison", "elite"),
 			Ranked(RunInitiateFiresFromFortress, "initiate-fires-from-fortress", "rookie"),
 			Ranked(RunInitiateFiresFromFortress, "elite-initiate-fires-from-fortress", "elite"),
-			RunDogsFromCapturedBarracks,
-			RunCrewOnSale,
-			RunCrewOnDeath,
-			RunCapturedBuildingCrew
+			RunDogsFromCapturedBarracks
 		})
 	end)
 end

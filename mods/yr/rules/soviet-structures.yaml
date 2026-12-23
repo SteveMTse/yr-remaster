@@ -1,12 +1,3 @@
-# The Soviet yard's crew are Soviet engineers, sold or destroyed, but for a Yuri seller's, who gets a Yuri engineer.
-nacnst:
-	SpawnActorsOnSell@soviets:
-		ActorTypes: e2, e2, e2, e2, sengineer
-	SpawnActorsOnSell@yuri:
-		ActorTypes: init, init, init, init, yengineer
-	SpawnSurvivors:
-		Actors: sengineer, e2, e2, e2, e2, e2, e2
-
 # Soviet industrial plant: vehicles and ships cost its owner less while its owner's power is normal. Its name, cost,
 # health, armor, sight and power are upstream's battle lab's until the importer replaces them with the original's, and
 # sizes it from its art.
@@ -114,10 +105,6 @@ naradr:
 # The Soviet battle lab holds the force shield, as the original's does.
 natech:
 	Inherits@forceshield: ^ForceShield
-
-# A naval yard gives up no crew when sold, as upstream's give up none to the other sides.
-nayard:
-	-SpawnActorsOnSell@yuri:
 
 # The two defences whose turret is a voxel: each turret is as near as its pedestal's front corner, whose depth the whole
 # pedestal has, so it stands in front of the pedestal instead of behind it (docs/design/gattling.md, "Its look").

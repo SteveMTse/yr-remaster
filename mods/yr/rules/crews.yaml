@@ -1,0 +1,80 @@
+# Who leaves a building, sold or destroyed: the template's BuildingCrew counts them as the original does (D-155,
+# docs/design/building-crews.md). Upstream's fixed lists of survivors are gone from its buildings.
+
+gaairc:
+	-SpawnSurvivors:
+
+gacnst:
+	-SpawnSurvivors:
+
+gacsph:
+	-SpawnSurvivors:
+
+gadept:
+	-SpawnSurvivors:
+
+gagap:
+	-SpawnSurvivors:
+
+gaorep:
+	-SpawnSurvivors:
+
+gapile:
+	-SpawnSurvivors:
+
+gapowr:
+	-SpawnSurvivors:
+
+garefn:
+	-SpawnSurvivors:
+
+gaspysat:
+	-SpawnSurvivors:
+
+gatech:
+	-SpawnSurvivors:
+
+gaweap:
+	-SpawnSurvivors:
+
+gaweat:
+	-SpawnSurvivors:
+
+naclon:
+	-SpawnSurvivors:
+
+nacnst:
+	-SpawnSurvivors:
+
+nadept:
+	-SpawnSurvivors:
+
+nahand:
+	-SpawnSurvivors:
+
+nairon:
+	-SpawnSurvivors:
+
+namisl:
+	-SpawnSurvivors:
+
+nanrct:
+	-SpawnSurvivors:
+
+napowr:
+	-SpawnSurvivors:
+
+napsis:
+	-SpawnSurvivors:
+
+naradr:
+	-SpawnSurvivors:
+
+narefn:
+	-SpawnSurvivors:
+
+natech:
+	-SpawnSurvivors:
+
+naweap:
+	-SpawnSurvivors:

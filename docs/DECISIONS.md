@@ -1592,7 +1592,7 @@ drop the Yuri block, as upstream's drop every side's, and the wall's kind, upstr
 Rejected for now: an importer row that counts each building's crews from Wenbo's files.
 It is the faithful end state, but the same row would change every Allied and Soviet
 building's crews, upstream's among them, which belongs with M5's rules diff, as D-080
-says of prerequisites.
+says of prerequisites. *Superseded by D-155*, which counts every side's crews as the original does.
 Consequences: the three sides' crews follow one pattern until M5 compares them all with
 the original's (open question 5 of the design note). Since the block that serves is
 fixed when a building is made, a building that a Yuri player captures gives its
@@ -2748,6 +2748,31 @@ Rejected: a trait that counts the units aiming at the coil, as the original does
 trooper that turns away counts until its last token runs out, and the engine's condition needs no new code.
 Consequences: one trooper no longer keeps a coil working through a shortage of power or a disc's drain; two do,
 and a lone trooper's charge then gives nothing. D-124's charged coil needs two.
+
+## D-155 — A building's crew by the original's count (2026-12-22, M5)
+Context: upstream's sold building buys a crew with a share of its price, scaled by its health, from a list for
+each side, and a destroyed one lets out a fixed list. D-086 kept that and gave the Yuri side initiates. The
+original counts a crew: EA's Red Alert source (`How_Many_Survivors`, `Drop_Debris`, `Mission_Deconstruction`) and
+Ares's hooks of Yuri's Revenge's crew functions (`BuildingClass_GetCrewCount`, `TechnoClass_GetCrew`,
+`BuildingClass_GetCrew`) give the count, its bounds and the crew members' kinds (docs/design/building-crews.md).
+Decision: `BuildingCrew` counts the refund over the owner's side's `SurvivorDivisor` (doubled once captured,
+1..5), lets the whole crew out on a sale, and on destruction one survivor per cell by RA1's chance (one in three,
+one in nine once captured) until the count is spent. A member is an engineer by `EngineerChance` % if never
+captured, else a technician by 15 % if armed, else the side's crew. 1, 5, 15 %, 25 %, 3 and 9 are the engines'
+numbers, not the files' (25 % is the importer's chance for a type that builds buildings); the divisors, the types,
+the refund share and which buildings build buildings are the files' and come through the importer. The one refund
+share sets both what a sale pays (`Sellable`) and what a crew is counted from. The player's `SideCrew` traits hold
+each side's types and divisor. `^Building` keeps upstream's two sale traits, switched off by `RequiresCondition:
+false`, since upstream's naval yards remove them by name, as the template keeps other upstream traits that its
+children remove. A survivor that can't stand on a cell is lost, sold or destroyed, as RA1 deletes one it can't
+place; an erased building leaves nobody (D-049). A sale lets one engineer out at most, as Yuri's Revenge's own
+sale does (Ares's hook 0x44A5F0 shows its flag), and a building sold and killed in one tick lets its crew out
+once.
+Rejected: RA1's sabotage odds and its crewless forced damage, which ours can't tell apart from other damage;
+upstream's price share, which scales with health.
+Consequences: a sale gives a count of soldiers that the building's worth sets, whatever their price; a destroyed
+building lets out fewer, by chance; a civilian or neutral owner's building gives none. Yuri's Revenge's own loop
+for destruction isn't public: if a source shows other chances, `SurvivalOdds` changes.
 
 ## D-190 — The original's missions are data that one interpreter plays (2026-12-19, M7)
 Context: a mission of the original is a map whose triggers, teams, scripts and houses say

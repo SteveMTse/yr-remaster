@@ -44,8 +44,8 @@
 # [[general_types]] rows write the actors of ours for the types that [General]'s `keys` list into `field` of every
 # actor's `trait`, each as often as the key `counts` says at its place, and only those that have the trait `having`. As
 # with [[general]] rows, `section` may name another section, and `actor` the only one that takes the list.
-# A [[crew]] row names a key of [General] that holds one soldier's type, and the `actors` of ours that our crews list
-# for it. Where the key names another type, that one comes out of a building instead of each of them.
+# A [[crew]] row names a key of [General] that holds one soldier's type, and the `actors` of ours that the player's
+# side crews name for it. Where the key names another type, that one leaves a building instead of each of them.
 # [[land_speed]] rows give the percentages that the land types' sections hold under `key` to the terrain types that each
 # of the `locomotors` lists.
 # [[general_weapon]] rows name a weapon of ours whose damage, and whose warhead's blast, come
@@ -413,9 +413,7 @@ template = "^ImmuneBuilding"
 # Nobody comes out of a building that has no crew, be it sold or destroyed.
 [[removal]]
 ini = "Crewed"
-traits = [
-	"SpawnActorsOnSell@allies", "SpawnActorsOnSell@soviets", "SpawnActorsOnSell@yuri", "SpawnSurvivors",
-]
+traits = ["BuildingCrew"]
 default = false
 
 [[removal]]
@@ -423,13 +421,21 @@ ini = "RevealToAll"
 traits = ["RevealsShroud@all"]
 default = false
 
+# A building that builds buildings may let an engineer out (D-155).
+[[actor]]
+ini = "Factory"
+trait = "BuildingCrew"
+field = "EngineerChance"
+conversion = "engineer_chance"
+
 # Whom Tesla troopers may charge: a building that isn't overpowerable takes no charge (D-154).
 [[removal]]
 ini = "Overpowerable"
 traits = ["ExternalCondition@CHARGED"]
 default = false
 
-# Who comes out of a building. A mission's map may name another for each side, and for the engineer.
+# Who comes out of a building: each side's soldier, its engineer, and the technician (D-155). A mission's map
+# may name another for each.
 [[crew]]
 ini = "AlliedCrew"
 actors = ["e1"]
@@ -445,6 +451,47 @@ actors = ["init"]
 [[crew]]
 ini = "Engineer"
 actors = ["engineer", "sengineer", "yengineer"]
+
+[[crew]]
+ini = "Technician"
+actors = ["ctech"]
+
+# How much of a building's refund each member of a side's crew stands for (D-155).
+[[general]]
+ini = "AlliedSurvivorDivisor"
+actor = "Player"
+trait = "SideCrew@allies"
+field = "SurvivorDivisor"
+conversion = "integer"
+
+[[general]]
+ini = "SovietSurvivorDivisor"
+actor = "Player"
+trait = "SideCrew@soviets"
+field = "SurvivorDivisor"
+conversion = "integer"
+
+[[general]]
+ini = "ThirdSurvivorDivisor"
+actor = "Player"
+trait = "SideCrew@yuri"
+field = "SurvivorDivisor"
+conversion = "integer"
+
+# The share of its worth that selling a building pays, and the refund that its crew is counted from,
+# sold or destroyed (D-155): one key for both, so the cash and the crew never disagree. The grinder reads
+# it too, below.
+[[general]]
+ini = "RefundPercent"
+trait = "Sellable"
+field = "RefundPercent"
+conversion = "percent"
+
+[[general]]
+ini = "RefundPercent"
+trait = "BuildingCrew"
+field = "RefundPercent"
+conversion = "percent"
 
 # A controller holds as many units as its control weapon's damage, or any number if the weapon has
 # InfiniteMindControl (D-056). One whose rules name no condition to count its units with takes

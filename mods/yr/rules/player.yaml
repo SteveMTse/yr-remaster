@@ -1,6 +1,23 @@
 # The original gives or forbids some types to a side or a country, whatever buildings it captures, and a building's
 # prerequisites keep the faction that built it, so the side and the country come from the player (D-219).
 Player:
+	# Each side's crew, which its buildings let out (D-155). The importer gives the original's types and divisors:
+	# with no divisor, a side's buildings let nobody out.
+	SideCrew@allies:
+		Side: Allies
+		Crew: e1
+		Engineer: engineer
+		Technician: ctech
+	SideCrew@soviets:
+		Side: Soviets
+		Crew: e2
+		Engineer: sengineer
+		Technician: ctech
+	SideCrew@yuri:
+		Side: Yuri
+		Crew: init
+		Engineer: yengineer
+		Technician: ctech
 	ProvidesPrerequisite@allies:
 		Prerequisite: player.allies
 		Factions: america, germany, england, france, korea

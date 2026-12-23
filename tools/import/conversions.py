@@ -195,6 +195,16 @@ def percent(text: str) -> int:
     return (fixed(stripped) * 100 + FIXED_ONE // 2) // FIXED_ONE
 
 
+# The chance, in percent, that a member of the crew of a building that builds buildings is an engineer: Yuri's
+# Revenge's own, as Ares's reading of its crew code gives it (D-155).
+ENGINEER_CHANCE = 25
+
+
+def engineer_chance(text: str) -> str:
+    """Read a building's `Factory` as the chance, in percent, that a member of its crew is an engineer."""
+    return str(ENGINEER_CHANCE if text.strip().casefold() == "buildingtype" else 0)
+
+
 def count(text: str) -> str:
     """Read how many of something there are: at least one."""
     value = integer(text)
@@ -694,6 +704,7 @@ CONVERSIONS: dict[str, Callable[[str], str]] = {
     "minutes": _minutes_yaml,
     "percent": _percent_yaml,
     "count": count,
+    "engineer_chance": engineer_chance,
     "yes_percent": _yes_percent_yaml,
     "prone_type": prone_type,
     "reciprocal_percent": _reciprocal_percent_yaml,

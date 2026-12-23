@@ -5,7 +5,7 @@ World:
 		Briefing: Regression test for building survivors. Runs by itself and writes its results to lua.log.
 
 # The test's own buildings, so its counts don't depend on the values imported for gapowr:
-# exactly three e1 survivors, for one listed damage type.
+# exactly three e1 survivors, for one listed damage type, and no crew of the building's own (D-155).
 survivortest:
 	Inherits: gapowr
 	RenderSprites:
