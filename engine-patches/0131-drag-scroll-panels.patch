@@ -7,10 +7,10 @@ on ScrollPanelWidget.ScrollByDragging. A panel that has more than it shows
 then holds back a press on its items until it is clearly not a drag up or
 down. Such a drag scrolls the list, and the items never see it; a release
 before it, or a drag across, such as of a slider's thumb, gives the item
-the press and then what came after it. A press on the scroll bar works as
-before. Widget.HandleMouseInputOuter becomes virtual, so that the panel
-can see a press before its items do. Nothing changes while the switch is
-off, as it is by default.
+the press and then what came after it. A press on the scroll bar or its
+arrows works as before. Widget.HandleMouseInputOuter becomes virtual, so
+that the panel can see a press before its items do. Nothing changes while
+the switch is off, as it is by default.
 
 diff -ruN a/OpenRA.Game/Widgets/Widget.cs b/OpenRA.Game/Widgets/Widget.cs
 --- a/OpenRA.Game/Widgets/Widget.cs
@@ -40,7 +40,7 @@ diff -ruN a/OpenRA.Mods.Common/Widgets/ScrollPanelWidget.cs b/OpenRA.Mods.Common
  		protected bool upPressed;
  		protected bool downPressed;
  		protected bool upDisabled;
-@@ -332,10 +338,78 @@
+@@ -332,10 +338,79 @@
  		public override bool YieldMouseFocus(MouseInput mi)
  		{
  			upPressed = downPressed = thumbPressed = false;
@@ -81,7 +81,8 @@ diff -ruN a/OpenRA.Mods.Common/Widgets/ScrollPanelWidget.cs b/OpenRA.Mods.Common
 +
 +		bool CanDragList(int2 location)
 +		{
-+			return ContentHeight > Bounds.Height && IsVisible() && EventBoundsContains(location) && !scrollbarRect.Contains(location);
++			return ContentHeight > Bounds.Height && IsVisible() && EventBoundsContains(location)
++				&& !scrollbarRect.Contains(location) && !upButtonRect.Contains(location) && !downButtonRect.Contains(location);
 +		}
 +
 +		bool HandleHeldPress(MouseInput press, MouseInput mi)
