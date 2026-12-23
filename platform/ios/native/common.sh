@@ -12,6 +12,23 @@ IOS_PLATFORMS=(ios-arm64 ios-arm64-simulator)
 native_repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
 NATIVE_ROOT="${NATIVE_ROOT:-$native_repo_root/build/ios/native}"
 
+# only_help_argument USAGE ARGUMENT...: the scripts take no argument but -h or --help, which prints USAGE.
+only_help_argument() {
+	local usage=$1
+	shift
+	case "$#:${1:-}" in
+		0:) ;;
+		1:-h | 1:--help)
+			echo "$usage"
+			exit 0
+			;;
+		*)
+			echo "$usage" >&2
+			exit 2
+			;;
+	esac
+}
+
 # Xcode's tools for these scripts only, never system-wide (xcode-select).
 if [ -z "${DEVELOPER_DIR:-}" ] && [ -d /Applications/Xcode.app/Contents/Developer ]; then
 	export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
@@ -46,20 +63,34 @@ target_for() {
 	esac
 }
 
-# set_cmake_args PLATFORM: sets the array CMAKE_ARGS to what CMake needs to cross-compile a slice. The
-# header padding lets make_framework give the library its framework's install name.
-set_cmake_args() {
-	local sdk_path
-	sdk_path=$(sdk_path_for "$1")
-	# shellcheck disable=SC2034 # read by the scripts that source this file
-	CMAKE_ARGS=(
-		-DCMAKE_SYSTEM_NAME=iOS
-		"-DCMAKE_OSX_SYSROOT=$sdk_path"
-		-DCMAKE_OSX_ARCHITECTURES=arm64
-		"-DCMAKE_OSX_DEPLOYMENT_TARGET=$IOS_DEPLOYMENT_TARGET"
-		-DCMAKE_BUILD_TYPE=Release
-		"-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-headerpad_max_install_names"
-	)
+# cmake_build NAME PLATFORM OPTION...: configures and builds the source release in $SOURCE_DIR for one slice
+# with CMake, in $NATIVE_ROOT/work/NAME/build-PLATFORM, with the library's own OPTIONs. Sets BUILD_DIR to that
+# folder. CMake's output goes to build.log there, whose end a failure shows. The header padding lets
+# make_framework give the library its framework's install name. CMake 4 refuses projects that ask for a CMake
+# older than 3.5, as the releases of FreeType and OpenAL Soft that the Mac runs do, unless told the oldest
+# policies to take.
+cmake_build() {
+	local name=$1 platform=$2 sdk_path
+	shift 2
+	if ! command -v cmake >/dev/null; then
+		echo "$name: CMake is needed (brew install cmake)" >&2
+		return 1
+	fi
+	sdk_path=$(sdk_path_for "$platform")
+	BUILD_DIR="$NATIVE_ROOT/work/$name/build-$platform"
+	rm -rf "$BUILD_DIR"
+	mkdir -p "$BUILD_DIR"
+	if ! {
+		cmake -S "$SOURCE_DIR" -B "$BUILD_DIR" -DCMAKE_SYSTEM_NAME=iOS "-DCMAKE_OSX_SYSROOT=$sdk_path" \
+			-DCMAKE_OSX_ARCHITECTURES=arm64 "-DCMAKE_OSX_DEPLOYMENT_TARGET=$IOS_DEPLOYMENT_TARGET" \
+			-DCMAKE_BUILD_TYPE=Release "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-headerpad_max_install_names" \
+			-DCMAKE_POLICY_VERSION_MINIMUM=3.5 "$@" &&
+			cmake --build "$BUILD_DIR" --parallel "$(sysctl -n hw.ncpu)"
+	} >"$BUILD_DIR/build.log" 2>&1; then
+		echo "$name: CMake failed for $platform; the end of $BUILD_DIR/build.log:" >&2
+		tail -n 30 "$BUILD_DIR/build.log" >&2
+		return 1
+	fi
 }
 
 # fetch_source NAME URL SHA256: the source release of a library, downloaded once into $NATIVE_ROOT/src and

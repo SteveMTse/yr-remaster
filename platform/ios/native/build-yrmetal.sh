@@ -4,27 +4,10 @@
 # and the simulator's slices into yrmetal.xcframework. The shaders are not in it: the app bundles them.
 set -euo pipefail
 
-usage() {
-	cat <<USAGE
-Usage: platform/ios/native/build-yrmetal.sh
-  Builds build/ios/native/out/yrmetal.xcframework from platform/apple/metal.
-USAGE
-}
-
-case "${1:-}" in
-	"") ;;
-	-h | --help)
-		usage
-		exit 0
-		;;
-	*)
-		usage >&2
-		exit 2
-		;;
-esac
-
 # shellcheck source=platform/ios/native/common.sh
 . "$(dirname "$0")/common.sh"
+only_help_argument "Usage: platform/ios/native/build-yrmetal.sh
+  Builds build/ios/native/out/yrmetal.xcframework from platform/apple/metal." "$@"
 
 # The package has no version of its own, and a framework needs one.
 YRMETAL_VERSION=1.0

@@ -23,6 +23,11 @@ copy at import time and run time.
 | OkLab (Björn Ottosson) | `oklab` in `tools/art/colour.py`: the conversion from linear sRGB and its matrices, from "A perceptual color space for image processing" (2020) | Public domain, or MIT (the post's own words, checked 2026-12-19) | https://bottosson.github.io/posts/oklab/ |
 | Scale2x (Andrea Mazzoleni, 2001, for AdvanceMAME) | The rule of the algorithm, from its own page; `tools/art/pixel_scale.py` is written here and copies no code | No code copied | https://www.scale2x.it/algorithm |
 | OpenRA engine shaders and SDL2 platform | `platform/apple/metal/Shaders/` ports the engine's GLSL programs (`glsl/`) to MSL; `engine-patches/0001` changes `OpenRA.Platforms.Default` | GPL-3.0 (`engine/COPYING`) | https://github.com/OpenRA/OpenRA |
+| SDL 3 (Sam Lantinga and contributors) | The iOS app's window, input and UIKit scene life cycle: release 3.4.22, built from its source release by `platform/ios/native/build-sdl2.sh` into the git-ignored `build/` (M12) | zlib (`LICENSE.txt`, checked 2026-12-22) | https://github.com/libsdl-org/SDL |
+| sdl2-compat (Sam Lantinga and contributors) | The SDL 2 API that the engine calls, on SDL 3, in the iOS app: release 2.32.76, built from its source release by `build-sdl2.sh`; `platform/ios/native/patches/sdl2-compat-ios.patch` changes it for iOS, with a few of its lines as context (M12) | zlib (`LICENSE.txt`, checked 2026-12-22) | https://github.com/libsdl-org/sdl2-compat |
+| OpenAL Soft (Chris Robinson and contributors) | The iOS app's audio: release 1.23.1, built from its source release by `platform/ios/native/build-openal.sh` (M12) | LGPL-2.0-or-later (`COPYING` and the source headers, checked 2026-12-22) | https://openal-soft.org |
+| FreeType (The FreeType Project) | The iOS app's font rendering: release 2.13.0, built from its source release by `platform/ios/native/build-freetype.sh` (M12) | FreeType License or GPL-2.0-or-later, at the user's choice; we take the GPL (`LICENSE.TXT`, checked 2026-12-22) | https://freetype.org |
+| Lua 5.1 (Lua.org, PUC-Rio) | The iOS app's script runtime: release 5.1.5, built from its source release by `platform/ios/native/build-lua.sh` (M12) | MIT (`COPYRIGHT`, checked 2026-12-22) | https://www.lua.org |
 
 ## Tools run, not shipped (M6)
 

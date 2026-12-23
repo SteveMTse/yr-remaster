@@ -3164,6 +3164,23 @@ exported.
 Consequences: five frameworks to load at launch and to sign; a library that the engine asks for under a new
 name needs a script and a line in the host's list of frameworks.
 
+## D-254 — The iOS app runs SDL 3 under sdl2-compat for UIKit's scene life cycle (2026-12-22, M12)
+Context: an app built with the iOS 27 SDK must run UIKit's scene life cycle, or it doesn't launch (Apple's
+TN3187), and .NET's iOS SDK refuses to build one whose `Info.plist` has no scene manifest (MT7199). The
+engine calls SDL 2 through `SDL2-CS`, and SDL 2, only maintained now, has no scene support. SDL 3 has it
+since 3.4.0.
+Decision: the iOS app carries SDL 3.4.22 and, as its `SDL2.framework`, sdl2-compat 2.32.76, SDL's own
+implementation of the SDL 2 API on SDL 3; its `Info.plist` names SDL 3's scene delegate. sdl2-compat had
+never been built for iOS, so `platform/ios/native/patches/sdl2-compat-ios.patch` makes it build there and
+find SDL 3 in the app's `Frameworks` folder (docs/design/ios-spike.md). The Mac keeps SDL 2.
+Rejected: SDL 2 with SDL 3's scene support backported, about 240 lines of SDL's UIKit layer that every
+later iOS fix would have to follow by hand; moving the engine to SDL 3, an engine change beyond a small
+patch and Wenbo's call (CLAUDE.md §2); and an app delegate of our own with SDL kept out of UIKit, which
+would take over the window, input and view handling that the engine gets from SDL.
+Consequences: the Mac and iOS run different SDLs, so a behaviour that differs between SDL 2 and
+sdl2-compat shows only on iOS; each SDL call on iOS passes through one more function. The patch is ours
+until upstream builds sdl2-compat for iOS; its fixes are of the kind upstream takes.
+
 ## D-255 — On iOS a map folder shows the maps it holds at startup (2026-12-22, M12)
 Context: the engine's map cache watches each folder that a mod's `MapFolders` names with a
 `FileSystemWatcher`, so that maps added, changed or deleted while the game runs appear at once
