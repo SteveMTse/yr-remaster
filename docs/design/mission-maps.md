@@ -126,6 +126,10 @@ importer too, which leaves of it only what differs, so that one can derive from 
 
 - Each thing has the name by which the triggers know it: `Structure12`, `Unit3`, `Infantry40`, `Aircraft1`,
   `Waypoint7`.
+- The map lists the ground's overlays, among them the low bridges, before the things that stand on them. A low bridge
+  kills, as it comes into the world, whatever on it may not stand there, which the world can tell only once it has
+  loaded: a unit listed before the bridge under it would make the map fail to load. Upstream's importer lists the
+  overlays last.
 - A placed unit's posture, its rank, its group and whether teams may recruit it are in `MissionUnitInit`, and a
   building's flags in `MissionBuildingInit`.
 - What the original lists as infantry has its place in the cell, but for those of ours that fill one, as the animal that
