@@ -28,7 +28,7 @@ namespace OpenRA.Mods.YR.Traits
 		public override object Create(ActorInitializer init) { return new ResumableGame(init.World); }
 	}
 
-	public class ResumableGame : IWorldLoaded, INotifyGameSaved, INotifyActorDisposing
+	public class ResumableGame : IWorldLoaded, INotifyGameSaved, INotifyActorDisposing, ITimeAwaySteps
 	{
 		/// <summary>
 		/// The trait of the world on the screen, or null while there is none. The engine keeps its current world to itself,
@@ -37,65 +37,42 @@ namespace OpenRA.Mods.YR.Traits
 		public static ResumableGame Current { get; private set; }
 
 		readonly World world;
-
-		// Whether Leave saved the game, which Return then takes back.
-		bool left;
-
-		// What to do once the server has written the save that Leave asked for; null while none is wanted.
-		Action whenSaved;
-		bool pausedForTheApp;
+		readonly TimeAway timeAway;
 
 		public ResumableGame(World world)
 		{
 			this.world = world;
+			timeAway = new TimeAway(this);
 		}
 
 		/// <summary>
 		/// Saves and pauses the game as the app leaves the screen. Returns false, having done nothing, when there is nothing
-		/// to save, as the in-game menu would offer none: no single-player game, a replay, or a game the player has won or
-		/// lost; or while a save is still being loaded. Otherwise <paramref name="whenSaved"/> runs once the save is written.
+		/// to save. Otherwise <paramref name="whenSaved"/> runs once the save is written, unless the app returns first.
 		/// </summary>
 		public bool Leave(Action whenSaved)
 		{
-			if (world.Type != WorldType.Regular || world.IsReplay || !world.LobbyInfo.GlobalSettings.GameSavesEnabled
-				|| world.IsLoadingGameSave || !world.Players.Any(p => p.Playable && p.WinState == WinState.Undefined))
-				return false;
-
-			// The save asks for immediate orders and the pause for one of a frame to come, so the save is of the game as it
-			// was playing, and a resumed game doesn't start paused.
-			left = true;
-			this.whenSaved = whenSaved;
-			world.RequestGameSave(InterruptedGame.SaveFileName);
-
-			// A game the player paused stays theirs to go on with.
-			if (!world.PredictedPaused)
-			{
-				world.SetPauseState(true);
-				pausedForTheApp = true;
-			}
-
-			return true;
+			return timeAway.Leave(CanSave(), world.PredictedPaused, whenSaved);
 		}
 
-		/// <summary>
-		/// Goes on with the game as the app returns, which still has it. iOS also reports the app's return as it starts,
-		/// with nothing to take back, and the mark it may find then is the next start's to resume.
-		/// </summary>
+		/// <summary>Goes on with the game as the app returns, which still has it.</summary>
 		public void Return()
 		{
-			if (!left)
-				return;
-
-			// A save still on its way must not mark the game as left.
-			left = false;
-			whenSaved = null;
-			InterruptedGame.Of(Game.ModData).Clear();
-			if (pausedForTheApp)
-			{
-				world.SetPauseState(false);
-				pausedForTheApp = false;
-			}
+			timeAway.Return();
 		}
+
+		// As the in-game menu offers saving: a single-player game that isn't a replay and that the player hasn't won or lost.
+		// And not while a save is still being loaded.
+		bool CanSave()
+		{
+			return world.Type == WorldType.Regular && !world.IsReplay && world.LobbyInfo.GlobalSettings.GameSavesEnabled
+				&& !world.IsLoadingGameSave && world.Players.Any(p => p.Playable && p.WinState == WinState.Undefined);
+		}
+
+		void ITimeAwaySteps.RequestSave() { world.RequestGameSave(InterruptedGame.SaveFileName); }
+		void ITimeAwaySteps.Pause() { world.SetPauseState(true); }
+		void ITimeAwaySteps.Unpause() { world.SetPauseState(false); }
+		void ITimeAwaySteps.MarkTheSave() { InterruptedGame.Of(Game.ModData).Mark(); }
+		void ITimeAwaySteps.ClearTheMark() { InterruptedGame.Of(Game.ModData).Clear(); }
 
 		void IWorldLoaded.WorldLoaded(World w, WorldRenderer wr)
 		{
@@ -104,14 +81,7 @@ namespace OpenRA.Mods.YR.Traits
 
 		void INotifyGameSaved.GameSaved(World w)
 		{
-			// Any save of the player's own comes here as well.
-			if (whenSaved == null)
-				return;
-
-			InterruptedGame.Of(Game.ModData).Mark();
-			var saved = whenSaved;
-			whenSaved = null;
-			saved();
+			timeAway.Saved();
 		}
 
 		void INotifyActorDisposing.Disposing(Actor self)
