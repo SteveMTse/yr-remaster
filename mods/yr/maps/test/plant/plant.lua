@@ -7,16 +7,19 @@
    It plays itself. Run
      tools/testmaps/run_test_map.py plant
    which starts the game on this map and prints the "TEST plant" lines of the lua log.
-   Tester, Russian, with a war factory and power plants, buys a Rhino tank three times:
-     full-price  with no industrial plant: what the tank cost is the full price;
-     discount    with a powered industrial plant: the tank costs less than the full price, and its
-                 training time is the full one scaled by the price;
-     low-power   with the plant but no power plant left: the tank costs the full price again.
-   No price or time is written here: each price is what the tank took from Tester's cash, as the game's
-   own files set it, and each time is measured. The cases run one after another, since the war factory
-   trains one tank at a time. A failed case ends the run and the later ones fail as not run, so
-   low-power, which a plant that never discounts would pass, passes only after discount passed. The
-   camera looks at the war factory, so a run can also be watched.
+   Tester, Russian, with a war factory, barracks and power plants, buys a Rhino tank three times and a
+   conscript twice:
+     full-price          with no industrial plant: what the tank cost is the full price;
+     infantry-full-price nor does the conscript cost less;
+     discount            with a powered industrial plant: the tank costs less than the full price, and its
+                         training time is the full one scaled by the price;
+     infantry-discount   the plant takes the soldiers' share off the conscript's price too;
+     low-power           with the plant but no power plant left: the tank costs the full price again.
+   No tank's price or time is written here: each price is what the tank took from Tester's cash, as the
+   game's own files set it, and each time is measured. The conscript's share is the map's own. The cases
+   run one after another. A failed case ends the run and the later ones fail as not run, so low-power,
+   which a plant that never discounts would pass, passes only after discount passed. The camera looks at
+   the war factory, so a run can also be watched.
 ]]
 
 Tester = Player.GetPlayer("Tester")
@@ -24,10 +27,14 @@ Tester = Player.GetPlayer("Tester")
 -- Apart from each other, so no building overlaps and no tank leaves into another. A cell is on this
 -- isometric map only where its x is well above its y.
 WarFactoryCell = CPos.New(60, 10)
+BarracksCell = CPos.New(80, 18)
 IndustrialPlantCell = CPos.New(70, 10)
 PowerPlantCells = { CPos.New(80, 10), CPos.New(60, 18), CPos.New(70, 18) }
 
--- Enough for every tank Tester buys here.
+-- The share of the conscript's price that the map's rules leave him with the plant.
+InfantryShare = 50
+
+-- Enough for every unit Tester buys here.
 StartingCash = 20000
 
 -- A building removes itself on its next activity and leaves the world, taking its power with it, at
@@ -69,6 +76,33 @@ BuyTank = function(case, onBought)
 	local started = DateTime.GameTime
 	TestMap.Train(Tester, "htnk", case, function()
 		onBought(cash - Tester.Cash, DateTime.GameTime - started)
+	end)
+end
+
+-- Buys a conscript and hands its price to onBought.
+BuyConscript = function(case, onBought)
+	local cash = Tester.Cash
+	TestMap.Train(Tester, "e2", case, function()
+		onBought(cash - Tester.Cash)
+	end)
+end
+
+RunInfantryFullPrice = function(onDone)
+	BuyConscript("infantry-full-price", function(price)
+		TestMap.Report("infantry-full-price", price > 0, "paid " .. price)
+		if price > 0 then
+			onDone(price)
+		end
+	end)
+end
+
+RunInfantryDiscount = function(fullPrice, onDone)
+	BuyConscript("infantry-discount", function(price)
+		local expected = math.floor(fullPrice * InfantryShare / 100)
+		TestMap.Report("infantry-discount", price == expected, "paid " .. price .. ", expected " .. expected)
+		if price == expected then
+			onDone()
+		end
 	end)
 end
 
@@ -129,11 +163,14 @@ RunLowPower = function(powerPlants, fullPrice)
 end
 
 WorldLoaded = function()
-	TestMap.Start("plant", { "full-price", "discount", "low-power" })
+	TestMap.Start("plant", {
+		"full-price", "infantry-full-price", "discount", "infantry-discount", "low-power"
+	})
 
 	Tester.Cash = StartingCash
 
 	Actor.Create("naweap", true, { Owner = Tester, Location = WarFactoryCell })
+	Actor.Create("nahand", true, { Owner = Tester, Location = BarracksCell })
 	local powerPlants = BuildPowerPlants()
 
 	TestMap.Look(WarFactoryCell)
@@ -141,8 +178,12 @@ WorldLoaded = function()
 	-- Build doesn't work in the first tick.
 	Trigger.AfterDelay(1, function()
 		RunFullPrice(function(fullPrice, fullTicks)
-			RunDiscount(fullPrice, fullTicks, function()
-				RunLowPower(powerPlants, fullPrice)
+			RunInfantryFullPrice(function(infantryPrice)
+				RunDiscount(fullPrice, fullTicks, function()
+					RunInfantryDiscount(infantryPrice, function()
+						RunLowPower(powerPlants, fullPrice)
+					end)
+				end)
 			end)
 		end)
 	end)

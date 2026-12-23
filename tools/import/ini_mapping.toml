@@ -615,12 +615,44 @@ traits = [
     "SpawnActorPower",
 ]
 
-# A factory plant discounts the types of one list by UnitsCostBonus. Every plant must name the same
-# bonus, because one prerequisite can't tell two plants apart; a plant that names none or a whole one
-# discounts nothing and writes no multiplier at all.
+# A factory plant discounts the buildable types of each list by a bonus of its own. Every plant must
+# name the same bonus, because one prerequisite can't tell two plants apart; a plant that names none or
+# a whole one discounts nothing and writes no multiplier at all.
 [[cost_bonus]]
 ini = "UnitsCostBonus"
 list = "VehicleTypes"
+trait = "ProductionCostMultiplier@industrialplant"
+field = "Multiplier"
+conversion = "percent"
+
+# M5i: the other kinds a plant discounts. Buildings take one of two, by whether their section's BuildCat
+# puts them on the original's combat tab (docs/design/discounts.md).
+[[cost_bonus]]
+ini = "InfantryCostBonus"
+list = "InfantryTypes"
+trait = "ProductionCostMultiplier@industrialplant"
+field = "Multiplier"
+conversion = "percent"
+
+[[cost_bonus]]
+ini = "AircraftCostBonus"
+list = "AircraftTypes"
+trait = "ProductionCostMultiplier@industrialplant"
+field = "Multiplier"
+conversion = "percent"
+
+[[cost_bonus]]
+ini = "BuildingsCostBonus"
+list = "BuildingTypes"
+combat_tab = false
+trait = "ProductionCostMultiplier@industrialplant"
+field = "Multiplier"
+conversion = "percent"
+
+[[cost_bonus]]
+ini = "DefensesCostBonus"
+list = "BuildingTypes"
+combat_tab = true
 trait = "ProductionCostMultiplier@industrialplant"
 field = "Multiplier"
 conversion = "percent"

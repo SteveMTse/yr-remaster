@@ -187,7 +187,6 @@ def test_guard_range_is_registered() -> None:
 
 def test_scaled_values() -> None:
     assert c.frames_to_ticks("60") == 60
-    assert c.speed("4") == 60
     assert c.speed("0") == 0
     assert c.facing_rate("5") == 20
     assert c.leptons("64") == 256
@@ -434,6 +433,21 @@ def test_launch_pitch(text: str, steps: int) -> None:
     assert c.launch_pitch(text) == steps
 
 
+@pytest.mark.parametrize(
+    ("text", "value"),
+    [("4", 40), ("3", 28), ("1", 8), ("99", 1012), ("100", 1020), ("250", 1020), (" 13 ", 132)],
+)
+def test_speed_is_whole_leptons_a_frame_of_a_share_of_the_top_speed(text: str, value: int) -> None:
+    """A speed's share is made whole leptons, cut below 256 of them, four WDist each."""
+    assert c.speed(text) == value
+
+
+@pytest.mark.parametrize("text", ["-1", "4.5", "x", ""])
+def test_speed_rejects(text: str) -> None:
+    with pytest.raises(c.ConversionError):
+        c.speed(text)
+
+
 @pytest.mark.parametrize("text", ["1", "1.0", "0.999", "1.01", "x"])
 def test_launch_pitch_rejects(text: str) -> None:
     """A missile launched straight up, or rounded to it, has no arc to a target: the trait would refuse it."""
@@ -441,13 +455,13 @@ def test_launch_pitch_rejects(text: str) -> None:
         c.launch_pitch(text)
 
 
-@pytest.mark.parametrize(("text", "value"), [("0.6", 9), ("1.1", 17), ("2", 30), (".04", 1)])
+@pytest.mark.parametrize(("text", "value"), [("0.6", 6), ("1.1", 11), ("2", 20), (".05", 1), ("150", 1536)])
 def test_acceleration(text: str, value: int) -> None:
-    """An acceleration is an INI speed gained each frame, scaled by the speed factor and rounded half up."""
+    """An acceleration is a speed's share gained each frame, uncut, in WDist and rounded half up."""
     assert c.acceleration(text) == value
 
 
-@pytest.mark.parametrize("text", ["0", "0.02", "-1", "1e3", ""])
+@pytest.mark.parametrize("text", ["0", "0.02", ".04", "-1", "1e3", ""])
 def test_acceleration_rejects(text: str) -> None:
     """An acceleration has to be a plain decimal that moves a missile at all."""
     with pytest.raises(c.ConversionError):
@@ -579,7 +593,7 @@ def test_omni_crush_resistance_keeps_the_vehicle_class(text: str, classes: str) 
         ("cells", "1.5", "1c512"),
         ("sight", "11.5", "10c0"),
         ("frames", "20", "20"),
-        ("speed", "6", "90"),
+        ("speed", "6", "60"),
         ("leptons", "64", "256"),
         ("facing_rate", "5", "20"),
         ("armor", "wood", "Wood"),
@@ -594,7 +608,7 @@ def test_omni_crush_resistance_keeps_the_vehicle_class(text: str, classes: str) 
         ("omni_crush_classes", "no", "vehicle, omnicrushable"),
         ("actor_name", "BPLN", "bpln"),
         ("pitch", "0.25", "64"),
-        ("acceleration", "0.6", "9"),
+        ("acceleration", "0.6", "6"),
         ("lepton_rate", "2.5", "10"),
         ("climb_rate", "5", "20"),
         ("jumpjet_height", "500", "2000"),

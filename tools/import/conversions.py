@@ -19,7 +19,11 @@ FIXED_ONE = 1 << 16
 MOST_SIGHT = 10  # cells
 LEPTONS_PER_CELL = 256
 WDIST_PER_LEPTON = 4
-SPEED_FACTOR = 15
+# The original reads a type's Speed as a share of a top speed of 256 leptons a frame, and keeps the leptons
+# whole and under 256 (D-153).
+SPEED_SHARE_WHOLE = 100
+LEPTONS_AT_WHOLE_SPEED = 256
+MOST_SPEED_LEPTONS = 255
 FACING_RATE_FACTOR = 4
 TICKS_PER_MINUTE = 1500
 # The minute that the original counts its production and its animations by.
@@ -329,12 +333,16 @@ def guard_range(text: str) -> int:
 
 
 def speed(text: str) -> int:
-    """Read an INI speed and scale it to WDist per tick by the factor calibrated
-    against upstream ra2."""
+    """Read an INI speed, a share of the original's top speed, as the WDist a tick it moves (D-153).
+
+    The share is turned into leptons a frame by integer division, which drops the fraction as the original's
+    `int` arithmetic does, and cut below 256; a frame is a tick.
+    """
     value = integer(text)
     if value < 0:
         raise ConversionError(f"not a speed: {text!r}")
-    return value * SPEED_FACTOR
+    leptons = value * LEPTONS_AT_WHOLE_SPEED // SPEED_SHARE_WHOLE
+    return min(leptons, MOST_SPEED_LEPTONS) * WDIST_PER_LEPTON
 
 
 def facing_rate(text: str) -> int:
@@ -395,9 +403,11 @@ def launch_pitch(text: str) -> int:
 def acceleration(text: str) -> int:
     """Read an INI acceleration, the speed a missile gains each frame, as WDist per tick per tick.
 
-    It is scaled by the speed factor and rounded half up; one too small to move a missile at all is refused.
+    It is read as a speed's share, uncut, and rounded half up, so a missile takes as many ticks to its top
+    speed as the original's frames; one too small to move a missile at all is refused.
     """
-    value = _round_half_up(_decimal(text, "an acceleration") * SPEED_FACTOR)
+    share = _decimal(text, "an acceleration")
+    value = _round_half_up(share * LEPTONS_AT_WHOLE_SPEED * WDIST_PER_LEPTON / SPEED_SHARE_WHOLE)
     if value == 0:
         raise ConversionError(f"an acceleration too small to move: {text!r}")
     return value

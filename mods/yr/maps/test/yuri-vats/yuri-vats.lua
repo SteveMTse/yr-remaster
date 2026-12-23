@@ -30,6 +30,9 @@ SettleDelay = DateTime.Seconds(1)
 -- Enough for every unit trained here.
 StartingCash = 50000
 
+-- Far longer than a stopped unit takes to leave the world.
+ClearTimeout = DateTime.Seconds(10)
+
 -- A copy comes out the moment the original does; this is far longer, so a copy that comes late is counted too.
 CopyWait = DateTime.Seconds(5)
 
@@ -57,18 +60,34 @@ CountOf = function(player, actorType)
 	return #player.GetActorsByType(actorType)
 end
 
--- Destroys every unit trained so far, so no soldier of one side shoots one of the other's in a later case, and
--- calls onCleared() once they have left the world, so no count of the next case includes them.
-ClearUnits = function(onCleared)
+-- Destroys every unit trained so far, so no soldier of one side shoots one of the other's in a later case. Once
+-- they have left the world, so that no count of the next case includes them, the case passes with passed and
+-- onCleared() runs. A unit leaves only once it has stopped, so one still walking out of its barracks is stopped
+-- first; the case fails if one stays.
+ClearUnits = function(case, passed, onCleared)
+	local units = { }
 	for _, player in ipairs({ Tester, Enemy }) do
 		for _, actorType in ipairs({ "init", "ltnk", "e2" }) do
 			for _, unit in ipairs(player.GetActorsByType(actorType)) do
+				unit.Stop()
 				unit.Destroy()
+				units[#units + 1] = unit
 			end
 		end
 	end
 
-	Trigger.AfterDelay(SettleDelay, onCleared)
+	TestMap.WaitFor(case, function()
+		for _, unit in ipairs(units) do
+			if unit.IsInWorld then
+				return false
+			end
+		end
+
+		return true
+	end, ClearTimeout, function()
+		TestMap.Report(case, true, passed)
+		onCleared()
+	end, "a unit trained here never left the world")
 end
 
 -- Returns true when the actor stands within reach cells of the cell in x and in y.
@@ -99,8 +118,7 @@ RunBarracksSoldierCopied = function(onDone)
 				end
 			end
 
-			TestMap.Report(case, true, "the init came out again next to the vats")
-			ClearUnits(onDone)
+			ClearUnits(case, "the init came out again next to the vats", onDone)
 		end)
 	end)
 end
@@ -132,8 +150,7 @@ RunTwoVatsTwoCopies = function(onDone)
 						return
 					end
 
-					TestMap.Report(case, true, "both vats copied the init and no copy of a copy came out")
-					ClearUnits(onDone)
+					ClearUnits(case, "both vats copied the init and no copy of a copy came out", onDone)
 				end)
 			end)
 		end)
@@ -154,8 +171,7 @@ RunVehicleNotCopied = function(onDone)
 				return
 			end
 
-			TestMap.Report(case, true, "the ltnk was not copied")
-			ClearUnits(onDone)
+			ClearUnits(case, "the ltnk was not copied", onDone)
 		end)
 	end)
 end
@@ -182,8 +198,7 @@ RunLowPowerStillCopies = function(onDone)
 					-- The cases that follow need Tester's power back.
 					TesterPower = Actor.Create("nanrct", true, { Owner = Tester, Location = CPos.New(54, 22) })
 
-					TestMap.Report(case, true, "both vats copied the init with no power")
-					ClearUnits(onDone)
+					ClearUnits(case, "both vats copied the init with no power", onDone)
 				end)
 			end)
 		end,
@@ -212,8 +227,7 @@ RunOtherOwnerBarracks = function(onDone)
 				return
 			end
 
-			TestMap.Report(case, true, "the e2 was not copied by Tester's vats")
-			ClearUnits(onDone)
+			ClearUnits(case, "the e2 was not copied by Tester's vats", onDone)
 		end)
 	end)
 end
@@ -238,8 +252,7 @@ RunCapturedVatsCopiesForCaptor = function(onDone)
 						return
 					end
 
-					TestMap.Report(case, true, "the captured vats copied the e2 for Enemy")
-					ClearUnits(onDone)
+					ClearUnits(case, "the captured vats copied the e2 for Enemy", onDone)
 				end)
 			end)
 		end,
@@ -307,9 +320,8 @@ RunBlockedExitsCopyNothing = function(onDone)
 								return
 							end
 
-							TestMap.Report(case, true,
-								"no init came out with the exits walled or later, and the next one was copied")
-							ClearUnits(onDone)
+							ClearUnits(case,
+								"no init came out with the exits walled or later, and the next one was copied", onDone)
 						end)
 					end)
 				end)

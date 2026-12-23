@@ -94,7 +94,7 @@ def _index(**overrides: Any) -> str:
                 Health=_node(HP=_node("100")),
                 Valued=_node(Cost=_node("210")),
                 RevealsShroud=_node(Range=_node("6c0")),
-                Mobile=_node(Speed=_node("45")),
+                Mobile=_node(Speed=_node("28")),
                 Armor=_node(Type=_node("Flak")),
             ),
             "tpet": _node(Health=_node(HP=_node("111")), Mobile=_node()),
@@ -222,14 +222,13 @@ def test_the_committed_mapping_loads() -> None:
         r.PowerRow("RechargeTime", "ChargeInterval", "minutes", "BuildingTypes", powers),
         r.PowerRow("UIName", "Name", "csf_key", "BuildingTypes", powers),
     )
+    plant = ("ProductionCostMultiplier@industrialplant", "Multiplier", "percent")
     assert MAPPING.bonus_rows == (
-        r.BonusRow(
-            "UnitsCostBonus",
-            "VehicleTypes",
-            "ProductionCostMultiplier@industrialplant",
-            "Multiplier",
-            "percent",
-        ),
+        r.BonusRow("UnitsCostBonus", "VehicleTypes", *plant),
+        r.BonusRow("InfantryCostBonus", "InfantryTypes", *plant),
+        r.BonusRow("AircraftCostBonus", "AircraftTypes", *plant),
+        r.BonusRow("BuildingsCostBonus", "BuildingTypes", *plant, combat_tab=False),
+        r.BonusRow("DefensesCostBonus", "BuildingTypes", *plant, combat_tab=True),
     )
 
 
@@ -463,12 +462,12 @@ def test_actor_fields_are_written_only_into_traits_the_actor_has() -> None:
         "Health": {"HP": "123"},
         "Valued": {"Cost": "210"},
         "RevealsShroud": {"Range": "6c0"},
-        "Mobile": {"Speed": "45"},
+        "Mobile": {"Speed": "28"},
         "Armor": {"Type": "Flak"},
     }
     assert actor_tree["tcrawler"] == {
         "Health": {"HP": "432"},
-        "Mobile": {"Speed": "105", "TurnSpeed": "24"},
+        "Mobile": {"Speed": "68", "TurnSpeed": "24"},
         "Turreted": {"TurnSpeed": "24"},
         "Armor": {"Type": "Heavy"},
     }
@@ -770,7 +769,7 @@ def test_rows_limited_to_lists_skip_types_from_other_lists() -> None:
         }
     )
     actor_tree, _, summary = _import(rules, index)
-    assert actor_tree == {"tplane": {"Aircraft": {"Speed": "135"}}}
+    assert actor_tree == {"tplane": {"Aircraft": {"Speed": "92"}}}
     assert summary.actors == 2
 
 
@@ -887,8 +886,8 @@ TABLE_ACTORS: dict[str, Any] = {
     "tsecond": _node(ChargeUp=_node(Interval=_node("1250"))),
     "tmissing": _node(ChargeUp=_node(Interval=_node("1250"))),
     "tbadtime": _node(ChargeUp=_node(Interval=_node("1250"))),
-    "tguard": _node(**{"TMultiplier@plant": _node(Multiplier=_node("100"))}),
-    "tkiller": _node(Barracks=_node(Range=_node("3"))),
+    "tguard": _node(Buildable=_node(), **{"TMultiplier@plant": _node(Multiplier=_node("100"))}),
+    "tkiller": _node(Buildable=_node(), Barracks=_node(Range=_node("3"))),
 }
 
 TABLE_INDEX = json.dumps({"actors": TABLE_ACTORS, "weapons": {}})
@@ -2211,8 +2210,8 @@ def test_a_missile_takes_its_flight_values() -> None:
             "TiltTicks": "30",
             "InitialPitch": "64",
             "LaunchPitch": "96",
-            "Acceleration": "30",
-            "Speed": "600",
+            "Acceleration": "20",
+            "Speed": "408",
         },
     }  # fmt: skip
     assert summary.missiles == 1
@@ -2358,7 +2357,7 @@ def test_rules_without_general_keep_the_missiles_hand_written() -> None:
     rules = _without_section(MISSILE_RULES, "General")
     actor_tree, weapon_tree, summary = _import_missile_rules(rules)
     assert "[General]: missing, so the missiles keep their hand-written values" in summary.kept
-    assert actor_tree["trocket"]["BallisticMissile"] == {"Speed": "600"}, (
+    assert actor_tree["trocket"]["BallisticMissile"] == {"Speed": "408"}, (
         "the missile's own section still sets it"
     )
     assert "V3Rocket" not in weapon_tree and "V3RocketE" not in weapon_tree
