@@ -72,7 +72,7 @@ verify_signatures() (
 	local code
 	for code in "$1/YRHost" "$1"/*.dylib "$1"/Frameworks/*.framework; do
 		if ! codesign --verify --strict "$code"; then
-			echo "$code: unsigned; delete build/ios/$target and platform/ios/YRHost/obj, then build again" >&2
+			echo "$code: no valid signature" >&2
 			exit 1
 		fi
 	done
@@ -83,9 +83,13 @@ build_app() {
 	if [[ $target == simulator ]]; then
 		runtime=iossimulator-arm64
 	fi
-	# The output stays between builds. .NET's iOS SDK keeps stamps of what it has signed in YRHost/obj, and a
-	# cache of what it has compiled ahead of time in the output: with the output deleted, it copies its
-	# runtime's libraries back with their old times, takes them for signed, and compiles every assembly again.
+	# Each build starts from scratch (D-258). .NET's iOS SDK judges by file dates what it needn't build again,
+	# but `make` puts the engine's Release assemblies back into engine/bin with older dates than the Debug ones
+	# that `make check` leaves there. An app built on top of an earlier one then held modules compiled ahead of
+	# time against both builds of an assembly, and the runtime aborts as it starts. The SDK's stamps of what it
+	# has signed, in the runtime's folder of YRHost/obj, go with the output: kept alone, they would pass the
+	# libraries that it copies again as signed.
+	rm -rf "$output" "platform/ios/YRHost/obj/Release/net10.0-ios/$runtime"
 	# From platform/ios, whose global.json picks .NET 10. The checkout's own picks .NET 6, for the engine.
 	(cd platform/ios && dotnet build YRHost/YRHost.csproj -c Release -r "$runtime" -nologo \
 		-p:YRVersion="$version" -o "$output/")

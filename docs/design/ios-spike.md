@@ -231,13 +231,19 @@ Mac: a small engine patch for M13, which also sets the UI scale.
 
 ## Building
 
-`build-app.sh` keeps the app's output folder from one build to the next. .NET's iOS SDK
-keeps stamps of what it has signed in `YRHost/obj` and its ahead-of-time compiler's cache
-in the output: with the output gone, it copies its runtime's libraries back with their old
-dates, takes them for signed, and iOS kills the app as it loads the first one. The script
-therefore checks each library's own signature after a build (`codesign --deep` doesn't look
-at libraries in the app's top folder). LLVM compiles the device's code only: it takes most
-of a quarter of an hour, and the simulator builds in a minute and a half without it.
+`build-app.sh` builds the app from scratch each time (D-258). .NET's iOS SDK judges by file
+dates what it needn't build again, and the engine's assemblies in `engine/bin` don't keep to
+them: `make check` puts the engine's Debug build there, and `make` puts the Release build
+back with its older dates. The first signed device build, made on top of an earlier one,
+held a module compiled ahead of time against the Debug `OpenRA.Game` beside modules compiled
+against the Release one, and Mono aborted as it started, as its check of the assemblies a
+module was compiled against requires. The output and the SDK's stamps of what it has signed,
+in `YRHost/obj`, go together: with the output gone and the stamps kept, the SDK copies its
+runtime's libraries back with their old dates, takes them for signed, and iOS kills the app
+as it loads the first one. The script also checks each library's own signature after a build
+(`codesign --deep` doesn't look at libraries in the app's top folder). LLVM compiles the
+device's code only: it takes most of a device build's twenty minutes, and the simulator
+builds in a minute and a half without it.
 
 ## Lifecycle
 

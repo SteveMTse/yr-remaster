@@ -3436,3 +3436,23 @@ UIKit through .NET's bindings, which are Apple-native code outside Swift.
 Consequences: of D-014's list, the iOS host app holds no Apple-native code now; CLAUDE.md §7 still names
 it among the Swift parts, which the M12 report puts to Wenbo. An app's own folder and its Documents are
 found the same way on the device and in the simulator.
+
+## D-258 — iOS builds start from scratch (2026-12-23, M12)
+Context: .NET's iOS SDK builds an app incrementally, judging by file dates, and `build-app.sh` kept the
+app's output between builds, as the SDK's stamps of what it has signed in `YRHost/obj` must go with it.
+The engine's assemblies in `engine/bin` don't keep to file dates: `make check` builds the engine in Debug
+into that folder, and `make` puts the Release build back with the older dates its files have in
+`obj/Release`. The first signed device build, on top of an unsigned one from hours before, kept that
+build's module of `OpenRA.Game`, compiled ahead of time against the Debug assembly, and that assembly in
+the app, while it compiled the generic code that all assemblies share and the yr mod's module against the
+Release one. Mono checks the identity (MVID) of each assembly a module was compiled against, and aborted
+as the app started: a dependency "cannot be found or it is out of date".
+Decision: `build-app.sh` deletes the target's output and its runtime's folder in `YRHost/obj` before each
+build.
+Rejected: keeping incremental builds and starting afresh only when the contents of `engine/bin` change,
+which is more code for no gain, as a device build compiles the shared generic code and runs LLVM over it
+again after any change, most of its twenty minutes (the incremental build took 20 minutes, the first full
+one 18); and having `make` give the files in `engine/bin` new dates, which changes the Mod SDK's build for
+one consumer of it.
+Consequences: every simulator build takes its minute and a half, and every device build its twenty
+minutes, as before.
