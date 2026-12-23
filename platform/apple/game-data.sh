@@ -16,7 +16,7 @@ copy_game_data() {
 	# behind, because codesign refuses files that have them.
 	cp -LRX mods/* "$dest/mods/"
 	sed -i '' "s|{DEV_VERSION}|$version|" "$dest"/mods/*/mod.yaml
-	# The player would find the test maps among the missions. The mod mounts their folder, so it stays.
+	# The player would find the test maps among the missions. The mod mounts their folder only where it is: an
+	# iOS app's bundle keeps no empty folder.
 	rm -r "$dest/mods/$MOD_ID/maps/test"
-	mkdir "$dest/mods/$MOD_ID/maps/test"
 }
