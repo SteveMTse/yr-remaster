@@ -26,7 +26,7 @@
 		<!-- A device runs no code compiled at run time. Every assembly is compiled ahead of time, and the interpreter runs
 		     the code that the engine makes at run time: the sync hash of each type and the compiled conditions. -->
 		<MtouchInterpreter>-all</MtouchInterpreter>
-		<!-- LLVM speeds up a device's code but takes most of a build's quarter of an hour: the simulator does without. -->
+		<!-- LLVM speeds up a device's code but takes most of a device build's twenty minutes: the simulator does without. -->
 		<MtouchUseLlvm Condition="'$(RuntimeIdentifier)' == 'iossimulator-arm64'">false</MtouchUseLlvm>
 		<!-- Untrimmed: the engine finds traits, widgets and their fields by reflection. -->
 		<MtouchLink>None</MtouchLink>

@@ -32,9 +32,15 @@ moved M12 forward beside the campaigns on 22 December (D-250).
 ```
 platform/ios/
   YRHost/            the app: a net10.0-ios project, its Main, the native-library resolver, Info.plist
-  native/            scripts that build the native libraries as xcframeworks
+  native/            scripts that build the native libraries as xcframeworks, and the helper all share
   build-app.sh       builds the engine, the libraries and the app for the simulator or a device
   run-simulator.sh   installs and starts the app in a simulator, with Wenbo's content copied in
+  provision.sh       has Xcode register the app with a team and make its profile, for a device
+  device-test.sh     plays M12's unit order on a device with XCUITest (DeviceTests.swift)
+  xcode-project.sh   writes the Xcode projects of the two scripts above
+  global.json        the .NET SDK that builds the app
+platform/apple/
+  game-data.sh       stages the game's files, for the Mac app and the iOS app alike
 ```
 
 **Managed code.** The host references the engine's and our mod's assemblies as `make` built
@@ -81,7 +87,8 @@ host ends the process: SDL would keep the app running with nothing left on the s
 
 **Files.** The app bundle is the engine folder. It holds the assemblies, the native
 frameworks, the Metal shaders (`yrmetal/*.metal`, compiled at startup as on the Mac,
-D-020), the engine's `VERSION`, `AUTHORS`, `COPYING` and `global mix database.dat`, and
+D-020), the engine's `VERSION`, `AUTHORS`, `COPYING`, `global mix database.dat`, IP2Location's
+country database and the OpenGL renderer's `glsl/`, and
 `mods/`: our `yr` and `ra2`, and the engine's `common`, `common-content` and `ts`, as the
 Mac app copies them (design/mac-app.md). Like the Mac app, it holds the files that
 `make import` wrote from Wenbo's game, so it is built only in the git-ignored `build/` and
@@ -90,7 +97,9 @@ and neither are the test maps: the mod mounts their folder only where it exists.
 `Documents/` is the support folder: settings, logs, replays, and `Content/yr/`, the
 archives that `run-simulator.sh` copies there from the installed content, with
 `Content/yr-hd/` when the Mac has the larger artwork. On a device, Finder's file sharing
-copies them in (`UIFileSharingEnabled`).
+copies them in (`UIFileSharingEnabled`). iOS backs up `Documents/` to iCloud and to a Mac
+by default, the content with it: a build for longer use keeps `Content/` out of backups
+(`NSURLIsExcludedFromBackupKey`, a Foundation call, so the Swift layer's: D-257), M13.
 
 ## Managed code without a JIT
 
@@ -109,7 +118,7 @@ What the scan of the engine and of our three assemblies found, with how iOS cope
 | `Expression.Compile` | `VariableExpression.cs`: conditions in the rules | once per expression at load, evaluated often | runs through the interpreter |
 | `Expression.Compile` | `SyncReport.cs` | only for a desync report | the same |
 | `AssemblyLoader` and `Assembly.LoadFile` | `ObjectCreator`: the mod's `Assemblies:`; `Game.CreatePlatform`: the renderer | startup | replaced by the built-in map, patch 0120 |
-| calls from native code | Eluant: Lua's allocator, C functions and finalizers; the SDL startup callback | Lua: each map and mission script | Eluant hands Lua delegates of instance methods; Mono needs a wrapper for each, made ahead of time or by the interpreter; checked on the device first |
+| calls from native code | Eluant: Lua's allocator, C functions and finalizers; the SDL startup callback | Lua: each map and mission script | Eluant hands Lua delegates of instance methods; Mono needs a wrapper for each, made ahead of time or by the interpreter; not yet run: no map that the spike played runs Lua, and the first mission played on iOS checks it (M13) |
 | `Process.Start` | `Platform.GetCurrentPlatform` (`uname`), links, restarts | startup; a click | iOS refuses it. The `uname` call is caught and the platform is reported as unknown; the others run only on a click that the spike doesn't make |
 | reflection over generic types | `FieldLoader`, `ObjectCreator`, `TypeDictionary` | rules load | what the compiler didn't see ahead of time goes to the interpreter |
 | `FileSystemWatcher` | `MapCache`: each map folder | mod load | iOS has none; patch 0121 lets a folder show the maps it holds at startup (D-255) |
@@ -309,7 +318,9 @@ for a person to compare.
    simulator, where Mono may still compile at run time. Retired on both simulators, with a
    skirmish map loaded.
 2. The device, where nothing compiles at run time: `Sync.cs`'s emitted code, the compiled
-   conditions, and Eluant's callbacks from Lua.
-3. Frame rate and memory on the device, against iOS's memory limit for an app.
+   conditions, and Eluant's callbacks from Lua. Retired for the first two, which ran on Wenbo's
+   iPhone; Eluant's callbacks haven't run, as no map that the spike played runs Lua.
+3. Frame rate and memory on the device, against iOS's memory limit for an app. Measured on
+   Wenbo's iPhone (report M12); devices with less memory are M13's.
 4. A free team's signing: the seven-day profile and the device's own settings (Developer
-   Mode).
+   Mode). Retired: the app runs on Wenbo's iPhone, signed for his free team.

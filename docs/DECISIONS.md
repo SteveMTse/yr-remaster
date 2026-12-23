@@ -3431,8 +3431,8 @@ Rejected: linking all five statically into the executable and binding them as `_
 resolver as well, since the bindings (SDL2-CS, OpenAL-CS, Eluant) are third-party code whose names we don't
 change, and leaves every function the engine calls at the mercy of the linker's dead stripping; the Swift
 layer would also bring the Swift runtime's link flags into the .NET build. A framework keeps its exports as
-its own build made them, and each script checks after the build that the functions the engine calls are
-exported.
+its own build made them, and each script checks after the build that a sample of the functions the engine
+calls is exported, the Metal layer's script every function its header declares.
 Consequences: six frameworks to load at launch and to sign; a library that the engine asks for under a new
 name needs a script and a line in the host's list of frameworks.
 
