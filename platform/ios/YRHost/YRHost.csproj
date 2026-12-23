@@ -61,6 +61,7 @@
 		<NativeReference Include="$(NativeFrameworks)/freetype6.xcframework" Kind="Framework" />
 		<NativeReference Include="$(NativeFrameworks)/lua51.xcframework" Kind="Framework" />
 		<NativeReference Include="$(NativeFrameworks)/yrmetal.xcframework" Kind="Framework" />
+		<NativeReference Include="$(NativeFrameworks)/yrservices.xcframework" Kind="Framework" />
 	</ItemGroup>
 
 	<ItemGroup>
