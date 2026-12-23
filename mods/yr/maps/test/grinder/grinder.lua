@@ -43,17 +43,15 @@ PlantCell = CPos.New(90, 30)
 -- enough that the grinder is not built on top of them.
 UnitOffset = CVec.New(8, 0)
 
--- The industrial plant and the power plants of the last case, away from every lane so that none of them
--- stands where a unit walks.
+-- The industrial plant of the last case, away from every lane so that it doesn't stand where a unit walks.
 IndustrialPlantCell = CPos.New(64, 46)
-PowerPlantCells = { CPos.New(72, 46), CPos.New(80, 46) }
 
 -- The industrial plant's multiplier, and the value of grind.valued, which it is paid whatever it costs: this
 -- map's rules set both.
 PlantMultiplier = 80
 ValuedPayment = 700
 
--- How long the plant case waits for the industrial plant's prerequisite, which needs the power plants built.
+-- How long the plant case waits for the industrial plant's prerequisite, which comes with the plant itself.
 PlantReadyTimeout = DateTime.Seconds(10)
 
 RunShare = function(onDone)
@@ -187,15 +185,12 @@ RunBot = function(onDone)
 	end)
 end
 
--- The grinder is created with the plants, so that its build-up runs while Tester waits for the prerequisite.
+-- The grinder is created with the industrial plant, so that its build-up runs while Tester waits for the
+-- prerequisite.
 RunPlant = function(onDone)
 	TestMap.Look(PlantCell)
 
 	Actor.Create("naindp", true, { Owner = Tester, Location = IndustrialPlantCell })
-	for _, cell in ipairs(PowerPlantCells) do
-		Actor.Create("napowr", true, { Owner = Tester, Location = cell })
-	end
-
 	local grinder = Actor.Create("yagrnd", true, { Owner = Tester, Location = PlantCell })
 
 	TestMap.WaitFor("plant", function() return Tester.HasPrerequisites({ "industrialplant" }) end, PlantReadyTimeout,

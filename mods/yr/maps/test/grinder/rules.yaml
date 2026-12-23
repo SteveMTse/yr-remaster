@@ -16,13 +16,10 @@ Player:
 		InitialStance: HoldFire
 		InitialStanceAI: HoldFire
 
-# The share a human player is paid of a unit's cost when the unit has no value of its own. A grinder uses no power
-# here, so that two power plants power the industrial plant however many grinders the cases build.
+# The share a human player is paid of a unit's cost when the unit has no value of its own.
 yagrnd:
 	Grinder:
 		RefundPercent: 40
-	Power:
-		Amount: 0
 
 # The units the cases grind have no value of their own here, whatever the rules import gives them, so that each is
 # paid its cost or the share of it.
@@ -36,7 +33,7 @@ htk:
 	Grindable:
 		Value: 0
 
-# The tank's price under a powered industrial plant, as a share of its cost.
+# The tank's price under an industrial plant, as a share of its cost.
 htnk:
 	Inherits@HOLD: ^HoldsFire
 	Grindable:

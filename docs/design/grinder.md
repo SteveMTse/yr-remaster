@@ -125,7 +125,7 @@ traits use it.
 
 Each is a case of the grinder's test map, checked against a break of what it tests.
 
-- A unit with `Soylent`: it pays exactly that, under a powered plant too.
+- A unit with `Soylent`: it pays exactly that, under an industrial plant too.
 - A unit without: it pays its cost under the multipliers in force, times `RefundPercent`
   for a human player.
 - A computer player's unit without `Soylent`: it pays the whole cost.
