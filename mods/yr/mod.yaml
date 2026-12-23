@@ -159,6 +159,7 @@ Rules:
 	yr|rules/announcements.yaml
 	yr|rules/theaters.yaml
 	yr|rules/civilians.yaml
+	yr|rules/app.yaml
 	# make import writes the game's own values here (git-ignored); loaded last to override.
 	yr|rules/imported/civilians.yaml
 	yr|rules/imported/values.yaml

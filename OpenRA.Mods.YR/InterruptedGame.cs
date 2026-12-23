@@ -1,0 +1,73 @@
+#region Copyright & License Information
+/*
+ * Copyright (c) The OpenRA Developers and Contributors
+ * This file is part of OpenRA, which is free software. It is made
+ * available to you under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of
+ * the License, or (at your option) any later version. For more
+ * information, see COPYING.
+ */
+#endregion
+
+using System.IO;
+
+namespace OpenRA.Mods.YR
+{
+	/// <summary>
+	/// The files that let a single-player game outlive the iOS app (docs/design/ios-port.md): the save written as the app
+	/// left the screen, and a mark that says the app may not have come back to it. iOS ends apps in the background
+	/// without warning, so the next start looks for the mark to resume the game.
+	/// </summary>
+	public sealed class InterruptedGame
+	{
+		/// <summary>The save's name, as the game asks the server to write it. The Load menu lists it with the player's own.</summary>
+		public const string SaveFileName = "autosave.orasav";
+
+		// Beside the save, in a name that the Load menu, which lists saves only, doesn't show.
+		const string MarkFileName = "autosave.resume";
+
+		readonly string folder;
+
+		/// <summary>The files in the folder where the server writes the mod's saves.</summary>
+		public InterruptedGame(string folder)
+		{
+			this.folder = folder;
+		}
+
+		public string SavePath => Path.Combine(folder, SaveFileName);
+
+		string MarkPath => Path.Combine(folder, MarkFileName);
+
+		/// <summary>The files of the given mod's saves, where the server writes them.</summary>
+		public static InterruptedGame Of(ModData modData)
+		{
+			return new InterruptedGame(Path.Combine(Platform.SupportDir, "Saves", modData.Manifest.Id, modData.Manifest.Metadata.Version));
+		}
+
+		/// <summary>Records that the app left the screen with the saved game in it.</summary>
+		public void Mark()
+		{
+			Directory.CreateDirectory(folder);
+			File.WriteAllText(MarkPath, "");
+		}
+
+		/// <summary>Forgets the mark: the app came back to the game, which it still has.</summary>
+		public void Clear()
+		{
+			File.Delete(MarkPath);
+		}
+
+		/// <summary>
+		/// The save to resume, or null if nothing is marked or the save has gone. Either way the mark goes, so that a save
+		/// which can't be loaded isn't tried again at every start.
+		/// </summary>
+		public string Take()
+		{
+			if (!File.Exists(MarkPath))
+				return null;
+
+			File.Delete(MarkPath);
+			return File.Exists(SavePath) ? SavePath : null;
+		}
+	}
+}
