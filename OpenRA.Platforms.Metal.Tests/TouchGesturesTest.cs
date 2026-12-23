@@ -456,5 +456,51 @@ namespace OpenRA.Platforms.Metal.Tests
 				"up left 100,200 x1"
 			}));
 		}
+
+		// A hold that ends sooner than the double-tap time after a tap's lift isn't a tap: the next tap counts one.
+		[Test]
+		public void AHoldEndsATapSeries()
+		{
+			gestures = new TouchGestures(new TouchGestureSettings { HoldTime = 100 });
+			var position = new float2(100, 200);
+
+			gestures.FingerDown(1, position, 0, input);
+			gestures.FingerUp(1, position, 50, input);
+			gestures.FingerDown(1, position, 60, input);
+			gestures.Tick(160, input);
+			gestures.FingerUp(1, position, 170, input);
+			input.Take();
+
+			gestures.FingerDown(1, position, 180, input);
+			gestures.FingerUp(1, position, 190, input);
+			Assert.That(input.Take(), Is.EqualTo(new[]
+			{
+				"move none 100,200 by 0,0",
+				"down left 100,200 x1",
+				"up left 100,200 x1"
+			}));
+		}
+
+		[Test]
+		public void HalvesRoundAwayFromZero()
+		{
+			gestures.FingerDown(1, new float2(2.5f, 3.5f), 0, input);
+			gestures.FingerUp(1, new float2(2.5f, 3.5f), 50, input);
+			Assert.That(input.Take(), Is.EqualTo(new[]
+			{
+				"move none 3,4 by 0,0",
+				"down left 3,4 x1",
+				"up left 3,4 x1"
+			}));
+
+			gestures.FingerDown(1, new float2(-2.5f, -0.5f), 500, input);
+			gestures.FingerUp(1, new float2(-2.5f, -0.5f), 550, input);
+			Assert.That(input.Take(), Is.EqualTo(new[]
+			{
+				"move none -3,-1 by 0,0",
+				"down left -3,-1 x1",
+				"up left -3,-1 x1"
+			}));
+		}
 	}
 }

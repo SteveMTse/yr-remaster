@@ -48,6 +48,25 @@ namespace OpenRA.Platforms.Metal.Tests
 			}));
 		}
 
+		// The touch window keeps the drag distance past the view's scroll deadzone, which may lie beyond the slop.
+		[Test]
+		public void TheMidpointDragsOnlyOnceItMovesTheDragDistance()
+		{
+			gestures = new TouchGestures(new TouchGestureSettings { TwoFingerDragDistance = 20 });
+			TwoFingersDown(new float2(100, 200), new float2(300, 200));
+			gestures.FingerMoved(1, new float2(115, 200), 50, input);
+			gestures.FingerMoved(2, new float2(315, 200), 60, input);
+			Assert.That(input.Take(), Is.Empty);
+
+			gestures.FingerMoved(1, new float2(125, 200), 70, input);
+			Assert.That(input.Take(), Is.EqualTo(new[]
+			{
+				"move none 200,200 by 0,0",
+				"down right 200,200 x1",
+				"move right 220,200 by 20,0"
+			}));
+		}
+
 		[Test]
 		public void ATwoFingerTapEndsInTime()
 		{

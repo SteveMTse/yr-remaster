@@ -32,6 +32,12 @@ namespace OpenRA.Platforms.Metal
 		/// <summary>The longest time from the first finger's touch to the second finger's lift for a two-finger tap.</summary>
 		public long TwoFingerTapTime = 300;
 
+		/// <summary>
+		/// How far the midpoint of two fingers moves from the midpoint of where they went down before they drag: at least
+		/// the slop. The touch window keeps it past the distance that the engine's view waits for before it scrolls.
+		/// </summary>
+		public float TwoFingerDragDistance = 10;
+
 		/// <summary>The share by which the distance between two fingers must change before they pinch: 0.1 is a tenth.</summary>
 		public float PinchSlop = 0.1f;
 
@@ -51,11 +57,11 @@ namespace OpenRA.Platforms.Metal
 	/// delta of zero, because a finger never hovers and the engine learns where the pointer is from moves. Every press
 	/// and release has a tap count of 1, but a tap's; every move and wheel step has a tap count of 0, as the engine's
 	/// have. A move with a button held is left out when it would be to the location last given.
-	/// A gesture begins when a finger goes down while no finger is down, and lasts until every finger has lifted. Only
-	/// its first finger and its second count: the second is a finger that goes down while the first is down and is
-	/// neither a drag nor a hold. Every other finger is ignored. Once either of the two fingers lifts, the other's lift
-	/// can still give a two-finger tap, and nothing else comes from the gesture. The move or lift of a finger that isn't
-	/// down, and a second touch of a finger that is down, are ignored.
+	/// A gesture begins when a finger goes down while no finger is down, and lasts until every finger has lifted or
+	/// vanished (<see cref="KeepOnly"/>). Only its first finger and its second count: the second is a finger that goes
+	/// down while the first is down and is neither a drag nor a hold. Every other finger is ignored. Once either of the
+	/// two fingers lifts, the other's lift can still give a two-finger tap, and nothing else comes from the gesture. The
+	/// move or lift of a finger that isn't down, and a second touch of a finger that is down, are ignored.
 	/// The gestures:
 	/// - Tap: the first finger lifts before the hold time, with no second finger, never having moved the slop or more
 	///   from where it went down. Gives a move, then the left button down and up, both where the finger went down and
@@ -72,10 +78,10 @@ namespace OpenRA.Platforms.Metal
 	/// - Two-finger tap: neither finger has moved the slop or more from where it went down, no pinch has begun, and the
 	///   second of them to lift lifts no later than the two-finger tap time after the first went down. Gives, at that
 	///   lift, a move, then the right button down and up, all at the midpoint of where the two went down.
-	/// - Two-finger drag: while both fingers are down, the midpoint of their positions moves the slop or more from the
-	///   midpoint of where they went down. Gives a move and the right button down at the midpoint where they went
-	///   down, then a move with the right button held to the midpoint for this and each later move of either finger,
-	///   and the right button up at the location last given when either lifts.
+	/// - Two-finger drag: while both fingers are down, the midpoint of their positions moves the two-finger drag distance
+	///   or more from the midpoint of where they went down. Gives a move and the right button down at the midpoint where
+	///   they went down, then a move with the right button held to the midpoint for this and each later move of either
+	///   finger, and the right button up at the location last given when either lifts.
 	/// - Pinch: while both fingers are down, the distance between them changes by the pinch slop or more, as a share of
 	///   the distance between where they went down. From that move on, each move of either finger gives a mouse-wheel step
 	///   (<see cref="MouseInputEvent.Scroll"/>, no button, a delta of (0, n)) at the midpoint, where n is the whole
@@ -114,6 +120,7 @@ namespace OpenRA.Platforms.Metal
 
 		readonly TouchGestureSettings settings;
 		readonly HashSet<long> fingersDown = new();
+		readonly List<long> vanished = new();
 		Phase phase;
 		Finger first;
 		Finger second;
@@ -142,6 +149,9 @@ namespace OpenRA.Platforms.Metal
 
 		/// <summary>The keyboard's modifiers, given with every input: an iPad's keyboard may hold Shift.</summary>
 		public Modifiers Modifiers { get; set; }
+
+		/// <summary>Whether a finger is down.</summary>
+		public bool AnyFingerDown => fingersDown.Count > 0;
 
 		/// <summary>A finger touches the screen.</summary>
 		public void FingerDown(long finger, float2 position, long time, IInputHandler input)
@@ -256,6 +266,57 @@ namespace OpenRA.Platforms.Metal
 		/// </summary>
 		public void Cancel(IInputHandler input)
 		{
+			LetGoOfTheButtons(input);
+			fingersDown.Clear();
+			lastTapCount = 0;
+			phase = Phase.Idle;
+		}
+
+		/// <summary>
+		/// Tells which fingers the screen still has. A finger that is down here but not among them has gone without its
+		/// lift reaching here, because iOS cancelled its touch or its lift's event was lost, and gives nothing more, not
+		/// even what the time alone would bring about. When it is a finger that the gesture still counts (the first while
+		/// it is alone, either of two, or the one of two still down), the gesture ends as <see cref="Cancel"/> ends it:
+		/// it lets go of the button that it holds, up at the location last given, and gives no tap and no two-finger tap;
+		/// the next tap's count is 1. Its other fingers then give nothing until they lift, and the next finger to go down
+		/// once none is down begins a new gesture. Any other finger that has vanished is forgotten, and nothing else
+		/// changes.
+		/// </summary>
+		public void KeepOnly(IReadOnlySet<long> fingersOnScreen, IInputHandler input)
+		{
+			vanished.Clear();
+			foreach (var finger in fingersDown)
+				if (!fingersOnScreen.Contains(finger))
+					vanished.Add(finger);
+
+			foreach (var finger in vanished)
+				Vanish(finger, input);
+		}
+
+		void Vanish(long finger, IInputHandler input)
+		{
+			fingersDown.Remove(finger);
+			var counted = phase switch
+			{
+				Phase.Undecided or Phase.Dragging or Phase.Holding => finger == first.Id,
+				Phase.TwoFingers => finger == first.Id || finger == second.Id,
+				Phase.OneOfTwoLifted => finger == remaining,
+				_ => false
+			};
+
+			if (counted)
+			{
+				LetGoOfTheButtons(input);
+				lastTapCount = 0;
+				phase = Phase.Over;
+			}
+
+			if (fingersDown.Count == 0)
+				phase = Phase.Idle;
+		}
+
+		void LetGoOfTheButtons(IInputHandler input)
+		{
 			if (leftHeld)
 				GiveButton(MouseInputEvent.Up, MouseButton.Left, lastLocation, 1, input);
 
@@ -264,9 +325,6 @@ namespace OpenRA.Platforms.Metal
 
 			leftHeld = false;
 			rightHeld = false;
-			fingersDown.Clear();
-			lastTapCount = 0;
-			phase = Phase.Idle;
 		}
 
 		void AdvanceTime(long time, IInputHandler input)
@@ -276,6 +334,7 @@ namespace OpenRA.Platforms.Metal
 				GivePointerAt(Round(first.Down), input);
 				GiveMenuKey(KeyInputEvent.Down, input);
 				GiveMenuKey(KeyInputEvent.Up, input);
+				lastTapCount = 0;
 				phase = Phase.Holding;
 			}
 		}
@@ -323,7 +382,7 @@ namespace OpenRA.Platforms.Metal
 
 			var midpoint = (first.Position + second.Position) * 0.5f;
 
-			if (!rightHeld && (midpoint - downMidpoint).Length >= settings.Slop)
+			if (!rightHeld && (midpoint - downMidpoint).Length >= settings.TwoFingerDragDistance)
 			{
 				GivePointerAt(Round(downMidpoint), input);
 				GiveButton(MouseInputEvent.Down, MouseButton.Right, Round(downMidpoint), 1, input);
