@@ -57,12 +57,13 @@ namespace OpenRA.Mods.YR.Traits
 			var playerRoot = Ui.Root.Get("PLAYER_ROOT");
 			var controls = Game.LoadWidget(w, info.Widget, playerRoot, new WidgetArgs());
 
-			var stripBottom = controls.Get(info.Strip).Bounds.Bottom;
+			// Bounds are each within their parent: the strip's bottom is taken on the screen.
+			var stripBottom = controls.Get(info.Strip).RenderBounds.Bottom;
 			foreach (var id in info.BelowStrip)
 			{
 				var widget = playerRoot.GetOrNull(id);
 				if (widget != null)
-					widget.Bounds.Y = stripBottom + info.Spacing;
+					widget.Bounds.Y = stripBottom + info.Spacing - widget.Parent.ChildOrigin.Y;
 			}
 		}
 	}
