@@ -118,8 +118,10 @@ notes: `design/touch-controls.md` for the touch scheme, and `design/ios-port.md`
 parts are PRs of their own, in this order:
 
 - [ ] The touch scheme (`design/touch-controls.md`), with Wenbo for his approval before it is built
-- [ ] M13a, iOS foundations: Retina, 120 Hz and a 30 FPS cap on low power, the audio session,
-      `Content/` kept out of backups, autosave on leaving and restore on return, `resign.sh`
+- [ ] M13a, iOS foundations (D-270–D-273): Retina, 60 FPS and 30 on low power or heat, the audio
+      session, `Content/` kept out of backups, autosave on leaving and resume at the next start,
+      `resign.sh`. Built and tested on the iPad and iPhone simulators (`reports/M13a.md`); the
+      review and the PR are next. On the devices with M13e
 - [ ] M13b, the touch controls as approved, with a device test of every gesture
 - [ ] M13c, the adaptive UI: the iPhone's drawer, 44-point targets, the safe area, the iPad's
       layout, and the UI scale that Wenbo picks from screenshots

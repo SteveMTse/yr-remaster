@@ -3535,3 +3535,61 @@ unit went, which the test can't read from a view that Metal draws without a hook
 it, more than the spike needs.
 Consequences: a second app, the runner, stays on the device beside the game; the device needs UI
 Automation on in its Developer settings; a person compares the two screens.
+
+## D-270 — The engine measures an SDL window in points on iOS as on macOS (2026-12-23, M13)
+Context: on iOS the engine drew at one pixel per point and the drawable stretched the frame two or three
+times, so text and the UI were soft (M12's risk 1). SDL measures windows and the positions of input events
+in points on macOS and iOS alike, but the engine takes a window's scale from its drawable, and keeps input
+positions in points, only where its platform is macOS, and on iOS its platform is unknown.
+Decision: engine patch 0130 gives the SDL window a flag for "measured in points", true on macOS and iOS,
+and uses it where the window's scale is set, where it is set again as the window changes size, and where
+input positions are scaled. The workarounds for macOS's legacy full screen and the cursor's doubling stay
+macOS-only.
+Rejected: reporting iOS as macOS, which would also bring those workarounds, which turn the dense screen
+off, and the macOS ways of opening folders and links; and scaling in our Metal platform, which can't
+change the scale that the engine's layout and fonts take from the window.
+Consequences: layout still counts in points, so nothing changes size; fonts and the UI are drawn at the
+screen's density. The world's buffer keeps its own resolution; only the drawables grow.
+
+## D-271 — iOS shows at most 60 frames a second, 30 in Low Power Mode or while hot (2026-12-23, M13)
+Context: the engine's frame limiter is off by default and VSync on, so the display set the frame rate: 60
+on an iPhone, 120 on a ProMotion iPad. PLAN.md asks for 60 in a mid-game skirmish and 30 on low battery,
+and M12's risks ask whether to opt in to 120 Hz on the iPhone.
+Decision: on iOS the Metal layer's window presenter presents each frame at least a sixtieth of a second
+after the last, or a thirtieth in Low Power Mode or at a thermal state of serious or critical, which it
+reads once a second. No `CADisableMinimumFrameDurationOnPhone`: 120 Hz isn't offered.
+Rejected: the engine's frame limiter, a saved setting that would keep a value lowered for Low Power Mode;
+a display link that drives the frames, where the engine runs its own loop; and 120 Hz, since the
+simulation ticks 25 times a second at the default speed and more frames would only smooth scrolling, at
+up to twice the energy.
+Consequences: the engine draws at least once per tick, so at 30 frames a second speeds faster than "fast"
+run slower in Low Power Mode; the default speed (D-245) keeps its pace. The Mac is unchanged, and so is
+the simulator, whose Metal can't hold a frame back: frame rates are measured on the devices.
+
+## D-272 — The iOS app's own Swift layer, a framework beside the Metal layer's (2026-12-23, M13)
+Context: the app must keep the game's archives out of backups, set up its audio session and keep OpenAL's
+output going across interruptions, and ask for time to save as it leaves the screen. All are Apple APIs,
+which the C# host doesn't call (D-257).
+Decision: a second Swift package, `platform/apple/services`, built as `yrservices.framework` and called by
+the host through the C header `yrservices.h`. It links OpenAL Soft's framework to pause and resume its
+device (`ALC_SOFT_pause_device`). `common.sh` builds both Swift packages' frameworks with one function.
+Rejected: adding these to the Metal layer, which is the renderer and is also the Mac's; finding OpenAL's
+functions at run time, which a link checks at build time; and .NET's own iOS bindings, against D-257.
+Consequences: the audio session's state machine and the backups' mark are tested on the Mac with `swift
+test`; the iOS-only glue is checked on the simulators and the device.
+
+## D-273 — A single-player game is saved as the iOS app leaves the screen and resumed at the next start (2026-12-23, M13)
+Context: iOS suspends an app in the background and may end it there without warning; PLAN.md asks for an
+autosave in the background and a restore on relaunch. OpenRA saves a game as its orders, which the
+server writes and the client hears of as `GameSaved`.
+Decision: the host watches SDL's app events. As the app resigns active it asks iOS for background time,
+and the world trait `ResumableGame` saves the game as `autosave.orasav`, pauses it unless the player had,
+and marks the save once it is written, when the host gives the time back. As the app becomes active
+again, the game it saved goes on and the mark goes. At a start without a game in the launch arguments,
+a marked save is loaded once the menu's map has loaded, the mark deleted first.
+Rejected: saving only on entering the background, which leaves a locked phone little time; a launch
+argument for saves, an engine patch where a call once the menu's map has loaded does; and loading the
+autosave by itself when a game's loopback connection dies in the background, which nothing here can
+test: the autosave stays in the Load menu.
+Consequences: resuming plays the game again from its start, as every OpenRA save does, which takes time
+in a long game; the Mac carries the trait unused.
