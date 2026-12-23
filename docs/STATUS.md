@@ -48,7 +48,7 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M9 | RA2 Allied campaign | 🟡 in preparation: the triggers, scripts and effects its missions need | |
 | M10 | RA2 Soviet campaign | ⬜ | |
 | M11 | macOS .app — Mac version complete | 🟡 M11a (#61) merged, built for real; the rest waits for the campaigns and M6's art | [M11a](reports/M11a.md) |
-| M12 | iOS feasibility spike | 🟡 passes on the iPad and iPhone simulators and on Wenbo's iPhone: the menu, a map, units ordered by touch; report, review and PR next | |
+| M12 | iOS feasibility spike | 🟡 up for merge (#105): passes on the iPad and iPhone simulators and on Wenbo's iPhone, the menu, a map, units ordered by touch; a Go for M13 | [M12](reports/M12.md) |
 | M13 | iOS full port | ⬜ | |
 | M14 | Cutscenes (stretch) | ⬜ | |
 
@@ -105,7 +105,11 @@ Branch `m12-ios-spike`: the iOS feasibility spike, beside the campaigns (D-250).
       driving where XCUITest's taps sent it (`platform/ios/device-test.sh`, after Wenbo turned on
       UI Automation in the phone's Developer settings); a footprint of 1.3 GiB at the menu and on
       the map, about 1 GiB of it the GPU's; no crash since the rebuild
-- [ ] Report M12 with the go/no-go; review; PR
+- [x] Report M12 with the go/no-go, a Go for M13; the independent review, nothing blocking, its
+      findings fixed or answered in the report; every commit checked as CI checks it; PR #105
+
+Next: Wenbo merges #105, then M13, the iOS full port. Its touch scheme and UI scale need his
+approval first; the report's sixteen risks are its starting list.
 
 ## M5 tasks
 
