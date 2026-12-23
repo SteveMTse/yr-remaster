@@ -41,7 +41,7 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M9 | RA2 Allied campaign | ⬜ | |
 | M10 | RA2 Soviet campaign | ⬜ | |
 | M11 | macOS .app — Mac version complete | 🟡 M11a, the package and its first start, up for merge (D-087), built for real; the rest waits for the campaigns and M6's art | [M11a](reports/M11a.md) |
-| M12 | iOS feasibility spike | 🟡 passes on the iPad and iPhone simulators, units ordered included; the device waits for Wenbo's Apple ID in Xcode and a connected device (D-250) | |
+| M12 | iOS feasibility spike | 🟡 passes on the iPad and iPhone simulators and on Wenbo's iPhone: the menu, a map, units ordered by touch; report, review and PR next | |
 | M13 | iOS full port | ⬜ | |
 | M14 | Cutscenes (stretch) | ⬜ | |
 
@@ -89,10 +89,16 @@ Branch `m12-ios-spike`: the iOS feasibility spike, beside the campaigns (D-250).
       menu through the skirmish lobby; on the iPhone, whose 402 points the first start's settings
       window and the lobby overrun, on a map started with `Launch.Map`; the engine's classic mouse
       style, as a touch is a left click
-- [ ] **Waits for Wenbo:** one device, signed with his free Apple ID team. His yes to the
-      certificate and profile came on 23 Dec; he adds his Apple ID in Xcode, connects the device
-      and turns on Developer Mode
-- [ ] Frame rate and memory on the device; report M12 with the go/no-go; review; PR
+- [x] One device, Wenbo's iPhone, signed with his free Apple ID team (23 Dec): his Apple ID in
+      Xcode, the team picked once in `provision.sh`'s placeholder project, as Xcode 27 shows its
+      ID nowhere else; the signed app installed, the content copied into its Documents
+- [x] The app's first start on the device aborted in Mono, on modules compiled ahead of time
+      against two builds of the engine: `build-app.sh` builds from scratch (D-258)
+- [x] On the device (23 Dec): the menu and a skirmish map at 60 frames a second, and the MCV
+      driving where XCUITest's taps sent it (`platform/ios/device-test.sh`, after Wenbo turned on
+      UI Automation in the phone's Developer settings); a footprint of 1.3 GiB at the menu and on
+      the map, about 1 GiB of it the GPU's; no crash since the rebuild
+- [ ] Report M12 with the go/no-go; review; PR
 
 ## M5 tasks
 
