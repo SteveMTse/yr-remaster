@@ -190,14 +190,17 @@ draws every sequence of an image that no mark names. Where the engine draws a th
 tile's place, as `build-valid-snow` in the snowy theater, and so the Chronosphere's tile where a unit
 may go, the listing gives each theater its own, or the bare one where it has none, with that
 theater's files alone, and nothing where the image has neither: there the game throws instead, unless
-the mod names the bare tiles, as #101 does for the yr mod. Of what a wall, a gate or a low bridge
-draws, only what its body trait draws, or what no trait names, meets its neighbours edge to edge: not
-its icon, nor anything that it draws from another image. An elevated bridge's pieces aren't listed as
-joined at all, as the trait that lays them is the map world's (task 127). A transport whose
-passengers fire from inside it (`AttackGarrisoned`) draws their muzzle flashes in a palette of its
-own, where the listing takes the one that the passenger's armament names (`MuzzlePalette`); both are
-`effect` unless the rules name others. A file that nothing draws in a palette of the game's files
-stays classic, as does one of the engine's own in another format, and the tool names them.
+the mod names the bare tiles, as #101 does for the yr mod. Of what a wall, a gate or a bridge draws,
+only what its body trait draws, or what no trait names, meets its neighbours edge to edge: not its
+icon, nor anything that it draws from another image. A high bridge's pieces have no trait of a
+bridge, though upstream's template for them, `^ElevatedBridgePlaceholder`, shares its name with the
+map world's trait that marks the deck's cells. The listing knows them by their radar colour, the
+bridge's terrain, which upstream gives a low bridge's ramps too, and a lint checks that the pieces
+that the mission importer places keep it (D-167). A transport whose passengers fire from inside it
+(`AttackGarrisoned`) draws their muzzle flashes in a palette of its own, where the listing takes the
+one that the passenger's armament names (`MuzzlePalette`); both are `effect` unless the rules name
+others. A file that nothing draws in a palette of the game's files stays classic, as does one of the
+engine's own in another format, and the tool names them.
 
 The theaters that M7 added find a file that no sequence names by the original's rule for its name
 (`TheaterSpriteSequence`, D-198). The listing asks the same rule (`TheaterFiles.ForUnnamed`) with the
@@ -408,6 +411,9 @@ tool refuses such art.
 | The sequence of a building's sequence preview | in the palette of the building's own sprites, whatever the preview's says | `ArtPalettesTest.cs` |
 | The Chronosphere's tile where a unit may go | in each theater its own, or the field's where it has none, and none where it has neither; never one whose name only starts like it | `ArtPalettesTest.cs` |
 | What a wall draws besides its body: its icon, or art of another image | not joined to its neighbours, as the body's sprites are | `ArtPalettesTest.cs` |
+| A high bridge's pieces, which have no trait of a bridge | joined to their neighbours, as their radar colour is the bridge's terrain | `ArtPalettesTest.cs` |
+| A trait that only the world or a player may have, on the joined list | a test fails: it draws no actor's sprites | `ArtPalettesTest.cs` |
+| A piece of a high bridge that the mission importer places, which upstream's rules lose, or give another radar colour than the bridge's terrain | the YAML check fails, and names the piece | `CheckHighBridgePiecesTest.cs` |
 | A table of the listing's that names a field that the engine has renamed or moved to another class, or two tables that tell one field's palette | a test fails | `ArtPalettesTest.cs` |
 | A tileset that lacks one HD file | all of its tiles stay classic, and the log says so | `LargerTerrainTest.cs` |
 | A larger sprite that is flipped, combined, moved or padded, or that has depths | takes the classic one's place | `LargerSpriteSequenceTest.cs` |
@@ -419,8 +425,9 @@ tool refuses such art.
 | A frame that no sequence draws, or only sequences that the listing gives no palette | doesn't count; one that only a trait's palette draws counts, in all the file's palettes | `test_make_hd_art.py` |
 | A frame that only a mission's trigger, a field without the mark or a name in the engine's code that the listing's tables don't have, or a map's own rules draw | made and installed, but not measured, as the listing doesn't see them | known gap |
 | The muzzle flash of a passenger who fires from inside a transport (`AttackGarrisoned`) | listed in the palette that the passenger's armament names, where the transport draws it in its own; the same while both are `effect` | known gap |
-| The pieces of an elevated bridge, which a trait of the map's world lays | not listed as joined, so made with soft edges, unlike a low bridge's (task 127) | known gap |
 | A sequence that another trait has a joined actor's body play, as a make animation | listed as that trait's, so not joined; no wall, gate or bridge has one | known gap |
+| Where a high bridge's pieces meet | a faint line of colour crosses the deck in HD, as each piece is upscaled on its own, so that its edge doesn't match the neighbour that it overlaps: hard edges keep the outline, not the colours. On the test map the lines are fainter than with soft edges in most places, not gone; task 128 is to try upscaling the pieces together | known gap |
+| A building's placement grid, whose tiles aren't listed as joined | they meet without a seam, but a few single pixels of the natural file overlap a neighbour's near the corners where cells meet, a shade more opaque where they're drawn twice: looked at on a sheet of a 3x3 footprint (task 127); joined, its outline would likely step, as a joined high bridge's sides do | known gap |
 | A made file that can't be read, or has other frames than its classic one | the install stops and names the file | `test_make_hd_art.py`, `test_drift.py` |
 | A larger frame that lost every drawn pixel of a classic one that counts | lies infinitely far off | `test_drift.py` |
 | A frame that several palettes draw | lies as far off as in the one where it lies farthest | `test_drift.py` |

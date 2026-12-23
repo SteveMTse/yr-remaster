@@ -38,8 +38,9 @@ namespace OpenRA.Mods.YR.UtilityCommands
 		// A map tells which picture of a wall it has. Each level of damage has one for every way to have walls beside it.
 		const int PicturesPerLevel = 16;
 
-		// The overlays that the decks of high bridges are made of, one for each step along the middle of the deck.
-		static readonly Dictionary<byte, string> HighBridges = new()
+		// The overlays that the decks of high bridges are made of, one for each step along the middle of the deck. The YAML
+		// check makes sure that the art listing joins their actors to their neighbours (CheckHighBridgePieces).
+		internal static readonly IReadOnlyDictionary<byte, string> HighBridges = new Dictionary<byte, string>
 		{
 			{ 0x18, "bridge1" },
 			{ 0x19, "bridge2" },
