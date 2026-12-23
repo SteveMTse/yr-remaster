@@ -280,7 +280,8 @@ batch"; D-167).
 
 M6g, a high bridge's pieces among copies of themselves (task 128, M6f's known gap): each piece was
 upscaled on its own, so where two meet, its edges had colours bled from its own pixels, not its
-neighbour's ([design](design/hd-art.md), "The pipeline"; D-168).
+neighbour's ([design](design/hd-art.md), "The pipeline"; D-168). And task 129, the look at where
+walls' and low bridges' pieces meet, which found the low bridges see-through in HD (D-169).
 
 - [x] A trial against decks upscaled whole: among its copies, a piece meets its neighbours as in the
       whole deck; alone, with a wider rim, or drawn over its copies, it doesn't
@@ -295,7 +296,7 @@ neighbour's ([design](design/hd-art.md), "The pipeline"; D-168).
       draws them as before, on the new low-bridges test map (D-169). A concrete low bridge's centre
       lines still jog where pieces meet, and a faint line shows where `cakrmw`'s meet in the natural
       style (known gaps)
-- [x] Four reviews; PR, whose body is the report
+- [x] Five reviews; PR, whose body is the report
 
 ## M7 tasks
 
