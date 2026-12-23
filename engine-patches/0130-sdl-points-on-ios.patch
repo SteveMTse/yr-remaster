@@ -6,13 +6,16 @@ per point. The engine expected points only where its platform is macOS;
 on iOS its platform is unknown, so the window kept a scale of one: the
 game was drawn at one pixel per point and stretched onto the screen, with
 soft text and UI. Now the window takes its scale from the drawable there
-too, again when the screen turns, and input positions stay in points.
-The workarounds for macOS's legacy full-screen mode, and the cursor,
-which iOS doesn't show, are left as they were.
+too, input positions stay in points, and the hardware cursor is doubled
+on dense screens only where SDL measures in pixels: macOS scales it
+itself, and iOS shows none. The scale is still taken again on a change
+of size on macOS alone, where a window can move to a display of another
+density; an iOS app's screen keeps its density. The workarounds for
+macOS's legacy full-screen mode are left as they were.
 
 diff -ruN a/OpenRA.Platforms.Default/Sdl2Input.cs b/OpenRA.Platforms.Default/Sdl2Input.cs
---- a/OpenRA.Platforms.Default/Sdl2Input.cs
-+++ b/OpenRA.Platforms.Default/Sdl2Input.cs
+--- a/OpenRA.Platforms.Default/Sdl2Input.cs	2026-12-23 12:18:17
++++ b/OpenRA.Platforms.Default/Sdl2Input.cs	2026-12-23 12:18:17
 @@ -45,14 +45,14 @@
  			// On Windows and Linux (X11) events are given in surface coordinates
  			// These must be scaled to our effective window coordinates
@@ -32,8 +35,8 @@ diff -ruN a/OpenRA.Platforms.Default/Sdl2Input.cs b/OpenRA.Platforms.Default/Sdl
  				var s = device.NativeWindowScale / device.EffectiveWindowScale;
  				return new int2((int)(Math.Sign(x) / 2f + x * s), (int)(Math.Sign(x) / 2f + y * s));
 diff -ruN a/OpenRA.Platforms.Default/Sdl2PlatformWindow.cs b/OpenRA.Platforms.Default/Sdl2PlatformWindow.cs
---- a/OpenRA.Platforms.Default/Sdl2PlatformWindow.cs
-+++ b/OpenRA.Platforms.Default/Sdl2PlatformWindow.cs
+--- a/OpenRA.Platforms.Default/Sdl2PlatformWindow.cs	2026-12-23 12:18:17
++++ b/OpenRA.Platforms.Default/Sdl2PlatformWindow.cs	2026-12-23 12:18:17
 @@ -20,6 +20,10 @@
  {
  	sealed class Sdl2PlatformWindow : ThreadAffine, IPlatformWindow
@@ -58,15 +61,16 @@ diff -ruN a/OpenRA.Platforms.Default/Sdl2PlatformWindow.cs b/OpenRA.Platforms.De
  					surfaceSize = graphicsApi.GetDrawableSize(Window);
  					windowScale = surfaceSize.Width * 1f / windowSize.Width;
  				}
-@@ -392,9 +395,9 @@
- 
- 		internal void WindowSizeChanged()
- 		{
--			// The ratio between pixels and points can change when moving between displays in OSX
-+			// The ratio between pixels and points can change when moving between displays in OSX, or as iOS turns the screen
- 			// We need to recalculate our scale to account for the potential change in the actual rendered area
--			if (Platform.CurrentPlatform == PlatformType.OSX)
-+			if (MeasuresInPoints)
+@@ -328,9 +331,9 @@
+ 			VerifyThreadAffinity();
+ 			try
  			{
- 				var drawableSize = graphicsApi.GetDrawableSize(Window);
- 
+-				// Pixel double the cursor on non-OSX if the window scale is large enough
+-				// OSX does this for us automatically
+-				if (Platform.CurrentPlatform != PlatformType.OSX && NativeWindowScale > 1.5f)
++				// Pixel double the cursor where SDL measures in pixels if the window scale is large enough
++				// Where it measures in points, macOS does this for us automatically, and iOS shows no cursor
++				if (!MeasuresInPoints && NativeWindowScale > 1.5f)
+ 				{
+ 					data = DoublePixelData(data, size);
+ 					size = new Size(2 * size.Width, 2 * size.Height);
