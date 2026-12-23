@@ -86,8 +86,15 @@ namespace OpenRA.Ios
 
 				// A touch screen has no pointer that hovers. SDL leaves the mouse where the last touch was, at first in the
 				// top-left corner, and the engine would scroll the map towards the edge it rests on for as long as it stays.
-				var args = new[] { "Game.Mod=yr", "Game.Platform=Metal", LandscapeScreenSize(), "Game.ViewportEdgeScroll=False" }
-					.Concat(launchArguments).ToArray();
+				// The gestures stand for the classic mouse style's clicks, a right-button drag that moves the view as far as
+				// the fingers go, and a wheel that zooms without a key (docs/design/touch-input.md). They are given at every
+				// launch, so that a change in the settings menu can't break a gesture.
+				var args = new[]
+				{
+					"Game.Mod=yr", "Game.Platform=Metal", LandscapeScreenSize(), "Game.ViewportEdgeScroll=False",
+					"Game.UseClassicMouseStyle=True", "Game.UseAlternateScrollButton=False", "Game.MouseScroll=Standard",
+					"Game.ZoomModifier=None",
+				}.Concat(launchArguments).ToArray();
 
 				// A finger scrolls a list by dragging its items (D-275).
 				ScrollPanelWidget.ScrollByDragging = true;
