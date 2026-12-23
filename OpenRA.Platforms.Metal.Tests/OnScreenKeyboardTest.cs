@@ -178,11 +178,79 @@ namespace OpenRA.Platforms.Metal.Tests
 			Assert.That(textInput.Take(), Is.Empty);
 		}
 
+		[Test]
+		public void AReleaseThatGivesAFieldTheFocusRaisesTheKeyboard()
+		{
+			engine.TakesAtRelease = field;
+			Press(150, 510);
+			Assert.That(textInput.Take(), Is.Empty);
+			Give(MouseInputEvent.Up, 150, 510);
+			Assert.That(textInput.Take(), Is.EqualTo(new[] { "start 100,500 300x25" }));
+			keyboard.Update();
+			Assert.That(textInput.Take(), Is.Empty);
+		}
+
+		[Test]
+		public void AReleaseThatFocusesAFieldElsewhereRaisesNothing()
+		{
+			engine.FocusedByRelease = field;
+			Press(50, 50);
+			Give(MouseInputEvent.Up, 50, 50);
+			Assert.That(focus, Is.SameAs(field));
+			Assert.That(textInput.Take(), Is.Empty);
+		}
+
+		[Test]
+		public void AReleaseOnAFieldThatHadTheFocusRaisesNothing()
+		{
+			focus = field;
+			Press(50, 50);
+			Give(MouseInputEvent.Up, 150, 510);
+			Assert.That(textInput.Take(), Is.Empty);
+		}
+
+		[Test]
+		public void AKeyThatGivesAFieldTheFocusRaisesTheKeyboard()
+		{
+			engine.FocusedByKey = field;
+			PressKey();
+			Assert.That(textInput.Take(), Is.EqualTo(new[] { "start 100,500 300x25" }));
+			keyboard.Update();
+			Assert.That(textInput.Take(), Is.Empty);
+		}
+
+		[Test]
+		public void AKeyThatLeavesTheFocusWhereItWasRaisesNothing()
+		{
+			focus = field;
+			PressKey();
+			Assert.That(textInput.Take(), Is.Empty);
+		}
+
+		[Test]
+		public void AKeyThatMovesTheFocusToAnotherFieldRaisesItForThatOne()
+		{
+			focus = field;
+			Press(150, 510);
+			textInput.Take();
+			engine.FocusedByKey = other;
+			PressKey();
+			Assert.That(textInput.Take(), Is.EqualTo(new[] { "start 100,600 300x25" }));
+			keyboard.Update();
+			Assert.That(textInput.Take(), Is.Empty);
+		}
+
 		void Press(int x, int y)
 		{
 			IInputHandler handler = keyboard;
 			handler.OnMouseInput(
 				new MouseInput(MouseInputEvent.Down, MouseButton.Left, new int2(x, y), int2.Zero, Modifiers.None, 1));
+		}
+
+		void PressKey()
+		{
+			IInputHandler handler = keyboard;
+			handler.OnKeyInput(new KeyInput { Event = KeyInputEvent.Down, Key = Keycode.RETURN, MultiTapCount = 1 });
 		}
 
 		/// <summary>A move with no button held, the left button's up, or two mouse-wheel steps up.</summary>
@@ -212,7 +280,7 @@ namespace OpenRA.Platforms.Metal.Tests
 			void ITextInput.Stop() => calls.Add("stop");
 		}
 
-		/// <summary>Hands every input on; a press on <see cref="Takes"/> gives it the keyboard's focus.</summary>
+		/// <summary>Hands every input on, and gives the keyboard's focus as the widgets in its fields take it.</summary>
 		sealed class Engine : IInputHandler
 		{
 			readonly IInputHandler recorded;
@@ -220,6 +288,15 @@ namespace OpenRA.Platforms.Metal.Tests
 
 			/// <summary>A widget that takes the keyboard's focus when it is pressed, as a text field does.</summary>
 			public Widget Takes;
+
+			/// <summary>A widget that a release on it gives the focus: a field in a list that holds its presses back.</summary>
+			public Widget TakesAtRelease;
+
+			/// <summary>A widget that every release gives the focus, as a button that opens a panel with a field does.</summary>
+			public Widget FocusedByRelease;
+
+			/// <summary>A widget that every key gives the focus, as the chat key does.</summary>
+			public Widget FocusedByKey;
 
 			public Engine(IInputHandler recorded, Action<Widget> giveFocus)
 			{
@@ -229,15 +306,30 @@ namespace OpenRA.Platforms.Metal.Tests
 
 			void IInputHandler.ModifierKeys(Modifiers mods) => recorded.ModifierKeys(mods);
 
-			void IInputHandler.OnKeyInput(KeyInput input) => recorded.OnKeyInput(input);
+			void IInputHandler.OnKeyInput(KeyInput input)
+			{
+				if (FocusedByKey != null)
+					giveFocus(FocusedByKey);
+
+				recorded.OnKeyInput(input);
+			}
 
 			void IInputHandler.OnTextInput(string text) => recorded.OnTextInput(text);
 
 			void IInputHandler.OnMouseInput(MouseInput input)
 			{
-				var pressed = input.Event == MouseInputEvent.Down && Takes != null;
-				if (pressed && Takes.RenderBounds.Contains(input.Location))
-					giveFocus(Takes);
+				var taker = input.Event switch
+				{
+					MouseInputEvent.Down => Takes,
+					MouseInputEvent.Up => TakesAtRelease,
+					_ => null
+				};
+
+				if (taker != null && taker.RenderBounds.Contains(input.Location))
+					giveFocus(taker);
+
+				if (input.Event == MouseInputEvent.Up && FocusedByRelease != null)
+					giveFocus(FocusedByRelease);
 
 				recorded.OnMouseInput(input);
 			}

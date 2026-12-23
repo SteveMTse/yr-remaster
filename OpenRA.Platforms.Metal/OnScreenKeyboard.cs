@@ -18,7 +18,7 @@ namespace OpenRA.Platforms.Metal
 	/// <summary>Text input as SDL takes it, which shows iOS's keyboard while it runs.</summary>
 	interface ITextInput
 	{
-		/// <summary>Takes text for a field with these bounds, in the UI's units, and keeps the keyboard clear of it.</summary>
+		/// <summary>Takes text for a field with these bounds, in the UI's units; the keyboard keeps clear of it.</summary>
 		void Start(Rectangle field);
 
 		/// <summary>Takes no more text.</summary>
@@ -26,11 +26,16 @@ namespace OpenRA.Platforms.Metal
 	}
 
 	/// <summary>
-	/// Hands every input on to the engine, and raises iOS's keyboard only for a press that a text field took: one that
-	/// lands inside the widget which has the keyboard's focus once the engine has handled the press
-	/// (docs/design/touch-input.md). A press anywhere else lowers the keyboard, and so does that widget's losing the
-	/// focus. The engine gives a text field the focus with no press too, as the lobby's chat field takes it when the
-	/// lobby opens, and a keyboard that came up then would cover half of an iPhone's screen.
+	/// Hands every input on to the engine, and raises iOS's keyboard only for a field that a touch or a key gave the
+	/// keyboard's focus (docs/design/touch-input.md), once the engine has handled the input:
+	/// - a press that lands inside the widget which has the focus;
+	/// - a release that gives the focus to a widget it lands inside: a list that a finger drags holds a press on its
+	///   items back, and gives it to the item only with the release (engine patch 0131);
+	/// - a key that gives a widget the focus, as the chat key does. Keys come from a hardware keyboard, with which iOS
+	///   shows no keyboard of its own, so this lets what is typed reach the field.
+	/// A press anywhere else lowers the keyboard, and so does that widget's losing the focus. The engine gives a text
+	/// field the focus by itself too, as the lobby's chat field takes it when the lobby opens, and a keyboard that came
+	/// up then would cover half of an iPhone's screen.
 	/// </summary>
 	sealed class OnScreenKeyboard : IInputHandler
 	{
@@ -49,7 +54,7 @@ namespace OpenRA.Platforms.Metal
 		/// <summary>The engine's handler of the frame's input, which every input is handed on to.</summary>
 		public IInputHandler Engine { get; set; }
 
-		/// <summary>Once a frame, after its input: lowers the keyboard if the widget that it came up for lost the focus.</summary>
+		/// <summary>Once a frame, after its input: lowers the keyboard if its widget has lost the focus.</summary>
 		public void Update()
 		{
 			if (raisedFor != null && keyboardFocus() != raisedFor)
@@ -58,28 +63,39 @@ namespace OpenRA.Platforms.Metal
 
 		void IInputHandler.ModifierKeys(Modifiers mods) => Engine.ModifierKeys(mods);
 
-		void IInputHandler.OnKeyInput(KeyInput input) => Engine.OnKeyInput(input);
+		void IInputHandler.OnKeyInput(KeyInput input)
+		{
+			var focusBefore = keyboardFocus();
+			Engine.OnKeyInput(input);
+			var focused = keyboardFocus();
+			if (focused != null && focused != focusBefore)
+				Raise(focused);
+		}
 
 		void IInputHandler.OnTextInput(string text) => Engine.OnTextInput(text);
 
 		void IInputHandler.OnMouseInput(MouseInput input)
 		{
+			var focusBefore = keyboardFocus();
 			Engine.OnMouseInput(input);
+			var focused = keyboardFocus();
+			var onFocused = focused != null && focused.RenderBounds.Contains(input.Location);
 			if (input.Event == MouseInputEvent.Down)
-				Pressed(input.Location);
+			{
+				if (onFocused)
+					Raise(focused);
+				else if (raisedFor != null)
+					Lower();
+			}
+			else if (input.Event == MouseInputEvent.Up && onFocused && focused != focusBefore)
+				Raise(focused);
 		}
 
-		void Pressed(int2 location)
+		// Again for a field whose keyboard is up already: iOS's return key lowers it without telling this.
+		void Raise(Widget field)
 		{
-			var focused = keyboardFocus();
-			if (focused != null && focused.RenderBounds.Contains(location))
-			{
-				// Again for a field whose keyboard is up already: iOS's return key lowers it without a word to the engine.
-				raisedFor = focused;
-				textInput.Start(focused.RenderBounds);
-			}
-			else if (raisedFor != null)
-				Lower();
+			raisedFor = field;
+			textInput.Start(field.RenderBounds);
 		}
 
 		void Lower()
