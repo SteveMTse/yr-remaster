@@ -25,12 +25,13 @@ moved M12 forward beside the campaigns on 22 December (D-250).
   the iOS host alone.
 - The iOS 27.2 simulator runtime is already on this Mac. The app asks for iOS 18, the
   oldest that the Metal renderer's Swift package supports.
+- **CMake** from Homebrew, for the native libraries' own builds.
 
 ## How the app is put together
 
 ```
 platform/ios/
-  YRHost/            the app: a net10.0-ios project, its Main, Info.plist, entitlements
+  YRHost/            the app: a net10.0-ios project, its Main, the native-library resolver, Info.plist
   native/            scripts that build the native libraries as xcframeworks
   build-app.sh       builds the engine, the libraries and the app for the simulator or a device
   run-simulator.sh   installs and starts the app in a simulator, with Wenbo's content copied in
@@ -43,19 +44,22 @@ other milestone uses, and the iOS build only adds the host. Assemblies that .NET
 provides (`System.Text.Json` and its kin) come from the framework.
 
 **Startup.** iOS starts the app through UIKit, and SDL has to own UIKit's application
-delegate. So the host's `Main` calls `SDL_UIKitRunApp`, which runs UIKit and calls back into
-the host once the application has launched. The callback, a static method marked
+delegate. So the host's `Main` installs the native-library resolver (below), since
+`SDL_UIKitRunApp` is already a call into SDL, and calls it: SDL runs UIKit and calls back
+into the host once the application has launched. The callback, a static method marked
 `MonoPInvokeCallback` as Mono's ahead-of-time compiler requires for calls from native
 code, then:
 
-1. installs the native-library resolver (below);
-2. registers the assemblies that the host has built in (engine patch 0120, below);
-3. runs `Game.InitializeAndRun` with `Game.Mod=yr`, `Game.Platform=Metal`,
-   `Engine.EngineDir=<app bundle>`, `Engine.SupportDir=<Documents>` and
-   `Engine.ModSearchPaths=<app bundle>/mods`. These launch arguments exist already.
+1. registers the assemblies that the host has built in (engine patch 0120, below);
+2. runs `Game.InitializeAndRun` with `Game.Mod=yr`, `Game.Platform=Metal` and
+   `Engine.SupportDir=<Documents>`, followed by the arguments that the app was launched
+   with, which take precedence: `xcrun simctl launch` passes settings such as
+   `Game.UseClassicMouseStyle=True` that way. The engine folder and the mods' folder
+   default to the folder of the assemblies, which is the app bundle.
 
 The engine's loop then runs on the main thread inside that callback, and SDL's event pump
-lets UIKit run between frames, the way SDL's games on iOS work.
+lets UIKit run between frames, the way SDL's games on iOS work. When the game ends, the
+host ends the process: SDL would keep the app running with nothing left on the screen.
 
 **Files.** The app bundle is the engine folder. It holds the assemblies, the native
 frameworks, the Metal shaders (`yrmetal/*.metal`, compiled at startup as on the Mac,
@@ -65,8 +69,9 @@ Mac app copies them (design/mac-app.md). Like the Mac app, it holds the files th
 `make import` wrote from Wenbo's game, so it is built only in the git-ignored `build/` and
 installed only on his own simulators and devices. The original archives are not in it.
 `Documents/` is the support folder: settings, logs, replays, and `Content/yr/`, the
-archives that `run-simulator.sh` copies there from the installed content. On a device,
-Finder's file sharing copies them in (`UIFileSharingEnabled`).
+archives that `run-simulator.sh` copies there from the installed content, with
+`Content/yr-hd/` when the Mac has the larger artwork. On a device, Finder's file sharing
+copies them in (`UIFileSharingEnabled`).
 
 ## Managed code without a JIT
 
@@ -141,7 +146,7 @@ renderer still loads from `bin`.
 
 | `DllImport` name | Used by | Framework in the app | Built from |
 |------------------|---------|----------------------|------------|
-| `SDL2` | `SDL2-CS.dll` | `SDL2.framework` | SDL 2.32.0 |
+| `SDL2` | `SDL2-CS.dll` | `SDL2.framework` | below, "UIKit's scene life cycle" |
 | `soft_oal` | `OpenAL-CS.dll` | `soft_oal.framework` | OpenAL Soft 1.23.1 |
 | `freetype6` | `OpenRA.Platforms.Default.dll` | `freetype6.framework` | FreeType 2.13.0 |
 | `lua51` | `Eluant.dll` | `lua51.framework` | Lua 5.1.5 |
@@ -161,6 +166,26 @@ app. A resolver that the host installs on each assembly with such imports maps a
 the iOS build strips what it sees no use for, and the Swift layer needs the Swift
 runtime's link flags on the host's link line. Frameworks keep each library as on the Mac:
 one binary that exports its API.
+
+## UIKit's scene life cycle
+
+An app built with the iOS 27 SDK must run UIKit's scene-based life cycle, or it fails to
+launch (Apple's TN3187). SDL 2, the Mac's 2.32.0 included, runs the older one and is only
+maintained now. SDL 3 runs scenes since 3.4.0, and its later releases fix more of iOS 27:
+3.4.20 the window's orientation and the keyboard's focus. Two ways keep the engine's SDL 2
+API, which `SDL2-CS` binds:
+
+- **Plan: SDL 3 under sdl2-compat**, SDL's own implementation of the SDL 2 API on SDL 3,
+  as `SDL2.framework`, with `SDL3.framework` beside it. Its release has no iOS build: its
+  CMake links AppKit, and it looks for SDL 3 only where a Mac keeps frameworks. Both fixes
+  are small patches of the kind upstream takes, and later iOS fixes come with SDL 3.
+- **Fallback: SDL 2 with SDL 3's scene support backported**, about 240 lines in two of its
+  UIKit files. It keeps one library at the Mac's version, but every later iOS fix would be
+  ours to backport.
+
+The spike builds the plan first and keeps it if the engine runs on it; DECISIONS records
+the outcome. Moving the engine itself to SDL 3 would change engine code beyond a small
+patch, so it is Wenbo's call and not part of the spike.
 
 ## Graphics
 
@@ -189,6 +214,8 @@ bundle identifier to get one. No entitlements beyond those Xcode gives a develop
 
 ## Risks, in the order the spike retires them
 
+0. SDL with UIKit's scene life cycle (above), without which no app built with this SDK
+   launches.
 1. The host starts through `SDL_UIKitRunApp`, and the engine boots to the menu in the
    simulator, where Mono may still compile at run time.
 2. The device, where nothing compiles at run time: `Sync.cs`'s emitted code, the compiled

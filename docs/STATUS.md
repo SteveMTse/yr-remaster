@@ -67,6 +67,26 @@ _Claude Code updates this file at the end of every session and every milestone._
 
 M3c's report outlines M4e to M4g, which D-087 builds beside M5 and M6.
 
+## M12 tasks
+
+Branch `m12-ios-spike`: the iOS feasibility spike, beside the campaigns (D-250). Design note
+`design/ios-spike.md`.
+
+- [x] Design note; D-250, D-252, D-253; the engine scanned for code made at run time
+- [x] Engine patch 0120: a host gives the engine the assemblies it has built in, with tests
+- [x] The Metal layer built as an iOS framework; the game's files staged by a helper that the
+      Mac app shares
+- [x] The host (`platform/ios/YRHost`), its build and simulator scripts, the native-library
+      resolver and Info.plist, written and reviewed; not built yet
+- [ ] **Waits for Wenbo:** Xcode 27.3's first launch (sudo), a yes for .NET 10.0.405 with the
+      iOS workload, and a yes for CMake and the libraries' source releases
+- [ ] SDL for UIKit's scene life cycle, which the iOS 27 SDK requires: SDL 3 under
+      sdl2-compat (plan) or SDL 2 with the scene support backported (fallback)
+- [ ] The native libraries built and their hashes pinned; the app on the iPad and iPhone
+      simulators: the menu, a skirmish map, units ordered
+- [ ] One device, signed with Wenbo's free Apple ID team (he adds it in Xcode)
+- [ ] Frame rate and memory; report M12 with the go/no-go; review; PR
+
 ## M5 tasks
 
 M5, skirmish complete and the faithfulness harness, runs beside M4e to M4g (D-087) on
@@ -347,7 +367,7 @@ Checked 2026-12-11 on the MacBook Pro (Apple M5 Max, 64 GB).
 | Tool | Version | Notes |
 |------|---------|-------|
 | macOS | 27.2.1 (26B8132), arm64 | |
-| Xcode | 27.2 (27B52) | installed; `xcode-select` points at the CLT. Switching needs sudo, not needed before M12 |
+| Xcode | 27.3 (27C47), checked 2026-12-22 | installed; `xcode-select` points at the CLT, and scripts pick Xcode with `DEVELOPER_DIR`. Its first-launch components aren't installed yet (needs sudo, M12); the iOS 27.3 SDK and the iOS 27.2 simulator runtime are there |
 | Swift | 6.4.2 (Xcode 27.2's toolchain, through `DEVELOPER_DIR`; the CLT's is 6.3.1) | `platform/apple/metal` needs Swift 6.4 for `@c @implementation` (D-028); checked 2026-12-12 |
 | Metal Shading Language | 3.2, compiled at run time (D-020) | the offline Metal Toolchain isn't installed |
 | Xcode CLT | xcode-select 2418, Apple clang 21.0.0 | |
