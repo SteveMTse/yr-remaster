@@ -14,7 +14,8 @@
      deselect          the tap on open ground right after the two-finger tap sends no tank there;
      ring-force-move   with the group still selected, a hold on open ground opens the ring there, and its
                        force-move sends the tanks to the spot held;
-     ring-attack-move  the same with the ring's attack-move.
+     ring-attack-move  the same with the ring's attack-move;
+     fold-hold         a hold on the strip's fold button leaves the group selected, and a tap sends it.
    A base stands off the screen, so that the sidebar has icons for a person to hold.
 ]]
 
@@ -28,6 +29,7 @@ DeselectSpot = CPos.New(82, 40) --   60, 30
 StripSpot = CPos.New(79, 35) --     120, -90
 ForceMoveSpot = CPos.New(82, 38) -- 120, 0
 AttackMoveSpot = CPos.New(85, 41) -- 120, 90
+FoldSpot = CPos.New(80, 42) --      -60, 30
 
 -- The device test waits for each step to show before it plays the next, so a case that gets nowhere in this
 -- long never will.
@@ -82,7 +84,8 @@ end
 
 WorldLoaded = function()
 	local tester = Player.GetPlayer("Tester")
-	TestMap.Start("touch", { "tap", "double-tap", "box", "strip", "deselect", "ring-force-move", "ring-attack-move" })
+	TestMap.Start("touch", { "tap", "double-tap", "box", "strip", "deselect", "ring-force-move", "ring-attack-move",
+		"fold-hold" })
 	TestMap.Look(Centre)
 
 	local tanks = PlaceAll("mtnk", tester, TankCells)
@@ -119,5 +122,8 @@ WorldLoaded = function()
 			"the ring's force-move sent the group to the spot held", "no tank reached the spot held for the force-move"),
 		Arrival("ring-attack-move", function() return AnyNear(tanks, AttackMoveSpot, 1) end,
 			"the ring's attack-move sent the group to the spot held", "no tank reached the spot held for the attack-move"),
+		Arrival("fold-hold", function() return AnyNear(tanks, FoldSpot, 1) end,
+			"the group stayed selected through the hold on the fold button, and went to the ground tapped",
+			"no tank reached the ground tapped after the hold on the fold button"),
 	})
 end

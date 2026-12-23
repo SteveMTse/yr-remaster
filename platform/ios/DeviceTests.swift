@@ -117,6 +117,13 @@ final class TouchTests: XCTestCase {
 		wait(10)
 		keepScreen(named: "ring-attack-move")
 
+		// fold-hold: a hold on the strip's fold button leaves the group selected, so a tap on open ground sends it.
+		foldButton.press(forDuration: 1)
+		wait(1)
+		map(-60, 30).tap()
+		wait(10)
+		keepScreen(named: "fold-hold")
+
 		// A tap on the sidebar's first build icon starts its production, and a hold puts it on hold.
 		firstBuildIcon.tap()
 		wait(1)
@@ -136,6 +143,11 @@ final class TouchTests: XCTestCase {
 	/// The strip's button of group 1, at the top left beside the support powers' column (mods/yr/chrome/touch.yaml).
 	private var firstGroup: XCUICoordinate {
 		screen(80 + 28 + 19, 10 + 18)
+	}
+
+	/// The strip's fold button, left of its group buttons.
+	private var foldButton: XCUICoordinate {
+		screen(80 + 12, 10 + 18)
 	}
 
 	/// The first icon of the sidebar's production palette (mods/ra2/chrome/ingame-player.yaml), 210 points from the

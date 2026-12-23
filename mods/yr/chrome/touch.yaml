@@ -12,14 +12,22 @@ Container@TOUCH_CONTROLS:
 			Width: 470
 			Height: 36
 			Children:
-				Button@FOLD:
+				# A hold gives a right click, which a plain button lets through to the map, where it deselects: the fold
+				# button's holder and the groups' container take what their buttons leave.
+				Container@FOLD_HOLDER:
 					Width: 24
 					Height: 36
-					Font: Bold
+					ClickThrough: False
+					Children:
+						Button@FOLD:
+							Width: 24
+							Height: 36
+							Font: Bold
 				Container@GROUPS:
 					X: 28
 					Width: 420
 					Height: 36
+					ClickThrough: False
 					Children:
 						ControlGroupButton@GROUP_TEMPLATE:
 							Width: 38
