@@ -2491,6 +2491,27 @@ Consequences: installing reads and measures every made file; another limit needs
 models' own files stay in `generated/hd/`; a frame that only something the art listing doesn't see
 draws, such as a mission's animation, is made but not measured.
 
+## D-167 — A high bridge's pieces are known by their radar colour (2026-12-22, M6)
+Context: the art listing marks what meets its neighbours edge to edge by the traits of walls, gates
+and bridges, so that the batch keeps its outline (D-165). A high bridge's pieces have none of them:
+upstream's template for them, `^ElevatedBridgePlaceholder`, shares its name with the map world's
+trait that marks the deck's cells, which was on the list but draws nothing. So the batch made the
+pieces with soft edges, unlike a low bridge's (task 127, found by M6e's fourth review). Decision: an
+actor whose radar colour is the bridge's terrain (`RadarColorFromTerrain` with `Terrain: Bridge`) is
+a piece of a bridge, and joined; the world's trait is off the list. Why: the listing reads what the
+game's own rules say of an actor, and upstream's say it of a low bridge's ramps and a high bridge's
+pieces alike; every high bridge, on upstream's maps and in the missions (`ImportMissionCommand`), is
+made of the same four pieces. Rejected: a trait that marks the pieces for the listing alone, which
+would put into the game's rules what only the art batch reads; and the importer's table of the
+pieces' names, which would make the listing follow one importer where the rules say it of every
+map's bridges. Consequences: the listing depends on upstream keeping that colour on the pieces, so a
+lint (`CheckHighBridgePieces`) fails the YAML check when a piece that the mission importer places
+loses it, or is gone, rather than let it go back to soft edges unnoticed. An actor whose radar
+colour is the bridge's but that doesn't meet its neighbours would keep its classic outline; none
+does. Hard edges keep a piece's outline, not the colours of its edges, as each piece is upscaled on
+its own: on the test map, the lines where pieces meet are fainter in most places, not gone, and the
+deck's sides step as classic's do, which shows little at the game's size (task 128).
+
 ## D-240 — A script of ours has the packaged game draw with Metal (2026-12-19, M11)
 Context: the engine picks its renderer before it loads a mod, and draws with OpenGL unless
 `Game.Platform=Metal` is among its arguments (D-025). The dev app's launcher is a script of

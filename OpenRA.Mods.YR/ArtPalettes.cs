@@ -18,6 +18,7 @@ using OpenRA.GameRules;
 using OpenRA.Mods.Common.Lint;
 using OpenRA.Mods.Common.Terrain;
 using OpenRA.Mods.Common.Traits;
+using OpenRA.Mods.Common.Traits.Radar;
 using OpenRA.Mods.Common.Traits.Render;
 using OpenRA.Mods.YR.Graphics;
 using OpenRA.Mods.YR.Traits;
@@ -54,11 +55,15 @@ namespace OpenRA.Mods.YR
 	{
 		const string PaletteSuffix = "Palette";
 
-		// What the actors that make up walls and bridges are drawn by. Most of these are the engine's own business.
+		// The terrain whose colour the radar gives a bridge's pieces.
+		const string BridgeTerrain = "Bridge";
+
+		// The traits of the actors that make up walls, gates and low bridges, named and not referred to, as the engine keeps
+		// some of them to itself. A high bridge's pieces have none of them (IsBridgePiece).
 		public static readonly IReadOnlyCollection<string> JoinedBodies = new[]
 		{
 			"WithWallSpriteBodyInfo", "WithGateSpriteBodyInfo", "WithBridgeSpriteBodyInfo", "WithDeadBridgeSpriteBodyInfo",
-			"BridgePlaceholderInfo", "BridgeInfo", "GroundLevelBridgeInfo", "ElevatedBridgePlaceholderInfo",
+			"BridgePlaceholderInfo", "BridgeInfo", "GroundLevelBridgeInfo",
 		};
 
 		// The sequence fields whose names don't tell which palette fields go with them, by the class that declares them.
@@ -318,7 +323,15 @@ namespace OpenRA.Mods.YR
 				own,
 				body == null ? null : body.Palette ?? body.PlayerPalette,
 				actor.HasTraitInfo<MobileInfo>() || actor.HasTraitInfo<AircraftInfo>() || actor.HasTraitInfo<BuildingInfo>(),
-				actor.TraitInfos<TraitInfo>().Any(trait => JoinedBodies.Contains(trait.GetType().Name)));
+				actor.TraitInfos<TraitInfo>().Any(trait => JoinedBodies.Contains(trait.GetType().Name)) || IsBridgePiece(actor));
+		}
+
+		// A high bridge's pieces have no trait of a bridge, though upstream's template for them shares its name with the map
+		// world's trait that marks the deck's cells. The rules say what the pieces are by their radar colour, the bridge's
+		// terrain, as they say it of a low bridge's ramps (D-167).
+		internal static bool IsBridgePiece(ActorInfo actor)
+		{
+			return actor.TraitInfos<RadarColorFromTerrainInfo>().Any(radar => radar.Terrain == BridgeTerrain);
 		}
 
 		void AddHolder(object holder, Owner owner)

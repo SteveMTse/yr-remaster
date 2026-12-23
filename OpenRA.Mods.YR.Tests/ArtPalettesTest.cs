@@ -16,6 +16,7 @@ using System.Reflection;
 using NUnit.Framework;
 using OpenRA.Mods.Common.Projectiles;
 using OpenRA.Mods.Common.Traits;
+using OpenRA.Mods.Common.Traits.Radar;
 using OpenRA.Mods.Common.Traits.Render;
 using OpenRA.Mods.Common.Warheads;
 using OpenRA.Mods.YR.Traits;
@@ -180,17 +181,29 @@ overlay:
 			Assert.That(Of(Uses(Body(), new MobileInfo()), "puff.shp"), Is.EqualTo(new[] { ((string)null, false) }));
 		}
 
+		static bool[] IsJoined(params TraitInfo[] traits)
+		{
+			return Uses(traits).Where(use => use.Image == "cat").Select(use => use.IsJoined).Distinct().ToArray();
+		}
+
 		// A bridge's sprites meet their neighbours edge to edge, whether a plain body draws them, as a low bridge's ramp's
 		// does, or no trait names them; those of a plain body without a bridge's trait don't.
 		[Test]
 		public void ABridgeMeetsItsNeighbours()
 		{
-			static bool[] IsJoined(params TraitInfo[] traits) =>
-				Uses(traits).Where(use => use.Image == "cat").Select(use => use.IsJoined).Distinct().ToArray();
-
 			Assert.That(IsJoined(Body(), new BridgeInfo()), Is.EqualTo(new[] { true }));
 			Assert.That(IsJoined(Body(), new BridgeInfo(), new WithSpriteBodyInfo()), Is.EqualTo(new[] { true }));
 			Assert.That(IsJoined(Body(), new WithSpriteBodyInfo()), Is.EqualTo(new[] { false }));
+		}
+
+		// A high bridge's pieces have no trait of a bridge, but their radar colour is the bridge's terrain.
+		[Test]
+		public void AHighBridgesPieceMeetsItsNeighbours()
+		{
+			static RadarColorFromTerrainInfo Radar(string terrain) => TraitYaml.Load<RadarColorFromTerrainInfo>(("Terrain", terrain));
+
+			Assert.That(IsJoined(Body(), new WithSpriteBodyInfo(), Radar("Bridge")), Is.EqualTo(new[] { true }));
+			Assert.That(IsJoined(Body(), new WithSpriteBodyInfo(), Radar("Clear")), Is.EqualTo(new[] { false }));
 		}
 
 		[TestCase("DeathSequence", "DeathSequencePalette")]
@@ -386,12 +399,12 @@ overlay:
 				TraitYaml.Load("OpenRA.Mods.Common.Traits.Render.WithWallSpriteBodyInfo", typeof(WithSpriteBodyInfo)),
 				TraitYaml.Load<FootprintPlaceBuildingPreviewInfo>(), TraitYaml.Load<WithIdleOverlayInfo>(("Image", "puff"), ("Sequence", "small")));
 			var uses = UsesIn(Sequences + Overlay, wall).Where(use => use.Palette != null).ToArray();
-			bool[] IsJoined(string filename) => uses.Where(use => use.Filename == filename).Select(use => use.IsJoined).Distinct().ToArray();
+			bool[] IsFileJoined(string filename) => uses.Where(use => use.Filename == filename).Select(use => use.IsJoined).Distinct().ToArray();
 
-			Assert.That(IsJoined("cat.shp"), Is.EqualTo(new[] { true }));
-			Assert.That(IsJoined("caticon.shp"), Is.EqualTo(new[] { false }));
-			Assert.That(IsJoined("place.shp"), Is.EqualTo(new[] { false }));
-			Assert.That(IsJoined("puff.shp"), Is.EqualTo(new[] { false }));
+			Assert.That(IsFileJoined("cat.shp"), Is.EqualTo(new[] { true }));
+			Assert.That(IsFileJoined("caticon.shp"), Is.EqualTo(new[] { false }));
+			Assert.That(IsFileJoined("place.shp"), Is.EqualTo(new[] { false }));
+			Assert.That(IsFileJoined("puff.shp"), Is.EqualTo(new[] { false }));
 		}
 
 		// The engine draws a tileset's own valid tile where the image has one, as target-valid-snow in SNOW, the field's own
@@ -474,6 +487,17 @@ overlay:
 		public void EveryJoinedBodyIsThere()
 		{
 			Assert.That(ArtPalettes.JoinedBodies.Except(Traits().Keys), Is.Empty);
+		}
+
+		// A trait that only the world or a player may have (TraitLocation) draws no actor's sprites.
+		[Test]
+		public void NoJoinedBodyIsAWorldOrPlayerTrait()
+		{
+			var traits = Traits();
+			var worldOrPlayerTraits = ArtPalettes.JoinedBodies
+				.Where(name => traits.TryGetValue(name, out var type) && type.GetCustomAttribute<TraitLocationAttribute>() != null);
+
+			Assert.That(worldOrPlayerTraits, Is.Empty);
 		}
 
 		[Test]
