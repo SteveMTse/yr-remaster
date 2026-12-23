@@ -3677,7 +3677,9 @@ Decision: `device-test.sh TEAM DEVICE TouchTests` puts the map into the game's f
 Documents for the run, keeps the game's settings aside and puts them back after it, and reads the map's
 verdicts back from `Logs/lua.log`. On a simulator the folder is this Mac's; on a device `devicectl`
 copies to and from the app's container, and as it removes nothing, the map's folder is emptied after
-the run.
+the run. The lobby's tests, `KeyboardTests` and `ListTests`, also keep aside the skirmish lobby that the
+engine saves at each change in it (`skirmish.yr.yaml`), with an empty file in its place for the run, which
+the engine takes for no lobby saved: they start from the engine's own lobby, and Wenbo's comes back after.
 Rejected: a build of the app that keeps the test map, which would test another bundle than the one that
 Wenbo plays; leaving the map, which would show among his missions; the private XCTest classes that
 synthesize any touch, which could also play the two-finger drag, but which a new Xcode may change.

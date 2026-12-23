@@ -115,8 +115,7 @@ then lets the engine pump the rest. When the window loses the input's focus the 
 its creation the window sets SDL's hints: `SDL_HINT_TOUCH_MOUSE_EVENTS` to 0, so that SDL makes a mouse of
 neither the first finger nor an Apple Pencil, which comes as a finger (on iOS, SDL 2's compatibility layer gives
 the pen the fingers' hint); `SDL_HINT_MOUSE_TOUCH_EVENTS` to 0, so that a trackpad or a mouse on an iPad stays a
-mouse; and
-`SDL_RETURN_KEY_HIDES_IME` to 1, as an iPhone's keyboard has no key of its own to lower it.
+mouse; and `SDL_RETURN_KEY_HIDES_IME` to 1, as an iPhone's keyboard has no key of its own to lower it.
 
 ## The keyboard
 
@@ -129,12 +128,11 @@ input is started with that widget's bounds, and SDL moves the view up to keep it
 release or a move raises it too if it gave the focus to a widget that it lies inside: a list that a finger drags
 holds a press on its items back and hands it to the item with the release, or with a move across the list
 (patch 0131), so a field in a list that scrolls takes the focus only then. So does a key that gives a widget the
-focus, as the chat key does: keys come
-from a hardware keyboard, with which iOS shows no keyboard of its own, and what it types reaches a field only
-while SDL takes text. Any other press lowers the keyboard, and so does the widget's losing the focus, which the
-keyboard checks once a frame. The engine's focus is never changed, so a field keeps it as on the Mac; but iOS
-gives text only while SDL takes it, so an iPad's hardware keyboard types into a field that took the focus by
-itself only once it has been tapped.
+focus, as the chat key does: keys come from a hardware keyboard, with which iOS shows no keyboard of its own, and
+what it types reaches a field only while SDL takes text. Any other press lowers the keyboard, and so does the
+widget's losing the focus, which the keyboard checks once a frame. The engine's focus is never changed, so a
+field keeps it as on the Mac; but iOS gives text only while SDL takes it, so an iPad's hardware keyboard types
+into a field that took the focus by itself only once it has been tapped.
 
 ## The hold and the ring
 
