@@ -1247,24 +1247,41 @@ RunRobotLifted = function(onDone)
 	local robot = CreateHoldingFire("robo", Enemy, RobotCell, Angle.East)
 	local magnetron = CreateHoldingFire("tele", Tester, RobotMagnetronCell, Angle.West)
 
-	local liftOnceItStands = function()
-		local stood = robot.CenterPosition
-		Trigger.AfterDelay(SettleDelay, function()
-			if robot.IsIdle or robot.CenterPosition ~= stood then
-				TestMap.Report(case, false, "without its control centre the robot tank never stood still on its way")
+	-- How long the step takes depends on the robot tank's speed, so the case waits until it stands where it was a
+	-- second before, which has to be no more than a cell on from where it lost its control centre.
+	local liftOnceItStands = function(lostAt)
+		local before = nil
+		local standsStill = function()
+			local now = robot.CenterPosition
+			local still = before ~= nil and now == before
+			before = now
+			return still
+		end
+
+		TestMap.Poll(SettleDelay, MoveTimeout, standsStill, function()
+			if robot.IsIdle then
+				TestMap.Report(case, false, "without its control centre the robot tank gave up its drive")
+				return
+			end
+
+			if math.abs(robot.Location.X - lostAt.X) > 1 or math.abs(robot.Location.Y - lostAt.Y) > 1 then
+				TestMap.Report(case, false, "without its control centre the robot tank drove on past the step it was in")
 				return
 			end
 
 			magnetron.Attack(robot, false)
 			DropWhereItStays(case, magnetron, robot, "stopped on its way for want of its control centre", onDone)
+		end, function()
+			TestMap.Report(case, false, "without its control centre the robot tank never stood still on its way")
 		end)
 	end
 
 	Trigger.AfterDelay(SettleDelay, function()
 		robot.Move(RobotGoalCell)
 		TestMap.Poll(1, MoveTimeout, function() return not IsOnCellCentre(robot) end, function()
+			local lostAt = robot.Location
 			ControlCentre.Kill()
-			Trigger.AfterDelay(SettleDelay, liftOnceItStands)
+			liftOnceItStands(lostAt)
 		end, function() TestMap.Report(case, false, "the robot tank never drove, so it was never controlled") end)
 	end)
 end

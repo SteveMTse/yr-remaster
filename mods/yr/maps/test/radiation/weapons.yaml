@@ -1,0 +1,12 @@
+# The site a bomb leaves: a level of 110 that reaches two cells, so the cells beside its own take half.
+RadTestShot:
+	ValidTargets: Ground, Water
+	Warhead@radiation: CreateRadiation
+		Level: 110
+		Spread: 2
+
+# Radiation harms the test's units by the level's share in full, whatever the import gives the armour.
+RadSite:
+	Warhead@1Dam: TargetDamage
+		Versus:
+			None: 100

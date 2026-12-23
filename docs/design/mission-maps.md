@@ -148,6 +148,18 @@ Upstream's sequences name a file for each of its three theaters. `TheaterSpriteS
 by the original's own rule, so no list has to name them: a building's file has the theater's letter for its second, or
 `g` where one file serves all; a tree's has the theater's extension.
 
+The tiles that show where a building or a chronoshift may go are a different case. The engine looks one up by its name
+with the theater's appended, as `build-valid-snow`, and by the bare name where the theater has none of its own; upstream
+names them only for its three theaters, so placing a building in the other three threw. Upstream's tiles are the same
+frames in each, so `mods/yr/sequences/misc.yaml` gives the bare names those frames. The engine's sequence check doesn't
+read these names in full: a building's are written in the engine's code, a minefield's have no mark, and the
+Chronosphere's is read as a prefix. So `CheckFootprintSequences` checks that every theater finds each tile that the
+engine looks up this way, naming the traits that draw it. It is a mod pass and a map pass rather than a sequences pass,
+which the engine runs once for each theater over the same names, and for a map's own sequences with the mod's rules: the
+mod's rules are checked once, in every theater, and, for a map with actor rules or sequences of its own, the map's rules
+against the map's sequences, in the map's theater. `SequenceLint` holds what it shares with `CheckDeathAnimations`,
+which runs the same way.
+
 ## Civilian buildings
 
 Upstream wrote the civilian buildings of the skirmish maps by hand, and the missions place others.
@@ -163,16 +175,34 @@ head, a voxel of its own, turns and fires as long as its owner has power for it.
 ## Playing a mission without a person
 
 `tools/testmaps/play_mission.py <id> [--end loses] [--difficulty hard]` plays a built mission to the end that is asked
-for. It follows the mission's triggers back from the action that wins or loses, over what enables or forces each and
-over the variables they wait for, and writes that chain as a table for `mods/yr/scripts/mission-driver.lua`. While a
-trigger of the chain looks at its events, the driver brings them about: it lands tanks beside what has to go, sends a
-soldier to where one has to come, puts up the building that is waited for. What its tanks can't destroy in time it
-kills, and the verdict counts how often. To win it also keeps enemies off whatever the player loses with: what carries
-the tag of a trigger that waits for its end.
+for. It works out from the mission's triggers which of them lead there. A win comes by way of the mission's goals: for
+each one in the order of `mission.yaml`, the triggers that give it to the player are a stage, those that show it to be
+reached are the next, and what wins is the last (D-220). What leads to a stage is followed back over what enables or
+forces a trigger and over what changes the variables that it waits for, also by the script of a team that one makes.
+A goal that only another difficulty makes spring is no stage, and the run names it. A trigger of a goal that no
+difficulty, each by itself, makes spring fails the run to win, even beside another one of the goal that does: a chain
+that leads to it is broken. A stage of a goal that the player needn't reach (`IsRequired: false`) isn't missed if it
+never comes, and where it shows that goal to be reached it counts only once the goal was given. Reaching a goal that
+the run's difficulty never gives is no stage, as the game counts only a goal that it gave as reached.
 
-So a run shows that the chain leads to the end, with the mission's own triggers, teams and houses at work and no crash
-or script error on the way. It says nothing of how hard the mission is, which only a person can judge. A copy of the map
-is played, with two rules of its own: the driver's scripts and the difficulty.
+`mods/yr/scripts/mission-driver.lua` reads that plan and looks once a second at what the stage still needs. Where a
+trigger sleeps or waits for a variable, others have to spring first. The rest the driver brings about itself: it lands
+tanks beside what has to go, sends a soldier to where one has to come or to see somebody, puts up the building that is
+waited for. What its tanks can't destroy in time it kills, and the verdict counts how often. A variable of the campaign
+or the countdown it can't read: it waits for these once a trigger that changes them has sprung. A stage is over once one
+of its triggers has sprung. If nothing new has sprung for longer than any trigger of the plan waits by a clock or sets
+the countdown to, and at least twelve minutes, the driver goes on to the next stage, and the run fails in the end even
+if the mission is won.
+
+To win it harms nothing of the player's, though triggers may wait for such a loss: that is for the enemy to bring about,
+as it is in a mission whose hero is taken and has to be freed. It also keeps enemies off whatever the player loses with,
+which is what carries the tag of a trigger that waits for its end.
+
+So a run shows that the goals come one after the other and lead to the end, with the mission's own triggers, teams and
+houses at work and no crash or script error on the way. It says nothing of how hard the mission is, which only a person
+can judge. A copy of the map is played, with three rules of its own: the driver's scripts, the difficulty, and a thing
+that counts among the player's units and buildings, since their army, which nobody leads, may be gone before the end.
+The verdict says from when the player had nothing else, so that a loss that this thing kept off doesn't go unseen.
 
 ## Rejected
 
@@ -184,6 +214,9 @@ is played, with two rules of its own: the driver's scripts and the difficulty.
 - **Listing the files of the three new theaters in upstream's sequences.** Several hundred lines in upstream's files,
   all of which one rule gives.
 - **Committing the tilesets**, as upstream does with its three. They are lists of the game's own files.
+- **Naming the placement tiles for each new theater**, as upstream does for its own: three entries for each tile where
+  the bare name serves every theater. **Or an engine patch** that falls back to another theater's tile: the engine
+  already falls back to the bare name, which needs no patch.
 - **Actors by hand for the civilian buildings.** Actors whose every number the import would write again.
 
 ## Tests
@@ -191,7 +224,8 @@ is played, with two rules of its own: the driver's scripts and the difficulty.
 - `tests/tools/`: `test_mission_rules.py`, `test_mission_numbers.py`, `test_mission_map.py`, `test_build_missions.py`,
   `test_tilesets.py`, `test_civilian_buildings.py`, and `test_ini.py` for one file's changes to another.
 - `test_play_mission.py`: what leads to a mission's end, and the copy that is played.
-- NUnit: `HighBridgeDecksTest`, `MissionMapFieldsTest`, `ImportMissionCommandTest`, `TheaterFilesTest`.
+- NUnit: `HighBridgeDecksTest`, `MissionMapFieldsTest`, `ImportMissionCommandTest`, `TheaterFilesTest`,
+  `CheckFootprintSequencesTest`.
 - The test map `mission-types`, for the armed monument, the animal that swims, the cosmonaut and a building that no
   weapon harms.
 - The missions themselves, each made and played (`docs/reports/M7.md`).

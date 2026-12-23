@@ -8,7 +8,9 @@
    Tester, whose country is America, Enemy, who is Soviet, and Yurian, of the Yuri side, are each other's enemies. The
    map places the buildings, each neutral, and a base of Tester's that trains soldiers and vehicles. Its rules give them
    numbers of the map's own, and let the secret labs hold two items of other countries:
-     derrick-pays        a derrick pays Tester as it is taken and from then on;
+     derrick-idles       a derrick pays its neutral holder nothing;
+     derrick-pays        taken, it pays Tester the map's sum at once, nothing more until its time between payments
+                         has passed from then, and from then on;
      derrick-changes     taken by Enemy, it pays him, and Tester no longer;
      power-plant         a power plant adds to Tester's power, and once Enemy takes it, to Enemy's alone;
      machine-shops       a machine shop mends Tester's tank from afar, and not his soldier; a second one mends it twice
@@ -40,6 +42,10 @@ EngineerOffset = CVec.New(-3, 1)
 
 -- Long enough for a building to show that it does nothing, and for several payments of the map's derrick.
 WatchDelay = DateTime.Seconds(5)
+
+-- What the map's derrick pays its taker at once, and the ticks after which it pays next; rules.yaml sets both.
+DerrickSum = 300
+DerrickInterval = 25
 
 -- Actors a script creates join the world only at the end of the tick.
 SettleDelay = DateTime.Seconds(1)
@@ -76,15 +82,42 @@ Take = function(case, player, engineerType, building, onTaken)
 	end)
 end
 
+RunDerrickIdles = function(onDone)
+	local case = "derrick-idles"
+	TestMap.Look(Derrick.Location)
+	local neutral = Player.GetPlayer("Neutral")
+	local before = neutral.Cash
+	Trigger.AfterDelay(WatchDelay, function()
+		Finish(case, neutral.Cash == before, "the neutral holder had " .. before .. " and later " .. neutral.Cash,
+			onDone)
+	end)
+end
+
+-- Take finds the new owner only within a second, so the cash is looked at from the tick of the capture: one tick
+-- after it, and three ticks before the first payment is due.
 RunDerrickPays = function(onDone)
 	local case = "derrick-pays"
 	TestMap.Look(Derrick.Location)
 	local before = Tester.Cash
+	local atOnce, waited
+	Trigger.OnCapture(Derrick, function()
+		if atOnce ~= nil then
+			return
+		end
+
+		Trigger.AfterDelay(1, function()
+			atOnce = Tester.Cash
+			Trigger.AfterDelay(DerrickInterval - 3, function()
+				waited = Tester.Cash
+			end)
+		end)
+	end)
+
 	Take(case, Tester, "engineer", Derrick, function()
-		local atOnce = Tester.Cash
 		Trigger.AfterDelay(WatchDelay, function()
-			Finish(case, atOnce > before and Tester.Cash > atOnce, "Tester had " .. before .. ", " .. atOnce
-				.. " as the derrick was taken and " .. Tester.Cash .. " later", onDone)
+			Finish(case, atOnce == before + DerrickSum and waited == atOnce and Tester.Cash > atOnce, "Tester had "
+				.. before .. ", " .. tostring(atOnce) .. " as the derrick was taken, " .. tostring(waited)
+				.. " just before its next payment was due and " .. Tester.Cash .. " later", onDone)
 		end)
 	end)
 end
@@ -383,6 +416,7 @@ end
 
 WorldLoaded = function()
 	TestMap.Start("tech-buildings", {
+		"derrick-idles",
 		"derrick-pays",
 		"derrick-changes",
 		"power-plant",
@@ -396,6 +430,7 @@ WorldLoaded = function()
 	})
 
 	TestMap.RunInTurn({
+		RunDerrickIdles,
 		RunDerrickPays,
 		RunDerrickChanges,
 		RunPowerPlant,

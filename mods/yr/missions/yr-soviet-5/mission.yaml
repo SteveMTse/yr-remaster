@@ -1,0 +1,14 @@
+# A base, the submarine pens, and on the hardest difficulty all of Yuri's on land.
+World:
+	MissionGoals:
+		Goals:
+			base:
+				Text: csf-mission-sov5obj1
+				ReachedBy: 079B2D6C
+			pens:
+				Text: csf-mission-sov5obj2
+				GivenBy: 079AD3BC
+				ReachedBy: 08713CBC, 079B2F3C
+			yuri:
+				Text: csf-mission-sov5obj3
+				GivenBy: 079AC1DC

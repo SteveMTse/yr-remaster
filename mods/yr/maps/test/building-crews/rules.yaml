@@ -1,0 +1,111 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, building-crews.lua
+	MissionData:
+		Briefing: Regression test for the crew that leaves a building. Runs by itself and writes its results to lua.log.
+	# A side whose crew is a ship, which can't stand on land, and a side with no crew at all.
+	Faction@sailors:
+		Name: meta-baseworld.faction-1-name
+		InternalName: sailors
+		Side: Sailors
+		Selectable: false
+	Faction@sideless:
+		Name: meta-baseworld.faction-1-name
+		InternalName: sideless
+		Side: Nobody
+		Selectable: false
+
+# Each side's divisor of the test's own, whatever the import gives (D-155): the Allied side's twice the others'.
+Player:
+	SideCrew@allies:
+		SurvivorDivisor: 200
+	SideCrew@soviets:
+		SurvivorDivisor: 100
+	SideCrew@yuri:
+		SurvivorDivisor: 100
+	SideCrew@sailors:
+		Side: Sailors
+		Crew: dest
+		Engineer: dest
+		Technician: dest
+		SurvivorDivisor: 100
+
+# The test's building: a refund of 300, no engineer or technician, and each cell of its foundation lets a survivor
+# out when it falls, as long as the count lasts. An engineer can take it.
+crewtest:
+	Inherits: gapowr
+	Inherits@capturable: ^CapturableBuilding
+	RenderSprites:
+		Image: gapowr
+	Valued:
+		Cost: 500
+	BuildingCrew:
+		RefundPercent: 60
+		EngineerChance: 0
+		ArmedTechnicianChance: 0
+		SurvivalOdds: 1
+		CapturedSurvivalOdds: 1
+
+# A refund below any divisor.
+crewtest.poor:
+	Inherits: crewtest
+	Valued:
+		Cost: 100
+
+# A refund of twenty-four crews at the Yuri side's divisor.
+crewtest.rich:
+	Inherits: crewtest
+	Valued:
+		Cost: 4000
+
+# Every member is an engineer, while it hasn't been taken.
+crewtest.engineer:
+	Inherits: crewtest
+	BuildingCrew:
+		EngineerChance: 100
+
+# Every member of an armed building would be a technician, but this one has no armament.
+crewtest.unarmed:
+	Inherits: crewtest
+	BuildingCrew:
+		ArmedTechnicianChance: 100
+
+# No cell of its foundation spares a survivor, but by a chance of one in a million each, until it is taken.
+crewtest.spared:
+	Inherits: crewtest
+	BuildingCrew:
+		SurvivalOdds: 1000000
+		CapturedSurvivalOdds: 1
+
+# The other way round: each cell spares a survivor only once the building is taken.
+crewtest.flipped:
+	Inherits: crewtest
+	BuildingCrew:
+		SurvivalOdds: 1
+		CapturedSurvivalOdds: 1000000
+
+# A refund of six crews at the Soviet side's divisor, three once taken.
+crewtest.dear:
+	Inherits: crewtest
+	Valued:
+		Cost: 1000
+
+# Weak enough to be erased in a few seconds.
+crewtest.frail:
+	Inherits: crewtest
+	Health:
+		HP: 100
+
+# An armed building with a refund of 330, every member of whose crew is a technician, and whose one cell lets one
+# out when it falls.
+crewtest.armed:
+	Inherits: gapill
+	RenderSprites:
+		Image: gapill
+	Valued:
+		Cost: 550
+	BuildingCrew:
+		RefundPercent: 60
+		EngineerChance: 0
+		ArmedTechnicianChance: 100
+		SurvivalOdds: 1

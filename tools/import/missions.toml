@@ -37,3 +37,38 @@ side = "Allied"
 id = "yr-allied-7"
 map = "all07smd.map"
 side = "Allied"
+
+[[mission]]
+id = "yr-soviet-1"
+map = "sov01umd.map"
+side = "Russian"
+
+[[mission]]
+id = "yr-soviet-2"
+map = "sov02smd.map"
+side = "Russian"
+
+[[mission]]
+id = "yr-soviet-3"
+map = "sov03umd.map"
+side = "Russian"
+
+[[mission]]
+id = "yr-soviet-4"
+map = "sov04dmd.map"
+side = "Russian"
+
+[[mission]]
+id = "yr-soviet-5"
+map = "sov05umd.map"
+side = "Russian"
+
+[[mission]]
+id = "yr-soviet-6"
+map = "sov06lmd.map"
+side = "Russian"
+
+[[mission]]
+id = "yr-soviet-7"
+map = "sov07tmd.map"
+side = "Russian"

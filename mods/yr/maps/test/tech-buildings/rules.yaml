@@ -16,6 +16,8 @@ caoild:
 	CashTrickler:
 		Interval: 25
 		Amount: 7
+	GivesCashOnCapture:
+		Amount: 300
 
 capowr:
 	Power:

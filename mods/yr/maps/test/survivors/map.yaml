@@ -40,4 +40,4 @@ Players:
 
 Actors:
 
-Rules: yr|rules/test-map.yaml, rules.yaml
+Rules: yr|rules/test-map.yaml, yr|rules/test-no-crews.yaml, rules.yaml

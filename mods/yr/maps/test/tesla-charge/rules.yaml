@@ -1,0 +1,34 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, tesla-charge.lua
+	MissionData:
+		Briefing: Regression test for Tesla troopers charging a coil. Runs by itself and writes its results to lua.log.
+
+# What the script reads of the coil, each the owner's prerequisite while the coil's own condition holds: the
+# conditions are the coil's rules', not copies of them.
+tesla:
+	ProvidesPrerequisite@online:
+		Prerequisite: test-online
+		RequiresCondition: tesla-online
+	ProvidesPrerequisite@overpowered:
+		Prerequisite: test-overpowered
+		RequiresCondition: overpowered
+	ProvidesPrerequisite@charged1:
+		Prerequisite: test-charged-1
+		RequiresCondition: charged >= 1
+	ProvidesPrerequisite@charged2:
+		Prerequisite: test-charged-2
+		RequiresCondition: charged >= 2
+	ProvidesPrerequisite@charged3:
+		Prerequisite: test-charged-3
+		RequiresCondition: charged >= 3
+	# The coil charges again a second after its last bolt, so it strikes the target often.
+	AttackTesla:
+		ReloadDelay: 25
+
+# The coil's target outlasts every strike of the run.
+htnk:
+	Health:
+		HP: 100000
+	Armor:
+		Type: Heavy

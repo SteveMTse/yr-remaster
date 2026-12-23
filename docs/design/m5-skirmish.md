@@ -53,7 +53,8 @@ Searched in `docs/` for "M5". Each item lands in the part named.
   M5c (D-144); walls, which have a factor of their own, and the shortage's size, by which the original
   slows production down step by step, are left out.
 - The speed factor, ×15, is calibrated against upstream rather than derived (D-017). M5b's duels don't
-  move, so M5c times drives over a known distance against the original's.
+  move, so M5c times drives over a known distance against the original's. Derived in M5i from the
+  original's source instead (D-153).
 - The land types' speeds, which the hovering units wait for: they move at upstream's hovercraft's
   (`m3a-rules.md`). Done in M5c (D-145). The robot tank's marker while it is offline is still to be made.
 - The ports through which the battle bunker's garrison fires, and whether its occupants die with it

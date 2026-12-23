@@ -90,6 +90,6 @@ Actors:
 		Owner: Friend
 		Location: 120,-60
 
-Rules: yr|rules/test-map.yaml, rules.yaml
+Rules: yr|rules/test-map.yaml, yr|rules/test-no-crews.yaml, rules.yaml
 
 Weapons: yr|maps/test/chrono/weapons.yaml, weapons.yaml

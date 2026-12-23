@@ -75,6 +75,6 @@ Actors:
 		Owner: Enemy
 		Location: 51,28
 
-Rules: yr|rules/test-map.yaml, yr|maps/test/mind-control/rules.yaml, rules.yaml
+Rules: yr|rules/test-map.yaml, yr|rules/test-no-crews.yaml, yr|maps/test/mind-control/rules.yaml, rules.yaml
 
 Weapons: yr|maps/test/mind-control/weapons.yaml, weapons.yaml

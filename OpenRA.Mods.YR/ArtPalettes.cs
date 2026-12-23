@@ -18,8 +18,10 @@ using OpenRA.GameRules;
 using OpenRA.Mods.Common.Lint;
 using OpenRA.Mods.Common.Terrain;
 using OpenRA.Mods.Common.Traits;
+using OpenRA.Mods.Common.Traits.Radar;
 using OpenRA.Mods.Common.Traits.Render;
 using OpenRA.Mods.YR.Graphics;
+using OpenRA.Mods.YR.Traits;
 using OpenRA.Traits;
 
 namespace OpenRA.Mods.YR
@@ -53,14 +55,18 @@ namespace OpenRA.Mods.YR
 	{
 		const string PaletteSuffix = "Palette";
 
-		// What the actors that make up walls and bridges are drawn by. Most of these are the engine's own business.
+		// The terrain whose colour the radar gives a bridge's pieces.
+		const string BridgeTerrain = "Bridge";
+
+		// The traits of the actors that make up walls, gates and low bridges, named and not referred to, as the engine keeps
+		// some of them to itself. A high bridge's pieces have none of them (IsBridgePiece).
 		public static readonly IReadOnlyCollection<string> JoinedBodies = new[]
 		{
 			"WithWallSpriteBodyInfo", "WithGateSpriteBodyInfo", "WithBridgeSpriteBodyInfo", "WithDeadBridgeSpriteBodyInfo",
-			"BridgePlaceholderInfo", "BridgeInfo", "GroundLevelBridgeInfo", "ElevatedBridgePlaceholderInfo",
+			"BridgePlaceholderInfo", "BridgeInfo", "GroundLevelBridgeInfo",
 		};
 
-		// The sequence fields whose names don't tell which palette fields go with them, by the class that has them.
+		// The sequence fields whose names don't tell which palette fields go with them, by the class that declares them.
 		public static readonly IReadOnlyDictionary<(string Class, string Sequence), string[]> OddPaletteFields =
 			new Dictionary<(string, string), string[]>
 			{
@@ -71,18 +77,91 @@ namespace OpenRA.Mods.YR
 				{ ("ChronoshiftPowerInfo", "SourceFootprintSequence"), new[] { "TargetOverlayPalette", "IconPalette" } },
 			};
 
+		// The sequence fields that the engine draws in a palette of its own choosing, whatever the fields say.
+		public static readonly IReadOnlyDictionary<(string Class, string Sequence), string> FixedPalettes =
+			new Dictionary<(string, string), string>
+			{
+				{
+					(nameof(GrantExternalConditionPowerInfo), nameof(GrantExternalConditionPowerInfo.FootprintSequence)),
+					TileSet.TerrainPaletteInternalName
+				},
+			};
+
+		// The sequence fields whose palette a trait of another actor names, the one that draws them: a garrisoned building draws
+		// the muzzle flashes of the soldiers inside, of the image that they name. Where no actor has that trait, nothing does.
+		// Such a drawer draws only an image that the field's holder names, never the holder's own.
+		public static readonly IReadOnlyDictionary<(string Class, string Sequence), (string Class, string Field)>
+			OthersPalettes = new Dictionary<(string, string), (string, string)>
+			{
+				{
+					(nameof(GarrisonerInfo), nameof(GarrisonerInfo.MuzzleSequence)),
+					(nameof(AttackFromGarrisonInfo), nameof(AttackFromGarrisonInfo.MuzzlePalette))
+				},
+			};
+
+		// The sequence fields of the engine's that lack the mark that such fields have elsewhere, with the fields of the same
+		// class that name their image and their palette.
+		public static readonly IReadOnlyDictionary<(string Class, string Sequence), (string Image, string Palette)>
+			UnmarkedFields = new Dictionary<(string, string), (string, string)>
+			{
+				{
+					(nameof(OrderEffectsInfo), nameof(OrderEffectsInfo.TerrainFlashSequence)),
+					(nameof(OrderEffectsInfo.TerrainFlashImage), nameof(OrderEffectsInfo.TerrainFlashPalette))
+				},
+			};
+
+		// The sequences that the engine draws by names written in its code, by the palette field that it draws them in.
+		public static readonly IReadOnlyDictionary<(string Class, string Palette), (string Image, CodedName[] Sequences)>
+			CodedSequences = new Dictionary<(string, string), (string, CodedName[])>
+			{
+				{
+					(nameof(FootprintPlaceBuildingPreviewInfo), nameof(FootprintPlaceBuildingPreviewInfo.Palette)),
+					("overlay", new[]
+					{
+						new CodedName("build-valid", ByTileset: true),
+						new CodedName("build-invalid", ByTileset: false),
+					})
+				},
+			};
+
+		// The sequence fields whose sequence the engine draws by the tileset's own name where the image has one, as
+		// target-valid-snow in SNOW, and by the field's own value elsewhere, by the class that declares them.
+		public static readonly IReadOnlyCollection<(string Class, string Sequence)> TilesetSequences = new[]
+		{
+			("ChronoshiftPowerInfo", "ValidFootprintSequence"),
+		};
+
+		// The sequence fields that the engine draws in the palette of the actor's own sprites, whatever its other fields say.
+		public static readonly IReadOnlyCollection<(string Class, string Sequence)> OwnersPalettes = new[]
+		{
+			(nameof(SequencePlaceBuildingPreviewInfo), nameof(SequencePlaceBuildingPreviewInfo.Sequence)),
+		};
+
 		// The traits that name a sequence without drawing it: this one counts its facings. Rubble has it from ^SpriteActor, and
 		// would count as drawing the whole building.
 		public static readonly IReadOnlyCollection<string> Readers = new[] { "QuantizeFacingsFromSequenceInfo" };
 
 		readonly Dictionary<string, Dictionary<string, List<ArtFile>>> images;
+		readonly IReadOnlyCollection<string> tilesetNames;
 		readonly string[] factions;
+		readonly ILookup<(string Class, string Sequence), string> palettesOfDrawers;
 		readonly HashSet<ArtUse> uses = new();
 
-		ArtPalettes(Dictionary<string, Dictionary<string, List<ArtFile>>> images, string[] factions)
+		ArtPalettes(
+			Dictionary<string, Dictionary<string, List<ArtFile>>> images, IReadOnlyCollection<string> tilesetNames,
+			string[] factions, IEnumerable<ActorInfo> actors)
 		{
 			this.images = images;
+			this.tilesetNames = tilesetNames;
 			this.factions = factions;
+			var traits = actors.SelectMany(actor => actor.TraitInfos<TraitInfo>()).ToArray();
+			palettesOfDrawers = OthersPalettes
+				.SelectMany(odd => traits
+					.Select(trait => (Trait: trait, Field: trait.GetType().GetField(odd.Value.Field)))
+					.Where(drawer => drawer.Field?.DeclaringType.Name == odd.Value.Class)
+					.Select(drawer => (odd.Key, Palette: (string)drawer.Field.GetValue(drawer.Trait))))
+				.Distinct()
+				.ToLookup(drawn => drawn.Key, drawn => drawn.Palette);
 		}
 
 		/// <summary>
@@ -97,7 +176,7 @@ namespace OpenRA.Mods.YR
 				.ToDictionary(image => image.Key.ToLowerInvariant(), image => FilesBySequence(image.Value, tilesets));
 
 			var factions = actors.SelectMany(actor => actor.TraitInfos<FactionInfo>()).Select(f => f.InternalName).ToArray();
-			var palettes = new ArtPalettes(images, factions);
+			var palettes = new ArtPalettes(images, tilesets.Names, factions, actors);
 			var owners = actors.Select(actor => (Actor: actor, Owner: palettes.OwnerOf(actor))).ToArray();
 			foreach (var (actor, owner) in owners)
 				foreach (var trait in actor.TraitInfos<TraitInfo>())
@@ -244,7 +323,15 @@ namespace OpenRA.Mods.YR
 				own,
 				body == null ? null : body.Palette ?? body.PlayerPalette,
 				actor.HasTraitInfo<MobileInfo>() || actor.HasTraitInfo<AircraftInfo>() || actor.HasTraitInfo<BuildingInfo>(),
-				actor.TraitInfos<TraitInfo>().Any(trait => JoinedBodies.Contains(trait.GetType().Name)));
+				actor.TraitInfos<TraitInfo>().Any(trait => JoinedBodies.Contains(trait.GetType().Name)) || IsBridgePiece(actor));
+		}
+
+		// A high bridge's pieces have no trait of a bridge, though upstream's template for them shares its name with the map
+		// world's trait that marks the deck's cells. The rules say what the pieces are by their radar colour, the bridge's
+		// terrain, as they say it of a low bridge's ramps (D-167).
+		internal static bool IsBridgePiece(ActorInfo actor)
+		{
+			return actor.TraitInfos<RadarColorFromTerrainInfo>().Any(radar => radar.Terrain == BridgeTerrain);
 		}
 
 		void AddHolder(object holder, Owner owner)
@@ -258,14 +345,23 @@ namespace OpenRA.Mods.YR
 					Add(smudges.Sequence.ToLowerInvariant(), kind, new Owner(Array.Empty<string>(), smudges.Palette, false, false));
 
 			var fields = Utility.GetFields(holder.GetType()).ToArray();
-			var paletteFields = fields.Where(Utility.HasAttribute<PaletteReferenceAttribute>).Select(field => field.Name).ToArray();
 			foreach (var field in fields)
 			{
 				if (IsDictionaryOfHolders(field.FieldType))
 					foreach (var inner in ((IDictionary)field.GetValue(holder))?.Values ?? Array.Empty<object>())
 						AddHolder(inner, owner);
 
-				var reference = Utility.GetCustomAttributes<SequenceReferenceAttribute>(field, true).FirstOrDefault();
+				var key = (field.DeclaringType.Name, field.Name);
+				if (CodedSequences.TryGetValue(key, out var coded))
+				{
+					var drawer = DrawerOf(owner, false, false, (string)field.GetValue(holder));
+					foreach (var name in coded.Sequences)
+						AddNamed(coded.Image, name.Name, name.ByTileset ? NameLookup.ByTileset : NameLookup.Exact, drawer);
+				}
+
+				var unmarkedImage = UnmarkedFields.GetValueOrDefault(key).Image;
+				var reference = Utility.GetCustomAttributes<SequenceReferenceAttribute>(field, true).FirstOrDefault()
+					?? (unmarkedImage == null ? null : new SequenceReferenceAttribute(unmarkedImage));
 				if (reference == null)
 					continue;
 
@@ -274,20 +370,55 @@ namespace OpenRA.Mods.YR
 					? null
 					: (string)fields.First(f => f.Name == reference.ImageReference).GetValue(holder);
 				var isOwn = string.IsNullOrEmpty(named);
-				var played = isOwn ? owner.Images : new[] { named };
 
-				var drawers = (OddPaletteFields.GetValueOrDefault((field.DeclaringType.Name, field.Name))
-						?? new[] { PaletteFieldOf(field.Name, reference.ImageReference, paletteFields) })
-					.Select(name => (string)fields.FirstOrDefault(f => f.Name == name)?.GetValue(holder) ?? owner.Palette)
-					.Select(palette => isOwn && palette == owner.Palette ? owner : owner with { Palette = palette, IsBody = false })
+				// The actors that draw what OthersPalettes lists draw only the images that its holders name.
+				if (isOwn && OthersPalettes.ContainsKey(key))
+					continue;
+
+				var played = isOwn ? owner.Images : new[] { named };
+				var drawsBody = holder is WithSpriteBodyInfo;
+				var drawers = PalettesOf(holder, fields, key, reference.ImageReference, owner.Palette)
+					.Select(palette => DrawerOf(owner, isOwn, drawsBody, palette))
 					.ToArray();
 				var (names, arePrefixes) = NamesIn(holder, field, reference);
+				var lookup = TilesetSequences.Contains(key) ? NameLookup.ByTileset : arePrefixes ? NameLookup.Prefix : NameLookup.Exact;
 				foreach (var image in played.Select(image => image.ToLowerInvariant()))
 					foreach (var name in names.Where(name => !string.IsNullOrEmpty(name)))
-						foreach (var sequence in SequencesOf(image, name, arePrefixes))
-							foreach (var drawer in drawers)
-								Add(image, sequence, drawer);
+						foreach (var drawer in drawers)
+							AddNamed(image, name, lookup, drawer);
 			}
+		}
+
+		/// <summary>
+		/// The palettes that the sequences of the field <paramref name="key"/> names are drawn in: the one that the engine
+		/// chooses for them, or <paramref name="ownersPalette"/>, the palette of the actor's own sprites, or those of the
+		/// actors that draw them, or else those that the holder's palette fields name, where <paramref name="ownersPalette"/>
+		/// stands for a palette field that names none. <paramref name="imageField"/> is the field that names their image.
+		/// </summary>
+		IEnumerable<string> PalettesOf(
+			object holder, FieldInfo[] fields, (string Class, string Sequence) key, string imageField, string ownersPalette)
+		{
+			if (FixedPalettes.TryGetValue(key, out var chosen))
+				return new[] { chosen };
+
+			if (OwnersPalettes.Contains(key))
+				return new[] { ownersPalette };
+
+			if (OthersPalettes.ContainsKey(key))
+				return palettesOfDrawers[key];
+
+			string PaletteIn(string name) =>
+				(string)fields.FirstOrDefault(f => f.Name == name)?.GetValue(holder) ?? ownersPalette;
+			if (OddPaletteFields.TryGetValue(key, out var odd))
+				return odd.Select(PaletteIn);
+
+			var paletteFields = fields.Where(Utility.HasAttribute<PaletteReferenceAttribute>).Select(f => f.Name).ToArray();
+			return new[]
+			{
+				PaletteIn(UnmarkedFields.TryGetValue(key, out var unmarked)
+					? unmarked.Palette
+					: PaletteFieldOf(key.Sequence, imageField, paletteFields))
+			};
 		}
 
 		/// <summary>The sequences that a field names, or what their names start with.</summary>
@@ -308,14 +439,59 @@ namespace OpenRA.Mods.YR
 				&& type.GenericTypeArguments[1].GetFields().Any(Utility.HasAttribute<SequenceReferenceAttribute>);
 		}
 
-		IEnumerable<string> SequencesOf(string image, string name, bool isPrefix)
+		/// <summary>
+		/// Adds what <paramref name="drawer"/> draws by the name <paramref name="name"/> of a sequence of an image. Where
+		/// the engine looks it up by tileset, that is in each tileset the sequence named with the tileset's name appended,
+		/// as build-valid-snow in SNOW, if the image has it, or else the named one, each with that tileset's files alone;
+		/// nothing in a tileset where the image has neither. Otherwise it is every sequence whose name starts with a prefix,
+		/// or the one so named.
+		/// </summary>
+		void AddNamed(string image, string name, NameLookup lookup, Owner drawer)
 		{
 			if (!images.TryGetValue(image, out var sequences))
-				return Enumerable.Empty<string>();
+				return;
 
-			return isPrefix
-				? sequences.Keys.Where(sequence => sequence.StartsWith(name, StringComparison.Ordinal))
-				: sequences.Keys.Where(sequence => sequence == name);
+			switch (lookup)
+			{
+				case NameLookup.ByTileset:
+					foreach (var tileset in tilesetNames)
+					{
+						var own = $"{name}-{tileset.ToLowerInvariant()}";
+						var sequence = sequences.ContainsKey(own) ? own : name;
+						if (sequences.TryGetValue(sequence, out var files))
+							Add(image, sequence, files.Where(file => file.Tileset == tileset), drawer);
+					}
+
+					break;
+				case NameLookup.Prefix:
+					foreach (var sequence in sequences.Keys.Where(sequence => sequence.StartsWith(name, StringComparison.Ordinal)))
+						Add(image, sequence, drawer);
+
+					break;
+				case NameLookup.Exact:
+					if (sequences.ContainsKey(name))
+						Add(image, name, drawer);
+
+					break;
+			}
+		}
+
+		/// <summary>
+		/// What draws a trait's art in <paramref name="palette"/> for its actor <paramref name="owner"/>. Art of another image
+		/// is neither part of the actor's body nor joined to its neighbours. Of the actor's own image, what is drawn in its
+		/// own palette belongs to the body, but only what the body trait draws (<paramref name="drawsBody"/>) is joined, as
+		/// a wall's sprites are: not, for example, its icon. A sequence that another trait has the body play, as a make
+		/// animation, counts as that trait's.
+		/// </summary>
+		static Owner DrawerOf(Owner owner, bool isOwnImage, bool drawsBody, string palette)
+		{
+			if (!isOwnImage)
+				return new Owner(Array.Empty<string>(), palette, false, false);
+
+			var isJoined = owner.IsJoined && drawsBody;
+			return palette == owner.Palette
+				? owner with { IsJoined = isJoined }
+				: owner with { Palette = palette, IsBody = false, IsJoined = isJoined };
 		}
 
 		void Add(string image, string sequence, Owner owner)
@@ -331,5 +507,14 @@ namespace OpenRA.Mods.YR
 
 		/// <summary>What the traits of an actor draw with unless they name something else.</summary>
 		sealed record Owner(string[] Images, string Palette, bool IsBody, bool IsJoined);
+
+		/// <summary>How the engine finds the sequences that a name stands for.</summary>
+		enum NameLookup { Exact, Prefix, ByTileset }
+
+		/// <summary>
+		/// A sequence that the engine names in its code, and whether it draws a tileset's own in its place where the image
+		/// has one, as build-valid-snow in SNOW.
+		/// </summary>
+		public sealed record CodedName(string Name, bool ByTileset);
 	}
 }

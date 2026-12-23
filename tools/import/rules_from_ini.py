@@ -78,6 +78,10 @@ _OPTIONAL_WEAPON_ROW_KEYS = frozenset({"default"})
 _WARHEAD_FIELD_ROW_KEYS = frozenset({"ini", "warhead", "field", "conversion"})
 _POWER_ROW_KEYS = frozenset({"ini", "field", "conversion", "list", "traits"})
 _BONUS_ROW_KEYS = frozenset({"ini", "list", "trait", "field", "conversion"})
+_BONUS_ROW_OPTIONAL = frozenset({"combat_tab"})
+# The key whose value puts a building on the original's combat tab, and that value.
+_BUILD_CATEGORY = "BuildCat"
+_COMBAT = "combat"
 _SPAWNER_ROW_KEYS = frozenset({"trait", "field"})
 _SPAWNER_ROW_OPTIONAL = frozenset({"lists", "type_key", "count_key"})
 _MISSILE_FLIGHT_ROW_KEYS = frozenset({"ini", "trait", "field", "conversion"})
@@ -99,10 +103,9 @@ _GENERAL_TYPES_ROW_OPTIONAL = frozenset({"counts", "having", "section", "actor"}
 _EVERY_INSTANCE = "@*"
 _CREW_ROW_KEYS = frozenset({"ini", "actors"})
 # The traits of ours that name who leaves a building, as it is sold and as it falls, each with its list.
-_CREW_LISTS = {"SpawnActorsOnSell": "ActorTypes", "SpawnSurvivors": "Actors"}
-# The percentage of its price that a sold building spends on its crew where our rules don't say: the engine's
-# default for SpawnActorsOnSell's ValuePercent.
-_SALE_SHARE = "40"
+# The player's trait that holds a side's crew, and its fields that name a soldier (D-155).
+_SIDE_CREW = "SideCrew"
+_SIDE_CREW_FIELDS = ("Crew", "Engineer", "Technician")
 _LAND_SPEED_ROW_KEYS = frozenset({"key", "locomotors"})
 
 
@@ -297,7 +300,8 @@ class PowerRow:
 class BonusRow:
     """One factory plant's discount mapping row.
 
-    Every building with a true `FactoryPlant` discounts the types of `list`; one prerequisite can't tell
+    Every building with a true `FactoryPlant` discounts the buildable types of `list`; with `combat_tab`
+    only those that the original builds on its combat tab, or only the others. One prerequisite can't tell
     two plants apart, so they must all name the same bonus.
     """
 
@@ -306,6 +310,7 @@ class BonusRow:
     trait: str
     field: str
     conversion: str
+    combat_tab: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -941,8 +946,9 @@ def _bonus_rows(data: dict[str, object], known_lists: set[str]) -> tuple[BonusRo
             trait=_text(entry, "trait", where),
             field=_text(entry, "field", where),
             conversion=_conversion(entry, where),
+            combat_tab=_boolean(entry, "combat_tab", where) if "combat_tab" in entry else None,
         )
-        for where, entry in _entries(data, "cost_bonus", _BONUS_ROW_KEYS)
+        for where, entry in _entries(data, "cost_bonus", _BONUS_ROW_KEYS, optional=_BONUS_ROW_OPTIONAL)
     )
 
 
@@ -2732,19 +2738,8 @@ def _import_general_types(
             )
 
 
-def _price(names: Iterable[str], actors: dict[str, Node], tree: Tree) -> int:
-    """What these actors of ours cost together once the import is merged, each without a price nothing."""
-    nothing = Node(None, {})
-    prices = (
-        _current(tree.get(name, nothing), "Valued", "Cost")
-        or _current(actors.get(name, nothing), "Valued", "Cost")
-        for name in names
-    )
-    return sum(int(price or 0) for price in prices)
-
-
 def _other_crews(
-    rules: IniFile, mapping: Mapping, actors: dict[str, Node], tree: Tree, summary: ImportSummary
+    rules: IniFile, mapping: Mapping, actors: dict[str, Node], summary: ImportSummary
 ) -> dict[str, str]:
     """Who stands in for each actor of the `[[crew]]` rows whose key names none of the row's own."""
     general = rules.section("General")
@@ -2760,11 +2755,6 @@ def _other_crews(
         crew = folded.get(value.text.casefold())
         if crew is None:
             summary.kept.append(f"[General] {row.ini}: {value.text} is no actor of ours, so our crews stay")
-        elif crew not in row.actors and _price([crew], actors, tree) == 0:
-            summary.kept.append(
-                f"[General] {row.ini}: {value.text} has no price, so a sold building would leave one on each"
-                " of its cells; our crews stay"
-            )
         elif crew not in row.actors:
             others |= dict.fromkeys(row.actors, crew)
     return others
@@ -2779,28 +2769,23 @@ def _import_crews(
     *,
     traits: _ResolvedTraits,
 ) -> None:
-    """Have the type that each `[[crew]]` row's key names leave our buildings instead of the row's own actors.
-
-    As many leave a building that falls as before. The engine has a sold one buy them with a share of its
-    price, a whole percentage, which grows or shrinks as they cost more or less than ours. So as many leave
-    that, or one more, where they are of one kind, and about as many where an engineer is among them."""
-    others = _other_crews(rules, mapping, actors, tree, summary)
-    for actor_key, _, node in _mapped_actors(rules, mapping, actors) if others else ():
-        for trait in node.nodes:
-            field_name = _CREW_LISTS.get(trait.partition("@")[0])
-            if field_name is None or (trait_node := traits.left(actor_key, node, trait)) is None:
-                continue
-            listed = _current(trait_node, field_name) or ""
-            ours = split_names(listed)
-            crew = [others.get(name, name) for name in ours]
-            if crew == ours:
-                continue
-            _store(tree, (actor_key, trait, field_name), ", ".join(crew), listed, summary)
-            before, after = _price(ours, actors, tree), _price(crew, actors, tree)
-            if field_name == "ActorTypes" and before not in (0, after):
-                share = _current(trait_node, "ValuePercent")
-                percent = -(-int(share or _SALE_SHARE) * after // before)
-                _store(tree, (actor_key, trait, "ValuePercent"), str(percent), share, summary)
+    """Have the type that each `[[crew]]` row's key names stand in the player's side crews for the row's own
+    actors (D-155): a side's buildings then let it out instead."""
+    others = _other_crews(rules, mapping, actors, summary)
+    player = actors.get("Player")
+    if not others or player is None:
+        return
+    for trait in player.nodes:
+        if (
+            trait.partition("@")[0] != _SIDE_CREW
+            or (trait_node := traits.left("Player", player, trait)) is None
+        ):
+            continue
+        for field_name in _SIDE_CREW_FIELDS:
+            ours = _current(trait_node, field_name)
+            crew = None if ours is None else others.get(ours)
+            if crew is not None:
+                _store(tree, ("Player", trait, field_name), crew, ours, summary)
 
 
 # The section of the original's land type for each terrain type of ours. A bridge and a dirt road are roads,
@@ -3264,9 +3249,13 @@ def _import_bonus(
     tree: Tree,
     summary: ImportSummary,
 ) -> None:
-    """Import the factory plants' one discount into the traits of one list."""
+    """Import the factory plants' discounts, each into the traits of the buildable types of one list.
+
+    A type that two rows would discount is an error: the rows would write one multiplier twice.
+    """
     folded = by_folded_name(actors, "actor")
     plants = _factory_plants(rules, mapping.actor_lists, summary)
+    discounted_by: dict[str, str] = {}
     for row in mapping.bonus_rows:
         values: list[str] = []
         for _, section in plants:
@@ -3288,6 +3277,14 @@ def _import_bonus(
             if actor_key is None:
                 continue
             node = actors[actor_key]
+            if "Buildable" not in node.nodes:
+                continue
+            if row.combat_tab is not None and _on_combat_tab(rules, type_name, summary) != row.combat_tab:
+                continue
+            if (earlier := discounted_by.setdefault(actor_key, row.ini)) != row.ini:
+                raise RulesImportError(
+                    f"cost_bonus {row.ini}: {type_name} is already discounted by {earlier}"
+                )
             if row.trait not in node.nodes:
                 if actor_key not in summary.undiscounted:
                     summary.undiscounted.append(actor_key)
@@ -3295,6 +3292,15 @@ def _import_bonus(
             path = (actor_key, row.trait, row.field)
             _store(tree, path, discount, _current(node, row.trait, row.field), summary)
             summary.discounted += 1
+
+
+def _on_combat_tab(rules: IniFile, type_name: str, summary: ImportSummary) -> bool:
+    """Whether the original builds the type on its combat tab, as its section's `BuildCat` says."""
+    section = rules.section(type_name)
+    if section is None or (category := section.get(_BUILD_CATEGORY)) is None:
+        return False
+    summary.use(section, _BUILD_CATEGORY)
+    return category.text.strip().casefold() == _COMBAT
 
 
 # Upstream's shape templates turn every rectangle by this much, to lie along the isometric map's cells. They
@@ -3864,6 +3870,12 @@ def _refuse_unharmed_armors(
     _store(tree, (weapon_key, "InvalidTargets"), text, current, summary)
 
 
+# The warhead of ours that leaves a weapon's radiation, which the import gives each weapon that the files
+# say leaves some (docs/design/radiation.md).
+RADIATION_WARHEAD = "Warhead@radiation"
+# The most whole cells that our layer lets a site reach (RadiationLayerInfo.MaxSpread).
+MOST_RADIATION_CELLS = 32
+
 # Two soldiers who share a cell stand at least this far apart. A blast that reaches less counts as none
 # (docs/design/blasts.md).
 _LEAST_SPREAD = 362
@@ -4193,6 +4205,10 @@ def _import_weapon(
         string_keys=string_keys,
     )
 
+    _import_radiation(
+        rules, section, warhead_name, weapon_key=weapon_key, node=node, tree=tree, summary=summary
+    )
+
     for key in _warheads_of_type(node, "Shrapnel"):
         _import_shrapnel_count(
             rules, section, warhead_node=node.nodes[key], path=(weapon_key, key), tree=tree, summary=summary
@@ -4229,6 +4245,60 @@ def _import_weapon(
     if verses is not None:
         _refuse_unharmed_armors(weapon_key, node, verses, tree=tree, summary=summary)
     _keep_warhead_type(tree, weapon_key, warhead_key, warhead_node)
+
+
+def _import_radiation(
+    rules: IniFile,
+    section: IniSection,
+    warhead_name: str,
+    *,
+    weapon_key: str,
+    node: Node,
+    tree: Tree,
+    summary: ImportSummary,
+) -> None:
+    """Give our weapon the radiation that the INI weapon leaves where it hits (D-157,
+    docs/design/radiation.md).
+
+    A weapon whose `RadLevel` is above nothing leaves that much, reaching as many whole cells as its
+    warhead's `CellSpread`: ours gets a `CreateRadiation` warhead with both. A reach of less than a cell
+    makes no site, and one beyond `MOST_RADIATION_CELLS` more than the layer counts exactly; the import
+    says so of either.
+    """
+    entry = section.get("RadLevel")
+    if entry is None:
+        return
+    summary.use(section, "RadLevel")
+    level = _converted(entry.text, CONVERSIONS["integer"], section.name, "RadLevel", summary)
+    if level is None or int(level) <= 0:
+        return
+    warhead = rules.section(warhead_name)
+    spread = None if warhead is None else warhead.get("CellSpread")
+    cells = _converted(
+        "0" if spread is None else spread.text,
+        CONVERSIONS["whole_cells"],
+        warhead_name,
+        "CellSpread",
+        summary,
+    )
+    if cells is None:
+        return
+    if int(cells) < 1:
+        summary.kept.append(
+            f"[{section.name}] RadLevel: its warhead reaches less than a cell, so {weapon_key} leaves no "
+            "radiation"
+        )
+        return
+    if int(cells) > MOST_RADIATION_CELLS:
+        summary.kept.append(
+            f"[{section.name}] RadLevel: its warhead reaches more than {MOST_RADIATION_CELLS} cells, so "
+            f"{weapon_key} leaves no radiation"
+        )
+        return
+    path = (weapon_key, RADIATION_WARHEAD)
+    _store(tree, path, "CreateRadiation", _current(node, RADIATION_WARHEAD), summary)
+    for name, value in (("Level", level), ("Spread", cells)):
+        _store(tree, (*path, name), value, _current(node, RADIATION_WARHEAD, name), summary)
 
 
 def _import_shrapnel_count(

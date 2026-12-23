@@ -17,7 +17,7 @@ namespace OpenRA.Mods.YR.Missions
 	/// Something that a computer's house builds. It takes the time and the money that it would take a person, who pays as
 	/// the work goes on: it slows down while the power is low, and waits while there is nothing to pay with.
 	/// </summary>
-	public sealed class HouseProject
+	public sealed class HouseProject : IHouseProject
 	{
 		public readonly ActorInfo Type;
 		public readonly ProductionQueue Queue;

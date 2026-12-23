@@ -33,7 +33,7 @@ namespace OpenRA.Mods.YR.Missions
 
 		// Both or neither.
 		PlannedBuilding next;
-		HouseProject project;
+		IHouseProject project;
 
 		int looksWaited;
 
@@ -73,12 +73,11 @@ namespace OpenRA.Mods.YR.Missions
 				if (givenUp.Contains(planned) || Stands(planned) || PlaceFor(planned) == null)
 					continue;
 
-				var queue = factories.QueueFor(type);
-				if (queue == null)
+				project = factories.BeginForBase(type);
+				if (project == null)
 					continue;
 
 				next = planned;
-				project = new HouseProject(type, queue);
 				return;
 			}
 

@@ -177,7 +177,7 @@ the full table in `docs/design/importers.md`:
 - *Speed*: ×15, **calibrated, not derived**. It is the factor upstream's
   play-tested rules use for 30 of 31 ground units. The original's movement
   formula couldn't be confirmed from a primary source, so M5's fidelity pass must
-  check it.
+  check it. *Superseded by D-153*, which derives it.
 - *Percentages* (`Verses`): `N%` is N; a plain decimal is a fraction (`FIXED.CPP`).
 - *Armor*: the 11 `Verses` entries map to upstream's armor names in the order
   none … concrete, then `special_1` → Drone and `special_2` → Rocket. Both were
@@ -1592,7 +1592,7 @@ drop the Yuri block, as upstream's drop every side's, and the wall's kind, upstr
 Rejected for now: an importer row that counts each building's crews from Wenbo's files.
 It is the faithful end state, but the same row would change every Allied and Soviet
 building's crews, upstream's among them, which belongs with M5's rules diff, as D-080
-says of prerequisites.
+says of prerequisites. *Superseded by D-155*, which counts every side's crews as the original does.
 Consequences: the three sides' crews follow one pattern until M5 compares them all with
 the original's (open question 5 of the design note). Since the block that serves is
 fixed when a building is made, a building that a Yuri player captures gives its
@@ -2472,6 +2472,46 @@ unit palette for everything, which would mix up the entries of effects and cameo
 the mod has to be built and its data imported before the batch runs. A file that nothing draws in
 a palette from the game's files stays classic, and the tool says how many those are.
 
+## D-166 — An HD file whose colours drift is drawn with Scale2x (2026-12-22, M6)
+Context: a model can turn a pattern finer than it can follow into another one, in other colours:
+the desert pyramid's fine brown stripes become black and yellow bands. Measured over every file,
+some of the natural style's files drift visibly from their classic ones, and more of the crisp
+style's (task 117). Decision: Wenbo's pick of three ways put to him, on 22 December. Installing
+measures each file against its classic one (`drift.py`: the earth mover's distance between the
+spreads of their colours in OkLab, on each axis) and installs Scale2x's file instead where it
+lies farther off than its model's limit: 0.07 for natural, 0.09 for crisp. Why: Scale2x only
+repeats the classic entries, so its colours can't drift, and its file has the HD size, which a
+tileset needs in every file. The limits sit where the files on sheets from either side of them
+began to look wrong, at x2. Rejected: keeping such files classic, which takes their whole tileset
+back; another model for them, hours of the GPU for each try with no sign that it would follow such
+patterns; for the crisp style, leaving the file out so that the game draws the natural model's, a
+softer file among the crisp ones where Wenbo's pick covers both styles; averages of the colours,
+which miss the pyramid; and a check in each job, which would have made every file again.
+Consequences: installing reads and measures every made file; another limit needs no new run; the
+models' own files stay in `generated/hd/`; a frame that only something the art listing doesn't see
+draws, such as a mission's animation, is made but not measured.
+
+## D-167 — A high bridge's pieces are known by their radar colour (2026-12-22, M6)
+Context: the art listing marks what meets its neighbours edge to edge by the traits of walls, gates
+and bridges, so that the batch keeps its outline (D-165). A high bridge's pieces have none of them:
+upstream's template for them, `^ElevatedBridgePlaceholder`, shares its name with the map world's
+trait that marks the deck's cells, which was on the list but draws nothing. So the batch made the
+pieces with soft edges, unlike a low bridge's (task 127, found by M6e's fourth review). Decision: an
+actor whose radar colour is the bridge's terrain (`RadarColorFromTerrain` with `Terrain: Bridge`) is
+a piece of a bridge, and joined; the world's trait is off the list. Why: the listing reads what the
+game's own rules say of an actor, and upstream's say it of a low bridge's ramps and a high bridge's
+pieces alike; every high bridge, on upstream's maps and in the missions (`ImportMissionCommand`), is
+made of the same four pieces. Rejected: a trait that marks the pieces for the listing alone, which
+would put into the game's rules what only the art batch reads; and the importer's table of the
+pieces' names, which would make the listing follow one importer where the rules say it of every
+map's bridges. Consequences: the listing depends on upstream keeping that colour on the pieces, so a
+lint (`CheckHighBridgePieces`) fails the YAML check when a piece that the mission importer places
+loses it, or is gone, rather than let it go back to soft edges unnoticed. An actor whose radar
+colour is the bridge's but that doesn't meet its neighbours would keep its classic outline; none
+does. Hard edges keep a piece's outline, not the colours of its edges, as each piece is upscaled on
+its own: on the test map, the lines where pieces meet are fainter in most places, not gone, and the
+deck's sides step as classic's do, which shows little at the game's size (task 128).
+
 ## D-240 — A script of ours has the packaged game draw with Metal (2026-12-19, M11)
 Context: the engine picks its renderer before it loads a mod, and draws with OpenGL unless
 `Game.Platform=Metal` is among its arguments (D-025). The dev app's launcher is a script of
@@ -2699,6 +2739,128 @@ damage, pause between shots or sight at nothing is refused and the rank brings n
 a veteran can't be meant to stand still or go blind. Abilities that nothing of ours does are reported
 by the import (`design/promotion.md`).
 
+## D-152 — A factory plant discounts every kind, buildings by their tab (2026-12-21, M5)
+Context: the import read the plant's discount for vehicles only; soldiers, aircraft and buildings
+kept their full price, and the rules diff excused the four other keys.
+Decision: a `[[cost_bonus]]` row for each kind writes the one multiplier that every buildable type
+of ours now inherits, walls included. Buildings take the combat tab's discount when their
+section's `BuildCat` is `Combat` (ModEnc), the other one otherwise. Types nobody builds are passed
+over; a type two rows would discount is an error. Civilian buildings see ModEnc's default one
+cell, where upstream's template gave four.
+Rejected: splitting buildings by our sidebar's queues, which can differ from the original's tabs;
+a trait for each kind.
+Consequences: buildings' discounts are tested by the import's tests only, since a test map can't
+buy one (`design/discounts.md`).
+
+## D-153 — A unit moves as many leptons a tick as the original's frame (2026-12-21, M5)
+Context: D-017 scaled `Speed` by ×15, upstream's calibrated factor, while ranges, leaps and
+missiles' climbs were lepton-true, so a unit covered more ground between two shots, during a
+build or a countdown than in the original.
+Decision: `Speed` is read as the original reads it, a share of 256 leptons a frame, into whole
+leptons below 256; four WDist each, a frame a tick. Sources: EA's GPL Red Alert source
+(`TECHNO.CPP` `_Scale_To_256`; `DRIVE.CPP` `While_Moving`, which moves a unit that many leptons a
+frame; `DISPLAY.H`, leptons and pixels) and Phobos's reimplementation of Yuri's Revenge's read of
+the key (`src/Utilities/INIParser.h` `ReadSpeed`, documented in `Fixed-or-Improved-Logics.md`).
+A missile's `Acceleration` takes the same factor uncut, so it reaches its top speed as soon.
+The game speeds in `mod.yaml` stay as they are: the pace in seconds is Wenbo's to pick.
+Rejected: keeping ×15, which isn't the original's ratio of movement to time; scaling everything
+else by 15 / 10.24 instead, which would put every frame count out of step.
+Consequences: at the same game speed, ground units and aircraft move at about two thirds of
+their old pace, and every timed goal of a mission depends on that. `JumpjetSpeed` and a
+weapon's `Speed` stay unimported, but for a leaping unit's, which ModEnc gives in leptons a frame;
+for the others no source ties a unit to the game's code.
+
+## D-154 — Troopers charge a Tesla coil by the original's count (2026-12-22, M5)
+Context: upstream's coil took any trooper's charge as enough to keep it working without power and to fire its
+charged bolt, and D-124 kept that. The original counts its chargers: Phobos replaces the code that does
+(`BuildingClass_AI_UpdateOverpower`, 0x4400F9; `BuildingClass_IsPowerOnline_Overpower`, 0x4555E4 and 0x45563B)
+with settings whose defaults keep it, and with them two chargers keep a building online when its owner is short
+of power, and it fires its charged weapon with three, or with one while its owner's power is full.
+Decision: the coil's `ExternalCondition@CHARGED` takes one token from each trooper (`SourceCap: 1`), so `charged`
+counts the troopers that keep at it; `tesla-online` (full power, or two) runs the attack and the powered overlay,
+and `overpowered` (three, or one with full power) picks the charged bolt. These two numbers are the engine's, not
+the files'. A trooper charges only by aiming its charge at the coil: upstream's charge of a coil it stands beside
+(`ProximityExternalCondition`) is gone. A `[[removal]]` row takes the charge from a type whose `Overpowerable` says
+it has none (docs/design/tesla-charge.md).
+Ours reads a disc's drain as a shortage of power, as D-124 does: the original asks of the building its own power
+too (`HasPower`), and no source says whether a drain takes it.
+Rejected: a trait that counts the units aiming at the coil, as the original does. The main difference is that a
+trooper that turns away counts until its last token runs out, and the engine's condition needs no new code.
+Consequences: one trooper no longer keeps a coil working through a shortage of power or a disc's drain; two do,
+and a lone trooper's charge then gives nothing. D-124's charged coil needs two.
+
+## D-155 — A building's crew by the original's count (2026-12-22, M5)
+Context: upstream's sold building buys a crew with a share of its price, scaled by its health, from a list for
+each side, and a destroyed one lets out a fixed list. D-086 kept that and gave the Yuri side initiates. The
+original counts a crew: EA's Red Alert source (`How_Many_Survivors`, `Drop_Debris`, `Mission_Deconstruction`) and
+Ares's hooks of Yuri's Revenge's crew functions (`BuildingClass_GetCrewCount`, `TechnoClass_GetCrew`,
+`BuildingClass_GetCrew`) give the count, its bounds and the crew members' kinds (docs/design/building-crews.md).
+Decision: `BuildingCrew` counts the refund over the owner's side's `SurvivorDivisor` (doubled once captured,
+1..5), lets the whole crew out on a sale, and on destruction one survivor per cell by RA1's chance (one in three,
+one in nine once captured) until the count is spent. A member is an engineer by `EngineerChance` % if never
+captured, else a technician by 15 % if armed, else the side's crew. 1, 5, 15 %, 25 %, 3 and 9 are the engines'
+numbers, not the files' (25 % is the importer's chance for a type that builds buildings); the divisors, the types,
+the refund share and which buildings build buildings are the files' and come through the importer. The one refund
+share sets both what a sale pays (`Sellable`) and what a crew is counted from. The player's `SideCrew` traits hold
+each side's types and divisor. `^Building` keeps upstream's two sale traits, switched off by `RequiresCondition:
+false`, since upstream's naval yards remove them by name, as the template keeps other upstream traits that its
+children remove. A survivor that can't stand on a cell is lost, sold or destroyed, as RA1 deletes one it can't
+place; an erased building leaves nobody (D-049). A sale lets one engineer out at most, as Yuri's Revenge's own
+sale does (Ares's hook 0x44A5F0 shows its flag), and a building sold and killed in one tick lets its crew out
+once.
+Rejected: RA1's sabotage odds and its crewless forced damage, which ours can't tell apart from other damage;
+upstream's price share, which scales with health.
+Consequences: a sale gives a count of soldiers that the building's worth sets, whatever their price; a destroyed
+building lets out fewer, by chance; a civilian or neutral owner's building gives none. Yuri's Revenge's own loop
+for destruction isn't public: if a source shows other chances, `SurvivalOdds` changes.
+
+## D-156 — Turn rates, a derrick's cash and a gap's reach by the original's reading (2026-12-22, M5)
+Context: the import read `ROT` whole, and wrote nothing for `ProduceCash*` and `GapRadiusInCells`, which
+upstream's derrick and gap generator held by hand. YRpp's `FacingClass::SetROT` holds a turn rate to 127 of
+the 256 facings a frame, for a body and a turret alike. Ares's hooks of the derrick's functions
+(`BuildingClass_Update_ProduceCash`, `BuildingClass_ChangeOwnership_ProduceCash`) show that it pays
+`ProduceCashAmount` when its timer of `ProduceCashDelay` frames has one left, and starts it anew, so every
+frame short of the delay, while powered and held by a house that isn't passive; and `ProduceCashStartup` to
+its new owner, starting its time anew. YRpp gives `GapRadiusInCells` as whole cells.
+Decision: `facing_rate` holds `ROT` to 127. `CashTrickler` takes the amount, and the delay two ticks short as
+its `Interval` and `InitialDelay` (the engine pays a tick after its interval runs out), and `GivesCashOnCapture`
+the sum. Our derrick pays only while `GrantConditionOnCombatantOwner` says its holder plays: the neutral
+holder that it has at the start gets nothing, and the time starts anew when a player takes it. `CreatesShroud`
+takes the gap's radius as cells.
+Rejected: a trait of our own for the derrick, which would copy `CashTrickler` to start its time anew on every
+change of owner.
+Consequences: when one player takes a derrick from another, its time runs on, where the original's starts anew:
+the first payment comes at most one delay early. A sum is paid on capture, not on an owner change that a
+mission's script makes, and on every capture: ModEnc says only one from a passive house, but Ares's hook of
+the owner change shows no such test, and ModEnc alone is no source (D-153).
+
+## D-157 — Radiation as the original leaves it, in whole numbers (2026-12-22, M5)
+Context: upstream's radiation is `TintedCellsLayer`, a half-life model of its own that harms soldiers only,
+and the import read none of `[Radiation]`, `RadLevel` or `ImmuneToRadiation`. Phobos's rewrite of the
+original's radiation site (`src/Ext/RadSite`, `src/Ext/Bullet/Body.cpp`), which keeps the original's
+behaviour as its default, YRpp's `RadSiteClass.h` and Ares's hooks of the same functions show the
+original's: a shot of a weapon with `RadLevel` leaves a site of that level, held to `RadLevelMax`, reaching
+its warhead's `CellSpread` in whole cells; a cell's level falls off with its distance from the site's own;
+the site lasts `RadDurationMultiple` times its level in frames and falls to nothing in even steps of
+`RadLevelDelay`; a shot on a cell with a site of the same reach adds to what is left of it and starts its
+time anew; every `RadApplicationDelay` frames each unit on a cell takes the level, held to the most, times
+`RadLevelFactor`, through `RadSiteWarhead`'s Versus. The radiation has no owner, and buildings take none.
+Decision: our own `RadiationLayer` on the world, with its count in `RadiationField`, whole numbers only;
+a `CreateRadiation` warhead that the import gives each weapon with radiation; `DamagedByRadiation` on
+soldiers, vehicles, ships and aircraft, which fires the `RadSite` weapon at the unit from the world's actor
+with the harm as its modifier. The import writes the layer's numbers, `RadSite`'s Versus, each weapon's
+warhead and the removal of `DamagedByRadiation` from the types immune to it. Upstream's tinted cells stay
+in the rules but harm nothing, and its radiation warheads are removed from the weapons the import fills; the
+nuclear missile's, which it inherits from its payload, keeps upstream's delay. A cell's distance from a site
+runs over the grid of cells, whatever the ground's height, and a site's time left falls every tick.
+Rejected: upstream's `TintedCellsLayer`, whose falloff and fading aren't the original's and which can't add
+one shot to another; a port of Phobos's code, as the layer is determinism-critical and ours counts in whole
+numbers where Phobos uses floating point (docs/design/radiation.md).
+Consequences: the harm per application can be one hit point more than the original's where its floating
+point product falls a hair short of a whole number. The original's lighting of the ground isn't read: ours
+draws a tint whose strength follows the level. Flying aircraft take none, which the sources don't show either
+way, and the desolator keeps upstream's deploy timing.
+
 ## D-190 — The original's missions are data that one interpreter plays (2026-12-19, M7)
 Context: a mission of the original is a map whose triggers, teams, scripts and houses say
 what happens, nearly all of it in numbers. PLAN's step 5 of M7 has a local model translate
@@ -2919,6 +3081,22 @@ Consequences: a side is out of buildings with its last own one. It isn't out of 
 of its soldiers stands. The question is on the mission player's list of what to compare with the
 original.
 
+## D-207 — A house's base plan puts up what nobody builds otherwise (2026-12-21, M7, found in M8)
+Context: a computer's house put up only the buildings of its plan that it could build in one of its
+queues, and none that nobody is to build. The original's plans may list a building that no queue
+lists, or one that nobody is to build, and a mission may wait for such a building to be gone once
+its enemy has had the time to put it up. While it was never there, such a mission was won before a
+goal that came on the way was given. Playing the missions goal by goal (D-220) showed it. ModEnc
+says that the computer doesn't ask what a type of its plan asks for beside it.
+Decision: the plan doesn't ask whether anybody may build a type. A type with a queue goes up in it,
+as before. One with none goes up in a queue of the house's construction yard, in the time and for
+the money that the engine gives a buildable with its defaults, paid as the work goes on and slowed
+down by low power, as a listed one is.
+Rejected: giving such types a buildable in each mission's rules, which the mission builder can't
+tell apart without the engine's rules; and copying all of the engine's production item, which can't
+be made for a type without a buildable. The new project repeats what of it a base building needs.
+Consequences: what the house builds for its teams still keeps to what somebody may build.
+
 ## D-210 — A trigger can darken a part of the map (2026-12-21, M8)
 Context: an action of the later campaigns has the player forget what they explored around a
 waypoint. The engine's shroud can explore some cells and forget all of them, but not forget some.
@@ -3111,6 +3289,22 @@ of its kind one whose list names none, while the original asks of the factory a 
 the type; in no mission does that let the player build a type in a factory that the original wouldn't
 let make it. The rules diff compares which countries may build each type by the game's rules and by ours
 (docs/design/fidelity-harness.md, "Who builds a type").
+
+## D-220 — A mission is played goal by goal when nobody plays it (2026-12-21, M8)
+Context: M7's driver brought about at once whatever any trigger on the way to the end was waiting
+for. It won every mission that way, also the Soviet ones, in which units hadn't counted as lost once
+they were taken, a team ended as it changed sides and a second house obeyed nobody. The goals that
+hang on these never came, and no run said so.
+Decision: the way to a win is a list of stages, one for each time that a goal is given or reached,
+and the driver brings about only what the next one needs. A run in which a stage is passed over
+fails, though the mission be won. A goal that no difficulty, each by itself, lets come fails the run
+too; one that the player needn't reach isn't missed if it never comes. What the player must lose on
+the way, as a hero to the enemy's mind control, the driver leaves to the enemy.
+Rejected: a walk-through by hand for each mission, as before (docs/design/mission-maps.md); and the
+driver of M7 with a check of the goals at the end, since it destroys at the start what a later goal
+needs.
+Consequences: a goal's triggers have to be named in `mission.yaml` where the game shows the goal. A
+run takes longer, as a mission's own clocks run one after the other.
 
 ## D-250 — The iOS spike runs now, beside the last campaigns (2026-12-22, M12)
 Context: CLAUDE.md §3 and PLAN.md put the Mac first: M12, the iOS spike, was to start after M11, once

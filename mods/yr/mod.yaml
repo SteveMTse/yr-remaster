@@ -152,6 +152,8 @@ Rules:
 	yr|rules/open-topped.yaml
 	yr|rules/armaments.yaml
 	yr|rules/frozen.yaml
+	yr|rules/crews.yaml
+	yr|rules/radiation.yaml
 	yr|rules/lift.yaml
 	yr|rules/normals.yaml
 	yr|rules/announcements.yaml
@@ -284,6 +286,7 @@ Weapons:
 	yr|weapons/armaments.yaml
 	yr|weapons/mission.yaml
 	yr|weapons/civilians.yaml
+	yr|weapons/radiation.yaml
 	yr|weapons/imported/values.yaml
 	yr|weapons/imported/sounds.yaml
 

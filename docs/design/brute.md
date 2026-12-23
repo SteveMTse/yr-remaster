@@ -165,8 +165,10 @@ death animation that an actor may play and that one of its images lacks, naming 
 the image and the animation. `WithDeathAnimation` plays its `DeathSequence` with a number
 its death types give appended, and the engine's sequence check reads that field only as a
 prefix, so an image that lacks a numbered animation passed the check, and the game threw
-when the actor died that way. The lint checks the mod's rules against each tileset's
-sequences, and a map's own rules against the map's sequences; an image the sequences
+when the actor died that way. The lint checks the mod's rules once, against the mod's
+sequences, and, for a map with actor rules or sequences of its own, the map's rules against
+the map's sequences: it is a mod pass and a map pass, as `SequenceLint` explains, not a
+sequences pass, whose findings would come once for each theater. An image the sequences
 don't define has no animations to lack, and is passed over. Its pure part, `Check`, is
 unit-tested.
 

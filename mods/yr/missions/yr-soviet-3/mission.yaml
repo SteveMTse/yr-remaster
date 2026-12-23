@@ -1,0 +1,14 @@
+# The beacon, the dominator, and then all that is left of Yuri's.
+World:
+	MissionGoals:
+		Goals:
+			beacon:
+				Text: csf-mission-sov3obj1
+				ReachedBy: 09A29C5C
+			dominator:
+				Text: csf-mission-sov3obj2
+				GivenBy: 08FC8A0C
+				ReachedBy: 0995432C
+			yuri:
+				Text: csf-mission-sov3obj3
+				GivenBy: 0B287C9C
