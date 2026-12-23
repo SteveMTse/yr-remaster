@@ -1,0 +1,87 @@
+# The touch controls (docs/design/touch-input.md), which the world's TouchControls trait loads on iOS: the strip of
+# control groups, at the top left beside ra2's column of support powers, and the ring of commands that a hold opens.
+Container@TOUCH_CONTROLS:
+	Width: WINDOW_WIDTH
+	Height: WINDOW_HEIGHT
+	Children:
+		Container@CONTROL_GROUP_STRIP:
+			Logic: ControlGroupStripLogic
+				Spacing: 4
+			X: 80
+			Y: 10
+			Width: 470
+			Height: 36
+			Children:
+				Button@FOLD:
+					Width: 24
+					Height: 36
+					Font: Bold
+				Container@GROUPS:
+					X: 28
+					Width: 420
+					Height: 36
+					Children:
+						ControlGroupButton@GROUP_TEMPLATE:
+							Width: 38
+							Height: 36
+							Font: Bold
+		CommandRing@COMMAND_RING:
+			Width: WINDOW_WIDTH
+			Height: WINDOW_HEIGHT
+			Children:
+				Container@RING:
+					Width: 140
+					Height: 140
+					Children:
+						Button@FORCE_ATTACK:
+							X: 48
+							Y: 0
+							Width: 44
+							Height: 44
+							DisableKeySound: True
+							Children:
+								Image@ICON:
+									Logic: AddFactionSuffixLogic
+									X: 9
+									Y: 9
+									ImageCollection: command-icons
+									ImageName: force-attack
+						Button@FORCE_MOVE:
+							X: 0
+							Y: 48
+							Width: 44
+							Height: 44
+							DisableKeySound: True
+							Children:
+								Image@ICON:
+									Logic: AddFactionSuffixLogic
+									X: 9
+									Y: 9
+									ImageCollection: command-icons
+									ImageName: force-move
+						Button@ATTACK_MOVE:
+							X: 96
+							Y: 48
+							Width: 44
+							Height: 44
+							DisableKeySound: True
+							Children:
+								Image@ICON:
+									Logic: AddFactionSuffixLogic
+									X: 5
+									Y: 9
+									ImageCollection: command-icons
+									ImageName: attack-move
+						Button@GUARD:
+							X: 48
+							Y: 96
+							Width: 44
+							Height: 44
+							DisableKeySound: True
+							Children:
+								Image@ICON:
+									Logic: AddFactionSuffixLogic
+									X: 7
+									Y: 9
+									ImageCollection: command-icons
+									ImageName: guard
