@@ -18,8 +18,8 @@
      crushes-on-deck    a tank crushes the soldier it drives over on the deck, and not the one beneath him;
      crushes-beneath    a tank that drives beneath the bridge crushes the soldier there, and not the one above him.
    Each case runs after the last and its verdict starts the next, so a failed case stops the later ones.
-   The map's rules lay the deck, which isn't drawn, keep the soldiers from stepping aside for a tank, let the dog kill
-   with its first bite, and let the transport's passenger out of its wreck.
+   The map's rules lay the deck, whose pieces the map's actors draw, keep the soldiers from stepping aside for a tank,
+   let the dog kill with its first bite, and let the transport's passenger out of its wreck.
 ]]
 
 -- luacheck: read globals PlacedSoldier

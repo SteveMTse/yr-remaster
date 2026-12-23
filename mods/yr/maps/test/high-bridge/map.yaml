@@ -49,5 +49,45 @@ Actors:
 		Owner: Tester
 		Location: 60,21,4
 		Facing: 768
+	# The deck as a mission's map draws it: a piece on each step along its middle.
+	Deck59: bridge1
+		Owner: Neutral
+		Location: 59,22
+	Deck60: bridge1
+		Owner: Neutral
+		Location: 60,22
+	Deck61: bridge1
+		Owner: Neutral
+		Location: 61,22
+	Deck62: bridge1
+		Owner: Neutral
+		Location: 62,22
+	Deck63: bridge1
+		Owner: Neutral
+		Location: 63,22
+	Deck64: bridge1
+		Owner: Neutral
+		Location: 64,22
+	Deck65: bridge1
+		Owner: Neutral
+		Location: 65,22
+	Deck66: bridge1
+		Owner: Neutral
+		Location: 66,22
+	Deck67: bridge1
+		Owner: Neutral
+		Location: 67,22
+	Deck68: bridge1
+		Owner: Neutral
+		Location: 68,22
+	Deck69: bridge1
+		Owner: Neutral
+		Location: 69,22
+	Deck70: bridge1
+		Owner: Neutral
+		Location: 70,22
+	Deck71: bridge1
+		Owner: Neutral
+		Location: 71,22
 
 Rules: yr|rules/test-map.yaml, rules.yaml

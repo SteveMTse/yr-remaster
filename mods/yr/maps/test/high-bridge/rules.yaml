@@ -3,7 +3,7 @@ World:
 		Scripts: yr|scripts/test-map.lua, yr|scripts/drone-test.lua, yr|scripts/bridge-test.lua, high-bridge.lua
 	MissionData:
 		Briefing: Regression test for units on the deck of a high bridge. Runs by itself and writes its results to lua.log.
-	# The deck, four steps above the ground, which isn't drawn.
+	# The deck, four steps above the ground, whose pieces the map's actors draw.
 	ElevatedBridgeLayer:
 	ElevatedBridgePlaceholder:
 		Location: 58,21
