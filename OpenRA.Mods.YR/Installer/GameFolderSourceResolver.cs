@@ -63,7 +63,10 @@ namespace OpenRA.Mods.YR.Installer
 			{
 				var folder = folderAccess.AskForFolder();
 				if (folder == null)
+				{
+					Log.Write("install", "The player gave no folder.");
 					return null;
+				}
 
 				// The ID files' downloads may take long, with no more on the screen than that the installer searches.
 				Log.Write("install", $"Looking for {modSource.Title} in {folder}.");
