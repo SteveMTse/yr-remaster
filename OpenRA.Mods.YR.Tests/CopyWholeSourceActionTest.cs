@@ -80,9 +80,34 @@ label-copying-filename-progress = Copying { $filename }, { $progress } %
 
 		List<string> Install(Action<string> updateMessage, List<string> extracted, params string[] names)
 		{
+			return Install(new CopyWholeSourceAction(), updateMessage, extracted, names);
+		}
+
+		List<string> Install(CopyWholeSourceAction action, Action<string> updateMessage, List<string> extracted, params string[] names)
+		{
 			var files = new MiniYaml("data", names.Select(name => new MiniYamlNode(Target(name), "original-" + name)));
-			new CopyWholeSourceAction().RunActionOnSource(files, release, null, extracted, updateMessage);
+			action.RunActionOnSource(files, release, null, extracted, updateMessage);
 			return extracted;
+		}
+
+		// The player's folder in the Files app, whose files may be only in the cloud.
+		sealed class FilesApp : IFolderAccess
+		{
+			// What a download does to a file, as one that is only in the cloud gets its contents.
+			public Action<string> Downloading = _ => { };
+
+			public List<string> Downloaded { get; } = new List<string>();
+
+			public string AskForFolder()
+			{
+				throw new AssertionException("Asked the player for a folder.");
+			}
+
+			public void Download(string path)
+			{
+				Downloaded.Add(path);
+				Downloading(path);
+			}
 		}
 
 		string[] Installed()
@@ -220,12 +245,65 @@ label-copying-filename-progress = Copying { $filename }, { $progress } %
 		}
 
 		[Test]
-		public void AFileThatTheReleaseLacksLeavesNothing()
+		public void AFileThatTheReleaseLacksIsNamedAndLeavesNothing()
 		{
+			// The engine's copy would fail with no word of which file it missed.
 			var extracted = new List<string>();
-			Assert.That(() => Install(_ => { }, extracted, "game.mix"), Throws.Exception);
-			Assert.That(Installed(), Is.Empty);
+			Assert.That(
+				() => Install(_ => { }, extracted, "game.mix"),
+				Throws.TypeOf<FileNotFoundException>()
+					.With.Property(nameof(FileNotFoundException.FileName)).EqualTo(Path.Combine(release, "data", "original-game.mix")));
+			Assert.That(Directory.Exists(content), Is.False);
 			Assert.That(extracted, Is.Empty);
+		}
+
+		[Test]
+		public void EachFileIsDownloadedBeforeItIsCopied()
+		{
+			// A file that is only in the cloud is on the device by its name, without its contents.
+			File.WriteAllText(Source("first.dat"), "");
+			File.WriteAllText(Source("second.dat"), "");
+			var filesApp = new FilesApp { Downloading = path => File.WriteAllText(path, "downloaded") };
+
+			Install(new CopyWholeSourceAction(filesApp), _ => { }, new List<string>(), "first.dat", "second.dat");
+			Assert.That(filesApp.Downloaded, Is.EqualTo(new[] { Source("first.dat"), Source("second.dat") }).IgnoreCase);
+			Assert.That(File.ReadAllText(Target("first.dat")), Is.EqualTo("downloaded"));
+			Assert.That(File.ReadAllText(Target("second.dat")), Is.EqualTo("downloaded"));
+		}
+
+		[Test]
+		public void AnInstalledFileIsNotDownloaded()
+		{
+			File.WriteAllText(Source("first.dat"), "the game");
+			Directory.CreateDirectory(content);
+			File.WriteAllText(Target("first.dat"), "installed before");
+
+			var filesApp = new FilesApp();
+			Install(new CopyWholeSourceAction(filesApp), _ => { }, new List<string>(), "first.dat");
+			Assert.That(filesApp.Downloaded, Is.Empty);
+		}
+
+		[Test]
+		public void AFileThatCannotBeDownloadedStopsTheRunBeforeItIsWritten()
+		{
+			File.WriteAllText(Source("first.dat"), "the game");
+			File.WriteAllText(Source("second.dat"), "");
+			var filesApp = new FilesApp
+			{
+				Downloading = path =>
+				{
+					if (path.EndsWith("second.dat", StringComparison.OrdinalIgnoreCase))
+						throw new IOException("The network is down.");
+				}
+			};
+
+			var extracted = new List<string>();
+			Assert.That(
+				() => Install(new CopyWholeSourceAction(filesApp), _ => { }, extracted, "first.dat", "second.dat"),
+				Throws.TypeOf<IOException>().With.Message.EqualTo("The network is down."));
+
+			Assert.That(Installed(), Is.EqualTo(new[] { Target("first.dat") }));
+			Assert.That(extracted, Is.EqualTo(new[] { Target("first.dat") }));
 		}
 
 		[Test]
@@ -238,6 +316,24 @@ label-copying-filename-progress = Copying { $filename }, { $progress } %
 				Install(_ => { }, new List<string>(), "first.dat");
 
 			Assert.That(File.ReadAllText(Target("first.dat")), Is.EqualTo("the game"));
+		}
+
+		[Test]
+		public void TheGameDownloadsThroughTheHostsWayToFolders()
+		{
+			File.WriteAllText(Source("first.dat"), "the game");
+			var filesApp = new FilesApp();
+			FolderAccess.Current = filesApp;
+			try
+			{
+				Install(_ => { }, new List<string>(), "first.dat");
+			}
+			finally
+			{
+				FolderAccess.Current = null;
+			}
+
+			Assert.That(filesApp.Downloaded, Is.EqualTo(new[] { Source("first.dat") }).IgnoreCase);
 		}
 	}
 }

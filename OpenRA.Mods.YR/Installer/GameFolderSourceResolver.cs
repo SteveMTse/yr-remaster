@@ -15,22 +15,70 @@ using System.IO;
 using System.Linq;
 using OpenRA.Mods.Common;
 using OpenRA.Mods.Common.Installer;
+using FS = OpenRA.FileSystem.FileSystem;
 
 namespace OpenRA.Mods.YR.Installer
 {
 	/// <summary>
 	/// Finds the player's copy of the game in a folder, where no registry tells where it was installed. Below a source's
 	/// <c>Type: GameFolder</c>, <c>Variable</c> names an environment variable that may hold the folder, and <c>Folders</c>
-	/// lists the folders to try after it. In both, <c>~</c> stands for the player's home folder.
+	/// lists the folders to try after it. In both, <c>~</c> stands for the player's home folder. Where none holds the
+	/// game and the host has a way to them, the player is asked for the folder (D-289).
 	/// </summary>
 	public class GameFolderSourceResolver : ISourceResolver
 	{
+		readonly IFolderAccess folderAccess;
+
+		public GameFolderSourceResolver()
+			: this(FolderAccess.Current) { }
+
+		/// <summary>A resolver that asks the player for the folder through <paramref name="folderAccess"/>, unless null.</summary>
+		public GameFolderSourceResolver(IFolderAccess folderAccess)
+		{
+			this.folderAccess = folderAccess;
+		}
+
 		// The installer calls this in a task that nobody watches: an exception would leave its progress bar running for good.
+		// The task is also what lets the player be asked, as the game goes on drawing its screen.
 		public string FindSourcePath(ModContent.ModSource modSource)
 		{
 			var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 			return Candidates(modSource.Type, home, Environment.GetEnvironmentVariable)
-				.FirstOrDefault(folder => Directory.Exists(folder) && InstallerUtils.IsValidSourcePath(folder, modSource));
+				.FirstOrDefault(folder => HoldsTheGame(folder, modSource)) ?? AskForFolder(modSource);
+		}
+
+		static bool HoldsTheGame(string folder, ModContent.ModSource modSource)
+		{
+			return Directory.Exists(folder) && InstallerUtils.IsValidSourcePath(folder, modSource);
+		}
+
+		// The folder that the player chooses, if it holds the game. The ID files are downloaded first, where they are only in
+		// the cloud, since the check reads them whole.
+		string AskForFolder(ModContent.ModSource modSource)
+		{
+			var folder = folderAccess?.AskForFolder();
+			if (folder == null)
+				return null;
+
+			try
+			{
+				if (modSource.IDFiles != null)
+				{
+					foreach (var idFile in modSource.IDFiles.Nodes)
+					{
+						var path = FS.ResolveCaseInsensitivePath(Path.Combine(folder, idFile.Key));
+						if (path != null)
+							folderAccess.Download(path);
+					}
+				}
+			}
+			catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+			{
+				Log.Write("install", $"The game's files in {folder} can't be read: {e.Message}");
+				return null;
+			}
+
+			return HoldsTheGame(folder, modSource) ? folder : null;
 		}
 
 		public Availability GetAvailability()

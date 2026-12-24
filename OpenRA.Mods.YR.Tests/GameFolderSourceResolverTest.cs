@@ -40,6 +40,13 @@ namespace OpenRA.Mods.YR.Tests
 			Directory.Delete(root, recursive: true);
 		}
 
+		[OneTimeSetUp]
+		public void StandInForTheGame()
+		{
+			// The installer's log, where the resolver says why it took no folder that the player chose.
+			Log.AddChannel("install", null);
+		}
+
 		static ModContent.ModSource Source(string type, params (string File, string Content)[] idFiles)
 		{
 			var yaml = new StringBuilder("origin: Test Collection\n\tType: GameFolder\n" + type);
@@ -75,6 +82,40 @@ namespace OpenRA.Mods.YR.Tests
 		static string Find(ModContent.ModSource source)
 		{
 			return new GameFolderSourceResolver().FindSourcePath(source);
+		}
+
+		static string Find(ModContent.ModSource source, IFolderAccess player)
+		{
+			return new GameFolderSourceResolver(player).FindSourcePath(source);
+		}
+
+		// The player, as the Files app asks them for a folder: their answers in turn, and the files they download.
+		sealed class Player : IFolderAccess
+		{
+			// What a download does to a file, as one that is only in the cloud gets its contents.
+			public Action<string> Downloading = _ => { };
+
+			readonly Queue<string> answers;
+
+			public Player(params string[] answers)
+			{
+				this.answers = new Queue<string>(answers);
+			}
+
+			public int Asked { get; private set; }
+			public List<string> Downloaded { get; } = new List<string>();
+
+			public string AskForFolder()
+			{
+				Asked++;
+				return answers.Dequeue();
+			}
+
+			public void Download(string path)
+			{
+				Downloaded.Add(path);
+				Downloading(path);
+			}
 		}
 
 		[Test]
@@ -177,6 +218,80 @@ namespace OpenRA.Mods.YR.Tests
 		public void TheInstallerListsItAmongTheDigitalInstalls()
 		{
 			Assert.That(new GameFolderSourceResolver().GetAvailability(), Is.EqualTo(Availability.DigitalInstall));
+		}
+
+		[Test]
+		public void ThePlayerIsAskedOnlyWhenNoFolderHoldsTheGame()
+		{
+			var game = Folder("game", ("game.dat", "the game"));
+			var player = new Player(game);
+
+			Assert.That(Find(Source($"\t\tFolders: {game}\n", ("game.dat", "the game")), player), Is.EqualTo(game));
+			Assert.That(player.Asked, Is.Zero);
+
+			Assert.That(Find(Source($"\t\tFolders: {Folder("empty")}\n", ("game.dat", "the game")), player), Is.EqualTo(game));
+			Assert.That(player.Asked, Is.EqualTo(1));
+		}
+
+		[Test]
+		public void TheFolderThatThePlayerChoosesMustHoldTheGame()
+		{
+			var source = Source("", ("game.dat", "the game"));
+			Assert.That(Find(source, new Player(Folder("other", ("game.dat", "another release")))), Is.Null);
+			Assert.That(Find(source, new Player(Folder("empty"))), Is.Null);
+			Assert.That(Find(source, new Player(Path.Combine(root, "missing"))), Is.Null);
+		}
+
+		[Test]
+		public void APlayerWhoCancelsGivesNoFolder()
+		{
+			Assert.That(Find(Source("", ("game.dat", "the game")), new Player(new string[] { null })), Is.Null);
+		}
+
+		[Test]
+		public void TheIdFilesAreDownloadedBeforeTheyAreChecked()
+		{
+			// A file that is only in the cloud is on the device by its name, without its contents.
+			var game = Folder("game", ("GAME.DAT", ""), ("other.dat", ""));
+			var player = new Player(game) { Downloading = path => File.WriteAllText(path, "the game") };
+
+			Assert.That(Find(Source("", ("game.dat", "the game")), player), Is.EqualTo(game));
+			Assert.That(player.Downloaded, Is.EqualTo(new[] { Path.Combine(game, "GAME.DAT") }).IgnoreCase);
+		}
+
+		[Test]
+		public void AFolderWhoseIdFilesCannotBeDownloadedIsNoSource()
+		{
+			var game = Folder("game", ("game.dat", "the game"));
+			var player = new Player(game) { Downloading = _ => throw new IOException("The network is down.") };
+			Assert.That(Find(Source("", ("game.dat", "the game")), player), Is.Null);
+		}
+
+		[Test]
+		public void AFolderInsideOneThatCannotBeListedIsFound()
+		{
+			var hidden = Folder("hidden");
+			var game = Path.Combine(hidden, "game");
+			Directory.CreateDirectory(game);
+			File.WriteAllText(Path.Combine(game, "GAME.DAT"), "the game");
+
+			using (new UnlistableFolder(hidden))
+				Assert.That(Find(Source("", ("game.dat", "the game")), new Player(game)), Is.EqualTo(game));
+		}
+
+		[Test]
+		public void TheGameAsksThroughTheHostsWayToFolders()
+		{
+			var game = Folder("game", ("game.dat", "the game"));
+			FolderAccess.Current = new Player(game);
+			try
+			{
+				Assert.That(Find(Source("", ("game.dat", "the game"))), Is.EqualTo(game));
+			}
+			finally
+			{
+				FolderAccess.Current = null;
+			}
 		}
 	}
 }
