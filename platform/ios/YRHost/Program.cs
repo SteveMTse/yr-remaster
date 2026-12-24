@@ -116,6 +116,9 @@ namespace OpenRA.Ios
 				// A finger scrolls a list by dragging its items (D-275).
 				ScrollPanelWidget.ScrollByDragging = true;
 
+				// The content installer asks for the game's folder in the Files app, as an iOS app may read no other (D-289).
+				FolderAccess.Current = new FilesAppFolders();
+
 				status = Game.InitializeAndRun(args.ToArray());
 			}
 			catch (Exception e)
