@@ -10,9 +10,9 @@
 #                   game's lua.log, and the script fails if one failed
 #   KeyboardTests   M13b's on-screen keyboard in the skirmish lobby
 #   ListTests       M13b's lists: a finger drags the lobby's faction list, and a tap chooses from it
-# The lobby's two need a screen that the lobby fits, such as an iPad's, and skip themselves on others; their
-# settings are kept aside and put back as for TouchTests, and so is the skirmish lobby that the engine saves at each
-# change in it, so that they start from the engine's own lobby.
+# The lobby's two play an iPhone's compact lobby as well as a larger screen's (D-283); their settings are kept aside
+# and put back as for TouchTests, and so is the skirmish lobby that the engine saves at each change in it, so that
+# they start from the engine's own lobby.
 # The game's content must be in its Documents already: run-simulator.sh puts it there on a simulator, and on a
 # device see docs/design/ios-spike.md, "On a device". The app that runs the tests is signed for TEAM as the game
 # is; on a device Xcode makes its profile on the first run, which needs this Mac unlocked, and the device must be
@@ -242,13 +242,6 @@ while name=$(plutil -extract "0.attachments.$index.suggestedHumanReadableName" r
 	index=$((index + 1))
 done
 if ((index == 0)); then
-	# A test that skips itself, as the lobby's do on a screen that the lobby doesn't fit, keeps none.
-	skipped=$(xcrun xcresulttool get test-results summary --path "$project/Results.xcresult" |
-		plutil -extract skippedTests raw - 2>/dev/null) || skipped=0
-	if [[ $played == true ]] && ((skipped > 0)); then
-		echo "$test skipped itself on this device; see $project/Results.xcresult"
-		exit 0
-	fi
 	echo "The test kept no screen; see $manifest" >&2
 	exit 1
 fi

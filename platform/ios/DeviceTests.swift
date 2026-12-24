@@ -47,17 +47,14 @@ final class TouchTests: XCTestCase {
 	/// How far the ring's buttons are from the spot held, in points (mods/yr/chrome/touch.yaml).
 	private static let ringRadius: CGFloat = 48
 
-	/// The game's height in points under which its chrome takes an iPhone's compact layout (D-279).
-	private static let compactHeight: CGFloat = 600
-
 	private let game = XCUIApplication()
 
-	/// Where the game draws (gameArea), read once it has started.
+	/// Where the game lays its UI out (gameArea), read once it has started.
 	private var area = CGRect.zero
 
 	/// Whether the game lays its chrome out for an iPhone, with the sidebar in a drawer that a tap on its tab opens.
 	private var isCompact: Bool {
-		area.height < Self.compactHeight
+		area.isCompactGameArea
 	}
 
 	func testEveryGesture() {
@@ -218,9 +215,10 @@ final class TouchTests: XCTestCase {
 		fromRight((open ? 468 : 0) + 22, area.height / 2)
 	}
 
-	/// The point at an offset in points from the centre of the game's area, where the map's centre cell is.
+	/// The point at an offset in points from the centre of the screen, where the map's centre cell is: the world's
+	/// view fills the screen, under what covers its edges too (D-285).
 	private func map(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
-		screen(area.width / 2 + x, area.height / 2 + y)
+		game.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(CGVector(dx: x, dy: y))
 	}
 
 	/// The point at an offset in points from the top left corner of the game's area.
@@ -240,16 +238,16 @@ final class TouchTests: XCTestCase {
 }
 
 /// The skirmish lobby, where M13b's tests of the menus play: the game started with the settings of a test, past the
-/// preview's warning and through the main menu. The lobby needs a screen of 900 by 600 points, which an iPhone's is
-/// not until M13c fits the lobby to it, so on an iPhone these tests skip themselves.
+/// preview's warning and through the main menu. The menus take an iPhone's compact layout there (D-283): the lobby
+/// fills its screen, and stands 900 by 600 points in a larger screen's centre.
 @MainActor
 class LobbyTestCase: XCTestCase {
 	let game = XCUIApplication()
 
-	/// Where the game draws (gameArea), read once it has started.
+	/// Where the game lays its UI out (gameArea), read once it has started.
 	private(set) var area = CGRect.zero
 
-	func openLobby() throws {
+	func openLobby() {
 		game.launchArguments = [
 			"Graphics.ViewportDistance=Native",
 			"Graphics.UIScale=1",
@@ -261,16 +259,27 @@ class LobbyTestCase: XCTestCase {
 		game.launch()
 		wait(20)
 		area = game.gameArea
-		try XCTSkipIf(area.width < 900 || area.height < 600, "the skirmish lobby doesn't fit this screen")
+		XCTAssertFalse(
+			area.isCompactGameArea && area.width < 700,
+			"a compact screen under 700 points wide lays the lobby out narrower (D-287), where these tests don't play")
 
-		// A build that isn't a development one warns that it is a preview at each start (mods/ra2/chrome/
-		// mainmenu-prerelease-notification.yaml): its button is 520 by 195 points' bottom right.
-		centred(520, 195, 380 + 60, 150 + 12).tap()
+		// A build that isn't a development one warns that it is a preview at each start (mods/yr/chrome/
+		// mainmenu-prerelease-notification.yaml): its button is at the bottom right of a box 520 points wide, 195 high
+		// or on an iPhone 214, where the button is 44 high.
+		if area.isCompactGameArea {
+			centred(520, 214, 380 + 60, 160 + 22).tap()
+		} else {
+			centred(520, 195, 380 + 60, 150 + 12).tap()
+		}
 		wait(2)
 		keepScreen(named: "menu")
 
-		// The main menu's singleplayer button, and in its place then the skirmish button (common's mainmenu.yaml).
-		let menuButton = screen(13 + (area.width - 522) / 4, area.height / 2 - 85)
+		// The main menu's singleplayer button, and in its place then the skirmish button (mods/yr/chrome/
+		// mainmenu.yaml): the first in a box 200 points wide, 50 below its top on an iPhone, where the box is 350 high
+		// and 20 from the left edge.
+		let menuButton = area.isCompactGameArea
+			? screen(20 + 100, (area.height - 350) / 2 + 50 + 22)
+			: screen(13 + (area.width - 522) / 4, area.height / 2 - 85)
 		menuButton.tap()
 		wait(2)
 		menuButton.tap()
@@ -278,9 +287,16 @@ class LobbyTestCase: XCTestCase {
 		keepScreen(named: "lobby")
 	}
 
-	/// The point at an offset in points from the top left corner of the lobby, 900 by 600 in the game area's centre.
+	/// The point at an offset in points from the top left corner of the lobby, which fills an iPhone's game area and
+	/// stands 900 by 600 in a larger one's centre.
 	func lobby(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
-		centred(900, 600, x, y)
+		area.isCompactGameArea ? screen(x, y) : centred(900, 600, x, y)
+	}
+
+	/// The point at an offset in points from the top left corner of the lobby's players' list, which stands 20 into
+	/// the lobby, and 84 below its top on an iPhone, under its tabs (mods/yr/chrome/lobby.yaml).
+	func players(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
+		lobby(20 + x, (area.isCompactGameArea ? 84 : 67) + y)
 	}
 
 	/// The point at an offset in points from the top left corner of the game's area.
@@ -299,27 +315,29 @@ class LobbyTestCase: XCTestCase {
 }
 
 /// M13b's on-screen keyboard (docs/design/touch-input.md): it comes up for a tap on a text field, and not for a field
-/// that takes the keyboard's focus by itself, as the skirmish lobby's chat field does when the lobby opens; a tap
-/// elsewhere and the keyboard's return key put it away. iOS draws the keyboard, so XCUITest sees it; on a simulator
-/// with this Mac's keyboard connected iOS shows none, and XCUITest sees only that SDL takes text.
+/// that takes the keyboard's focus by itself, as the skirmish lobby's chat field does when the lobby opens, hidden
+/// on an iPhone; a tap elsewhere and the keyboard's return key put it away. iOS draws the keyboard, so XCUITest sees
+/// it; on a simulator with this Mac's keyboard connected iOS shows none, and XCUITest sees only that SDL takes text.
 @MainActor
 final class KeyboardTests: LobbyTestCase {
-	func testKeyboardFollowsTaps() throws {
-		try openLobby()
+	func testKeyboardFollowsTaps() {
+		openLobby()
 		XCTAssertFalse(keyboardShows(), "the keyboard came up with the lobby, untapped")
 
-		// The lobby's chat field, at its bottom left (common's lobby.yaml).
-		let chatField = lobby(20 + 55 + 272, 321 + 234 + 12)
-		chatField.tap()
-		XCTAssertTrue(keyboardShows(), "a tap on the chat field raised no keyboard")
+		// The local player's name, in the first row of the players' list: its field is 165 by 25 points, 15 into a row
+		// that stands 5 into the list (common's lobby-players.yaml). The keyboard leaves it in sight, as it comes up
+		// from the bottom of the screen.
+		let nameField = players(5 + 15 + 82, 5 + 12)
+		nameField.tap()
+		XCTAssertTrue(keyboardShows(), "a tap on the name field raised no keyboard")
 		keepScreen(named: "keyboard")
 
-		// The view moves up while the keyboard shows; this corner of the screen stays clear of the lobby.
-		screen(100, 100).tap()
-		XCTAssertFalse(keyboardShows(), "a tap outside the chat field left the keyboard up")
+		// The lobby's top takes no tap there: its title, and on an iPhone the gap between its tabs and its slots.
+		lobby(460, 32).tap()
+		XCTAssertFalse(keyboardShows(), "a tap outside the name field left the keyboard up")
 
-		chatField.tap()
-		XCTAssertTrue(keyboardShows(), "a second tap on the chat field raised no keyboard")
+		nameField.tap()
+		XCTAssertTrue(keyboardShows(), "a second tap on the name field raised no keyboard")
 		keepScreen(named: "keyboard-again")
 
 		// SDL's text field is hidden, so XCUITest can't type into it: the test taps the on-screen keyboard's return
@@ -349,21 +367,21 @@ final class KeyboardTests: LobbyTestCase {
 /// screens kept show whether it scrolled and what was chosen.
 @MainActor
 final class ListTests: LobbyTestCase {
-	func testFingerDragsAList() throws {
-		try openLobby()
+	func testFingerDragsAList() {
+		openLobby()
 
 		// The local player's row is the first of the players' list; its faction dropdown is 140 by 25 points. Its list
-		// hangs below it, as wide, with its scroll bar at its right (common's lobby.yaml and lobby-players.yaml).
-		let dropdownX: CGFloat = 20 + 5 + 270
-		let listTop: CGFloat = 67 + 5 + 25
-		lobby(dropdownX + 70, listTop - 12).tap()
+		// hangs below it, as wide, with its scroll bar at its right (common's lobby-players.yaml).
+		let dropdownX: CGFloat = 5 + 270
+		let listTop: CGFloat = 5 + 25
+		players(dropdownX + 70, listTop - 12).tap()
 		wait(2)
 		keepScreen(named: "list")
 
 		// Two drags of 200 points take the list to its end, from wherever it began: the lobby opens it at the faction
-		// chosen last. Each ends within the lobby, which every screen that the lobby fits has room for.
-		let dragStart = lobby(dropdownX + 50, listTop + 140)
-		let dragEnd = lobby(dropdownX + 50, listTop - 60)
+		// chosen last. Each ends within the lobby, on an iPhone over its tabs.
+		let dragStart = players(dropdownX + 50, listTop + 140)
+		let dragEnd = players(dropdownX + 50, listTop - 60)
 		for _ in 0..<2 {
 			dragStart.press(forDuration: 0.1, thenDragTo: dragEnd)
 			wait(1)
@@ -373,17 +391,24 @@ final class ListTests: LobbyTestCase {
 
 		// The middle of the last row, 25 points high, which ends 2 points above the bottom of the list's 154: the
 		// scroll panel's spacing at its top and bottom.
-		lobby(dropdownX + 50, listTop + 154 - 2 - 12).tap()
+		players(dropdownX + 50, listTop + 154 - 2 - 12).tap()
 		wait(2)
 		keepScreen(named: "list-chosen")
 		XCTAssertEqual(game.state, .runningForeground, "the game stopped")
 	}
 }
 
+extension CGRect {
+	/// Whether a game area this size takes an iPhone's compact layout: one under 600 points high (D-279).
+	var isCompactGameArea: Bool {
+		height < 600
+	}
+}
+
 extension XCUIApplication {
-	/// The game view's accessibility element, which covers just where the game draws: its view's safe area, around
-	/// which it draws black (docs/design/adaptive-ui.md, D-278). The gestures that XCUITest makes at an element's
-	/// centre go to it, not to the window: XCUITest finds no point of a window that the element covers to touch.
+	/// The game view's accessibility element, which covers where the game lays its UI out: its view's safe area
+	/// (docs/design/adaptive-ui.md, D-285). The gestures that XCUITest makes at an element's centre go to it, not to
+	/// the window: XCUITest finds no point of a window that the element covers to touch.
 	@MainActor
 	var gameElement: XCUIElement {
 		let element = descendants(matching: .any)["game"].firstMatch
@@ -391,7 +416,7 @@ extension XCUIApplication {
 		return element
 	}
 
-	/// Where the game draws, in points from the app's top left corner.
+	/// Where the game lays its UI out, in points from the app's top left corner.
 	@MainActor
 	var gameArea: CGRect {
 		gameElement.frame.offsetBy(dx: -frame.minX, dy: -frame.minY)
