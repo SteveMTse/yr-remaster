@@ -24,8 +24,8 @@ Player:
 		Enabled: False
 		Locked: True
 		Visible: False
-	# A mission has no lobby to turn the cheats on, so they are on in every mission, as the engine's developer mode
-	# is for one player already; the sidebar's button and the game menu's tab show them (D-246).
+	# The mission browser would trade its two dropdowns for a whole panel of options to show this checkbox, so it stays
+	# hidden, and ticked: every mission shows the sidebar's button and the game menu's Cheats tab (D-246).
 	DeveloperMode:
 		CheckboxVisible: False
 		CheckboxEnabled: True
