@@ -487,8 +487,10 @@ final class SkirmishTests: GameTestCase {
 		XCUIDevice.shared.press(.home)
 		wait(30)
 		game.activate()
+		// A device takes seconds to bring the app back and turn its screen to landscape again: five on an iPhone 17
+		// Pro Max, where a check after a fixed wait of five found the app still in the background.
+		XCTAssertTrue(game.wait(for: .runningForeground, timeout: 30), "the game didn't come back from the background")
 		wait(5)
-		XCTAssertEqual(game.state, .runningForeground, "the game didn't come back from the background")
 		keepScreen(named: "returned")
 
 		// victory: one finger's box around the rally point selects the soldiers, and a tap on the enemy's reactor sends
