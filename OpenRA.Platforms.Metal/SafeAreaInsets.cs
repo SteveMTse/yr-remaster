@@ -36,8 +36,6 @@ namespace OpenRA.Platforms.Metal
 			Right = WholePoints(right);
 		}
 
-		public bool IsNone => Top == 0 && Left == 0 && Bottom == 0 && Right == 0;
-
 		/// <summary>
 		/// A size of the whole window, in units of which there are <paramref name="unitsPerPoint"/> to a point,
 		/// less the insets in those units; never less than one unit, whatever the insets.

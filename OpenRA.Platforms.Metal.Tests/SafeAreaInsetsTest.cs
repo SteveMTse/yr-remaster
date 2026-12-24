@@ -31,16 +31,14 @@ namespace OpenRA.Platforms.Metal.Tests
 		[Test]
 		public void NegativeInsetsAndOnesThatAreNoNumberAreNone()
 		{
-			var insets = new SafeAreaInsets(-3, float.NaN, -0.5f, 0);
-			Assert.That(insets.IsNone, Is.True);
-			Assert.That(insets, Is.EqualTo(default(SafeAreaInsets)));
+			Assert.That(new SafeAreaInsets(-3, float.NaN, -0.5f, 0), Is.EqualTo(default(SafeAreaInsets)));
 		}
 
 		[Test]
 		public void AnyInsetMakesThemSome()
 		{
-			Assert.That(new SafeAreaInsets(0, 0, 1, 0).IsNone, Is.False);
-			Assert.That(new SafeAreaInsets(0, 0, 0, 0.1f).IsNone, Is.False);
+			Assert.That(new SafeAreaInsets(0, 0, 1, 0), Is.Not.EqualTo(default(SafeAreaInsets)));
+			Assert.That(new SafeAreaInsets(0, 0, 0, 0.1f), Is.Not.EqualTo(default(SafeAreaInsets)));
 		}
 
 		[Test]
