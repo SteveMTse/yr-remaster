@@ -14,7 +14,8 @@ using System.Runtime.InteropServices;
 namespace OpenRA.Ios
 {
 	// What the app needs of iOS, from its own Swift layer (platform/apple/services/Sources/CYRServices/include/yrservices.h),
-	// since the host calls no Apple API itself (D-257). Each function runs on the main thread, the game's.
+	// since the host calls no Apple API itself (D-257). Each function runs on the main thread, the game's, but for the two
+	// that wait, PickFolder and Download, which the content installer calls on a thread of its own.
 	static class Services
 	{
 		// 0 on success; else a code that is only logged.
@@ -30,5 +31,13 @@ namespace OpenRA.Ios
 		// 0 on success; else a code that is only logged.
 		[DllImport("yrservices", EntryPoint = "yrs_start_audio_session")]
 		public static extern int StartAudioSession();
+
+		// 0 with the folder's path, NUL-ended, in path; 1 when the player cancels; else a code that is only logged.
+		[DllImport("yrservices", EntryPoint = "yrs_pick_folder")]
+		public static extern int PickFolder([Out] byte[] path, int capacity);
+
+		// 0 once the file's contents are on the device; else a code that is only logged.
+		[DllImport("yrservices", EntryPoint = "yrs_download")]
+		public static extern int Download([MarshalAs(UnmanagedType.LPUTF8Str)] string path);
 	}
 }

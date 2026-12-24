@@ -40,6 +40,13 @@ namespace OpenRA.Mods.YR.Tests
 			Directory.Delete(root, recursive: true);
 		}
 
+		[OneTimeSetUp]
+		public void StandInForTheGame()
+		{
+			// The installer's log, where the resolver says why it took no folder that the player chose.
+			Log.AddChannel("install", null);
+		}
+
 		static ModContent.ModSource Source(string type, params (string File, string Content)[] idFiles)
 		{
 			var yaml = new StringBuilder("origin: Test Collection\n\tType: GameFolder\n" + type);
@@ -75,6 +82,26 @@ namespace OpenRA.Mods.YR.Tests
 		static string Find(ModContent.ModSource source)
 		{
 			return new GameFolderSourceResolver().FindSourcePath(source);
+		}
+
+		static string Find(ModContent.ModSource source, IFolderAccess player)
+		{
+			return new GameFolderSourceResolver(player).FindSourcePath(source);
+		}
+
+		// A host whose native library lacks the picker, as an older build's would. NUnit records a failure that the
+		// resolver's catch swallows.
+		sealed class HostWithoutAPicker : IFolderAccess
+		{
+			public string AskForFolder()
+			{
+				throw new EntryPointNotFoundException("Unable to find an entry point named 'yrs_pick_folder'.");
+			}
+
+			public void Download(string path)
+			{
+				Assert.Fail("Downloaded with no folder chosen.");
+			}
 		}
 
 		[Test]
@@ -177,6 +204,114 @@ namespace OpenRA.Mods.YR.Tests
 		public void TheInstallerListsItAmongTheDigitalInstalls()
 		{
 			Assert.That(new GameFolderSourceResolver().GetAvailability(), Is.EqualTo(Availability.DigitalInstall));
+		}
+
+		[Test]
+		public void ThePlayerIsAskedOnlyWhenNoFolderHoldsTheGame()
+		{
+			var game = Folder("game", ("game.dat", "the game"));
+			var player = new FolderAccessStandIn(game);
+
+			Assert.That(Find(Source($"\t\tFolders: {game}\n", ("game.dat", "the game")), player), Is.EqualTo(game));
+			Assert.That(player.Asked, Is.Zero);
+
+			Assert.That(Find(Source($"\t\tFolders: {Folder("empty")}\n", ("game.dat", "the game")), player), Is.EqualTo(game));
+			Assert.That(player.Asked, Is.EqualTo(1));
+		}
+
+		[Test]
+		public void TheFolderThatThePlayerChoosesMustHoldTheGame()
+		{
+			var source = Source("", ("game.dat", "the game"));
+			Assert.That(Find(source, new FolderAccessStandIn(Folder("other", ("game.dat", "another release")))), Is.Null);
+			Assert.That(Find(source, new FolderAccessStandIn(Folder("empty"))), Is.Null);
+			Assert.That(Find(source, new FolderAccessStandIn(Path.Combine(root, "missing"))), Is.Null);
+		}
+
+		[Test]
+		public void APlayerWhoCancelsGivesNoFolder()
+		{
+			Assert.That(Find(Source("", ("game.dat", "the game")), new FolderAccessStandIn(new string[] { null })), Is.Null);
+		}
+
+		[Test]
+		public void TheIdFilesAreDownloadedBeforeTheyAreChecked()
+		{
+			// A file that is only in the cloud is on the device by its name, without its contents.
+			var game = Folder("game", ("GAME.DAT", ""), ("other.dat", ""));
+			var player = new FolderAccessStandIn(game) { Downloading = path => File.WriteAllText(path, "the game") };
+
+			Assert.That(Find(Source("", ("game.dat", "the game")), player), Is.EqualTo(game));
+			Assert.That(player.Downloaded, Is.EqualTo(new[] { Path.Combine(game, "GAME.DAT") }).IgnoreCase);
+		}
+
+		[Test]
+		public void AnIdFileThatTheFolderShowsAsAStandInIsDownloadedByItsOwnName()
+		{
+			// iCloud Drive may show a file that is only in the cloud as a hidden stand-in until it is downloaded, and knows
+			// the file by its own name only, in its own case.
+			var game = Folder("game", (".GAME.DAT.icloud", ""));
+			var player = new FolderAccessStandIn(game)
+			{
+				Downloading = path =>
+				{
+					if (Path.GetFileName(path) == "GAME.DAT")
+						File.WriteAllText(path, "the game");
+				}
+			};
+
+			Assert.That(Find(Source("", ("game.dat", "the game")), player), Is.EqualTo(game));
+			Assert.That(player.Downloaded, Is.EqualTo(new[] { Path.Combine(game, "GAME.DAT") }));
+		}
+
+		[Test]
+		public void AFolderWhoseIdFilesCannotBeDownloadedIsNoSource()
+		{
+			var game = Folder("game", ("game.dat", "the game"));
+			var player = new FolderAccessStandIn(game) { Downloading = _ => throw new IOException("The network is down.") };
+			Assert.That(Find(Source("", ("game.dat", "the game")), player), Is.Null);
+		}
+
+		[Test]
+		public void AnyFailureOfTheHostsGivesNoFolder()
+		{
+			// The installer's task, which nobody watches, would leave its progress bar running for good.
+			var source = Source("", ("game.dat", "the game"));
+			Assert.That(Find(source, new HostWithoutAPicker()), Is.Null);
+
+			var player = new FolderAccessStandIn(Folder("game", ("game.dat", "the game")))
+			{
+				Downloading = _ => throw new InvalidOperationException("The provider is gone.")
+			};
+
+			Assert.That(Find(source, player), Is.Null);
+		}
+
+		[Test]
+		public void AFolderInsideOneThatCannotBeListedIsFound()
+		{
+			var hidden = Folder("hidden");
+			var game = Path.Combine(hidden, "game");
+			Directory.CreateDirectory(game);
+			File.WriteAllText(Path.Combine(game, "GAME.DAT"), "the game");
+
+			using (new UnlistableFolder(hidden))
+				Assert.That(Find(Source("", ("game.dat", "the game")), new FolderAccessStandIn(game)), Is.EqualTo(game));
+		}
+
+		[Test]
+		public void TheGameAsksThroughTheHostsWayToFolders()
+		{
+			var game = Folder("game", ("game.dat", "the game"));
+			FolderAccess.Current = new FolderAccessStandIn(game);
+			try
+			{
+				Assert.That(Find(Source("", ("game.dat", "the game"))), Is.EqualTo(game));
+			}
+			finally
+			{
+				FolderAccess.Current = null;
+			}
 		}
 	}
 }

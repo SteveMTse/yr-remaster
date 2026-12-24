@@ -3,7 +3,8 @@ import Foundation
 
 // The C API, declared and documented in yrservices.h. `@c @implementation` makes the compiler check each
 // function's signature against its declaration there. The host calls them on the app's main thread, the
-// game's, which is what lets them assume they run on the main actor.
+// game's, which is what lets them assume they run on the main actor: all but yrs_pick_folder and
+// yrs_download, which wait, and which the content installer calls on a thread of its own.
 
 @c @implementation public func yrs_exclude_from_backup(_ path: UnsafePointer<CChar>?) -> Int32 {
 	guard let path else {
@@ -48,6 +49,44 @@ import Foundation
 	#else
 	return 0
 	#endif
+}
+
+@c @implementation public func yrs_pick_folder(_ path: UnsafeMutablePointer<CChar>?, _ capacity: Int32) -> Int32 {
+	guard let path, capacity > 0 else {
+		return PickCode.noBuffer.rawValue
+	}
+
+	guard !Thread.isMainThread else {
+		return PickCode.mainThread.rawValue
+	}
+
+	#if os(iOS)
+	switch FolderPicker.waitForChoice() {
+	case .folder(let folder):
+		return Folders.write(folder, to: path, capacity: capacity).rawValue
+	case .none(let code):
+		return code.rawValue
+	}
+	#else
+	return PickCode.cancelled.rawValue
+	#endif
+}
+
+@c @implementation public func yrs_download(_ path: UnsafePointer<CChar>?) -> Int32 {
+	guard let path else {
+		return -1
+	}
+
+	guard !Thread.isMainThread else {
+		return -2
+	}
+
+	do {
+		try Folders.download(String(cString: path))
+		return 0
+	} catch {
+		return code(of: error)
+	}
 }
 
 /// An error's code for C, never the 0 that means success: the host only logs it, with the call that failed.

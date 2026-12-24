@@ -164,7 +164,7 @@ the rest. Its parts are PRs of their own, in this order:
         (23 Dec, 21:58), after M13c1 fixed the device test, whose copies with devicectl's removal
         option emptied the game's whole container on a device (D-281). The iPad waits to be paired
         with this Mac
-- [ ] M13c, the adaptive UI: the iPhone's drawer, 44-point targets, the safe area, the iPad's
+- [x] M13c, the adaptive UI: the iPhone's drawer, 44-point targets, the safe area, the iPad's
       layout, and the iPad's UI scale, 125 % at Wenbo's pick. Design note
       `design/adaptive-ui.md` (D-278–D-282); two PRs:
   - [x] the design note: a letterbox inside the safe area, the compact rule (under 600 points
@@ -187,7 +187,8 @@ the rest. Its parts are PRs of their own, in this order:
     - [x] PR #109, against main
     - [x] Wenbo's pick of the iPad's UI scale: 125 % (23 Dec), which the host asks for at the
           first start (D-282); the smaller iPads and the iPhones stay at 100 %
-  - [ ] M13c2, branch `m13c2-iphone-menus`, on main after #109 (D-283–D-288):
+  - [x] M13c2, branch `m13c2-iphone-menus`, on main after #109 (D-283–D-288); merged as #117 on
+        24 Dec:
     - [x] the menus on a skirmish's path on a compact screen, in yr's copies of twelve upstream
           chrome files (D-283): the main menu, the first start's prompts, the notice, the lobby
           with its map beside its options, the map chooser, the settings, the game menu and its
@@ -213,9 +214,25 @@ the rest. Its parts are PRs of their own, in this order:
           in the report; every commit checked
     - [x] report (`reports/M13c2.md`)
     - [x] PR #117, against main
-- [ ] M13d, game files installed from the Files app, checked by name and hash
-- [ ] M13e, a mid-game skirmish's frame rate and memory; Wenbo's full skirmish on his iPhone and
-      iPad; report; PR
+- [ ] M13d, the game's files installed from the Files app, checked by name and hash. Branch
+      `m13d-files-import`, on main after #117; its section of `design/ios-port.md` (D-289):
+  - [x] the engine's installer asks for the game's folder in the Files app; the ID files and each
+        copy are downloaded from iCloud Drive first, a missing file is named, and each copy is
+        compared with the game's file, as `install_content.py` does
+  - [x] engine patch 0134: a path taken as written where it is there, and any other resolved below
+        the deepest of its directories that is, so nothing above the folder that the player gives
+        an iOS app is read
+  - [x] the Files app's folder picker and the downloads in Swift; the host's wiring; the texts
+  - [x] three reviews, the last of which approves; their fixes: any failure of the host's gives no
+        folder, a file that iCloud shows as a hidden stand-in is downloaded by the name in its own
+        case, the file is named while it downloads, a sheet that UIKit drops doesn't keep the
+        picker busy; the installer's tests also on a disk that minds case, as an iPhone's
+  - [ ] the import played on the iPhone's and the iPad's simulators, by an automated test; it waits
+        for a restart of the Mac, whose simulator service hangs, and moves to M13e (a known gap)
+  - [x] report (`reports/M13d.md`)
+  - [x] PR, against main (#119), ready; the simulator run is its known gap
+- [ ] M13e, the import's run on the simulators after a restart; a mid-game skirmish's frame rate
+      and memory; a full skirmish on the iPhone and iPad, by an automated test; report; PR
 
 ## M5 tasks
 
