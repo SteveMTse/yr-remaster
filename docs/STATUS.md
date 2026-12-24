@@ -6,10 +6,13 @@ _Claude Code updates this file at the end of every session and every milestone._
 
 - **Milestone:** the Mac version is complete (24 December). M11b, the app's final check, ran by itself at Wenbo's
   word (D-248): the app in `/Applications` played test maps and two skirmishes of AIs as a new account. The iOS
-  port goes on in M13, in a session and worktree of its own, and M14, the films, in another.
+  port goes on in M13, in a session and worktree of its own, and M14, the films, in another. M11d, at his word
+  of the same day, makes a disk image that installs the game on his other Macs, and gives every game the cheats
+  (D-249, D-246 amended).
 - **Merged into `main`:** everything up to #123 (24 December): M0 to M4, M5a to M5k, M6a to M6g, M7 to M10, M11a
   to M11c, M12, M13a to M13e and M14's two parts. Before M9's six PRs went in, each of their commits passed CI's checks on its own,
   and so did their merge with `main`.
+- **Up for merge:** M11d, the disk image for his other Macs and the cheats in every game.
 - **In progress:** M13f, the iOS layouts that Wenbo picked (D-291). M13f1 (`m13f-layouts`), the touch HUD of
   option A on every touch screen, is ready for review: the touch and skirmish device tests pass on his iPhone and
   iPad through the new build bar. M13f2 has left placing by drag and confirm, main menu 2, and the import's runs,
@@ -52,7 +55,8 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M9 | RA2 Allied campaign | ✅ merged (#111–#116); every mission won and lost by its own triggers on every difficulty | [M9](reports/M9.md) |
 | M10 | RA2 Soviet campaign | ✅ merged (#118); every mission won and lost by its own triggers on every difficulty | [M10](reports/M10.md) |
 | M11 | macOS .app — Mac version complete | ✅ merged: M11a (#61); M11b (#120), the app's final check as a new account, by itself (D-248) | [M11a](reports/M11a.md), [M11b](reports/M11b.md) |
-| M11c | Cheats (D-246) | ✅ merged (#110): the game clicks through the Cheats tab by itself, in the development build and in the installed app (D-247) | [M11c](reports/M11c.md) |
+| M11c | Cheats (D-246) | ✅ merged (#110): the game clicks through the Cheats tab by itself, in the development build and in the installed app (D-247); every game has them since M11d | [M11c](reports/M11c.md) |
+| M11d | A disk image for his other Macs (D-249); the cheats in every game (D-246, amended) | 🔄 up for merge: tried with the real tools on his second MacBook | [M11d](reports/M11d.md) |
 | M12 | iOS feasibility spike | ✅ merged (#105): passes on the iPad and iPhone simulators and on Wenbo's iPhone, the menu, a map, units ordered by touch; a Go for M13 | [M12](reports/M12.md) |
 | M13 | iOS full port | 🟡 M13a (#107), M13b (#108), M13c1 (#109), M13c2 (#117), M13d (#119) and M13e (#121) merged; M13f1, the touch HUD, ready for review; left: M13f2's placing, main menu and the import's runs | [M13a](reports/M13a.md), [M13b](reports/M13b.md), [M13c1](reports/M13c1.md), [M13c2](reports/M13c2.md), [M13d](reports/M13d.md), [M13e](reports/M13e.md), [M13f1](reports/M13f1.md) |
 | M14 | Cutscenes (stretch) | 🟡 in review, in two stacked parts: part 1, the Bink decoder in C# (D-230), `m14a-bink-decoder`; part 2, the films' playing, `m14b-film-playback`: every film of both games passes the films' check, and a mission's films played in a drawn run | [M14](reports/M14.md) |
@@ -572,7 +576,8 @@ built and played by M7's and M8's tools; the work was what they ask of the game 
 ## M11 tasks
 
 Branch `m11-mac-app`: the steps of the packaged app that depend on no other milestone. The
-rest waits for the campaigns and for M6's art. M11b, on `m11b-app-trial`: the final check.
+rest waits for the campaigns and for M6's art. M11b, on `m11b-app-trial`: the final check. M11d, on
+`m11d-dmg`: the disk image.
 
 - [x] Design note `design/mac-app.md`; D-240 to D-243
 - [x] The app, archives of it and copies of the imported files kept out of git
@@ -598,6 +603,8 @@ rest waits for the campaigns and for M6's art. M11b, on `m11b-app-trial`: the fi
       24 Dec. The app's own icon is a known gap
 - [x] Wenbo's two skirmishes, played by four AIs in the installed app at his word (D-248)
 - [x] The acceptance as a new account, by itself (D-248); M11b's report and PR
+- [x] A disk image for his other Macs, with an installer of the game's files, and the cheats in every game
+      (D-249, D-246 amended); M11d's report and PR
 
 ## Left for later
 
