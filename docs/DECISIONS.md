@@ -4251,3 +4251,14 @@ Consequences: `LifecycleTests` checks under Xcode what it can: the save as the a
 ten minutes away, and the restore; its pass doesn't test the connection, and the summary says so by marking the
 stretch as not suspended. The connection's survival rests on one run on the iPhone, unlocked, as its Auto-Lock is
 off for the tests: a suspension with the screen locked wasn't tried.
+
+## D-291 — The iOS layouts that Wenbo picked: the game's option A, the main menu's 2 (2026-12-24, M13)
+Context: after M13c's adaptive screens Wenbo asked for menus and a battlefield that fit a phone the way recent
+phone games do, on iOS and iPadOS. The layout is his to judge (CLAUDE.md §2), so the Design canvas "YR remaster:
+phone and iPad layout options" drew three in-game options and two main menus on the iPhone, the iPad and the open
+and closed iPhone Duo, with placeholders for the game's art. Decision: he picked in-game option A, the minimap in a
+corner and the build bar along the bottom edge, and main menu 2, a list at the left with the chosen mode's preview
+at the right. M13f builds both. Rejected: option B, the minimap and build cards in a column at the right, closest
+to the original's sidebar; option C, the battlefield alone with a build panel on demand; main menu 1, a Continue
+card and a card for each mode. Consequences: M13c's drawer from the right edge and its command column give way to
+the bottom bar on phones and the iPad; the menus' screens follow menu 2's list and preview.
