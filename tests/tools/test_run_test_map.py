@@ -948,7 +948,7 @@ echo "drawn" > "$FAKE_TESTMAP_LOGS/../{rt.PICTURES}/tab.png"
 {PASSING_LAUNCHER}"""
 
 # A packaged app's launcher: it starts its game as a task in a group of its own, as the engine's Mac launcher
-# does, after it writes the game's lua.log in its new account's home.
+# does. Then it writes what the game would, in its new account's home: a picture, and the verdicts last.
 APP_LAUNCHER_SCRIPT = """\
 import os
 import pathlib
@@ -957,13 +957,17 @@ import sys
 import time
 
 time.sleep(0.2)
-logs = pathlib.Path(os.environ["HOME"], {support!r}, {logs!r})
-logs.mkdir(parents=True, exist_ok=True)
-(logs / "lua.log").write_text("TEST mymap started\\nTEST mymap move: PASS (ok)\\nTEST mymap done\\n")
 print("launched with", " ".join(sys.argv[1:]))
 print("home", os.environ["HOME"], "path", os.environ["PATH"], "folder", os.getcwd())
 game = subprocess.Popen(["sleep", "30"], process_group=0)
 print("game", game.pid, flush=True)
+support = pathlib.Path(os.environ["HOME"], {support!r})
+pictures = support / {pictures!r}
+pictures.mkdir(parents=True, exist_ok=True)
+(pictures / "tab.png").write_text("drawn\\n")
+logs = support / {logs!r}
+logs.mkdir(parents=True, exist_ok=True)
+(logs / "lua.log").write_text("TEST mymap started\\nTEST mymap move: PASS (ok)\\nTEST mymap done\\n")
 game.wait()
 """
 
@@ -1038,7 +1042,10 @@ def stand_in_app(tmp_path: pathlib.Path) -> pathlib.Path:
     bundle = app_in(tmp_path)
     script = tmp_path / "launcher.py"
     script.write_text(
-        APP_LAUNCHER_SCRIPT.format(support=str(rt.HOME_SUPPORT), logs=rt.LOGS_NAME), encoding="utf-8"
+        APP_LAUNCHER_SCRIPT.format(
+            support=str(rt.HOME_SUPPORT), pictures=str(rt.PICTURES), logs=rt.LOGS_NAME
+        ),
+        encoding="utf-8",
     )
     launcher = bundle / rt.APP_LAUNCHER
     launcher.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{script}" "$@"\n', encoding="utf-8")
@@ -1049,8 +1056,9 @@ def stand_in_app(tmp_path: pathlib.Path) -> pathlib.Path:
 def test_run_once_plays_an_app_as_a_new_account_and_stops_its_game(
     tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """The app's launcher gets the app's arguments, a new account's environment and the root folder, and the
-    game it started in a group of its own ends with the run."""
+    """The app's launcher gets the app's arguments, a new account's environment and the root folder, the
+    run keeps the game's picture, and the game that the launcher started in a group of its own ends with the
+    run."""
     monkeypatch.setattr(rt, "POLL_SECONDS", 0.05)
     home = tmp_path / "home"
     app = rt.AppRun(stand_in_app(tmp_path), home, rt.INSTALLED_CONTENT)
@@ -1060,8 +1068,9 @@ def test_run_once_plays_an_app_as_a_new_account_and_stops_its_game(
     )
 
     assert result.passed is True
-    output_log = tmp_path / "kept" / f"{rt.run_prefix(MAP, STAMP, 1)}{rt.OUTPUT_LOG_SUFFIX}"
-    output = output_log.read_text(encoding="utf-8")
+    prefix = rt.run_prefix(MAP, STAMP, 1)
+    assert (tmp_path / "kept" / f"{prefix}-tab.png").read_text(encoding="utf-8") == "drawn\n"
+    output = (tmp_path / "kept" / f"{prefix}{rt.OUTPUT_LOG_SUFFIX}").read_text(encoding="utf-8")
     assert f"launched with {' '.join(rt.app_args(MAP))}" in output
     assert f"home {home} path {rt.SYSTEM_PATH} folder {rt.FILESYSTEM_ROOT}" in output
     game = re.search(r"^game (\d+)$", output, re.MULTILINE)

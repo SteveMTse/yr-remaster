@@ -438,8 +438,11 @@ def launch(
 
 def stop(process: subprocess.Popen[bytes]) -> None:
     """Terminate the game's process groups, killing what ignores SIGTERM; see game_groups."""
+    # The launcher's first, which then starts nothing that the listing below would miss. Its pid stays the
+    # session's id while anything in the session lives, so the listing finds only what the launcher started.
+    _signal_groups([process.pid], signal.SIGTERM)
     groups = game_groups(process.pid)
-    _signal_groups(groups, signal.SIGTERM)
+    _signal_groups(groups[1:], signal.SIGTERM)
 
     deadline = time.monotonic() + STOP_GRACE_SECONDS
     while _still_running(process, groups) and time.monotonic() < deadline:
@@ -491,7 +494,9 @@ def wait_for_result(
     now: Callable[[], float] = time.monotonic,
     sleep: Callable[[float], None] = time.sleep,
 ) -> RunResult:
-    """Poll the game until its script is done or hits a Lua error, the game exits, or the timeout passes.
+    """Poll the game until its script is done or hits a Lua error, the game exits or crashes, or time is up.
+
+    A crash shows in its exception log: an app's launcher holds a prompt after its game crashes, and runs on.
 
     `headless_output` is what a headless game prints. The engine replaces a platform that fails by one with a
     window, so a game that hasn't named the headless one by the time its script starts is given up.
