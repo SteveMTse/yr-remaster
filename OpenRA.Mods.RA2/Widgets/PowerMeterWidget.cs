@@ -24,6 +24,7 @@ namespace OpenRA.Mods.RA2.Widgets.Logic
 		bool bypassAnimation;
 		int warningFlash;
 		int lastTotalPowerDisplay;
+		int2 barsOrigin;
 
 		protected readonly World World;
 
@@ -111,9 +112,16 @@ namespace OpenRA.Mods.RA2.Widgets.Logic
 			var meterDistance = MeterHeight;
 			var numberOfBars = decimal.Floor(barHeight / meterDistance);
 
-			if (Children.Count == numberOfBars)
+			// The bars have no parent, so they stand where the meter's bounds say on the screen, whatever its parents'
+			// places: from the corner of the UI's root, which may stand off the window's corner, and where a mod may lay
+			// the meter out again for a window of a new size
+			var origin = new int2(Bounds.X, Bounds.Y) + RootOrigin();
+			if (Children.Count == numberOfBars && origin == barsOrigin)
 				return;
 
+			// Don't animate the meter after it moved
+			bypassAnimation |= origin != barsOrigin;
+			barsOrigin = origin;
 			Children.Clear();
 
 			// Create a list of new bars
@@ -126,11 +134,24 @@ namespace OpenRA.Mods.RA2.Widgets.Logic
 				};
 
 				// AddFactionSuffixLogic could be added here
-				newPower.Bounds.Y = -(i * meterDistance) + barHeight + Bounds.Y;
-				newPower.Bounds.X = Bounds.X;
+				newPower.Bounds.Y = -(i * meterDistance) + barHeight + origin.Y;
+				newPower.Bounds.X = origin.X;
 				newPower.GetImageName = () => newPower.ImageName;
 				Children.Add(newPower);
 			}
+		}
+
+		// Where the UI's root, the meter's topmost parent, stands in the window
+		int2 RootOrigin()
+		{
+			if (Parent == null)
+				return int2.Zero;
+
+			var root = Parent;
+			while (root.Parent != null)
+				root = root.Parent;
+
+			return root.RenderOrigin;
 		}
 
 		public void CheckFlash(PowerManager powerManager, int totalPowerDisplay)
