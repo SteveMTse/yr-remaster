@@ -291,11 +291,11 @@ named by its model, or a simulator's name, and a hash of its identifier, which s
 the device or gives its identifier. No run empties that folder: a file that a run couldn't put back stays there, the
 only copy of the player's own, and so does every file of a run stopped during its test, whose game may still be
 running and would save itself over what was put back; the run fails, and the next run on that device refuses to start
-until they have been copied back. One gap is known: a test whose runner dies, as iOS may end it while the game is in
-the background, or whose device drops its connection, ends without the teardown that ends the app, and the files go
-back all the same; a look at the device's processes before the put-back would close it. The copies are made in a
-`.partial` folder that becomes the kept one once all are made and written to the disk, so that a run cut short as it
-copies, or by a power cut, leaves nothing to mistake for the only copies.
+until they have been copied back. One gap is known: a test whose runner dies, which iOS may end for memory as it runs
+in the background throughout, or whose device drops its connection, ends without the teardown that ends the app, and
+the files go back all the same; a look at the device's processes before the put-back would close it. The copies are
+made in a `.partial` folder that becomes the kept one once all are made and written to the disk, so that a run cut
+short as it copies, or by a power cut, leaves nothing to mistake for the only copies.
 
 On a device the script tells a file that isn't there from a copy that failed by a listing of the game's Documents,
 read before the run (`devicectl device info files`). The listing names each file by its path below Documents, its

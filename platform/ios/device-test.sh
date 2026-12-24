@@ -396,6 +396,8 @@ end_run() {
 # what the test map left: its verdicts, or the benchmark's logs.
 finish_test() {
 	local status=$? file
+	# A Ctrl-C from here on only marks the run, which sees to the game's files first.
+	trap 'interrupted=true' INT
 	set +e
 	# The game of a test that was stopped may still be running, and would save itself over the files put back.
 	if [[ $testing == true ]]; then
