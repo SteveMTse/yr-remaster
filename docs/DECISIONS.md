@@ -2661,6 +2661,22 @@ which would rest on no source for the original's rate.
 Consequences: whether the pace feels right is for Wenbo's own games at M11's final check; another default
 is one line of `mod.yaml`.
 
+## D-246 — Cheats are the engine's developer mode, renamed, with three of ours (2026-12-24, M11c)
+Context: Wenbo asked for cheats on 24 December. The engine's developer mode has most of what a player would
+want: instant building, every type, building anywhere, unlimited power, instant charge, no visibility checks,
+cash, and the map explored, in the game menu's Debug tab and in chat commands. It has no way to keep the
+player's forces from harm or to win a mission, and its level-up cheat has only a chat command.
+Decision: the tab and the lobby's checkbox are called Cheats, and three cheats join the engine's
+(`design/cheats.md`). God mode is a damage modifier on the player, which the engine's `Health` already takes
+from each unit's owner, owner changes included. Promote selected is a button for the engine's `DevLevelUp`.
+Win mission ends a mission won, through `MissionGoals.End`. Their orders work only where the engine's do. Our
+copy of ra2's panel fits them into the game menu, and the message that names the tab is restated whole.
+Rejected: typed cheat codes, which the chat commands already are; an actor trait on every unit for god mode;
+an invulnerability condition like the iron curtain's; god mode that also stops crushing and takeovers; a cheat
+that wins a skirmish.
+Consequences: god mode doesn't stop what kills without harm, such as a crush or a script's kill, nor a
+takeover. The engine's chat commands and its drawings for developers stay as they were.
+
 ## D-139 — A garrisoned building lets its soldiers in itself (2026-12-20, M5)
 Context: the original's soldiers walk into civilian buildings, which become theirs, fire from
 them in turn, and leave them neutral again. The engine boards passengers only into allied

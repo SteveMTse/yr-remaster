@@ -48,6 +48,7 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M9 | RA2 Allied campaign | 🟡 in preparation: the triggers, scripts and effects its missions need | |
 | M10 | RA2 Soviet campaign | ⬜ | |
 | M11 | macOS .app — Mac version complete | 🟡 M11a (#61) merged, built for real; the rest waits for the campaigns and M6's art | [M11a](reports/M11a.md) |
+| M11c | Cheats (D-246) | 🟡 in progress on `m11c-cheats` | |
 | M12 | iOS feasibility spike | 🟡 up for merge (#105): passes on the iPad and iPhone simulators and on Wenbo's iPhone, the menu, a map, units ordered by touch; a Go for M13 | [M12](reports/M12.md) |
 | M13 | iOS full port | ⬜ | |
 | M14 | Cutscenes (stretch) | ⬜ | |
