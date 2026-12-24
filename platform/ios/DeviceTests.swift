@@ -154,8 +154,6 @@ final class TouchTests: GameTestCase {
 		wait(1)
 		keepScreen(named: "production-held")
 		XCTAssertEqual(game.state, .runningForeground, "the game stopped during the gestures")
-		// The engine writes its logs to disk every five seconds, and the run ends the game.
-		wait(6)
 
 		// Fingers spread apart zoom in. XCUITest pinches at the centre of the game's area, which an iPhone's drawer,
 		// open since the hold, covers: the drawer closes first.
@@ -501,8 +499,6 @@ final class SkirmishTests: GameTestCase {
 		wait(40)
 		keepScreen(named: "victory")
 		XCTAssertEqual(game.state, .runningForeground, "the game stopped")
-		// The engine writes its logs to disk every five seconds.
-		wait(6)
 	}
 
 	/// Builds the building in this column of the sidebar's first row and places it at the spot: a tap on its icon

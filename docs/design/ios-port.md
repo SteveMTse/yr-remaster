@@ -379,11 +379,12 @@ As a start begins to resume the save, the game writes a line in that start's `de
 another once the save has loaded (`INotifyGameLoaded`), with the game's tick, the milliseconds since the engine's
 start (the launch from there until the game plays) and those since its load began (the restore's own time). Every
 start writes `debug.log` anew, so the second line is there only if that start resumed the game, and the script fails
-without it, saying whether the restore began and hadn't finished within the test's four minutes, less the log's
-five-second flush, or didn't begin. `lua.log` wouldn't do: the engine writes it anew only for a map with a script,
-which the menu isn't, so a start that didn't resume would leave the first start's in place. A resume whose load never
-ends, as when its server fails, is forgotten when the menu's map loads again, which happens before the app's start
-resumes a game and otherwise only after a game; a later save of the same map, loaded from the menu, gives no line.
+without it, saying whether the restore began and hadn't finished within the test's four minutes, whose end waits for
+the log's five-second flush, or didn't begin. `lua.log` wouldn't do: the engine writes it anew only for a map with a
+script, which the menu isn't, so a start that didn't resume would leave the first start's in place. A resume whose
+load never ends, as when its server fails, is forgotten when the menu's map loads again, which happens before the
+app's start resumes a game and otherwise only after a game; a later save of the same map, loaded from the menu, gives
+no line.
 
 The interruption is the skirmish's fourth step. A test can't place a call, and to the app a call is what the home
 button is: it resigns active.
