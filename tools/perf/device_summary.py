@@ -11,6 +11,11 @@ the app caps its frame rate at 30) or in Low Power Mode, and the engine's render
 and 95th percentile).
 
 The engine writes its series only when the game ends: a run that iOS ended early has the device's log alone.
+
+iOS suspends an app in the background, so the log stops then. Each such stretch is reported with the game's
+tick before it and 30 seconds after the return: the tick, which counts the orders that the game's server
+sends, stands still if the connection to that server didn't survive the time away (Technical Note TN2277).
+``--require-return`` makes that the run's verdict.
 """
 
 from __future__ import annotations
@@ -27,11 +32,14 @@ HEADER = ("time [ms]", "tick", "frames", "footprint [MiB]", "available [MiB]", "
 LOWEST = (0, 0, 0, 0, 0, -1, 0)  # of each field; a thermal state that the app doesn't know is -1
 FIRST_ROW = 1
 EXIT_OK = 0
+EXIT_STOOD_STILL = 1
 EXIT_ERROR = 2
 MS_PER_SECOND = 1000.0
 THERMAL_STATES = {-1: "unknown", 0: "nominal", 1: "fair", 2: "serious", 3: "critical"}
 HOT = 2  # serious and critical, where the app presents at most 30 frames a second
 ENGINE_SERIES = ("render", "tick_time")
+AWAY_MS = 5000  # a line this long after the one before comes from an app that iOS suspended
+RETURN_SECONDS = 30  # the lines after a return in which the game should go on
 
 # At the default speed's 25 ticks a second, perf-skirmish's rules end the game at tick 18000.
 WINDOWS = {
@@ -69,6 +77,20 @@ class WindowSummary:
     hot_seconds: int
     low_power_seconds: int
     engine: dict[str, bs.Summary]
+
+
+@dataclass(frozen=True)
+class Away:
+    """A stretch in which the log stopped, as iOS suspended the app in the background."""
+
+    seconds: int
+    tick: int
+    tick_after_return: int
+
+    @property
+    def game_went_on(self) -> bool:
+        """Whether the game's tick grew after the return."""
+        return self.tick_after_return > self.tick
 
 
 def _whole_number(path: pathlib.Path, number: int, name: str, text: str, lowest: int) -> int:
@@ -138,6 +160,18 @@ def frame_rates(seconds: list[Second]) -> list[float]:
         previous = second.time_ms
 
     return rates
+
+
+def time_away(seconds: list[Second]) -> list[Away]:
+    """Each gap in the log longer than AWAY_MS, with the ticks before it and RETURN_SECONDS lines after."""
+    stretches: list[Away] = []
+    for index in range(1, len(seconds)):
+        gap = seconds[index].time_ms - seconds[index - 1].time_ms
+        if gap > AWAY_MS:
+            after = seconds[min(index + RETURN_SECONDS, len(seconds) - 1)]
+            stretches.append(Away(gap // 1000, seconds[index - 1].tick, after.tick))
+
+    return stretches
 
 
 def read_engine_series(logs: pathlib.Path, prefix: str) -> dict[str, list[tuple[int, float]]] | None:
@@ -237,6 +271,13 @@ def format_report(
         f"Hottest: {THERMAL_STATES[worst.thermal_state]}. "
         f"Low Power Mode: {sum(1 for second in seconds if second.low_power)} s.",
     ]
+    for away in time_away(seconds):
+        after = (
+            f"the game went on to tick {away.tick_after_return} in the {RETURN_SECONDS} s after the return"
+            if away.game_went_on
+            else "the game stood still after the return"
+        )
+        lines.append(f"Away {away.seconds} s at tick {away.tick}: {after}.")
     if not engine_written:
         lines.append("The engine wrote no series: the game didn't reach its end.")
 
@@ -250,8 +291,8 @@ def _line(cells: list[str], widths: list[int]) -> str:
     return "  ".join(parts).rstrip()
 
 
-def summarise_run(logs: pathlib.Path, prefix: str) -> str:
-    """The report of one run; BenchmarkError if its files are missing or malformed."""
+def summarise_run(logs: pathlib.Path, prefix: str) -> tuple[str, list[Away]]:
+    """The report of one run and its stretches away; BenchmarkError if its files are missing or malformed."""
     if not prefix.endswith(bs.RUN_SEPARATOR):
         raise bs.BenchmarkError(f"a run prefix must end with {bs.RUN_SEPARATOR!r}, as in m13e-iphone-")
 
@@ -259,11 +300,15 @@ def summarise_run(logs: pathlib.Path, prefix: str) -> str:
     rates = frame_rates(seconds)
     engine = read_engine_series(logs, prefix)
     windows = {name: summarise_window(name, ticks, seconds, rates, engine) for name, ticks in WINDOWS.items()}
-    return format_report(prefix, seconds, windows, engine is not None)
+    return format_report(prefix, seconds, windows, engine is not None), time_away(seconds)
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Command-line entry point. Returns the exit code: 0 ok, 2 on a missing or malformed run."""
+    """Command-line entry point.
+
+    Returns the exit code: 0 ok; 1 with --require-return when the log has no stretch away, or the game stood
+    still after one; 2 on a missing or malformed run.
+    """
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
@@ -275,15 +320,26 @@ def main(argv: list[str] | None = None) -> int:
         metavar="DIR",
         help="the folder that the run's CSV files were copied into, e.g. build/perf/iphone",
     )
+    parser.add_argument(
+        "--require-return",
+        action="store_true",
+        help="fail unless the app was away and the game went on after each return",
+    )
     args = parser.parse_args(argv)
 
     try:
-        report = summarise_run(args.logs, args.prefix)
+        report, stretches = summarise_run(args.logs, args.prefix)
     except bs.BenchmarkError as err:
         print(f"device_summary: {err}", file=sys.stderr)
         return EXIT_ERROR
 
     sys.stdout.write(report)
+    if args.require_return and not (stretches and all(away.game_went_on for away in stretches)):
+        print(
+            "device_summary: the app was never away, or the game stood still after a return", file=sys.stderr
+        )
+        return EXIT_STOOD_STILL
+
     return EXIT_OK
 
 
