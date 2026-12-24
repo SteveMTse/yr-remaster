@@ -29,18 +29,4 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 			widget.IsVisible = () => compact;
 		}
 	}
-
-	/// <summary>Hides its widget on a compact screen (D-279), where a copy of its own shows in its place.</summary>
-	public class HideOnCompactScreenLogic : ChromeLogic
-	{
-		[ObjectCreator.UseCtor]
-		public HideOnCompactScreenLogic(Widget widget)
-			: this(widget, Game.Renderer.Resolution.Height) { }
-
-		public HideOnCompactScreenLogic(Widget widget, int windowHeight)
-		{
-			var compact = CompactScreen.IsCompact(windowHeight);
-			widget.IsVisible = () => !compact;
-		}
-	}
 }
