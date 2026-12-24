@@ -1,7 +1,7 @@
 --[[
    A short skirmish played by a finger on an iPhone or iPad (D-261). The device test (platform/ios/DeviceTests.swift,
    SkirmishTests) taps where this map puts the player's MCV and the spots where it builds, and each step passes once
-   the game shows what the taps asked for. Nothing plays it on the Mac.
+   the game shows what the taps asked for. No test plays it on the Mac.
 
    The camera looks at the centre cell, so at the first zoom and a UI scale of one a cell's place on the screen is
    its offset from there, 30 * (dx - dy) points across and 15 * (dx + dy) down; the device test keeps the same
