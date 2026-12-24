@@ -1,0 +1,56 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, yr|scripts/trigger-test.lua, mission-later-errands.lua
+	MissionData:
+		Briefing: Regression test for the steps of the later campaigns' scripts. It writes its results to lua.log.
+	# Whoever a team sends somewhere stands in that cell when its script goes on.
+	MissionTeams:
+		StrayDistance: 0c512
+	MissionGoals:
+		Goals:
+			Watch:
+				Text: mission-later-errands-goal
+
+# So that a run can be watched.
+Player:
+	Shroud:
+		ExploredMapCheckboxEnabled: True
+
+# As fast as the cases count on.
+e1:
+	Mobile:
+		Speed: 65
+
+mtnk:
+	Mobile:
+		Speed: 145
+
+# A load is two bales, which the refinery takes at once, so that each load raises its house's money once, and the
+# miner brings two loads within the time that a step of the case may take.
+harv:
+	Mobile:
+		Speed: 85
+	Harvester:
+		BaleLoadDelay: 4
+		BaleUnloadDelay: 4
+		BaleUnloadAmount: 2
+		SearchFromProcRadius: 24
+		SearchFromHarvesterRadius: 24
+	StoresResources:
+		Capacity: 2
+
+# The refinery brings no miner of its own, so that only the team's earns its house money.
+narefn:
+	-FreeActor:
+
+# The deployed slave miner stays where its case makes it: one that takes stock would move up to its ore, as another
+# actor.
+yarefn:
+	SlaveMinerParent:
+		KickDelay: 0
+
+# A slave carries two bales, so that the one that the team takes brings its miner a load within the time that a step of
+# the case may take.
+slav:
+	StoresResources:
+		Capacity: 2

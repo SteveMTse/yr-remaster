@@ -3486,6 +3486,52 @@ makes an array in each tick, and more for a cloaked one, until the thing is disc
 let go once no trigger may ask any more; a mission with a trigger that waits for a carrier keeps it to
 its end, as a tag may come to a new carrier at any time.
 
+## D-224 — A translucent animation fades in steps that go with its frames (2026-12-22, M9)
+Context: the original draws an animation that sets `Translucent` a quarter more see-through with
+each quarter of its frames, and one that sets `Translucency` so many percent see-through for as long
+as it lasts (ModEnc). The engine's sequences have a constant `Alpha`, an `Alpha` for each frame, or
+`AlphaFade`, which fades smoothly to nothing. The import of the effects writes sequences that play a
+whole file (`Length: *`) without knowing how many frames it has.
+Decision: our `TheaterSpriteSequence` gets `SteppedAlphaFade`, which works the steps out from the
+sequence's length as the game loads it. The import writes it for `Translucent`, and a constant
+`Alpha` for `Translucency`. It refuses `Translucent` on an animation that loops, even over every
+frame, both keys together, and a `Translucency` that the game doesn't know.
+Rejected: `AlphaFade`, whose fade has no steps. An `Alpha` for each frame from the import, which
+would have to read the frame count of every effect's file. A patch of the engine's sequence, since a
+field of our own sequence does it.
+Consequences: the effects that the mod had before and that set `Translucent` fade now as the
+original's do. An effect that loops with `Translucent` stops the sequences import, as its other
+refusals do, until a source says how such an animation fades. How the original splits a number of
+frames that four doesn't divide is open (docs/design/mission-pieces.md).
+
+## D-225 — A house plans no building that no rules describe (2026-12-22, M9)
+Context: a house's plan can name a building type that the game lists and of which its rules say
+nothing. The original then has a type with no rules at all, and no source says what it makes of one.
+The dump of a map already lists the buildings that its triggers mean and no rules describe, from the
+rules of the map's own game and the map's own, and its triggers that wait for one never fire.
+Decision: the dump lists a building that a house plans there too, and `mission_data.py` leaves each
+of those out of the plan, saying so. A type that the rules describe and the mod lacks stays in the
+plan, so that the lint names it.
+Rejected: a type of our own for it, which would have no numbers to import and nothing to copy.
+Working it out again in `mission_data.py`, from rules that `build_missions.py` hands it: a second
+definition, which would read other rules for a map of the first game than the dump does. Leaving out
+every planned building of a type that the mod lacks, as the map's import leaves out such actors: the
+plans would no longer show which types are still to come.
+Consequences: such a house never puts up that building; the rest of its plan goes up in its order.
+
+## D-226 — The missions' cargo plane takes its look from the rules import (2026-12-22, M9)
+Context: the original draws the missions' cargo plane as the type that its section's `Image` names,
+and upstream's sequences give the type another model. Which model it is, is a fact of Wenbo's files,
+which committed sequences don't type (D-126).
+Decision: an `[[actor]]` row of `tools/import/ini_mapping.toml` may name the actors of ours that it
+is for (`actors`). The row of `Image` → `RenderVoxels.Image` is for the cargo plane alone, and the
+committed sequences keep upstream's model for it, which the import overrides.
+Rejected: following `Image` for every type, which would change the look of units that our sequences
+draw right today, each a change of its own to check by eye. The model typed into our sequences
+(D-126). An import of models of its own, for one unit.
+Consequences: without the import the plane has upstream's model. The fidelity report compares such a
+row for its own actors alone.
+
 ## D-229 — A goal that the original never gives comes with the goal before it (2026-12-24, M9)
 Context: a mission's goal file names the triggers of the original that give each goal and that reach
 it. In one mission the only trigger that gives a goal starts asleep, and no trigger, team or script of

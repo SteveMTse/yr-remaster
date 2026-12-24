@@ -93,7 +93,7 @@ point); `FieldSaver.Save` whole (its dictionaries are lines of text meant for do
 | `overridden` | our value isn't the one the import writes: something after the import changes it; or other countries may build a type by ours than by the game's rules |
 | `lost` | our rules have no such trait, warhead or field for a value the import writes, or for an ability that a flag leaves the type |
 | `left-out` | a section leaves a key out, and our rules say something else there than the original reads |
-| `unapplied` | a section has a key that a row of the mapping reads, but the import didn't use it: our actor or weapon lacks the place it goes to, or the row isn't for types of that section's list |
+| `unapplied` | a section has a key that a row of the mapping reads, but the import didn't use it: our actor or weapon lacks the place it goes to, or the row isn't for types of that section's list. A row for some actors alone leaves its key `unmapped` in every other section |
 | `unmapped` | a section has a key that no row reads in a section of its kind; one finding for each kind and key, with the number of sections |
 | `unmatched` | a type of the game's lists with no actor of ours, or a weapon section (one with a `Warhead` key) that fills no weapon of ours |
 | `unconverted` | a value the importer kept (its summary's `kept`): it didn't convert, or has no place |
@@ -107,8 +107,10 @@ gone and `overridden` when it remains; a removed field can't be seen, since it l
 The importer records a key (`ImportSummary.use`) where it takes it into account: it wrote what the key
 says, found that our rules say it already, or reported why it couldn't. Each other key of a section the
 diff answers for is a finding: `unapplied` where a row of the mapping reads it in that kind of section,
-since our rules then lack the trait or the warhead it goes to, and `unmapped` where none does. A key that a
-row names by its start, a gattling's `Stage1` and so on, is one that the row reads.
+since our rules then lack the trait or the warhead it goes to, or the row isn't for that section's list,
+and `unmapped` where none does. A row for some actors alone reads its key in their sections only, so the
+key is `unmapped` in every other, where a family of explanations can answer for it. A key that a row
+names by its start, a gattling's `Stage1` and so on, is one that the row reads.
 
 Rejected: a list of the keys the importer reads, kept beside its code, which was tried first. It called
 a key read whatever became of it, so a type's power, a removal's flag or a weapon's whole warhead could

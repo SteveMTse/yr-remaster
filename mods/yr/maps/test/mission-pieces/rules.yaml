@@ -1,0 +1,25 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, mission-pieces.lua
+	MissionData:
+		Briefing: Regression test for what only the first game's missions name. It writes its results to lua.log.
+	MissionGoals:
+		Goals:
+			Watch:
+				Text: mission-pieces-goal
+	MissionTeams:
+		StrayDistance: 2c0
+	MissionSounds:
+		Sounds:
+			Chime:
+				Files: expnew09.wav
+
+# So that a run can be watched.
+Player:
+	Shroud:
+		ExploredMapCheckboxEnabled: True
+
+# The ship's target takes its missiles without dying of them.
+htnk:
+	Health:
+		HP: 10000

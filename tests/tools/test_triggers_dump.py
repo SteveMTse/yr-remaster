@@ -87,7 +87,7 @@ Edge=North
 Color=TRed
 PercentBuilt=100
 NodeCount=2
-000=TPOWER,10,20
+000=TTOWER,10,20
 001=TTOWER,12,20
 [Countries]
 0=Redland
@@ -189,7 +189,7 @@ GRAPH: dict[str, t.Json] = {
             "edge": "North",
             "color": "TRed",
             "percent-built": 100,
-            "base": [["TPOWER", 10, 20], ["TTOWER", 12, 20]],
+            "base": [["TTOWER", 10, 20], ["TTOWER", 12, 20]],
         },
     },
     "variables": {"0": {"name": "Gate open", "set": False}, "1": {"name": "Bridge up", "set": True}},
@@ -508,10 +508,12 @@ def test_an_id_the_map_doesnt_hold_is_listed_as_missing(
     [
         pytest.param("01000001=2,11,0,2,", "01000001=2,32,0,0,", id="an-event-s"),
         pytest.param("1=46,65537", "1=46,65536", id="a-step-s"),
+        pytest.param("000=TTOWER,10,20", "000=TPOWER,10,20", id="a-house-s-plan"),
     ],
 )
 def test_a_building_that_no_rules_describe_is_listed_as_missing(old: str, new: str) -> None:
-    """The game's list names more than its rules describe. The map's own may do that."""
+    """The game's list names more than its rules describe. The map's own may do that. A house plans a building
+    by its name, which it may have from nowhere else."""
     mission = _changed(old, new)
     assert _reader(mission).graph()["missing"] == {"buildings": ["TPOWER"], "triggers": ["01000099"]}
     assert _reader(f"{mission}[tpower]\nPower=1\n").graph()["missing"] == GRAPH["missing"]

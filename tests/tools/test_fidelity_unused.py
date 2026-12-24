@@ -150,6 +150,33 @@ def test_a_key_whose_rows_take_other_lists_is_unapplied() -> None:
     assert unapplied(findings) == [("thall", "Cargo.MaxWeight", "Passengers")]
 
 
+def test_a_key_whose_rows_are_for_other_actors_alone_is_unmapped() -> None:
+    """A family of explanations covers it in every other section, as before the row came."""
+    mapping = mapping_of(
+        '[[actor]]\nini = "Image"\ntrait = "RenderVoxels"\nfield = "Image"\nconversion = "actor_name"\n'
+        'actors = ["TPLANE"]\n'
+    )
+    ini = "[VehicleTypes]\n1=TTANK\n2=TPLANE\n\n[TTANK]\nImage=TLOOK\n\n[TPLANE]\nImage=TLOOK\n"
+    actors = {"ttank": branch(RenderVoxels=branch()), "tplane": branch(RenderVoxels=branch())}
+    findings = unused(ini, mapping, actors)
+    assert (unapplied(findings), unmapped(findings)) == ([], [(ACTOR_SECTIONS, "Image", 1)])
+
+
+def test_a_key_whose_row_is_for_some_actors_is_unapplied_where_one_of_them_lacks_its_place() -> None:
+    """Such a row is still compared for its own actors: else a family of explanations would cover its
+    failure."""
+    mapping = mapping_of(
+        '[[actor]]\nini = "Image"\ntrait = "RenderVoxels"\nfield = "Image"\nconversion = "actor_name"\n'
+        'actors = ["TPLANE"]\n'
+    )
+    ini = "[VehicleTypes]\n1=TTANK\n2=TPLANE\n\n[TTANK]\nImage=TLOOK\n\n[TPLANE]\nImage=TLOOK\n"
+    findings = unused(ini, mapping, {"ttank": branch(RenderVoxels=branch()), "tplane": branch()})
+    assert (unapplied(findings), unmapped(findings)) == (
+        [("tplane", "RenderVoxels.Image", "Image")],
+        [(ACTOR_SECTIONS, "Image", 1)],
+    )
+
+
 SPAWNERS = (
     '[[spawner]]\ntrait = "TLauncherParent"\nfield = "Actors"\n\n'
     '[[spawner]]\ntrait = "TCarrierParent"\nfield = "Actors"\n'
@@ -473,6 +500,17 @@ def test_a_gattling_whose_actor_lacks_the_trait_is_unapplied_at_each_of_its_fiel
         ("tspin", "Gattling.EliteStages", "EliteStage1"),
     ]
     assert unmapped(findings) == [(ACTOR_SECTIONS, "EliteWeapon1", 1), (ACTOR_SECTIONS, "Weapon1", 1)]
+
+
+def test_a_numbered_key_that_a_row_reads_for_other_actors_alone_is_still_the_gattlings() -> None:
+    """A row for some actors doesn't hide where the key's number sends it in the other actors' sections."""
+    row = (
+        '[[actor]]\nini = "Stage1"\ntrait = "TOther"\nfield = "Stage"\nconversion = "integer"\n'
+        'actors = ["TOTHER"]\n'
+    )
+    weapons = {"tgun": weapon(Dam="SpreadDamage")}
+    findings = unused(GATTLING_INI, mapping_of(WEAPON_ROWS + GATTLING + row), {"tspin": branch()}, weapons)
+    assert ("tspin", "Gattling.Stages", "Stage1") in unapplied(findings)
 
 
 @pytest.mark.parametrize(

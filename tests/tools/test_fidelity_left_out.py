@@ -38,6 +38,13 @@ conversion = "integer"
 lists = ["VehicleTypes"]
 
 [[actor]]
+ini = "Image"
+trait = "RenderVoxels"
+field = "Image"
+conversion = "actor_name"
+actors = ["TTank"]
+
+[[actor]]
 ini = "OmniCrushResistant"
 trait = "Crushable"
 field = "CrushClasses"
@@ -229,6 +236,28 @@ def test_a_row_is_compared_for_its_own_lists_alone() -> None:
         loaded_actors=actors,
         loaded_weapons={},
         effective=EffectiveRules(actors={"thall": {"StoresResources": {"Capacity": "9"}}}, weapons={}),
+    )
+    assert findings == []
+
+
+def test_a_row_for_some_actors_is_compared_for_those_alone() -> None:
+    """The tank's look is our own where its section names none; a building's is no business of the row."""
+    looks = {"RenderVoxels": node(Image=node("tlook"))}
+    tank = left_out_of_a_tank("", {"RenderVoxels": {"Image": "tlook"}}, loaded=looks)
+    assert [(finding.verdict, finding.key) for finding in tank] == [(Verdict.LEFT_OUT, "Image")]
+    rules = parse_ini("[BuildingTypes]\n1=THALL\n\n[THALL]\nArmor=none\n", "rulesmd.ini")
+    actors = {"thall": node(**looks)}
+    findings = left_out_keys(
+        rules,
+        MAPPING,
+        actors=actors,
+        weapons={},
+        unit_weapons={},
+        imported_actors={},
+        imported_weapons={},
+        loaded_actors=actors,
+        loaded_weapons={},
+        effective=EffectiveRules(actors={"thall": {"RenderVoxels": {"Image": "tlook"}}}, weapons={}),
     )
     assert findings == []
 

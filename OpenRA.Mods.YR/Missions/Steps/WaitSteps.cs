@@ -9,6 +9,8 @@
  */
 #endregion
 
+using OpenRA.Mods.Common.Activities;
+using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.YR.Traits;
 
 namespace OpenRA.Mods.YR.Missions
@@ -32,6 +34,41 @@ namespace OpenRA.Mods.YR.Missions
 		public override bool IsDone(MissionTeam team)
 		{
 			return team.State.Now >= end;
+		}
+	}
+
+	[Desc("Does nothing: the original has soldiers show one of their idle pictures, and ours show theirs by themselves.")]
+	public sealed class IdleAnimationStep : MissionStep
+	{
+		[FieldLoader.Require]
+		[Desc("Which of its idle pictures the original shows, of no use here.")]
+		public readonly int AnimationNumber = 0;
+	}
+
+	[Desc("The step TakePosture with the posture Harvest, which MissionPosture hasn't got: the members that can harvest",
+		"do so for as long as they are in the team, and the others stand. A slave is never sent.")]
+	public sealed class TakePostureHarvestStep : MemberStep
+	{
+		// A miner stands still while it unloads, waits for its turn or finds no ore that it can reach, which isn't
+		// being stuck.
+		protected override bool IsPatient => true;
+
+		// A slave works for its miner if it has one, and can't harvest if it hasn't: neither is the script's to send.
+		protected override bool HasToMove(MissionTeam team, Actor member)
+		{
+			return member.Info.HasTraitInfo<HarvesterInfo>() && !member.Info.HasTraitInfo<SlaveChildInfo>();
+		}
+
+		protected override void Act(MissionTeam team, Actor member)
+		{
+			if (HasToMove(team, member))
+				member.QueueActivity(false, new FindAndDeliverResources(member));
+		}
+
+		// One whose harvest was broken off begins anew.
+		protected override bool IsThrough(MissionTeam team, Actor member)
+		{
+			return false;
 		}
 	}
 

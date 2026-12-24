@@ -294,6 +294,12 @@ _LISTS = 'actor_lists = ["InfantryTypes"]\ndamage_warheads = ["SpreadDamage"]\n'
             r"weapon row 1: unknown lists$",
         ),
         (_LISTS + "[[actor]]\n" + _GOOD_ROW + 'trait = "T"\nlists = []\n', "lists must be a non-empty list"),
+        (
+            _LISTS + "[[actor]]\n" + _GOOD_ROW + 'trait = "T"\nactors = []\n',
+            "actors must be a non-empty list",
+        ),
+        (_LISTS + "[[actor]]\n" + _GOOD_ROW + 'trait = "T"\nactors = "ttank"\n', "actors must be"),
+        (_LISTS + "[[weapon]]\n" + _GOOD_ROW + 'actors = ["ttank"]\n', r"weapon row 1: unknown actors$"),
         (_LISTS + "[[actor]]\n" + _GOOD_ROW + 'trait = "T"\nlists = "InfantryTypes"\n', "lists must be"),
         (
             _LISTS + "[[actor]]\n" + _GOOD_ROW + 'trait = "T"\nlists = ["InfantryTypes", " "]\n',
@@ -773,6 +779,51 @@ def test_rows_limited_to_lists_skip_types_from_other_lists() -> None:
     actor_tree, _, summary = _import(rules, index)
     assert actor_tree == {"tplane": {"Aircraft": {"Speed": "92"}}}
     assert summary.actors == 2
+
+
+def test_a_row_names_the_actors_it_is_for_in_any_case() -> None:
+    mapping = r.load_mapping(
+        _LISTS + "[[actor]]\n" + _GOOD_ROW + 'trait = "T"\nactors = ["TTank", "tjeep"]\n'
+    )
+    assert mapping.actor_rows == (r.Row("A", "B", "integer", "T", actors=("ttank", "tjeep")),)
+
+
+@pytest.mark.parametrize(
+    "lists, actors, list_name, actor, expected",
+    [
+        pytest.param((), (), "VehicleTypes", "ttank", True, id="a-row-for-every-type"),
+        pytest.param(("AircraftTypes",), (), "VehicleTypes", "ttank", False, id="a-type-of-another-list"),
+        pytest.param(
+            (), ("tplane",), "AircraftTypes", "TPlane", True, id="its-actor-whatever-the-letters-case"
+        ),
+        pytest.param((), ("tplane",), "AircraftTypes", "ttank", False, id="another-actor"),
+        pytest.param(
+            ("VehicleTypes",), ("tplane",), "AircraftTypes", "tplane", False, id="its-actor-of-another-list"
+        ),
+    ],
+)
+def test_a_row_is_for_the_types_of_its_lists_that_are_its_actors(
+    lists: tuple[str, ...], actors: tuple[str, ...], list_name: str, actor: str, expected: bool
+) -> None:
+    assert r.Row("A", "B", "integer", "T", lists=lists, actors=actors).is_for(list_name, actor) is expected
+
+
+def test_the_missions_cargo_plane_looks_like_the_type_its_section_names() -> None:
+    assert r.Row("Image", "Image", "actor_name", "RenderVoxels", actors=("cargoplane",)) in MAPPING.actor_rows
+
+
+def test_a_row_for_some_actors_skips_the_others() -> None:
+    """Another aircraft keeps the look that our sequences give it, whatever its section names."""
+    rules = "[AircraftTypes]\n1=CARGOPLANE\n2=TPLANE\n[CARGOPLANE]\nImage=TLOOK\n[TPLANE]\nImage=TLOOK\n"
+    index = _index(actors={"cargoplane": _node(RenderVoxels=_node()), "tplane": _node(RenderVoxels=_node())})
+    actor_tree, _, summary = _import(rules, index)
+    assert actor_tree == {"cargoplane": {"RenderVoxels": {"Image": "tlook"}}}
+    assert not [line for line in summary.kept if line.startswith("[[actor]]")]
+
+
+def test_a_row_for_an_actor_that_our_rules_lack_is_reported() -> None:
+    _, _, summary = _import(index=_index(actors={"tplane": _node(RenderVoxels=_node())}))
+    assert "[[actor]] cargoplane Image: our rules have no such actor" in summary.kept
 
 
 def test_weapons_without_a_mod_weapon_are_counted() -> None:

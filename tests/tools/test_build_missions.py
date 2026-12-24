@@ -21,7 +21,7 @@ from csf_to_fluent import fluent_key
 from ini import IniError, IniFile, parse_ini
 from miniyaml import Node, Tree
 from mission_map import Texts
-from mission_sounds import SoundLists
+from mission_sounds import SoundLists, animation_sounds
 from test_csf import _table
 from test_mission_map_to_rules import MAP, RULES
 from triggers_dump import EXPANSION
@@ -47,6 +47,7 @@ def sources(names: str = NAMES, **strings: str) -> b.Sources:
         speeches=unread,
         themes=unread,
         names=parse_ini(names, "names.ini"),
+        art=unread,
     )
 
 
@@ -253,6 +254,8 @@ OWN_WEAPONS = """[TGun]
 ROF=30
 Warhead=TShell
 """
+# The art rules, which give an animation no sound: the extraction refuses an empty file.
+ART = "[TBOOM]\nRate=300\n"
 THEMES = "[Themes]\n1=TWaltz\n2=Marching\n[TWaltz]\nSound=TWaltz01\nNormal=no\n[Marching]\nSound=MarchGo\n"
 LEAF: dict[str, Any] = {"value": "", "nodes": {}}
 INDEX = {
@@ -273,6 +276,7 @@ class Game:
             "soundmd.ini": "[THorn]\nSounds=horn\n",
             "evamd.ini": "[DialogList]\n",
             "thememd.ini": THEMES,
+            "artmd.ini": ART,
         }
 
     def __call__(
@@ -351,10 +355,9 @@ def test_a_mission_is_made_whole_and_put_in_place(
     assert "harvest: trigger 01000003" in said, "what the triggers leave out"
 
 
-def test_a_mission_of_the_first_games_is_made_of_that_games_files(
-    repo: pathlib.Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """The expansion's say everything otherwise, but for what the first game's say nothing of."""
+def with_the_first_game(repo: pathlib.Path) -> Game:
+    """The game, with a second mission, which is of the first game: its own files say less than the
+    expansion's."""
     game = Game()
     field = (
         str(game.files["fieldmd.map"]).replace(OWN_RULES, "").replace("[Basic]\n", "[Basic]\nTheme=TPolka\n")
@@ -365,6 +368,7 @@ def test_a_mission_of_the_first_games_is_made_of_that_games_files(
         "sound.ini": "[THorn]\nSounds=oldhorn\n",
         "eva.ini": "[DialogList]\n",
         "theme.ini": "[Themes]\n1=TPolka\n[TPolka]\nSound=TPolka01\n",
+        "art.ini": ART,
     }
     listing = listed(("harvest", "Allied"), ("meadow", "Allied"))
     listing = listing.replace("harvest.map", "fieldmd.map").replace("meadow.map", "field.map")
@@ -378,8 +382,14 @@ def test_a_mission_of_the_first_games_is_made_of_that_games_files(
     }.items():
         (repo / path).parent.mkdir(parents=True, exist_ok=True)
         (repo / path).write_text(text, encoding="utf-8")
+    return game
 
-    assert b.main([], run=game) == 0, capsys.readouterr().err
+
+def test_a_mission_of_the_first_games_is_made_of_that_games_files(
+    repo: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The expansion's say everything otherwise, but for what the first game's say nothing of."""
+    assert b.main([], run=with_the_first_game(repo)) == 0, capsys.readouterr().err
     told = ("Files:", "HP:", "StartingMusic:", "StrayDistance:", "Title:")
     made = {}
     for mission in ("harvest", "meadow"):
@@ -487,13 +497,43 @@ def test_the_player_sees_a_part_at_first_and_the_map_holds_the_whole(
 def test_the_announcer_is_of_the_missions_side(monkeypatch: pytest.MonkeyPatch) -> None:
     sides = []
 
-    def lists(sounds: IniFile, speeches: IniFile, themes: IniFile, side: str) -> SoundLists:
+    def lists(sounds: IniFile, speeches: IniFile, themes: IniFile, side: str, art: IniFile) -> SoundLists:
         sides.append(side)
-        return SoundLists(sounds, speeches, themes, side)
+        return SoundLists(sounds, speeches, themes, side, art)
 
     monkeypatch.setattr(b, "SoundLists", lists)
     assert b.main([], run=Game()) == 0
     assert sides == ["Allied"]
+
+
+def test_a_mission_s_animations_sound_as_the_art_of_its_game_says(
+    repo: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    starts: list[list[str]] = []
+
+    def lists(sounds: IniFile, speeches: IniFile, themes: IniFile, side: str, art: IniFile) -> SoundLists:
+        starts.append(animation_sounds(art, "TBOOM"))
+        return SoundLists(sounds, speeches, themes, side, art)
+
+    game = with_the_first_game(repo)
+    game.files |= {"artmd.ini": "[TBOOM]\nStartSound=TNew\n", "art.ini": "[TBOOM]\nStartSound=TOld\n"}
+    monkeypatch.setattr(b, "SoundLists", lists)
+    assert b.main([], run=game) == 0
+    assert starts == [["TNew"], ["TOld"]]
+
+
+def test_a_house_plans_no_building_that_neither_the_game_nor_the_map_describes(
+    repo: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The game lists the power plant that a house of the map plans, and says nothing more of it."""
+    plan = repo / "mods/yr/maps/campaign/harvest/triggers.yaml"
+    assert b.main([], run=Game()) == 0
+    told = capsys.readouterr().out
+    assert "harvest: house Red Base, planned building 0: no rules describe TPOWER\n" in told
+    assert "\t0: tpower\n" not in plan.read_text(encoding="utf-8")
+    assert b.main([], run=Game("[TPOWER]\nPower=10\n")) == 0
+    assert "planned building" not in capsys.readouterr().out
+    assert "\t0: tpower\n" in plan.read_text(encoding="utf-8")
 
 
 @pytest.mark.usefixtures("repo")

@@ -17,7 +17,7 @@ using OpenRA.Traits;
 
 namespace OpenRA.Mods.YR.Missions
 {
-	[Desc("Plays one of the original's animations once at a waypoint.")]
+	[Desc("Plays one of the original's animations once at a waypoint, with the sound that it starts with.")]
 	public sealed class PlayAnimationAction : PlaceAction
 	{
 		/// <summary>The name of an animation's one sequence.</summary>
@@ -28,11 +28,18 @@ namespace OpenRA.Mods.YR.Missions
 		[Desc("The animation: an image of the mission's sequences.")]
 		public readonly string Animation = null;
 
+		[MissionReference(MissionPart.Sound)]
+		[Desc("The sound that the animation starts with, if it has one.")]
+		public readonly string Sound = null;
+
 		protected override void Act(CPos cell, MissionTriggers mission)
 		{
 			var world = mission.World;
 			world.AddFrameEndTask(w => w.Add(new SpriteEffect(
 				w.Map.CenterOfCell(cell), w, Animation, Sequence, mission.Info.AnimationPalette)));
+
+			if (Sound != null)
+				mission.Sounds.PlayOnceAt(Sound, cell);
 		}
 	}
 

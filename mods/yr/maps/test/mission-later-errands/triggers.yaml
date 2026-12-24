@@ -1,0 +1,207 @@
+# The triggers, teams and scripts of this map, written as the importer writes a mission's
+# (docs/design/mission-player.md). No trigger waits for anything: the script of the map springs them.
+World:
+	MissionTriggers:
+		Waypoints:
+			# The middle of the scouts' walls; the tank that walls shut in; the soldier who idles; where the miner
+			# and its soldier come, between their refinery and the ore; the aircraft that scouts; the slave; the
+			# miner that walls shut in; and the slave miner.
+			1: 85,-25
+			2: 105,-45
+			3: 75,45
+			4: 112,-58
+			5: 95,15
+			6: 95,35
+			7: 110,0
+			8: 70,0
+		Tags:
+			gathers:
+				Triggers:
+					gathers:
+						Events:
+						Actions:
+							0: CreateTeam
+								Team: gatherers
+			scouts:
+				Triggers:
+					scouts:
+						Events:
+						Actions:
+							0: Reinforce
+								Team: scouts
+			walled:
+				Triggers:
+					walled:
+						Events:
+						Actions:
+							0: Reinforce
+								Team: walled
+			idlers:
+				Triggers:
+					idlers:
+						Events:
+						Actions:
+							0: Reinforce
+								Team: idlers
+			miners:
+				Triggers:
+					miners:
+						Events:
+						Actions:
+							0: Reinforce
+								Team: miners
+			leaderless:
+				Triggers:
+					leaderless:
+						Events:
+						Actions:
+							0: CreateTeam
+								Team: leaderless
+			fliers:
+				Triggers:
+					fliers:
+						Events:
+						Actions:
+							0: Reinforce
+								Team: fliers
+			freed:
+				Triggers:
+					freed:
+						Events:
+						Actions:
+							0: Reinforce
+								Team: freed
+			stranded:
+				Triggers:
+					stranded:
+						Events:
+						Actions:
+							0: Reinforce
+								Team: stranded
+			enslaved:
+				Triggers:
+					enslaved:
+						Events:
+						Actions:
+							0: CreateTeam
+								Team: enslaved
+			# The slave that the team takes carries this tag, by which the case tells it from its miner's other slaves.
+			enslaved-slave:
+				Triggers:
+					enslaved-slave:
+						Events:
+						Actions:
+	MissionTeams:
+		Scripts:
+			gathers:
+				Steps:
+					0: FollowFriendlies
+					1: SetLocal
+						Variable: 1
+			# The tank scouts from the middle of its walls both times, so that each way it may draw leads somewhere.
+			scouts:
+				Steps:
+					0: Scout
+					1: SetLocal
+						Variable: 2
+					2: MoveTo
+						Waypoint: 1
+					3: SetLocal
+						Variable: 3
+					4: Scout
+					5: SetLocal
+						Variable: 4
+			walled:
+				Steps:
+					0: Scout
+					1: SetLocal
+						Variable: 5
+			idlers:
+				Steps:
+					0: IdleAnimation
+						AnimationNumber: 2
+					1: SetLocal
+						Variable: 6
+			miners:
+				Steps:
+					0: TakePostureHarvest
+					1: SetLocal
+						Variable: 7
+			leaderless:
+				Steps:
+					0: FollowFriendlies
+					1: SetLocal
+						Variable: 8
+			fliers:
+				Steps:
+					0: Scout
+					1: SetLocal
+						Variable: 9
+			freed:
+				Steps:
+					0: TakePostureHarvest
+					1: SetLocal
+						Variable: 10
+			stranded:
+				Steps:
+					0: TakePostureHarvest
+					1: SetLocal
+						Variable: 11
+			# It takes the posture Harvest over and over, so that the slave that it takes stays in a team that harvests
+			# while the case watches it.
+			enslaved:
+				Steps:
+					0: TakePostureHarvest
+					1: SetLocal
+						Variable: 12
+					2: JumpToLine
+						Line: 1
+		Types:
+			gatherers:
+				House: Gatherers
+				Members: e1, e1
+				Script: gathers
+			scouts:
+				House: Scouts
+				Members: mtnk
+				Waypoint: 1
+				Script: scouts
+			walled:
+				House: Walled
+				Members: mtnk
+				Waypoint: 2
+				Script: walled
+			idlers:
+				House: Idlers
+				Members: e1
+				Waypoint: 3
+				Script: idlers
+			miners:
+				House: Miners
+				Members: harv, e1
+				Waypoint: 4
+				Script: miners
+			leaderless:
+				House: Leaderless
+				Members: e1, e1
+				Script: leaderless
+			fliers:
+				House: Fliers
+				Members: orca
+				Waypoint: 5
+				Script: fliers
+			freed:
+				House: Freed
+				Members: slav
+				Waypoint: 6
+				Script: freed
+			stranded:
+				House: Stranded
+				Members: harv
+				Waypoint: 7
+				Script: stranded
+			enslaved:
+				House: Enslavers
+				Members: slav
+				Script: enslaved
+				Tag: enslaved-slave

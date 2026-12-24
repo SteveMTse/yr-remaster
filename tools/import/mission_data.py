@@ -31,7 +31,7 @@ from csf_to_fluent import fluent_key
 from ini import IniError, read_ini
 from miniyaml import MiniYamlError, Node, Tree, render
 from mission_rules import MissionRulesError, played_house
-from mission_sounds import SIDES, SoundLists, music_keys, sound_nodes, speech_nodes
+from mission_sounds import SIDES, SoundLists, animation_sounds, music_keys, sound_nodes, speech_nodes
 from output_paths import OutputPathError, check_output_path, write_atomically
 from triggers_dump import ANYONE, TYPES, load_types
 
@@ -150,6 +150,7 @@ def convert(dump: Thing, lists: SoundLists, played: frozenset[str] | None = None
         for table in TABLES:
             if not isinstance(dump[table], dict):
                 raise MissionDataError(f"the dump's {table} are no table")
+        dump = _planning_described(dump, left_out)
         parts = select_parts(dump, lists, left_out)
         return MissionRules(RulesWriter(dump, parts, played).tree(), left_out)
     except KeyError as error:
@@ -159,9 +160,28 @@ def convert(dump: Thing, lists: SoundLists, played: frozenset[str] | None = None
 # What plays -----------------------------------------------------------------------
 
 
+def _planning_described(dump: Thing, left_out: list[str]) -> Thing:
+    """The dump, the houses of which plan no building that no rules describe, as the dump lists them. The
+    original would put one up with no rules at all, which nothing of ours can copy (mission-pieces.md)."""
+    undescribed = set(dump["missing"].get("buildings", []))
+    houses = {}
+    for name, house in dump["houses"].items():
+        base = []
+        for number, node in enumerate(house["base"]):
+            if node[0] in undescribed:
+                left_out.append(f"house {name}, planned building {number}: no rules describe {node[0]}")
+            else:
+                base.append(node)
+        houses[name] = {**house, "base": base}
+    return {**dump, "houses": houses}
+
+
 def select_parts(dump: Thing, lists: SoundLists, left_out: list[str]) -> Parts:
     """The parts of a mission that play; what can't is noted in `left_out`."""
     triggers, tags = select_triggers(dump, left_out)
+    triggers = {
+        name: _with_start_sounds(name, trigger, lists, left_out) for name, trigger in triggers.items()
+    }
     teams = {name: team for name, team in dump["teams"].items() if team["members"]}
     music = music_keys(_named(triggers, "theme"), lists.themes)
     known = {
@@ -200,6 +220,28 @@ def select_parts(dump: Thing, lists: SoundLists, left_out: list[str]) -> Parts:
     sounds = sound_nodes(_named(triggers, "sound"), lists.sounds)
     speeches = speech_nodes(_named(triggers, "speech"), lists.speeches, lists.side)
     return Parts(triggers, tags, teams, scripts, ai_triggers, sounds, speeches, music)
+
+
+def _with_start_sounds(name: str, trigger: Thing, lists: SoundLists, left_out: list[str]) -> Thing:
+    """The trigger, each animation of which plays the sound that it starts with in the original."""
+    return {
+        **trigger,
+        "actions": [_with_start_sound(name, action, lists, left_out) for action in trigger["actions"]],
+    }
+
+
+def _with_start_sound(trigger: str, action: Thing, lists: SoundLists, left_out: list[str]) -> Thing:
+    """The action, with the sound that its animation starts with, if it plays one (mission-pieces.md). Where
+    the original picks one of several, or there is no such sound, the animation plays without it."""
+    sounds = animation_sounds(lists.art, str(action["animation"])) if "animation" in action else []
+    if len(sounds) == 1 and sound_nodes(sounds, lists.sounds):
+        return {**action, "sound": sounds[0]}
+    where = f"trigger {trigger}, {action['action']}"
+    if len(sounds) > 1:
+        left_out.append(f"{where}: its animation starts with one of {len(sounds)} sounds")
+    elif sounds:
+        left_out.append(f"{where}: there is no sound {sounds[0]}, which its animation starts with")
+    return action
 
 
 def followed_scripts(teams: Things, scripts: Things) -> set[str]:
@@ -513,9 +555,9 @@ class RulesWriter:
             name = self._class_of(word, thing, f"{holder}, {word} {number + 1}")
             if self._played is None or f"{name}{word.capitalize()}" in self._played:
                 values = {
-                    FIELDS.get(kind) or _joined(kind): Node(self._text(kind, value, holder), {})
+                    field_of(kind): Node(self._text(kind, value, holder), {})
                     for kind, value in thing.items()
-                    if kind != word and kind not in UNREAD and (kind != "mission" or value in POSTURES)
+                    if is_written(word, kind, value)
                 }
                 nodes[str(number)] = Node(name, values)
             else:
@@ -523,16 +565,12 @@ class RulesWriter:
         return Node(None, nodes)
 
     def _class_of(self, word: str, thing: Thing, place: str) -> str:
-        """The name of the class that plays an event, action or step, without what `word` adds to it. A
-        posture that ours don't have takes a class of its own, named after both; those of `OWN_POSTURES`
-        have one."""
-        name = _joined(thing[word])
+        """`class_of`, which refuses a posture that ours don't have and that has no class of its own, unless
+        the classes that there are were asked for (`OWN_POSTURES` have one)."""
         posture = thing.get("mission", "guard")
-        if posture in POSTURES:
-            return name
-        if self._played is None and posture not in OWN_POSTURES:
+        if self._played is None and posture not in POSTURES and posture not in OWN_POSTURES:
             raise MissionDataError(f"{place}: units have no posture {posture}")
-        return name + _joined(posture)
+        return class_of(word, thing)
 
     def _text(self, kind: str, value: Any, holder: str) -> str:
         """What the field of a value of some kind holds."""
@@ -621,6 +659,26 @@ def _wishes(fields: Mapping[str, str | None], held: Sequence[str], holder: str) 
     return {field: "true" for name, field in fields.items() if field is not None and name in held}
 
 
+def class_of(word: str, thing: Thing) -> str:
+    """The name of the class that plays an event, action or step, without what `word` adds to it: a posture
+    that ours don't have takes a class of its own, named after both."""
+    name = _joined(thing[word])
+    posture = thing.get("mission", "guard")
+    return name if posture in POSTURES else name + _joined(posture)
+
+
+def is_written(word: str, kind: str, value: Any) -> bool:
+    """Whether the rules give a value of an event, action or step a field: all but its name, what nothing
+    reads, and a posture that names its class."""
+    return kind != word and kind not in UNREAD and (kind != "mission" or value in POSTURES)
+
+
+def field_of(kind: str) -> str:
+    """The field that holds an event's, action's or step's value of some kind: named after the kind, but for
+    those of `FIELDS`."""
+    return FIELDS.get(kind) or _joined(kind)
+
+
 def _joined(name: str) -> str:
     """The words of a name of the dump's, joined, each with a capital: `time-elapsed` is `TimeElapsed`."""
     return "".join("AI" if word == "ai" else word.capitalize() for word in name.split("-"))
@@ -695,6 +753,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="the list of the music (default: generated/extract/thememd.ini)",
     )
     parser.add_argument(
+        "--art",
+        type=pathlib.Path,
+        metavar="INI",
+        default=EXTRACTED / "artmd.ini",
+        help="what each animation sounds as it starts (default: generated/extract/artmd.ini)",
+    )
+    parser.add_argument(
         "--allow-missing",
         action="store_true",
         help="write an event, action or step that no class plays yet as NotPlayed, with its name",
@@ -709,7 +774,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
 
     try:
-        lists = SoundLists(read_ini(args.sounds), read_ini(args.speeches), read_ini(args.themes), args.side)
+        lists = SoundLists(
+            read_ini(args.sounds),
+            read_ini(args.speeches),
+            read_ini(args.themes),
+            args.side,
+            read_ini(args.art),
+        )
         dump = json.loads(args.dump.read_text(encoding="utf-8"))
         if not isinstance(dump, dict):
             raise MissionDataError("the dump is no table")

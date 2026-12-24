@@ -4,10 +4,11 @@
 #
 # [[actor]] rows apply to the sections named in the actor lists. A row sets `field` of
 # `trait` only when the actor's resolved rules already have exactly that trait key.
-# An optional `lists` limits a row to the types found first in those lists. An optional `default`,
-# which [[weapon]] and [[damage_warhead]] rows take too, is what the original reads where a section
-# leaves the key out, as the format's public documentation gives it: the import writes nothing for such
-# a section, and the faithfulness harness compares the default with what our rules say there.
+# An optional `lists` limits a row to the types found first in those lists, and an optional `actors` to those
+# actors of ours. An optional `default`, which [[weapon]] and [[damage_warhead]] rows take too, is what the
+# original reads where a section leaves the key out, as the format's public documentation gives it: the import
+# writes nothing for such a section, and the faithfulness harness compares the default with what our rules say
+# there.
 # [[actor_weapon]] rows do the same with a key of the weapon an actor names with `weapon`,
 # read from that weapon's own section.
 # [[removal]] rows take `traits` away from an actor whose section sets the flag `ini` to
@@ -343,6 +344,15 @@ ini = "CaptureEvaEvent"
 trait = "CaptureNotification"
 field = "Notification"
 conversion = "announcement"
+
+# The missions' cargo plane looks like the type its section's Image names (docs/design/mission-pieces.md). Other
+# types keep the art that our sequences give them.
+[[actor]]
+ini = "Image"
+trait = "RenderVoxels"
+field = "Image"
+conversion = "actor_name"
+actors = ["cargoplane"]
 
 # A leaping unit flies as its own weapon's projectile, so at that weapon's speed.
 [[actor_weapon]]

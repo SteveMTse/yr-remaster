@@ -131,7 +131,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `MGTK` | GDI | Y | — | M5 | upstream; values imported |
 | `FV` | GDI | Y | — | M5 | partial: Yuri and his Prime give it no weapon; test map `armaments`; values imported |
 | `DeathDummy` | — | N | engine helper type, not a unit | — | skip |
-| `VLAD` | Nod, ThirdSide | N | mission variant of the Soviet missile ship | M7–M10 | missing |
+| `VLAD` | Nod, ThirdSide | N | mission variant of the Soviet missile ship | M9 | done; `rules/soviet-naval.yaml`, test map `mission-pieces`; values imported |
 | `DTRUCK` | Nod | Y | — | M5 | upstream; values imported |
 | `PROPA` | Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `CONA` | Nod, ThirdSide | Y | — | M5 | upstream; values imported |
@@ -184,7 +184,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `DMISL` | Nod | N | missile actor launched by the missile ship | M3 | done; test map `dreadnought` |
 | `PDPLANE` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `BEAG` | GDI | Y | — | M5 | done, with its elite weapon; test map `armaments`; values imported |
-| `CARGOPLANE` | GDI, Nod, ThirdSide | N | transport plane of the paradrop powers | M5 | missing |
+| `CARGOPLANE` | GDI, Nod, ThirdSide | N | the plane that missions' teams fly across a map; carries nobody | M9 | done; `rules/aircraft.yaml`, test map `mission-pieces`; values and look imported |
 | `BPLN` | GDI, Nod, ThirdSide | N | strike plane called by the hero's flare | M3 | done; test maps `boris`, `boris-fog` |
 | `SPYP` | GDI, Nod, ThirdSide | N | plane of the reveal power | M3 | done; test map `spyplane` |
 | `CMISL` | ThirdSide | N | missile actor launched by the submarine | M4 | done; test map `boomer` |

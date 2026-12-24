@@ -1,0 +1,54 @@
+# The triggers and the team of this map, written as the importer writes a mission's (docs/design/mission-player.md).
+# None waits for anything: the script of the map springs them.
+World:
+	MissionTriggers:
+		Waypoints:
+			# Where the plane comes in, near the left edge of the map, and where its team sends it, well inside the map
+			# and nearest to the top edge.
+			1: 42,30
+			2: 84,-44
+			# The animations: two on land east of the lake and one on the lake.
+			3: 72,28
+			4: 68,32
+			5: 60,40
+		Tags:
+			plane-comes:
+				Triggers:
+					plane-comes:
+						House: Red
+						Events:
+						Actions:
+							0: Reinforce
+								Team: crossing
+			shows:
+				Triggers:
+					shows:
+						Events:
+						Actions:
+							0: PlayAnimation
+								Animation: chronotg
+								Waypoint: 3
+								Sound: Chime
+							1: PlayAnimation
+								Animation: arrwdest
+								Waypoint: 4
+							2: PlayAnimation
+								Animation: wake2
+								Waypoint: 5
+							3: SetLocal
+								Variable: 3
+	MissionTeams:
+		Scripts:
+			# The team ends with its script, and leaves the plane to itself.
+			crossing:
+				Steps:
+					0: MoveTo
+						Waypoint: 2
+					1: SetLocal
+						Variable: 2
+		Types:
+			crossing:
+				House: Red
+				Members: cargoplane
+				Script: crossing
+				Waypoint: 1
