@@ -54,3 +54,10 @@ Player:
 	ProvidesPrerequisite@russia:
 		Prerequisite: player.russia
 		Factions: russia
+	# The engine's developer mode is the game menu's Cheats tab, with god mode of ours (D-246). ra2 ticks the lobby's
+	# checkbox; here a skirmish starts without the cheats, as in OpenRA's finished mods.
+	DeveloperMode:
+		CheckboxLabel: checkbox-cheats.label
+		CheckboxDescription: checkbox-cheats.description
+		CheckboxEnabled: False
+	GodModeCheat:

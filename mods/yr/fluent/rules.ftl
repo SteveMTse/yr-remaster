@@ -242,3 +242,8 @@ actor-lunr =
     Cosmonaut with a jet pack and a laser.
       Strong vs Infantry, Aircraft
       Weak vs Vehicles
+
+## The lobby's checkbox for the engine's developer mode, which is our cheats.
+checkbox-cheats =
+    .label = Cheats
+    .description = Enables cheats and developer commands

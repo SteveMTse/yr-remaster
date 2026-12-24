@@ -1,0 +1,167 @@
+# ra2's ingame-debug.yaml with our cheats (docs/design/cheats.md): god mode in a fourth row of checkboxes, and
+# three buttons to a row, so that the tab still fits the game menu.
+Container@DEBUG_PANEL:
+	Logic: DebugMenuLogic, CheatsMenuLogic
+	Y: 10
+	Width: PARENT_WIDTH
+	Height: PARENT_HEIGHT
+	Children:
+		Label@TITLE:
+			Y: 26
+			Font: Bold
+			Text: label-cheats-panel-title
+			Align: Center
+			Width: PARENT_WIDTH
+		Checkbox@INSTANT_BUILD:
+			X: 45
+			Y: 45
+			Width: 200
+			Height: 20
+			Font: Regular
+			Text: checkbox-debug-panel-instant-build
+		Checkbox@ENABLE_TECH:
+			X: 45
+			Y: 75
+			Width: 200
+			Height: 20
+			Font: Regular
+			Text: checkbox-debug-panel-enable-tech
+		Checkbox@BUILD_ANYWHERE:
+			X: 45
+			Y: 105
+			Width: 200
+			Height: 20
+			Font: Regular
+			Text: checkbox-debug-panel-build-anywhere
+		Checkbox@UNLIMITED_POWER:
+			X: 290
+			Y: 45
+			Width: 200
+			Height: 20
+			Font: Regular
+			Text: checkbox-debug-panel-unlimited-power
+		Checkbox@INSTANT_CHARGE:
+			X: 290
+			Y: 75
+			Width: 200
+			Height: 20
+			Font: Regular
+			Text: checkbox-debug-panel-instant-charge
+		Checkbox@DISABLE_VISIBILITY_CHECKS:
+			X: 290
+			Y: 105
+			Height: 20
+			Width: 200
+			Font: Regular
+			Text: checkbox-debug-panel-disable-visibility-checks
+		Checkbox@GOD_MODE:
+			X: 45
+			Y: 135
+			Width: 200
+			Height: 20
+			Font: Regular
+			Text: checkbox-cheats-panel-god-mode
+		Button@GIVE_CASH:
+			X: 45
+			Y: 175
+			Width: 140
+			Height: 30
+			Font: Bold
+			Text: button-debug-panel-give-cash
+		Button@GROW_RESOURCES:
+			X: 220
+			Y: 175
+			Width: 140
+			Height: 30
+			Font: Bold
+			Text: button-debug-panel-grow-resources
+		Button@PROMOTE_SELECTED:
+			X: 395
+			Y: 175
+			Width: 140
+			Height: 30
+			Font: Bold
+			Text: button-cheats-panel-promote-selected
+		Button@GIVE_EXPLORATION:
+			X: 45
+			Y: 220
+			Width: 140
+			Height: 30
+			Font: Bold
+			Text: button-debug-panel-give-exploration
+		Button@RESET_EXPLORATION:
+			X: 220
+			Y: 220
+			Width: 140
+			Height: 30
+			Font: Bold
+			Text: button-debug-panel-reset-exploration
+		Button@WIN_MISSION:
+			X: 395
+			Y: 220
+			Width: 140
+			Height: 30
+			Font: Bold
+			Text: button-cheats-panel-win-mission
+		Label@VISUALIZATIONS_TITLE:
+			Y: 270
+			Font: Bold
+			Text: label-debug-panel-visualizations-title
+			Align: Center
+			Width: PARENT_WIDTH
+		Checkbox@SHOW_UNIT_PATHS:
+			X: 45
+			Y: 290
+			Width: 200
+			Height: 20
+			Font: Regular
+			Text: checkbox-debug-panel-show-unit-paths
+		Checkbox@SHOW_CUSTOMTERRAIN_OVERLAY:
+			X: 45
+			Y: 320
+			Height: 20
+			Width: 200
+			Font: Regular
+			Text: checkbox-debug-panel-show-customterrain-overlay
+		Checkbox@SHOW_ACTOR_TAGS:
+			X: 45
+			Y: 350
+			Height: 20
+			Width: 200
+			Font: Regular
+			Text: checkbox-debug-panel-show-actor-tags
+		Checkbox@SHOW_DEPTH_PREVIEW:
+			X: 45
+			Y: 380
+			Height: 20
+			Width: 200
+			Font: Regular
+			Text: checkbox-debug-panel-show-depth-preview
+		Checkbox@SHOW_COMBATOVERLAY:
+			X: 290
+			Y: 290
+			Height: 20
+			Width: 200
+			Font: Regular
+			Text: checkbox-debug-panel-show-combatoverlay
+		Checkbox@SHOW_GEOMETRY:
+			X: 290
+			Y: 320
+			Height: 20
+			Width: 200
+			Font: Regular
+			Text: checkbox-debug-panel-show-geometry
+		Checkbox@SHOW_TERRAIN_OVERLAY:
+			X: 290
+			Y: 350
+			Height: 20
+			Width: 200
+			Font: Regular
+			Text: checkbox-debug-panel-show-terrain-overlay
+		Checkbox@SHOW_SCREENMAP:
+			X: 290
+			Y: 380
+			Height: 20
+			Width: 200
+			Font: Regular
+			Text: checkbox-debug-panel-show-screenmap

@@ -30,6 +30,7 @@ unproven engineering.
 | M9 | RA2 Allied campaign (12) | — | Opus 5.5, high |
 | M10 | RA2 Soviet campaign (12) | — | Opus 5.5, high |
 | M11 | macOS .app packaging and polish: **the Mac version is complete** | — | Opus 5.5, high |
+| M11c | Cheats: the engine's developer mode as a Cheats tab, with god mode, promotion and a mission's win | — | Opus 5.5, high |
 | M12 | iOS feasibility spike: the engine boots to the main menu on iPad and iPhone | iOS runtime | Opus 5.5, **max** |
 | M13 | iOS full port: touch controls, adaptive UI, content import, performance | touch UX | Opus 5.5, **max** |
 | M14 | (stretch) Cutscenes and briefing videos | video playback | Opus 5.5, high |
@@ -451,6 +452,25 @@ Lua heavily. Review and play-test every mission yourself before marking it done.
 
 **Acceptance:** the .app runs from `/Applications` on a clean user account after
 the content install; no dependency on the repo checkout.
+
+
+---
+
+## M11c — Cheats
+
+Added at Wenbo's request of 24 December (D-246, `docs/design/cheats.md`).
+
+1. The game menu's Debug tab and the lobby's checkbox are called Cheats, with
+   every cheat of the engine's developer mode.
+2. God mode: while it is on, weapons do no harm to the player's units and
+   buildings.
+3. Promote selected: each of the player's selected units that can rise a rank
+   rises one.
+4. Win mission: a mission ends at once, won. The button shows only in a mission.
+
+**Acceptance:** test map `cheats` passes; a drawn run shows the Cheats tab in a
+skirmish and in a mission, god mode keeping the player's units unharmed, and a
+mission won by the cheat; `make check`, `make test` and the unit tests pass.
 
 
 ---

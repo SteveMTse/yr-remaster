@@ -19,7 +19,8 @@ namespace OpenRA.Mods.YR.Traits
 		"each tick, every beam that holds it adds its rate, and once they have added up to ErasureFactor times its",
 		"maximum health, it is killed by the firer of the beam that has held it longest, with damage modifiers ignored. Once",
 		"no beam holds it, the sum goes back to zero, and it comes back unharmed. A beam holds it only while the beam's",
-		"firer is alive, in the world and in the hands it fired from, and every beam lets go of it when it changes hands.")]
+		"firer is alive, in the world and in the hands it fired from, and every beam lets go of it when it changes hands. No",
+		"beam holds it while its owner's GodModeCheat is on, and every beam lets go of it when that is turned on.")]
 	public class ErasableInfo : TraitInfo, Requires<IHealthInfo>, IRulesetLoaded
 	{
 		[FieldLoader.Require]
@@ -47,7 +48,7 @@ namespace OpenRA.Mods.YR.Traits
 		public override object Create(ActorInitializer init) { return new Erasable(init.Self, this); }
 	}
 
-	public class Erasable : ITick, ISync, INotifyOwnerChanged
+	public class Erasable : ITick, ISync, INotifyCreated, INotifyOwnerChanged
 	{
 		// A beam's window bridges the gaps between its firer's hits, so a firer that stops firing, as one ordered to stop
 		// or to move does, holds on until its window ends; one that dies, leaves the world or changes hands lets go at
@@ -59,11 +60,21 @@ namespace OpenRA.Mods.YR.Traits
 		public readonly ErasableInfo Info;
 		readonly ErasureProgress<Target> progress;
 		int frozenToken = Actor.InvalidConditionToken;
+		GodModeCheat ownersGodMode;
 
 		public Erasable(Actor self, ErasableInfo info)
 		{
 			Info = info;
 			progress = new ErasureProgress<Target>(info.ErasureFactor * self.Info.TraitInfo<IHealthInfo>().MaxHP);
+		}
+
+		// God mode keeps weapons from harming the player's units, and this beam harms without damage, which the cheat's
+		// damage modifier can't stop, so the actor asks its owner's cheat itself, as engine traits ask DeveloperMode (D-246).
+		bool SparedByGodMode => ownersGodMode != null && ownersGodMode.Enabled;
+
+		void INotifyCreated.Created(Actor self)
+		{
+			ownersGodMode = self.Owner.PlayerActor.TraitOrDefault<GodModeCheat>();
 		}
 
 		/// <summary>What the beams have added towards erasing the actor since it was last free.</summary>
@@ -76,7 +87,7 @@ namespace OpenRA.Mods.YR.Traits
 		/// </summary>
 		public void Hold(Actor self, Actor firer, int erasePerTick, int window)
 		{
-			if (self.IsDead)
+			if (self.IsDead || SparedByGodMode)
 				return;
 
 			progress.Hold(Target.FromActor(firer), erasePerTick, self.World.WorldTick + window, CanHold);
@@ -88,6 +99,7 @@ namespace OpenRA.Mods.YR.Traits
 		{
 			// A unit that changes hands goes free, as a shot fired at it before the change no longer hits it: a firer that
 			// still aims at it starts again from nothing (D-052).
+			ownersGodMode = newOwner.PlayerActor.TraitOrDefault<GodModeCheat>();
 			progress.LetGo();
 			Unfreeze(self);
 		}
@@ -96,6 +108,14 @@ namespace OpenRA.Mods.YR.Traits
 		{
 			if (!progress.IsHeld || self.IsDead)
 				return;
+
+			// God mode turned on while a beam holds the actor frees it before the beam's window could erase it.
+			if (SparedByGodMode)
+			{
+				progress.LetGo();
+				Unfreeze(self);
+				return;
+			}
 
 			var erased = progress.Tick(self.World.WorldTick, CanHold);
 			if (!progress.IsHeld)

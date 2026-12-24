@@ -1,0 +1,24 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, yr|scripts/cheats-test.lua, cheats-tab.lua
+	MissionData:
+		Briefing: Drawn regression test for the game menu's Cheats tab in a mission. Runs by itself in a window, writes its results to lua.log and its pictures to Captures/Interface.
+	# Every mission sets these, though this map has no teams.
+	MissionTeams:
+		StrayDistance: 2c0
+		ArrivalRange: 3
+	MissionGoals:
+		Goals:
+			Watch:
+				Text: cheats-tab-goal
+	# Opens the Cheats tab, ticks god mode and goes back to the game; ten seconds on opens the tab again, wins the
+	# mission, shows the menu's first tab, the objectives, whose goal the win has reached, and goes back to the game.
+	InterfaceSteps:
+		StartTick: 25
+		Steps: click DEBUG_BUTTON, wait 1500, picture mission-cheats-tab, click GOD_MODE, wait 500, picture mission-god-mode, click RESUME, wait 10000, picture mission-under-fire, click DEBUG_BUTTON, wait 1500, click WIN_MISSION, wait 1500, click BUTTON1, wait 1500, picture mission-won, click RESUME
+
+Player:
+	# A game that is over goes on for this many milliseconds of the clock, so that the steps after the win, which wait
+	# for their picture to be written, end before it does.
+	MissionObjectives:
+		GameOverDelay: 30000

@@ -2661,6 +2661,50 @@ which would rest on no source for the original's rate.
 Consequences: whether the pace feels right is for Wenbo's own games at M11's final check; another default
 is one line of `mod.yaml`.
 
+## D-246 — Cheats are the engine's developer mode, renamed, with three of ours (2026-12-24, M11c)
+Context: Wenbo asked for cheats on 24 December. The engine's developer mode has most of what a player would
+want: instant building, every type, building anywhere, unlimited power, instant charge, no visibility checks,
+cash, and the map explored, in the game menu's Debug tab and in chat commands. It has no way to keep the
+player's forces from harm or to win a mission, and its level-up cheat has only a chat command.
+Decision: the tab and the lobby's checkbox are called Cheats, and three cheats join the engine's
+(`design/cheats.md`). God mode is a damage modifier on the player, which the engine's `Health` already takes
+from each unit's owner, owner changes included; a chrono legionnaire's beam, which harms without damage, asks
+the owner's god mode in `Erasable`. Promote selected is a button for the engine's `DevLevelUp`. Win mission
+ends a mission won, through `MissionGoals.End`. Their orders work only where the engine's do. Our copy of
+ra2's panel fits them into the game menu, and the message that names the tab is restated whole. A skirmish
+starts with the lobby's checkbox unticked, as in OpenRA's finished mods, though ra2 ticks it, and shows the
+cheats once it is ticked. The mission browser would show a visible checkbox as a whole panel of options, so a
+mission keeps it hidden and ticked, and every mission shows the cheats.
+Rejected: typed cheat codes, which the chat commands already are; an actor trait on every unit for god mode;
+an invulnerability condition like the iron curtain's; god mode that also stops crushing and takeovers; a cheat
+that wins a skirmish; the cheats ticked by default in a skirmish; a visible checkbox in missions, which would
+change how the mission browser looks.
+Consequences: god mode doesn't stop what kills without harm, such as a crush, a script's kill or a vehicle
+dropped where it can't stand, nor a takeover. Promote selected isn't announced in the chat, as the engine's
+level-up isn't. The engine's chat commands and its drawings for developers stay as they were. A mission shows
+the sidebar's button and the Cheats tab whether or not the player wants them.
+
+## D-247 — Test maps click the game's interface for a drawn run (2026-12-24, M11c)
+Context: M11c's acceptance asks for a drawn run that shows the Cheats tab in a skirmish and in a mission. Its
+clicks were to be made by hand or through the desktop app's computer use. Both need Wenbo at the Mac, and the
+Mac's screen was locked all day. On 24 December he asked for these tests to be automated, as he doesn't want to
+play them himself.
+Decision: a world trait for test maps, `InterfaceSteps`, clicks buttons and checkboxes by their widget ids,
+requires a widget to be hidden or a button to be greyed out, waits, and saves the frame the game last drew, from
+a world tick on and on the clock, so that its steps go on while the game menu stands the game still. They run
+unsynced, as a player's clicks do, and change the world only through the orders they issue. Test maps
+`cheats-tab` and `cheats-tab-skirmish` use it, and their scripts check what the clicks did
+(`design/cheats.md`, "The drawn run").
+Rejected: clicks posted from outside the game, which need a grant or Accessibility access and an unlocked
+screen; a Lua global that clicks, as a script stops with the world's ticks and a global would reach every
+mission; pictures of the window, which a locked screen doesn't give.
+Consequences: a widget id that a test map names has to stay the same, or the map stops with an error that names
+the step; a step that requires a widget to be hidden also requires it to exist. The steps need a window that is
+drawn and stop the game without one: the engine draws no frame while its window is hidden, minimised or covered,
+nor without a window, where the steps' waits, on the clock, would also outlast cases timed in the world's ticks. A
+picture step waits until its file appears, which the engine fills in the same call, milliseconds before a run can
+end.
+
 ## D-139 — A garrisoned building lets its soldiers in itself (2026-12-20, M5)
 Context: the original's soldiers walk into civilian buildings, which become theirs, fire from
 them in turn, and leave them neutral again. The engine boards passengers only into allied
