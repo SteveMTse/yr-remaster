@@ -17,7 +17,7 @@ import miniyaml
 import particles
 from conversions import ini_bool
 from ini import IniFile, IniSection
-from particles import AnimationKey, GasFrames, ParticleError
+from particles import AnimationKey, ParticleError, ParticleFrames
 
 # An effect's link of the chain: the animation itself, rather than a particle it spawns.
 ANIMATION: Final = 0
@@ -63,7 +63,7 @@ def import_effects(art: IniFile, rules: IniFile, effects: tuple[Effect, ...]) ->
                 fields = _animation_fields(art, animation)
             else:
                 section = particles.particle_section(art, rules, animation, effect.link)
-                fields = _particle_fields(particles.gas_frames(section))
+                fields = particle_fields(particles.gas_frames(section))
         except ParticleError as error:
             raise EffectSequenceError(f"{effect.image}: {error}") from error
         tree[effect.image] = miniyaml.Node(None, {SEQUENCE: _sequence_node(fields)})
@@ -182,8 +182,8 @@ def frame_milliseconds(section: IniSection) -> int:
     return FULL_RATE // rate * TICK_MILLISECONDS
 
 
-def _particle_fields(frames: GasFrames) -> dict[str, str]:
-    """The sequence fields of the gas particle's frames."""
+def particle_fields(frames: ParticleFrames) -> dict[str, str]:
+    """The sequence fields of a particle's frames."""
     return {
         "Filename": f"{frames.image.lower()}.shp",
         "Start": str(frames.start_frame),

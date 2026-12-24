@@ -3677,7 +3677,7 @@ def _import_gas_life_row(
 def _import_gas_warhead(
     general: IniSection | None,
     section: IniSection,
-    frames: particles.GasFrames,
+    frames: particles.ParticleFrames,
     count: int | None,
     *,
     weapon_key: str,
