@@ -153,7 +153,7 @@ the rest. Its parts are PRs of their own, in this order:
       `design/adaptive-ui.md` (D-278–D-282); two PRs:
   - [x] the design note: a letterbox inside the safe area, the compact rule (under 600 points
         high), yr's own copy of ra2's in-game chrome
-  - [ ] M13c1, branch `m13c-adaptive-ui`, on main after #108:
+  - [x] M13c1, branch `m13c-adaptive-ui`, on main after #108; merged as #109 on 24 Dec:
     - [x] the minimap's taps stop while a parent hides it
     - [x] the safe area: the Metal layer's two calls, the touch window, the game view's
           accessibility element
@@ -171,8 +171,32 @@ the rest. Its parts are PRs of their own, in this order:
     - [x] PR #109, against main
     - [x] Wenbo's pick of the iPad's UI scale: 125 % (23 Dec), which the host asks for at the
           first start (D-282); the smaller iPads and the iPhones stay at 100 %
-  - [ ] M13c2: the menus on a skirmish's path on the iPhone; the forced mouse settings hidden;
-        tooltips on a touch screen; the observer's chrome
+  - [ ] M13c2, branch `m13c2-iphone-menus`, on main after #109 (D-283–D-288):
+    - [x] the menus on a skirmish's path on a compact screen, in yr's copies of twelve upstream
+          chrome files (D-283): the main menu, the first start's prompts, the notice, the lobby
+          with its map beside its options, the map chooser, the settings, the game menu and its
+          info window, and the observer's view, whose tables hide what they cover
+    - [x] the input settings that the host forces hidden on iOS, and given back after the input
+          panel's reset (D-284)
+    - [x] at Wenbo's word, the full screen: the world under the island and the corners, the UI
+          inside the safe area (D-285, superseding D-278; engine patch 0132)
+    - [x] at Wenbo's word, the iPhone Duo: the game follows a fold (D-286, engine patch 0133),
+          and the outer screen closes the menus' columns up (D-287)
+    - [x] the world's tooltip hidden on a touch screen (D-288); the keyboard down when its
+          field hides; the observer's minimap taken by taps on iOS
+    - [x] the Duo's simulator: each menu, a skirmish watched and one played, closed, half open
+          and open, folded on the way; the minimaps drawn and tapped where they stand
+    - [x] the review's fixes: ra2's power meter stands its bars from the corner of the UI's root,
+          which the safe area moves; the lobby options' lists keep their margin through a fold;
+          the forced settings' arguments checked on every platform; the safe area read once a frame
+    - [x] the device tests' keyboard, list and touch tests pass on the iPhone's and the iPad's
+          simulators, the lobby's two on an iPhone for the first time; the touch test's drawer
+          shows the meter's bars by the palette; a drawn skirmish passes on the Mac
+    - [x] the second review approves; of its notes, the lobby's device tests skip themselves on
+          a narrow screen and the follower's summary names its 40 ms; the Mac's lock is answered
+          in the report; every commit checked
+    - [x] report (`reports/M13c2.md`)
+    - [ ] PR, against main
 - [ ] M13d, game files installed from the Files app, checked by name and hash
 - [ ] M13e, a mid-game skirmish's frame rate and memory; Wenbo's full skirmish on his iPhone and
       iPad; report; PR
