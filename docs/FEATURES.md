@@ -83,7 +83,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `DNOA` | Nod, ThirdSide | N | mission creature, melee | M7 | done; `rules/civilians.yaml` |
 | `DNOB` | Nod, ThirdSide | N | mission creature that lives in the water, melee | M8 | done; `rules/civilians.yaml`, test map `mission-types` |
 | `SLAV` | ThirdSide | N | slave miner's workers: gather ore, freed when the miner dies | M4 | done, test maps `slave-miner`, `slave-miner-hands` and `slave-miner-seek` |
-| `WWLF` | GDI, Nod, ThirdSide | N | mission character; civilian, no new mechanics | M7–M10 | missing |
+| `WWLF` | GDI, Nod, ThirdSide | N | mission character; civilian, no new mechanics | M10 | skip; nothing of ours needs it |
 | `YDOG` | ThirdSide | N | dog from a captured Soviet barracks | M4 | done, test map `yuri-infantry` |
 | `YADOG` | ThirdSide | N | dog from a captured Allied barracks | M4 | done, test map `yuri-infantry` |
 
@@ -293,10 +293,10 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `CAPOL01N` | — | N | civilian or map structure | M8–M11 | missing; comes with the first map of ours that places it (D-199) |
 | `CAPOL01S` | — | N | civilian or map structure | M8–M11 | missing; comes with the first map of ours that places it (D-199) |
 | `CAPOL01W` | — | N | civilian or map structure | M7 | done; from its own rules and pictures (D-199) |
-| `CASIN01E` | — | N | civilian or map structure | M8–M11 | missing; comes with the first map of ours that places it (D-199) |
-| `CASIN01N` | — | N | civilian or map structure | M8–M11 | missing; comes with the first map of ours that places it (D-199) |
-| `CASIN01S` | — | N | civilian or map structure | M8–M11 | missing; comes with the first map of ours that places it (D-199) |
-| `CASIN01W` | — | N | civilian or map structure | M8–M11 | missing; comes with the first map of ours that places it (D-199) |
+| `CASIN01E` | — | N | civilian or map structure | M10 | skip; the archives hold no picture of it in any theater (mission-pieces.md, open question 2) |
+| `CASIN01N` | — | N | civilian or map structure | M10 | skip; the archives hold no picture of it in any theater (mission-pieces.md, open question 2) |
+| `CASIN01S` | — | N | civilian or map structure | M10 | skip; the archives hold no picture of it in any theater (mission-pieces.md, open question 2) |
+| `CASIN01W` | — | N | civilian or map structure | M10 | skip; the archives hold no picture of it in any theater (mission-pieces.md, open question 2) |
 | `CAPARS01` | — | Y | — | M5 | upstream; values imported |
 | `GAAIRC` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `CAFRMA` | — | Y | — | M5 | upstream; values imported |
@@ -507,7 +507,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `YAGRND` | GDI, Nod, ThirdSide | N | recycles units into money | M4 | done, test maps `grinder`, `grinder-orders`, `yuri-base` and `yuri-only` |
 | `YAGNTC` | GDI, Nod, ThirdSide | N | power: turns infantry in an area into melee units | M4 | done, test map `genetic-mutation` |
 | `CASLAB` | — | N | tech building: unlocks a random unit for the owner | M5 | done; test map `tech-buildings` |
-| `CATIME` | — | N | civilian or map structure | M8–M11 | missing; comes with the first map of ours that places it (D-199) |
+| `CATIME` | — | N | civilian or map structure | M10 | skip; the archives hold no picture of it in any theater (mission-pieces.md, open question 2) |
 | `YAPPET` | GDI, Nod, ThirdSide | N | power: mind-controls everything in an area | M4 | done, test maps `psychic-dominator`, `yuri-base` and `yuri-only` |
 | `CALOND04` | — | N | civilian or map structure | M7 | done; from its own rules and pictures (D-199) |
 | `CALOND05` | — | N | civilian or map structure | M7 | done; from its own rules and pictures (D-199) |
