@@ -60,6 +60,7 @@ files["mods/yr/maps/test/gattling"] = { read_globals = drone }
 files["mods/yr/maps/test/tank-bunker"] = { read_globals = drone }
 files["mods/yr/maps/test/tractor-beam"] = { read_globals = drone }
 files["mods/yr/maps/test/disc-drain"] = { read_globals = drone }
+files["mods/yr/maps/test/cheats"] = { read_globals = drone }
 
 -- And for the one the maps with a high bridge share, which uses the drone's helper.
 files["mods/yr/scripts/bridge-test.lua"] = { read_globals = { "CreateHoldingFire" } }

@@ -1,6 +1,6 @@
 World:
 	LuaScript:
-		Scripts: yr|scripts/test-map.lua, cheats.lua
+		Scripts: yr|scripts/test-map.lua, yr|scripts/drone-test.lua, cheats.lua
 	MissionData:
 		Briefing: Regression test for our cheats. Runs by itself and writes its results to lua.log.
 	# Every mission sets these, though this map has no teams.
@@ -11,3 +11,9 @@ World:
 		Goals:
 			Watch:
 				Text: cheats-goal
+
+# The erasure cases' soldiers have the strength of chrono's targets, so that the beams of chrono's weapons, which the
+# map loads, erase one in ten seconds of holding him.
+e1:
+	Health:
+		HP: 100

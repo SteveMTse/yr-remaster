@@ -56,9 +56,6 @@ Actors:
 	Plant: napowr
 		Owner: Tester
 		Location: 44,-16
-	Keep: napowr
-		Owner: Tester
-		Location: 60,-40
 	ShooterA: mtnk
 		Owner: Enemy
 		Location: 45,-9
@@ -71,5 +68,7 @@ Actors:
 			Posture: Sleep
 
 Rules: yr|rules/campaign.yaml, rules.yaml
+
+Weapons: yr|maps/test/chrono/weapons.yaml
 
 FluentMessages: yr|fluent/campaign.ftl, mission.ftl
