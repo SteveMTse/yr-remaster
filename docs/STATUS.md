@@ -7,7 +7,7 @@ _Claude Code updates this file at the end of every session and every milestone._
 - **Milestone:** the Mac version is complete (24 December). M11b, the app's final check, ran by itself at Wenbo's
   word (D-248): the app in `/Applications` played test maps and two skirmishes of AIs as a new account. The iOS
   port goes on in M13, in a session and worktree of its own, and M14, the films, in another.
-- **Merged into `main`:** everything up to #118, and #110 (24 December): M0 to M4, M5a to M5k, M6a to M6g, M7
+- **Merged into `main`:** everything up to #118, #110 and #120 (24 December): M0 to M4, M5a to M5k, M6a to M6g, M7
   to M10, M11a to M11c, M12 and M13a to M13c2. Before M9's six PRs went in, each of their commits passed CI's
   checks on its own, and so did their merge with `main`.
 - **Up for merge:** M13d, the game's files from the Files app (#119).
@@ -48,7 +48,7 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M8 | YR Soviet campaign | ✅ merged (#84–#88, #90, #92, #94) | [M8](reports/M8.md) |
 | M9 | RA2 Allied campaign | ✅ merged (#111–#116); every mission won and lost by its own triggers on every difficulty | [M9](reports/M9.md) |
 | M10 | RA2 Soviet campaign | ✅ merged (#118); every mission won and lost by its own triggers on every difficulty | [M10](reports/M10.md) |
-| M11 | macOS .app — Mac version complete | ✅ merged: M11a (#61); M11b, the app's final check as a new account, by itself (D-248) | [M11a](reports/M11a.md), [M11b](reports/M11b.md) |
+| M11 | macOS .app — Mac version complete | ✅ merged: M11a (#61); M11b (#120), the app's final check as a new account, by itself (D-248) | [M11a](reports/M11a.md), [M11b](reports/M11b.md) |
 | M11c | Cheats (D-246) | ✅ merged (#110): the game clicks through the Cheats tab by itself, in the development build and in the installed app (D-247) | [M11c](reports/M11c.md) |
 | M12 | iOS feasibility spike | ✅ merged (#105): passes on the iPad and iPhone simulators and on Wenbo's iPhone, the menu, a map, units ordered by touch; a Go for M13 | [M12](reports/M12.md) |
 | M13 | iOS full port | 🟡 M13a (#107), M13b (#108), M13c1 (#109) and M13c2 (#117) merged; the rest goes on in a session of its own | [M13a](reports/M13a.md), [M13b](reports/M13b.md), [M13c1](reports/M13c1.md), [M13c2](reports/M13c2.md) |
