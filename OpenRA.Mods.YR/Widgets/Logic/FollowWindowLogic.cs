@@ -17,9 +17,10 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 	/// <summary>
 	/// Remembers which window each of the UI's windows was laid out for, and lays out again one that was laid out for
 	/// another (D-286). The engine keeps a window that another covers out of the UI's tree, which it can't reach then:
-	/// it is laid out again as it shows once more. The window changes only as the engine reads the frame's input, so
-	/// a window is made for the window it first shows in, unless that input opened it in the frame of a fold: the
-	/// engine has no hook as a window is made to say which, and a finger rarely taps as the iPhone folds.
+	/// it is laid out again as it shows once more. It looks once a UI tick, every 40 ms, and takes a window that it
+	/// sees for the first time as made for the window as it is then: one that a tap or a logic opened in the tick
+	/// before a fold is taken as made for the new screen, as the engine has no hook as a window is made to say for
+	/// which. A window rarely opens as the iPhone folds.
 	/// </summary>
 	public sealed class WindowFollower
 	{

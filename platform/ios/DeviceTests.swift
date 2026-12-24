@@ -247,7 +247,7 @@ class LobbyTestCase: XCTestCase {
 	/// Where the game lays its UI out (gameArea), read once it has started.
 	private(set) var area = CGRect.zero
 
-	func openLobby() {
+	func openLobby() throws {
 		game.launchArguments = [
 			"Graphics.ViewportDistance=Native",
 			"Graphics.UIScale=1",
@@ -259,7 +259,7 @@ class LobbyTestCase: XCTestCase {
 		game.launch()
 		wait(20)
 		area = game.gameArea
-		XCTAssertFalse(
+		try XCTSkipIf(
 			area.isCompactGameArea && area.width < 700,
 			"a compact screen under 700 points wide lays the lobby out narrower (D-287), where these tests don't play")
 
@@ -320,8 +320,8 @@ class LobbyTestCase: XCTestCase {
 /// it; on a simulator with this Mac's keyboard connected iOS shows none, and XCUITest sees only that SDL takes text.
 @MainActor
 final class KeyboardTests: LobbyTestCase {
-	func testKeyboardFollowsTaps() {
-		openLobby()
+	func testKeyboardFollowsTaps() throws {
+		try openLobby()
 		XCTAssertFalse(keyboardShows(), "the keyboard came up with the lobby, untapped")
 
 		// The local player's name, in the first row of the players' list: its field is 165 by 25 points, 15 into a row
@@ -367,8 +367,8 @@ final class KeyboardTests: LobbyTestCase {
 /// screens kept show whether it scrolled and what was chosen.
 @MainActor
 final class ListTests: LobbyTestCase {
-	func testFingerDragsAList() {
-		openLobby()
+	func testFingerDragsAList() throws {
+		try openLobby()
 
 		// The local player's row is the first of the players' list; its faction dropdown is 140 by 25 points. Its list
 		// hangs below it, as wide, with its scroll bar at its right (common's lobby-players.yaml).

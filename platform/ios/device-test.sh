@@ -230,6 +230,13 @@ run_xcodebuild test-without-building -xctestrun "$(find "$products" -maxdepth 1 
 	-only-testing "DeviceTests/$test" -resultBundlePath "$project/Results.xcresult" || played=false
 [[ -d $project/Results.xcresult ]] || exit 1
 
+# A test that skips itself, as the lobby's do on a screen whose layout they don't know (D-287), keeps no screen.
+xcrun xcresulttool get test-results summary --path "$project/Results.xcresult" >"$project/summary.json"
+if [[ $(plutil -extract result raw "$project/summary.json") == Skipped ]]; then
+	echo "$test skipped itself on this device; its reason is in $project/Results.xcresult."
+	exit 0
+fi
+
 xcrun xcresulttool export attachments --path "$project/Results.xcresult" --output-path "$project/attachments" \
 	--filter "*.png" >/dev/null
 # The export names each file by an identifier of its own. Its manifest, a list with the one test, gives each
