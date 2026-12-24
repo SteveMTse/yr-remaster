@@ -268,7 +268,8 @@ fi
 if [[ -n $(find "$kept" -type f 2>/dev/null) ]]; then
 	echo "An earlier run didn't put back these files of the game's on $device, whose only copies are in $kept:" >&2
 	(cd "$kept" && find . -type f | sed 's|^\./|  |') >&2
-	echo "Copy each back to its path in the game's container on $device, then remove $kept." >&2
+	echo "End the game on $device if it is still running, then copy each back to its path in the game's container" \
+		"and remove $kept." >&2
 	exit 1
 fi
 rm -rf "$kept"
@@ -378,10 +379,15 @@ read_verdicts() {
 	fi
 }
 
-# Ends the run with the status given, saying that the test was played if nothing failed.
+# Ends the run with the status given, saying that the test was played if nothing failed. A run that Ctrl-C ended
+# ends by it, so that a shell running it in a loop stops too.
 end_run() {
 	if (($1 == 0)) && [[ $ran == true && $skipped == false ]]; then
 		echo "Played $test; its screens are in $screens."
+	fi
+	if [[ $interrupted == true ]]; then
+		trap - INT
+		kill -INT $$
 	fi
 	exit "$1"
 }
@@ -396,6 +402,10 @@ finish_test() {
 		echo "The run stopped during $test, whose game may still be running on $device: the game's own files stay" \
 			"in $kept. End the game there, then copy each back to its path in the game's container and remove" \
 			"$kept." >&2
+		# Its map goes all the same: a save or a mark that the test's game leaves loads nothing without it.
+		if [[ -n $map_name ]] && ! remove_test_map; then
+			echo "The $map_name test map is still in the game's folder of maps" >&2
+		fi
 		end_run 1
 	fi
 	for file in "${kept_files[@]}"; do
@@ -452,6 +462,7 @@ cp -Rc "$game" "$products/Release-$sdk/DeviceTestsHost.app"
 skipped=false
 ran=false
 testing=false
+interrupted=false
 list_documents
 # A lobby test's start names no game, so it would resume one that the player left in the background, in place of
 # the menu that the test plays; on a device nothing can take the mark away for the test.
@@ -470,7 +481,7 @@ sync
 : >"$empty"
 trap finish_test EXIT
 # Ctrl-C reaches xcodebuild too, which may end without a failure of its own: the run ends all the same.
-trap 'exit 130' INT
+trap 'interrupted=true; exit 130' INT
 if [[ -n $map_name ]]; then
 	put_app_file "$map" "mods/yr/maps/test/$map_name"
 	# A start that never loads the map would leave an earlier run's lua.log, and its verdicts, in place.
