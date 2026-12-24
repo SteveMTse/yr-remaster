@@ -143,7 +143,7 @@ the rest. Its parts are PRs of their own, in this order:
   - [x] the last simulator runs, with the app built after the third review: the touch test's
         nine cases on both simulators, the lobby's two tests on the iPad's; every commit checked
   - [x] report (`reports/M13b.md`)
-  - [ ] PR
+  - [x] PR #108, against main
   - [ ] every gesture on Wenbo's iPhone and iPad: waits for him to connect them (the iPhone is
         paired but wasn't connected, the iPad isn't paired with this Mac)
 - [ ] M13c, the adaptive UI: the iPhone's drawer, 44-point targets, the safe area, the iPad's
