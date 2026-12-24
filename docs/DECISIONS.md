@@ -4103,3 +4103,24 @@ lines for one.
 Consequences: a tap on the map shows no text at the tap's spot; a widget's tooltip stays where a tap left it
 until the next touch, as M13c1's drawer clears its own. On an iPad with a pointer the world's tooltip doesn't
 show either.
+
+## D-289 — On iOS the content installer asks for the game's folder in the Files app (2026-12-24, M13)
+Context: the plan asks for an "Install game files" screen that opens the iOS document picker for a folder,
+checks the archives as `install_content.py` does and copies them. An iOS app may read only what the player
+gives it, so the installer's folders (D-241) find nothing there, and Wenbo keeps his copy in the Files app.
+Decision: the engine's installer stays the screen. `GameFolderSourceResolver` tries its folders and then, where
+the host has set `FolderAccess.Current`, asks the player for a folder: on iOS the Files app's folder picker,
+which the services layer shows and waits on, on the installer's task. The ID files, and each file that
+`CopyWholeSourceAction` copies, are downloaded first where they are only in iCloud Drive. The engine found each
+name of a path without regard to case by listing every folder from the root, which an iOS app may not do above
+the folder that the player gives it: engine patch 0134 takes a name that is there as written without the
+listing. `yr-content`'s prompt says where the folder goes on a Mac and on an iPhone or iPad, and its messages for
+a release that isn't found and a failed copy say what to do next on both.
+Rejected: a screen of our own beside the engine's, which already tells the release by its hash, shows the
+progress and serves the Mac; the picker's copy of the whole folder, videos included; the app's `Documents`
+shown in the Files app; a prompt for each platform, which would need a copy of `common-content`'s layout and a
+logic for one screen; each archive's hash, which would come from Wenbo's files into the repo; a check of the ID
+files and a copy of our own that find the files without the engine's helpers, which would repeat both.
+Consequences: the content screens keep their 32-point buttons on an iPhone, for a screen seen once. The access
+to the chosen folder lasts until the next choice or the app's end. iCloud Drive's downloads can't be tried on
+the simulators, which have no account: Wenbo's devices try them.

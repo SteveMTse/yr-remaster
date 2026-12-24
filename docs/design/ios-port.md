@@ -8,7 +8,7 @@ five parts, each a PR stacked on the one before:
 | M13a | The foundations: Retina, frame pacing, the audio session, backups, the app's life cycle, re-signing | this note |
 | M13b | Touch controls | `touch-controls.md`, the scheme Wenbo approved; `touch-input.md`, how it is built |
 | M13c | The adaptive UI: the iPhone's drawer, 44-point targets, the safe area, the UI scale | `adaptive-ui.md` |
-| M13d | Game files installed from the Files app | this note, later |
+| M13d | Game files installed from the Files app | this note |
 | M13e | Frame rate and memory in a mid-game skirmish, the full skirmish on both devices, the report | this note, later |
 
 M12's report ends with sixteen risks. M13a settles risks 1 (Retina), 11 (120 Hz), 13 (energy, in part) and 14
@@ -83,6 +83,8 @@ int32_t yrs_exclude_from_backup(const char *path);  // 0, or the error's code
 void yrs_begin_background_work(void);
 void yrs_end_background_work(void);
 int32_t yrs_start_audio_session(void);              // 0, or the error's code
+int32_t yrs_pick_folder(char *path, int32_t capacity); // M13d: the game's files from the Files app, below
+int32_t yrs_download(const char *path);
 ```
 
 On macOS the package builds too, so its logic is tested by `swift test`. There the last three functions do
@@ -179,6 +181,75 @@ play on Wenbo's iPhone.
 - **An engine launch argument for saves.** It would be an engine patch where a call after the menu's
   map has loaded does.
 
+## The game's files from the Files app
+
+An app on iOS may read only the files that the player gives it, so the game can't look for its files in
+folders, as on the Mac. M13d lets the player choose the game's folder in the Files app, and installs from it
+through the engine's own installer, as the Mac app does (D-241, D-289).
+
+### What the player sees
+
+On a start without the game's files the engine opens `yr-content`, its content installer. Its prompt, one
+text for the Mac and for iOS, says where the folder goes on each. "Advanced Install", then "Detect Disc or
+Installation", opens the Files app's folder picker over the installer. The folder may be on the device, in
+iCloud Drive or on a drive. The installer then works as on the Mac: it tells the release by its ID files'
+SHA-1, lists the packages that the release installs, and copies the ticked ones' files whole into
+`Documents/Content/yr`, with their progress. The main menu's "Manage Content" opens the same installer later,
+for the music or the missions.
+
+This is the logic of `install_content.py`, from the same file: `yr-content`'s `origin.yaml` gives the
+archives' names, the folder they come from and the ID file's hash, and only the identified release's
+packages are copied. A run that fails deletes the files it copied.
+
+### How
+
+```c
+// The folder that the player chooses in the Files app: its path, NUL-ended, in path (capacity bytes), and 0;
+// 1 when the player cancels; a negative code when the picker can't be shown: on the main thread, which it
+// would block, with no window, or for a path longer than capacity. It returns once the player has chosen.
+int32_t yrs_pick_folder(char *path, int32_t capacity);
+// Waits until the file's contents are on the device, downloading them where they are only in iCloud Drive:
+// 0, or the error's code.
+int32_t yrs_download(const char *path);
+```
+
+- `GameFolderSourceResolver` tries its folders first, as on the Mac. Where none holds the release and the
+  host has set `FolderAccess.Current`, it asks for a folder, downloads the release's ID files and checks
+  them. The engine calls it on a task of its own, so the picker can wait for the player while the
+  installer's screen goes on drawing. A cancel, a folder that isn't the release and any error count as no
+  folder: the installer then says so, and "Retry" opens the picker again.
+- `CopyWholeSourceAction` downloads each file before it copies it. A download that fails stops the run
+  before the file is written.
+- The iOS host sets `FolderAccess.Current` to the services' two functions. On the Mac it stays unset.
+- The engine found each name of a path without regard to case by listing every folder from the root, which
+  an iOS app may not do above the folder that the player gives it. Engine patch 0134 takes a name that is
+  there as written without the listing, so only the chosen folder is listed, for a name in another case.
+- The picker opens the folder in place. Its access starts as the player chooses it, and lasts until the next
+  choice or until the app ends.
+
+| Case | What happens |
+|------|--------------|
+| The player cancels | The installer finds no release and offers "Retry", which opens the picker again |
+| A folder that isn't the release, or holds another | The same; the installer names the release that it looks for |
+| The release's folder without a file that a ticked package needs | The run stops; its copies are deleted; `install.log` names the file |
+| Files only in iCloud Drive | Downloaded as the installer reaches them; with no network the run stops as above |
+| Not enough room | The run stops as above |
+| The app goes to the background while it copies | iOS suspends it, and the copy goes on when it comes back. If iOS ends the app, the next run copies that file again (D-241) |
+| The files are installed already | The installer offers nothing to copy, as on the Mac |
+
+*Rejected:*
+
+- **A screen of our own.** The engine's installer already tells the release, shows the progress and the
+  errors, and serves the Mac.
+- **The picker's copy of the folder** (`asCopy`). It would copy everything in the folder, the videos
+  included, and need room for all of it.
+- **The app's `Documents` shown in the Files app**, to put the folder into. It would show the game's files,
+  saves and logs, which the game keeps for itself.
+- **A prompt for each platform.** The engine's prompt takes its text from one message; a second one would
+  need a copy of `common-content`'s layout and a logic of our own, for a screen seen once.
+- **The hash of every archive,** as `install_content.py`'s manifest keeps it. Those come from Wenbo's files,
+  which stay out of the repo; the ID file tells the release, as for the engine and the tool.
+
 ## Re-signing
 
 A free team's profile lasts seven days; then the app no longer starts. `platform/ios/resign.sh TEAM DEVICE
@@ -207,3 +278,4 @@ nothing while the code hasn't changed.
 | Audio session | Swift tests of the state machine. By hand on the device: sound after a timer's alarm |
 | Life cycle | NUnit tests of the state machine and of the save's and the marker's files. On the simulators, driven by `simctl`: home and back (the save and its marker, the marker gone again, the game timer going on, the pause and unpause in the next save's orders), then home and ended (the next start resumes the game). Then the same on the iPhone |
 | Re-signing | `resign.sh` on a copy of the device build, with the profile's renewal and the install left out. Then on Wenbo's iPhone: the app starts, its files still there |
+| The Files app | NUnit tests of the resolver with a stand-in for the host: the picker after the folders, a cancel, a folder that isn't the release, a picker that fails, the ID files downloaded before they are read; of the action: each file downloaded before it is copied. Swift tests of a download on the Mac. XCUITest on the iPhone's and the iPad's simulators: the game without its files, the picker choosing a copy of the game's folder in "On My iPhone", the copy, the main menu; a cancel and an empty folder. On Wenbo's devices by hand, from iCloud Drive |
