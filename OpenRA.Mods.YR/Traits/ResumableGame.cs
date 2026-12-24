@@ -28,8 +28,11 @@ namespace OpenRA.Mods.YR.Traits
 		public override object Create(ActorInitializer init) { return new ResumableGame(init.World); }
 	}
 
-	public class ResumableGame : IWorldLoaded, INotifyGameSaved, INotifyActorDisposing, ITimeAwaySteps
+	public class ResumableGame : IWorldLoaded, INotifyGameLoaded, INotifyGameSaved, INotifyActorDisposing, ITimeAwaySteps
 	{
+		// The save that ResumeInterruptedGame started to load, until it has loaded.
+		static readonly PendingResume Resuming = new();
+
 		/// <summary>
 		/// The trait of the world on the screen, or null while there is none. The engine keeps its current world to itself,
 		/// so the app's host finds the game through this.
@@ -77,6 +80,14 @@ namespace OpenRA.Mods.YR.Traits
 		void IWorldLoaded.WorldLoaded(World w, WorldRenderer wr)
 		{
 			Current = this;
+		}
+
+		void INotifyGameLoaded.GameLoaded(World w)
+		{
+			// The time since the start goes into the log alone, never into the game's state.
+			var line = Resuming.Loaded(w.Map.Uid, w.WorldTick, Game.RunTime);
+			if (line != null)
+				Log.Write("debug", line);
 		}
 
 		void INotifyGameSaved.GameSaved(World w)
@@ -127,6 +138,7 @@ namespace OpenRA.Mods.YR.Traits
 				Order.Command($"state {Session.ClientState.Ready}")
 			};
 
+			Resuming.Start(path, map.Uid);
 			Game.CreateAndStartLocalServer(map.Uid, orders);
 		}
 	}
