@@ -893,6 +893,26 @@ def test_stop_kills_a_game_that_its_launcher_started_in_a_group_of_its_own(
 
 
 @pytest.mark.skipif(not hasattr(os, "setsid"), reason="needs process groups")
+def test_stop_signals_the_launcher_before_it_lists_its_session(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A launcher still running when its session is listed could start a game that the listing misses."""
+    sent = record_group_signals(monkeypatch)
+    monkeypatch.setattr(rt, "STOP_GRACE_SECONDS", 0.5)
+    sent_when_listed: list[list[tuple[int, int]]] = []
+    real_process_groups = rt.process_groups
+
+    def recording_process_groups() -> list[tuple[int, int]]:
+        sent_when_listed.append(list(sent))
+        return real_process_groups()
+
+    monkeypatch.setattr(rt, "process_groups", recording_process_groups)
+    with game_in_a_group_of_its_own() as (launcher, game):
+        rt.stop(launcher)
+
+        assert sent_when_listed == [[(launcher.pid, signal.SIGTERM)]]
+        wait_until_gone(game)
+
+
+@pytest.mark.skipif(not hasattr(os, "setsid"), reason="needs process groups")
 def test_stop_kills_a_game_in_a_group_of_its_own_whose_launcher_died(monkeypatch: pytest.MonkeyPatch) -> None:
     """The game stays in its launcher's session, where it is found once nothing leads to it."""
     sent = record_group_signals(monkeypatch)
