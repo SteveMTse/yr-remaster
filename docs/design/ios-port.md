@@ -289,9 +289,11 @@ to `~/Library/Application Support/yr-remaster/device-test-kept/`, under each fil
 outside any checkout, which removing a worktree would delete with its ignored files, and in a folder for each device,
 named by its model, or a simulator's name, and a hash of its identifier, which stays the same whether the run names
 the device or gives its identifier. No run empties that folder: a file that a run couldn't put back stays there, the
-only copy of the player's own, the run fails, and the next run on that device refuses to start until it has been
-copied back. The copies are made in a `.partial` folder that becomes the kept one once all are made and written to
-the disk, so that a run cut short as it copies, or by a power cut, leaves nothing to mistake for the only copies.
+only copy of the player's own, and so does every file of a run stopped during its test, whose game may still be
+running and would save itself over what was put back; the run fails, and the next run on that device refuses to start
+until they have been copied back. The copies are made in a `.partial` folder that becomes the kept one once all are
+made and written to the disk, so that a run cut short as it copies, or by a power cut, leaves nothing to mistake for
+the only copies.
 
 On a device the script tells a file that isn't there from a copy that failed by a listing of the game's Documents,
 read before the run (`devicectl device info files`). The listing names each file by its path below Documents, its

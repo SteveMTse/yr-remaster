@@ -35,11 +35,13 @@
 # unlocked, with Auto-Lock set to Never, as the life-cycle test leaves it alone for ten minutes: the script refuses
 # a locked one. The screens that the test keeps go to build/screens/ios-device-test/TEST/, each as NAME.png.
 # The game's files that a test changes are kept aside in ~/Library/Application Support/yr-remaster/device-test-kept/,
-# in a folder for each device, named by its model and a hash of its identifier, outside any checkout, each under its
-# path in the game's container, until it is back in its place. No run empties that folder: a file that a run
-# couldn't put back stays there, the only copy of the game's own, the run fails, and the next run on that device
-# refuses to start until it has been copied back (xcrun devicectl device copy to) and the folder removed. The copies
-# are made in a .partial folder that becomes the kept one once all are made.
+# in a folder for each device, named by its model, or a simulator's name, and a hash of its identifier, outside any
+# checkout, each under its path in the game's container, until it is back in its place. No run empties that folder: a
+# file that a run couldn't put back stays there, the only copy of the game's own, and so does every file of a run
+# stopped during the test, whose game may still be running and would save itself over what was put back. The run
+# fails, and the next run on that device refuses to start until they have been copied back (xcrun devicectl device
+# copy to) and the folder removed. The copies are made in a .partial folder, and are on the disk before it becomes
+# the kept one.
 #
 # Usage: platform/ios/device-test.sh TEAM DEVICE [TEST]
 #   TEAM    the ten-character ID of the team that signs the game, as provision.sh takes it
@@ -264,7 +266,7 @@ if [[ -d $kept.partial ]]; then
 	rm -rf "$kept.partial"
 fi
 if [[ -n $(find "$kept" -type f 2>/dev/null) ]]; then
-	echo "An earlier run couldn't put back these files of the game's on $device, whose only copies are in $kept:" >&2
+	echo "An earlier run didn't put back these files of the game's on $device, whose only copies are in $kept:" >&2
 	(cd "$kept" && find . -type f | sed 's|^\./|  |') >&2
 	echo "Copy each back to its path in the game's container on $device, then remove $kept." >&2
 	exit 1
@@ -365,6 +367,10 @@ read_verdicts() {
 		return 1
 	fi
 	grep "^TEST $map_name " "$project/lua.log"
+	if ! grep -q "^TEST $map_name started" "$project/lua.log"; then
+		echo "The $map_name test map never started; see $project/test-without-building.log" >&2
+		return 1
+	fi
 	if grep -q "^TEST $map_name .*: FAIL" "$project/lua.log" ||
 		! grep -q "^TEST $map_name done" "$project/lua.log"; then
 		echo "The $map_name test map failed; see $project/lua.log" >&2
@@ -385,6 +391,13 @@ end_run() {
 finish_test() {
 	local status=$? file
 	set +e
+	# The game of a test that was stopped may still be running, and would save itself over the files put back.
+	if [[ $testing == true ]]; then
+		echo "The run stopped during $test, whose game may still be running on $device: the game's own files stay" \
+			"in $kept. End the game there, then copy each back to its path in the game's container and remove" \
+			"$kept." >&2
+		end_run 1
+	fi
 	for file in "${kept_files[@]}"; do
 		if [[ $file == "$lobby" ]]; then
 			put_back "$file" "$empty" || status=1
@@ -438,6 +451,7 @@ cp -Rc "$game" "$products/Release-$sdk/DeviceTestsHost.app"
 # their folder takes the kept one's name, and so is the name.
 skipped=false
 ran=false
+testing=false
 list_documents
 # A lobby test's start names no game, so it would resume one that the player left in the background, in place of
 # the menu that the test plays; on a device nothing can take the mark away for the test.
@@ -455,6 +469,8 @@ mv "$kept.partial" "$kept"
 sync
 : >"$empty"
 trap finish_test EXIT
+# Ctrl-C reaches xcodebuild too, which may end without a failure of its own: the run ends all the same.
+trap 'exit 130' INT
 if [[ -n $map_name ]]; then
 	put_app_file "$map" "mods/yr/maps/test/$map_name"
 	# A start that never loads the map would leave an earlier run's lua.log, and its verdicts, in place.
@@ -465,10 +481,12 @@ fi
 # The screens that a failed test kept show how far it came, so they are kept too.
 played=true
 ran=true
+testing=true
 # xcodebuild hands the test runner each TEST_RUNNER_ variable without its prefix.
 TEST_RUNNER_YR_BENCHMARK_PREFIX=$prefix run_xcodebuild test-without-building \
 	-xctestrun "$(find "$products" -maxdepth 1 -name '*.xctestrun' | head -n 1)" -only-testing "DeviceTests/$test" \
 	-resultBundlePath "$project/Results.xcresult" || played=false
+testing=false
 [[ -d $project/Results.xcresult ]] || exit 1
 
 # A test that skips itself, as the lobby's do on a screen whose layout they don't know (D-287), keeps no screen.
