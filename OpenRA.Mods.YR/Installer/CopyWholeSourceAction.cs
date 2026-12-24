@@ -13,6 +13,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using OpenRA.Mods.Common.Installer;
+using OpenRA.Mods.Common.Widgets.Logic;
 
 namespace OpenRA.Mods.YR.Installer
 {
@@ -45,6 +46,13 @@ namespace OpenRA.Mods.YR.Installer
 				{
 					Log.Write("install", "Ignoring installed file " + target);
 					continue;
+				}
+
+				// A file that is only in the cloud may take long to arrive, while the last file's message would look stuck.
+				if (folderAccess != null)
+				{
+					updateMessage(FluentProvider.GetMessage(
+						InstallFromSourceLogic.CopyingFilename, "filename", Path.GetFileName(target)));
 				}
 
 				// The engine's copy would fail at a missing file with no word of which it is.

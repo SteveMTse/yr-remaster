@@ -284,6 +284,21 @@ label-copying-filename-progress = Copying { $filename }, { $progress } %
 		}
 
 		[Test]
+		public void AFileIsNamedWhileItDownloads()
+		{
+			// A file that is only in the cloud may take long to arrive, while the last file's message would look stuck.
+			File.WriteAllText(Source("first.dat"), "the game");
+			var messages = new List<string>();
+			var filesApp = new FolderAccessStandIn
+			{
+				Downloading = _ => Assert.That(messages, Is.EqualTo(new[] { "Copying first.dat" }))
+			};
+
+			Install(new CopyWholeSourceAction(filesApp), messages.Add, new List<string>(), "first.dat");
+			Assert.That(messages, Is.EqualTo(new[] { "Copying first.dat", "Copying first.dat" }));
+		}
+
+		[Test]
 		public void AnInstalledFileIsNotDownloaded()
 		{
 			File.WriteAllText(Source("first.dat"), "the game");
