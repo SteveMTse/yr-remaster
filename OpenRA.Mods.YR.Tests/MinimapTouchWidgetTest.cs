@@ -61,6 +61,20 @@ namespace OpenRA.Mods.YR.Tests
 		}
 
 		[Test]
+		public void AMinimapInAHiddenContainerTakesNothing()
+		{
+			// The iPhone's drawer hides the container around the minimap, whose own flag stays as it was.
+			Ui.Root.RemoveChild(minimap);
+			var drawer = new ContainerWidget { Visible = false };
+			drawer.AddChild(minimap);
+			Ui.Root.AddChild(drawer);
+			Assert.That(touch.EventBoundsContains(new int2(150, 100)), Is.False);
+
+			drawer.Visible = true;
+			Assert.That(touch.EventBoundsContains(new int2(150, 100)), Is.True);
+		}
+
+		[Test]
 		public void WithNoMinimapTheWidgetTakesNothing()
 		{
 			var widget = new MinimapTouchWidget { Minimap = "NO_SUCH_MINIMAP" };

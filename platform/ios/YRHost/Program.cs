@@ -22,8 +22,10 @@ using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.Common.Widgets;
 using OpenRA.Mods.RA2.Traits;
 using OpenRA.Mods.YR.Installer;
+using OpenRA.Mods.YR.Widgets.Logic;
 using OpenRA.Platforms.Default;
 using OpenRA.Platforms.Metal;
+using OpenRA.Primitives;
 using SDL2;
 
 namespace OpenRA.Ios
@@ -33,6 +35,9 @@ namespace OpenRA.Ios
 	// of its own: what it needs to know of the system it asks .NET and SDL (D-257).
 	static class Program
 	{
+		// Wenbo's pick of the chrome's scale on an iPad (D-282).
+		const string TabletUIScaleArgument = "Graphics.UIScale=1.25";
+
 		// SDL keeps the native pointer made from this delegate for as long as the app runs, so the delegate must live as long.
 		static readonly SDL.SDL_main_func RunGameCallback = RunGame;
 
@@ -83,23 +88,35 @@ namespace OpenRA.Ios
 
 				StartServices();
 				Lifecycle.Start(launchStartsAGame: launchArguments.Any(a => a.StartsWith("Launch.", StringComparison.Ordinal)));
+				var screen = LandscapeScreenSize();
 
 				// A touch screen has no pointer that hovers. SDL leaves the mouse where the last touch was, at first in the
 				// top-left corner, and the engine would scroll the map towards the edge it rests on for as long as it stays.
 				// The gestures stand for the classic mouse style's clicks, a right-button drag that moves the view as far as
 				// the fingers go, and a wheel that zooms without a key (docs/design/touch-input.md). They are given at every
 				// launch, so that a change in the settings menu can't break a gesture.
-				var args = new[]
+				var args = new List<string>
 				{
-					"Game.Mod=yr", "Game.Platform=Metal", LandscapeScreenSize(), "Game.ViewportEdgeScroll=False",
-					"Game.UseClassicMouseStyle=True", "Game.UseAlternateScrollButton=False", "Game.MouseScroll=Standard",
-					"Game.ZoomModifier=None",
-				}.Concat(launchArguments).ToArray();
+					"Game.Mod=yr", "Game.Platform=Metal", $"Graphics.FullscreenSize={screen.Width},{screen.Height}",
+					"Game.ViewportEdgeScroll=False", "Game.UseClassicMouseStyle=True",
+					"Game.UseAlternateScrollButton=False", "Game.MouseScroll=Standard", "Game.ZoomModifier=None",
+				};
+
+				// An iPad's chrome starts at Wenbo's pick of its scale, asked for only before the engine has saved
+				// any settings (in the file that Game.InitializeSettings reads), so that the settings menu can change
+				// it. The engine drops a scale above 1 that leaves the safe area, divided by it, under 1024 by 720
+				// points, as on the iPads smaller than 13 inches. An iPhone's screen, at the engine's scale of 1, is
+				// compact, and its chrome keeps that scale (docs/design/adaptive-ui.md).
+				var settingsSaved = File.Exists(Path.Combine(Platform.SupportDir, "settings.yaml"));
+				if (!settingsSaved && !CompactScreen.IsCompact(screen.Height))
+					args.Add(TabletUIScaleArgument);
+
+				args.AddRange(launchArguments);
 
 				// A finger scrolls a list by dragging its items (D-275).
 				ScrollPanelWidget.ScrollByDragging = true;
 
-				status = Game.InitializeAndRun(args);
+				status = Game.InitializeAndRun(args.ToArray());
 			}
 			catch (Exception e)
 			{
@@ -136,12 +153,12 @@ namespace OpenRA.Ios
 		// only (Info.plist), but iOS turns its scene only once it is active: until then SDL reports the screen in portrait,
 		// the size that the engine's window would otherwise take, and keep. The engine starts SDL's video itself later and
 		// finds it started; the Metal renderer asks nothing of SDL before that.
-		static string LandscapeScreenSize()
+		static Size LandscapeScreenSize()
 		{
 			if (SDL.SDL_Init(SDL.SDL_INIT_VIDEO) != 0 || SDL.SDL_GetCurrentDisplayMode(0, out var mode) != 0)
 				throw new InvalidOperationException("SDL can't tell the screen's size: " + SDL.SDL_GetError());
 
-			return $"Graphics.FullscreenSize={Math.Max(mode.w, mode.h)},{Math.Min(mode.w, mode.h)}";
+			return new Size(Math.Max(mode.w, mode.h), Math.Min(mode.w, mode.h));
 		}
 
 		// The assemblies of the given types, by their file names. Types rather than names, so that the compiler checks that

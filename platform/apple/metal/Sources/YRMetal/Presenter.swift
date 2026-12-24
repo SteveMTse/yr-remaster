@@ -14,6 +14,9 @@ protocol Presenter: AnyObject {
 	/// Whether any of the window can be seen; when not, no frame needs a drawable.
 	var isVisible: Bool { get }
 
+	/// The edges of the window's view that the system covers, in points.
+	var safeAreaInsets: SafeAreaInsets { get }
+
 	/// The next drawable, or nil when none comes within the layer's timeout.
 	func nextDrawable() -> (any CAMetalDrawable)?
 

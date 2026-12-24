@@ -47,7 +47,18 @@ final class TouchTests: XCTestCase {
 	/// How far the ring's buttons are from the spot held, in points (mods/yr/chrome/touch.yaml).
 	private static let ringRadius: CGFloat = 48
 
+	/// The game's height in points under which its chrome takes an iPhone's compact layout (D-279).
+	private static let compactHeight: CGFloat = 600
+
 	private let game = XCUIApplication()
+
+	/// Where the game draws (gameArea), read once it has started.
+	private var area = CGRect.zero
+
+	/// Whether the game lays its chrome out for an iPhone, with the sidebar in a drawer that a tap on its tab opens.
+	private var isCompact: Bool {
+		area.height < Self.compactHeight
+	}
 
 	func testEveryGesture() {
 		// The engine saves the settings that launch arguments change: device-test.sh keeps the app's settings
@@ -55,6 +66,7 @@ final class TouchTests: XCTestCase {
 		game.launchArguments = [
 			"Launch.Map=touch",
 			"Graphics.ViewportDistance=Native",
+			"Graphics.UIScale=1",
 			"Game.IntroductionPromptVersion=1",
 			"Debug.SystemInformationVersionPrompt=6",
 			"Debug.SendSystemInformation=False",
@@ -62,6 +74,7 @@ final class TouchTests: XCTestCase {
 		XCUIDevice.shared.orientation = .landscapeLeft
 		game.launch()
 		wait(20)
+		area = game.gameArea
 		keepScreen(named: "start")
 
 		// tap: a tap on a tank selects it, and a tap on open ground sends it there.
@@ -79,19 +92,20 @@ final class TouchTests: XCTestCase {
 		wait(10)
 		keepScreen(named: "double-tap")
 
-		// box: one finger dragged around both tanks selects them, and a tap sends them.
-		map(-340, -100).press(forDuration: 0.1, thenDragTo: map(-110, 45))
+		// box: one finger dragged around both tanks, the first where the tap sent it, selects them, and a tap sends
+		// them. The drag starts at the box's right, on open ground: its left is under an iPhone's command column.
+		map(-110, -100).press(forDuration: 0.1, thenDragTo: map(-340, 45))
 		wait(1)
 		map(-60, -90).tap()
 		wait(10)
 		keepScreen(named: "box")
 
 		// strip and deselect: a hold on the strip's first button makes the tanks its group; a two-finger tap, at
-		// the centre of the screen, deselects them, so the tap on open ground that follows sends nothing; a tap on
-		// the button selects the group again, and a tap on open ground sends it.
+		// the centre of the game's area, deselects them, so the tap on open ground that follows sends nothing; a tap
+		// on the button selects the group again, and a tap on open ground sends it.
 		firstGroup.press(forDuration: 1)
 		wait(1)
-		game.windows.firstMatch.twoFingerTap()
+		game.gameElement.twoFingerTap()
 		wait(1)
 		map(60, 30).tap()
 		// Long enough for a tank that the two-finger tap left selected to reach the ground tapped.
@@ -126,12 +140,34 @@ final class TouchTests: XCTestCase {
 		keepScreen(named: "fold-hold")
 
 		// minimap: a tap on the minimap's centre moves the view there and sends nothing; the script waits five
-		// seconds after the view has moved before it looks at the group.
+		// seconds after the view has moved before it looks at the group. On an iPhone the minimap is in the
+		// sidebar's drawer, which a tap on its tab opens.
+		if isCompact {
+			drawerTab(whileOpen: false).tap()
+			wait(1)
+			keepScreen(named: "drawer-open")
+		}
 		minimapCentre.tap()
 		wait(7)
 		keepScreen(named: "minimap")
 
-		// A tap on the sidebar's first build icon starts its production, and a hold puts it on hold.
+		// placement: by now the script has moved the view beside the base. A tap on the sidebar's first build icon
+		// builds it, in a few seconds on the test map; a tap on the icon once it is ready starts its placement,
+		// which closes an iPhone's drawer, and a tap on the ground places it there, where the drawer was.
+		firstBuildIcon.tap()
+		wait(6)
+		firstBuildIcon.tap()
+		wait(1)
+		keepScreen(named: "placing")
+		map(60, 0).tap()
+		wait(2)
+		keepScreen(named: "placement")
+
+		// A tap on the first build icon starts its production again, and a hold puts it on hold.
+		if isCompact {
+			drawerTab(whileOpen: false).tap()
+			wait(1)
+		}
 		firstBuildIcon.tap()
 		wait(1)
 		firstBuildIcon.press(forDuration: 1)
@@ -141,42 +177,60 @@ final class TouchTests: XCTestCase {
 		// The engine writes its logs to disk every five seconds, and the run ends the game.
 		wait(6)
 
-		// Fingers spread apart zoom in.
-		game.windows.firstMatch.pinch(withScale: 2, velocity: 1)
+		// Fingers spread apart zoom in. XCUITest pinches at the centre of the game's area, which an iPhone's drawer,
+		// open since the hold, covers: the drawer closes first.
+		if isCompact {
+			drawerTab(whileOpen: true).tap()
+			wait(1)
+		}
+		game.gameElement.pinch(withScale: 2, velocity: 1)
 		wait(2)
 		keepScreen(named: "pinched")
 	}
 
-	/// The strip's button of group 1, at the top left beside the support powers' column (mods/yr/chrome/touch.yaml).
+	/// The strip's button of group 1, at the top left beside the support powers' column (mods/yr/chrome/touch.yaml):
+	/// on an iPhone right of the command column, with buttons of 44 points.
 	private var firstGroup: XCUICoordinate {
-		screen(80 + 28 + 19, 10 + 18)
+		isCompact ? screen(124 + 48 + 22, 10 + 22) : screen(80 + 28 + 19, 10 + 18)
 	}
 
 	/// The strip's fold button, left of its group buttons.
 	private var foldButton: XCUICoordinate {
-		screen(80 + 12, 10 + 18)
+		isCompact ? screen(124 + 22, 10 + 22) : screen(80 + 12, 10 + 18)
 	}
 
-	/// The centre of the minimap, in the sidebar's top right corner (mods/ra2/chrome/ingame-player.yaml): 219 to 17
-	/// points from the right edge, 49 to 206 from the top.
+	/// The centre of the minimap, in the top right corner of the sidebar's top part
+	/// (mods/yr/chrome/ingame-player.yaml): 219 to 17 points from the part's right edge, 49 to 206 from the top. In an
+	/// iPhone's drawer, 468 points wide, the part stands left of the production.
 	private var minimapCentre: XCUICoordinate {
-		game.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0)).withOffset(CGVector(dx: -118, dy: 127))
+		fromRight(isCompact ? 234 + 118 : 118, 127)
 	}
 
-	/// The first icon of the sidebar's production palette (mods/ra2/chrome/ingame-player.yaml), 210 points from the
-	/// right edge and 277 from the top, 60 by 48.
+	/// The first icon of the sidebar's production palette, 210 points from the right edge and 2 below the top of the
+	/// production, 60 by 48. The production stands 275 points from the top, or 30 in an iPhone's drawer.
 	private var firstBuildIcon: XCUICoordinate {
-		game.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0)).withOffset(CGVector(dx: -210 + 30, dy: 277 + 24))
+		fromRight(210 - 30, (isCompact ? 30 : 275) + 2 + 24)
 	}
 
-	/// The point at an offset in points from the centre of the screen, where the map's centre cell is.
+	/// The tab of an iPhone's drawer, in the middle of the rail at the right edge while the drawer is closed and at the
+	/// drawer's left edge while it is open (SidebarDrawerLogic).
+	private func drawerTab(whileOpen open: Bool) -> XCUICoordinate {
+		fromRight((open ? 468 : 0) + 22, area.height / 2)
+	}
+
+	/// The point at an offset in points from the centre of the game's area, where the map's centre cell is.
 	private func map(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
-		game.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(CGVector(dx: x, dy: y))
+		screen(area.width / 2 + x, area.height / 2 + y)
 	}
 
-	/// The point at an offset in points from the top left corner of the screen.
+	/// The point at an offset in points from the top left corner of the game's area.
 	private func screen(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
-		game.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y))
+		game.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: area.minX + x, dy: area.minY + y))
+	}
+
+	/// The point at points left of the game area's right edge and below its top.
+	private func fromRight(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
+		screen(area.width - x, y)
 	}
 
 	/// Gives the game the time that what it was given takes to show: nothing in its view, which Metal draws, can say.
@@ -192,12 +246,13 @@ final class TouchTests: XCTestCase {
 class LobbyTestCase: XCTestCase {
 	let game = XCUIApplication()
 
-	/// The screen's size in points, its long side across: the game runs in landscape only.
-	private(set) var screenSize = CGSize.zero
+	/// Where the game draws (gameArea), read once it has started.
+	private(set) var area = CGRect.zero
 
 	func openLobby() throws {
 		game.launchArguments = [
 			"Graphics.ViewportDistance=Native",
+			"Graphics.UIScale=1",
 			"Game.IntroductionPromptVersion=1",
 			"Debug.SystemInformationVersionPrompt=6",
 			"Debug.SendSystemInformation=False",
@@ -205,9 +260,8 @@ class LobbyTestCase: XCTestCase {
 		XCUIDevice.shared.orientation = .landscapeLeft
 		game.launch()
 		wait(20)
-		let frame = game.windows.firstMatch.frame
-		screenSize = CGSize(width: max(frame.width, frame.height), height: min(frame.width, frame.height))
-		try XCTSkipIf(screenSize.width < 900 || screenSize.height < 600, "the skirmish lobby doesn't fit this screen")
+		area = game.gameArea
+		try XCTSkipIf(area.width < 900 || area.height < 600, "the skirmish lobby doesn't fit this screen")
 
 		// A build that isn't a development one warns that it is a preview at each start (mods/ra2/chrome/
 		// mainmenu-prerelease-notification.yaml): its button is 520 by 195 points' bottom right.
@@ -216,7 +270,7 @@ class LobbyTestCase: XCTestCase {
 		keepScreen(named: "menu")
 
 		// The main menu's singleplayer button, and in its place then the skirmish button (common's mainmenu.yaml).
-		let menuButton = screen(13 + (screenSize.width - 522) / 4, screenSize.height / 2 - 85)
+		let menuButton = screen(13 + (area.width - 522) / 4, area.height / 2 - 85)
 		menuButton.tap()
 		wait(2)
 		menuButton.tap()
@@ -224,23 +278,23 @@ class LobbyTestCase: XCTestCase {
 		keepScreen(named: "lobby")
 	}
 
-	/// The point at an offset in points from the top left corner of the lobby, 900 by 600 in the screen's centre.
+	/// The point at an offset in points from the top left corner of the lobby, 900 by 600 in the game area's centre.
 	func lobby(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
 		centred(900, 600, x, y)
 	}
 
-	/// The point at an offset in points from the top left corner of the screen.
+	/// The point at an offset in points from the top left corner of the game's area.
 	func screen(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
-		game.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y))
+		game.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: area.minX + x, dy: area.minY + y))
 	}
 
 	func wait(_ seconds: TimeInterval) {
 		Thread.sleep(forTimeInterval: seconds)
 	}
 
-	/// The point at an offset in points from the top left corner of a box of this size in the screen's centre.
+	/// The point at an offset in points from the top left corner of a box of this size in the game area's centre.
 	private func centred(_ width: CGFloat, _ height: CGFloat, _ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
-		screen((screenSize.width - width) / 2 + x, (screenSize.height - height) / 2 + y)
+		screen((area.width - width) / 2 + x, (area.height - height) / 2 + y)
 	}
 }
 
@@ -323,6 +377,24 @@ final class ListTests: LobbyTestCase {
 		wait(2)
 		keepScreen(named: "list-chosen")
 		XCTAssertEqual(game.state, .runningForeground, "the game stopped")
+	}
+}
+
+extension XCUIApplication {
+	/// The game view's accessibility element, which covers just where the game draws: its view's safe area, around
+	/// which it draws black (docs/design/adaptive-ui.md, D-278). The gestures that XCUITest makes at an element's
+	/// centre go to it, not to the window: XCUITest finds no point of a window that the element covers to touch.
+	@MainActor
+	var gameElement: XCUIElement {
+		let element = descendants(matching: .any)["game"].firstMatch
+		XCTAssertTrue(element.waitForExistence(timeout: 5), "the game's view shows no accessibility element")
+		return element
+	}
+
+	/// Where the game draws, in points from the app's top left corner.
+	@MainActor
+	var gameArea: CGRect {
+		gameElement.frame.offsetBy(dx: -frame.minX, dy: -frame.minY)
 	}
 }
 

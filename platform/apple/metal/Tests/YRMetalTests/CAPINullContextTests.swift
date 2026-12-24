@@ -9,6 +9,7 @@ import Testing
 	yrm_bind_framebuffer(nil, nil)
 	yrm_bind_window(nil)
 	yrm_present(nil)
+	yrm_set_window_insets(nil, 1, 2, 3, 4)
 	yrm_clear(nil, true, true)
 	yrm_set_depth_test(nil, true)
 	yrm_set_blend_mode(nil, Int32(YRM_BLEND_ALPHA))
@@ -58,8 +59,14 @@ import Testing
 	var info = yrm_uniform_info()
 	info.stage = 7
 	let found = yrm_shader_uniform(nil, nil, 0, &info)
+	var top: Float = 7
+	var left: Float = 7
+	var bottom: Float = 7
+	var right: Float = 7
+	yrm_window_safe_area(nil, &top, &left, &bottom, &right)
 	#expect(stats.frames == 7)
 	#expect(width == 7 && height == 7)
 	#expect(!found)
 	#expect(info.stage == 7)
+	#expect([top, left, bottom, right] == [7, 7, 7, 7])
 }

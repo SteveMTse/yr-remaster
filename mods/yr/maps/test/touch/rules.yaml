@@ -3,3 +3,9 @@ World:
 		Scripts: yr|scripts/test-map.lua, touch.lua
 	MissionData:
 		Briefing: The touch controls, played by a finger on an iPhone or iPad: platform/ios/DeviceTests.swift plays it and reads its results from lua.log.
+
+# The sidebar's first building builds in a few seconds, within the device test's wait, so that it can place it
+# (touch.lua).
+gapowr:
+	Buildable:
+		BuildDuration: 100

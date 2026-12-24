@@ -98,6 +98,13 @@ namespace OpenRA.Platforms.Metal
 		[DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "yrm_context_set_vsync")]
 		public static extern void ContextSetVSync(IntPtr context, [MarshalAs(UnmanagedType.U1)] bool enabled);
 
+		[DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "yrm_window_safe_area")]
+		public static extern void WindowSafeArea(IntPtr context, out float top, out float left, out float bottom,
+			out float right);
+
+		[DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "yrm_set_window_insets")]
+		public static extern void SetWindowInsets(IntPtr context, int left, int top, int right, int bottom);
+
 		[DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "yrm_context_device_name")]
 		public static extern int ContextDeviceName(IntPtr context, [Out] byte[] buffer, int capacity);
 

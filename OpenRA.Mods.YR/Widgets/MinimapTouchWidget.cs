@@ -40,11 +40,21 @@ namespace OpenRA.Mods.YR.Widgets
 
 		public override Widget Clone() { return new MinimapTouchWidget(this); }
 
-		// Wherever the player's chrome puts the minimap, and only while it shows.
+		// Wherever the player's chrome puts the minimap, and only while it shows: the iPhone's drawer hides the container
+		// around it, not the minimap itself.
 		public override bool EventBoundsContains(int2 location)
 		{
 			var found = FindMinimap();
-			return found != null && found.IsVisible() && found.EventBoundsContains(location);
+			return found != null && IsShown(found) && found.EventBoundsContains(location);
+		}
+
+		static bool IsShown(Widget widget)
+		{
+			for (var w = widget; w != null; w = w.Parent)
+				if (!w.IsVisible())
+					return false;
+
+			return true;
 		}
 
 		public override bool HandleMouseInput(MouseInput mi)

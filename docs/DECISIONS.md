@@ -3685,7 +3685,8 @@ Wenbo plays; leaving the map, which would show among his missions; the private X
 synthesize any touch, which could also play the two-finger drag, but which a new Xcode may change.
 Consequences: on a device an empty folder of maps stays, which the engine skips at each start with one
 line in `debug.log`. The two-finger drag, which XCUITest's public API can't make, is tested by NUnit, by
-the simulator's two fingers by hand, and by Wenbo on his devices.
+the simulator's two fingers by hand, and by Wenbo on his devices. (D-281 corrects the device's part: what
+empties a folder there empties the whole container.)
 
 ## D-277 — The touch window reads its fingers from an SDL event watch, and the keyboard follows touches (2026-12-23, M13)
 Context: the review of M13b found that a finger's lift could be lost. The touch window took the fingers out of
@@ -3708,3 +3709,85 @@ which would take an iPad's hardware keyboard away from the field until it is tap
 Consequences: a text field that the engine focuses by itself shows no on-screen keyboard until it is tapped, and
 takes no typing from an iPad's hardware keyboard either until then, since iOS gives text only to a field that takes
 it; its keys, such as return, still reach the engine.
+
+## D-278 — On iOS the game is drawn inside the screen's safe area, with black around it (2026-12-23, M13)
+Context: the approved touch scheme (D-274) says that nothing is drawn under the Dynamic Island or an iPhone's
+rounded corners, and the iPad's home indicator takes the bottom of its screen too. The engine lays out the
+world's view and the chrome in one space, the window's.
+Decision: `TouchWindow` reports UIKit's safe area as the window, from insets that the app's Swift layer reads,
+and moves the fingers' and the mouse's positions by them; the Metal layer's window pass draws the engine's
+frame into the safe area's rectangle of the drawable, cleared black first (`design/adaptive-ui.md`).
+Rejected: the world to the screen's edges with only the chrome inside, as many games do, which needs two
+spaces in the engine and draws under the island; substitutions such as `SAFE_LEFT` that every widget sees, an
+engine patch that leaves the world under the island as well.
+Consequences: the game loses the insets' width on each side of an iPhone and their height at the bottom; no
+engine patch; nothing changes on the Mac, whose insets are zero.
+
+## D-279 — A screen under 600 points high takes the compact layout, said in chrome YAML (2026-12-23, M13)
+Context: the iPhone's safe area, about 380 points high on the smallest of Wenbo's devices and the simulators, is
+smaller than any screen the engine's windows were laid out for; the iPad's isn't. The widget loader refuses a
+widget id that two chrome files define, so yr can change common's or ra2's chrome only by taking whole files.
+Decision: a layout is compact when `WINDOW_HEIGHT`, the safe area's height over the UI scale, is under 600, and
+chrome YAML says so in the layout expressions, which have no conditional but count a comparison as 1 or 0:
+`26 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)`. yr takes its own copies of the files it lays out
+again, ra2's in-game player chrome in M13c1 and the menus on a skirmish's path in M13c2; on a screen that isn't
+compact they keep the upstream positions and sizes. M13c comes in those two PRs, as one would pass 3,000 lines.
+Rejected: a layout by the device's model, which a new device or another UI scale would break; laying the
+iPhone's widgets out again in C# at run time, which the chrome YAML can say; an engine patch that merges chrome
+files or picks variants of a widget by the screen, where copies in the mod do; one that adds a conditional to the
+expressions, which say the same with what they have.
+Consequences: on an engine update yr's copies need the upstream files' changes brought over by hand; the
+design note lists the copies and where each came from.
+
+## D-280 — The iPhone's drawer shows the sidebar's two parts side by side, and doesn't slide (2026-12-23, M13)
+Context: ra2's sidebar is fixed art, a top part over the production, at least 541 points high; the iPhone's
+safe area is about 380. Its power meter places its bars on the screen by its own bounds, outside its parent's,
+and the engine only lays widgets out once. ra2's command bar is a strip of icons over one picture of the bar.
+Decision: on a compact screen the two parts stand side by side at the right edge, 468 points wide, in one
+container that the drawer shows while open and hides while closed. A rail with the game's menu and the drawer's
+tab moves to the open drawer's edge, and the control-group strip, which reaches under the open drawer, hides
+while it is open. ra2's own command and stance buttons are laid out again by the compact rule, 44 points each;
+their picture hides, and ra2's dark tooltip panel stands behind them.
+Rejected: one column, which doesn't fit; a drawer that slides by moving its container, which would leave the
+power meter's bars on the map; copies of the command bar and stance bar for the iPhone, which would repeat twelve
+buttons' YAML; a smaller UI scale on the iPhone, which would shrink its targets under 44 points.
+Consequences: the open drawer leaves about 190 points of the map beside the command column on the smallest
+iPhone; it closes by itself as a placement starts. A hidden sidebar takes no keys, so a keyboard's production
+hotkeys work on the iPhone only with the drawer open. It goes on ticking while hidden, as a
+`TickWhileHiddenContainer`, since its ticks play the radar's and the cash counter's sounds.
+
+## D-281 — On a device the touch test removes no file, and empties its map's map.yaml after it (2026-12-23, M13)
+Context: the first two runs of M13b's touch test on Wenbo's iPhone left the game with no files: each started
+on the screen that asks for the content, and the game's data container was empty after it. A probe on the phone
+showed why: `devicectl device copy to` with `--remove-existing-content`, which `device-test.sh` passed
+to put the map in and to empty its folder after (D-276), empties the game's whole container wherever it is
+pointed, its game files, settings and saves with it. The simulators, whose container is a folder of this Mac's,
+never ran that path.
+Decision: on a device `device-test.sh` copies over what is there and removes nothing: a copy of the map's
+folder replaces its files in place, as a probe showed. After the run it empties the map's `map.yaml`, and the
+engine, which passes over a map that doesn't load, shows it nowhere; the next run copies the map in again.
+Rejected: leaving the map whole, which would show among Wenbo's missions; a launch argument with which the game
+deletes the map itself, which would put test code in the app that he plays.
+Consequences: on a device the map's folder stays with an empty `map.yaml`, which the engine logs once at each
+start as a map that failed to load. The game's files, settings and saves survive a run, as a run after the fix
+showed. Each run leaves its replay, which every local game records: it shows in the replay browser, which can't
+play it without the map.
+
+## D-282 — The host asks for Wenbo's pick, a UI scale of 125 %, at an iPad's first start (2026-12-23, M13)
+Context: PLAN's step 2 scales the chrome from the screen's points, and the touch scheme left the UI scale to
+Wenbo's pick from screenshots. The engine resets a scale above 1 that leaves the safe area, divided by it, under
+1024 by 720 points (`MinEffectiveResolution`): that leaves 1 or 1.25 on a 13-inch iPad, and 1 alone on the smaller
+iPads and the iPhones. Wenbo picked 1.25 for the iPad.
+Decision: the iOS host adds `Graphics.UIScale=1.25` to the engine's arguments when no settings are saved yet and
+the screen isn't compact (D-279's 600 points). The engine saves it with the first start's other settings, and the
+settings menu changes it from then on. Where 1.25 leaves the safe area too small, the engine's load screen drops
+it to 1 before any of the UI is laid out, as it does for a scale set by hand; only the load screen's first frame
+is drawn at 1.25.
+Rejected: the argument at every start, which would undo the settings menu's change; the host computing which
+iPads allow it, which would repeat the engine's limit before the window knows its safe area; a new default in the
+engine's settings, an engine patch that every platform would take.
+Consequences: a 13-inch iPad's chrome starts at 125 %; the smaller iPads' and the iPhones' at 100 %, at iPadOS's
+default display zoom. The settings panel's reset sets the engine's default, 100 %; only deleting the settings
+brings 125 % back. The touch and lobby tests ask for 1: a device whose first start is one of them keeps that
+test's settings, and so 100 %, as the test can't remove a file from a device (D-281), and there the settings menu
+sets 125 %. M12's unit-order test asks for no scale and plays at the device's.

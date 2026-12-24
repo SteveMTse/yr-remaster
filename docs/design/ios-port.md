@@ -7,7 +7,7 @@ five parts, each a PR stacked on the one before:
 |------|------|--------|
 | M13a | The foundations: Retina, frame pacing, the audio session, backups, the app's life cycle, re-signing | this note |
 | M13b | Touch controls | `touch-controls.md`, the scheme Wenbo approved; `touch-input.md`, how it is built |
-| M13c | The adaptive UI: the iPhone's drawer, 44-point targets, the safe area, the UI scale | this note, later |
+| M13c | The adaptive UI: the iPhone's drawer, 44-point targets, the safe area, the UI scale | `adaptive-ui.md` |
 | M13d | Game files installed from the Files app | this note, later |
 | M13e | Frame rate and memory in a mid-game skirmish, the full skirmish on both devices, the report | this note, later |
 

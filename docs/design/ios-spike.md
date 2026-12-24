@@ -290,7 +290,9 @@ Apple Development certificate that Xcode made. The script's help says both.
 `xcrun devicectl device install app` puts the signed app on the device, and `xcrun devicectl
 device copy to --domain-type appDataContainer --domain-identifier dev.yrremaster.ios` copies
 each content folder into its `Documents/Content/`, which an install over an earlier one
-keeps. `xcrun devicectl device process launch --console` starts the game and shows its log;
+keeps; never with `--remove-existing-content`, which empties the app's whole container
+wherever it points (D-281). `xcrun devicectl device process launch --console` starts the
+game and shows its log;
 the iOS runtime hands the game only the arguments written as `--app-arg=SETTING`. `devicectl`
 also takes screenshots and the device's crash reports (its `systemCrashLogs` domain), and
 Instruments' Activity Monitor template (`xcrun xctrace record --all-processes`) records the
