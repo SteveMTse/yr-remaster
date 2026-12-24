@@ -1,6 +1,6 @@
 #!/bin/sh
-# Runs the tests of the iOS app's Swift layer, the Swift package in this folder, on this Mac: of what
-# isn't iOS's alone, the audio session's state machine and the backups' mark.
+# Runs the tests of the iOS app's Swift layer, the Swift package in this folder, on this Mac: those of
+# what isn't iOS's alone.
 set -eu
 
 # Linux CI builds the C# side only.

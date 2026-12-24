@@ -88,6 +88,7 @@ namespace OpenRA.Ios
 
 				StartServices();
 				Lifecycle.Start(launchStartsAGame: launchArguments.Any(a => a.StartsWith("Launch.", StringComparison.Ordinal)));
+				PerformanceLog.Start(launchArguments);
 				var screen = LandscapeScreenSize();
 
 				// A touch screen has no pointer that hovers. SDL leaves the mouse where the last touch was, at first in the

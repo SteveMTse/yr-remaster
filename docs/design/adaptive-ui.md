@@ -213,8 +213,8 @@ On a compact screen:
   would cover the info window's left edge (D-287); on a compact screen the info window reaches from it to the
   safe area's right edge less 10, takes the screen's height less 20 points, and the lists of a skirmish's
   panels, its players, its objectives and its options, follow its height. A mission's briefing keeps its own,
-  with the mission browser off the path. ra2's debug tab, a developer panel, keeps its layout, which phones cut
-  off.
+  with the mission browser off the path. The cheats tab (cheats.md) shows only the cheats there: its
+  visualizations, a developer's overlays, would fall below the window.
 - **The frames** that the main menu and the game menu draw at the screen's edges stand at the window's edges,
   past the safe area (D-285).
 - **The observer's view**, which takes the player's place at the end of every game, stands its radar, the view's
@@ -229,8 +229,8 @@ On a compact screen:
   menu's news takes the room beside the menu's column once it would reach the column (under 670): thresholds of
   their own, from their widths, as is the game menu's 1100. **On a narrow screen** (D-287) the players' columns
   close up to 520 points (yr's copy of common's `lobby-players.yaml`), the map chooser's filters narrow, the
-  info window's tabs and statistics close up, and the control groups' strip stands at the top left with the
-  support powers below it, clear of the rail's menu button.
+  info window's tabs, statistics and cheats close up, the cheats' buttons two to a row, and the control groups'
+  strip stands at the top left with the support powers below it, clear of the rail's menu button.
 
 On iOS the settings and the first start's prompt hide the input settings that the host sets at each start:
 the mouse's style and its descriptions, the zoom's modifier key, edge scrolling, the alternate scroll button

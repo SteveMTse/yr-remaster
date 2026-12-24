@@ -10,19 +10,45 @@
 #                   game's lua.log, and the script fails if one failed
 #   KeyboardTests   M13b's on-screen keyboard in the skirmish lobby
 #   ListTests       M13b's lists: a finger drags the lobby's faction list, and a tap chooses from it
-# The lobby's two play an iPhone's compact lobby as well as a larger screen's (D-283); their settings are kept aside
-# and put back as for TouchTests, and so is the skirmish lobby that the engine saves at each change in it, so that
-# they start from the engine's own lobby.
+#   SkirmishTests   M13e's skirmish by touch on its test map (mods/yr/maps/test/touch-skirmish), put in and taken out,
+#                   its settings kept and its verdicts read, as for TouchTests (D-261)
+#   PerformanceTests
+#                   M13e's frame rate and memory on the renderers' benchmark map (mods/yr/maps/test/perf-skirmish),
+#                   put in and taken out as for TouchTests, played to its end at the app's own settings, which are
+#                   kept and put back (D-260). The run's logs go to build/perf/ios/, named after the test, the
+#                   device's model and the run's start, and tools/perf/device_summary.py sums them up there; the
+#                   script fails if the game didn't reach its end
+#   LifecycleTests  M13a's life cycle on the same map: ten minutes in the background, then the restore after iOS ends
+#                   the app. The run's log goes to build/perf/ios/ as for PerformanceTests, and the script fails if
+#                   the game stood still after the return, or if the next start's debug.log lacks the line that the
+#                   game writes once it has resumed the save, which also gives the restore's time
+# A game that a test plays saves itself whenever the app leaves the screen, as for a call, an alert or Control
+# Center, over the player's autosave, so each test keeps the autosave and its mark to be resumed aside, with its
+# settings, and puts them back; the test ends the app after it, without that save.
+# The lobby's two play an iPhone's compact lobby as well as a larger screen's (D-283). They also keep aside the
+# skirmish lobby that the engine saves at each change in it, so that they start from the engine's own lobby. Their
+# start names no game, so it would resume a game that the player left in the background in place of the menu: they
+# refuse to run while one is marked.
 # The game's content must be in its Documents already: run-simulator.sh puts it there on a simulator, and on a
 # device see docs/design/ios-spike.md, "On a device". The app that runs the tests is signed for TEAM as the game
-# is; on a device Xcode makes its profile on the first run, which needs this Mac unlocked, and the device must be
-# unlocked. The screens that the test keeps go to build/screens/ios-device-test/TEST/, each as NAME.png.
+# is; on a device Xcode makes its profile on the first run, which needs this Mac unlocked. A device must be
+# unlocked, with Auto-Lock set to Never, as the life-cycle test leaves it alone for ten minutes: the script refuses
+# a locked one. The screens that the test keeps go to build/screens/ios-device-test/TEST/, each as NAME.png.
+# The game's files that a test changes are kept aside in ~/Library/Application Support/yr-remaster/device-test-kept/,
+# in a folder for each device, named by its model, or a simulator's name, and a hash of its identifier, outside any
+# checkout, each under its path in the game's container, until it is back in its place. No run empties that folder: a
+# file that a run couldn't put back stays there, the only copy of the game's own, and so does every file of a run
+# stopped during the test, whose game may still be running and would save itself over what was put back. The run
+# fails, and the next run on that device refuses to start until they have been copied back (xcrun devicectl device
+# copy to) and the folder removed. The copies are made in a .partial folder, and are on the disk before it becomes
+# the kept one.
 #
 # Usage: platform/ios/device-test.sh TEAM DEVICE [TEST]
 #   TEAM    the ten-character ID of the team that signs the game, as provision.sh takes it
 #   DEVICE  the name or identifier of a connected iPhone or iPad, as `xcrun devicectl list devices` shows them,
 #           or of a simulator, as `xcrun simctl list devices available` shows them
-#   TEST    UnitOrderTests, the default, TouchTests, KeyboardTests or ListTests
+#   TEST    UnitOrderTests, the default, TouchTests, KeyboardTests, ListTests, SkirmishTests, PerformanceTests or
+#           LifecycleTests
 set -euo pipefail
 
 # The comment above, up to the first line that isn't one.
@@ -41,8 +67,15 @@ fi
 team=$1
 device=$2
 test=${3:-UnitOrderTests}
+# The test map that each test plays, and whether it plays in the skirmish lobby.
+map_name=
+lobby_test=false
 case $test in
-UnitOrderTests | TouchTests | KeyboardTests | ListTests) ;;
+UnitOrderTests) ;;
+TouchTests) map_name='touch' ;;
+SkirmishTests) map_name='touch-skirmish' ;;
+PerformanceTests | LifecycleTests) map_name='perf-skirmish' ;;
+KeyboardTests | ListTests) lobby_test=true ;;
 *)
 	usage >&2
 	exit 2
@@ -57,17 +90,20 @@ cd "$(dirname "$0")/../.."
 
 bundle_id=$(app_bundle_id)
 # A simulator is known by its name or UDID among the available ones; anything else is a device. The list is read
-# to its end, as an early exit could fail simctl's write and with it the pipeline.
+# to its end, as an early exit could fail simctl's write and with it the pipeline. The UDID comes first, as the name
+# may have spaces.
 simulator=$(xcrun simctl list devices available | awk -v device="$device" '
 	!found && match($0, /\([0-9A-F-]{36}\)/) {
 		name = substr($0, 1, RSTART - 1)
 		gsub(/^ +| +$/, "", name)
 		udid = substr($0, RSTART + 1, RLENGTH - 2)
 		if (name == device || udid == device) {
-			print udid
+			print udid " " name
 			found = 1
 		}
 	}')
+simulator_name=${simulator#* }
+simulator=${simulator%% *}
 if [[ -n $simulator ]]; then
 	platform=simulator
 	sdk=iphonesimulator
@@ -116,7 +152,7 @@ if [[ $platform == simulator ]]; then
 	fi
 	put_app_file() {
 		local container
-		container=$(app_container)
+		container=$(app_container) || return 1
 		rm -rf "${container:?}/$1"
 		mkdir -p "$(dirname "$container/$1")"
 		cp -cR "$2" "$container/$1"
@@ -126,7 +162,7 @@ if [[ $platform == simulator ]]; then
 	}
 	remove_app_file() {
 		local container
-		container=$(app_container)
+		container=$(app_container) || return 1
 		rm -rf "${container:?}/$1"
 	}
 else
@@ -142,18 +178,103 @@ else
 	}
 fi
 
-# The touch test's map goes into the game's folder of maps in its Documents, which has one for each version.
+# Whether the game's container holds a file. On a device, by the listing of its Documents that list_documents read,
+# as a copy that fails can't tell a file that isn't there from a device that didn't answer.
+if [[ $platform == simulator ]]; then
+	list_documents() {
+		:
+	}
+	app_file_exists() {
+		local container
+		container=$(app_container) || {
+			echo "The game's container on $device can't be found" >&2
+			exit 1
+		}
+		[[ -e $container/$1 ]]
+	}
+else
+	# The listing names each file by its path below Documents, its folders' files too, as on Wenbo's iPhone on
+	# 24 December: "settings.yaml", "Content/yr/<archive>". The game's content, which every run needs, proves that
+	# shape before anything of the game's is kept by it, as a file that the listing misses would go unkept.
+	list_documents() {
+		xcrun devicectl device info files --quiet --device "$device" --domain-type appDataContainer \
+			--domain-identifier "$bundle_id" --subdirectory Documents --json-output "$project/documents.json"
+		python3 -c 'import json, sys
+files = json.load(open(sys.argv[1], encoding="utf-8"))["result"]["files"]
+sys.exit(0 if any(entry["relativePath"].startswith("Content/yr/") for entry in files) else 1)' \
+			"$project/documents.json" || {
+			echo "The listing of the game's files on $device doesn't show Content/yr; nothing was changed" >&2
+			exit 1
+		}
+	}
+	app_file_exists() {
+		local answer
+		answer=$(python3 -c 'import json, sys
+files = json.load(open(sys.argv[1], encoding="utf-8"))["result"]["files"]
+print("yes" if any(entry["relativePath"] == sys.argv[2] for entry in files) else "no")' \
+			"$project/documents.json" "${1#Documents/}") || {
+			echo "The listing of the game's files in $project/documents.json can't be read" >&2
+			exit 1
+		}
+		[[ $answer == yes ]]
+	}
+fi
+
+# A test map goes into the game's folder of maps in its Documents, which has one for each version.
 version=$(sed -n -E 's/^[[:space:]]+Version: (.+)$/\1/p' "$game/mods/yr/mod.yaml" | head -n 1)
-map=Documents/maps/yr/$version/touch
+if [[ -z $version ]]; then
+	echo "$game/mods/yr/mod.yaml names no version, which the game's folders of maps and saves go by" >&2
+	exit 1
+fi
+map=Documents/maps/yr/$version/$map_name
+# The benchmark's run is named for the test, the device's model and the run's start, so that the logs of runs on
+# several devices sit side by side and each run's are its own: the engine writes its series only at the game's end,
+# and a run that iOS ended early leaves none to mistake for an earlier run's. A device's own name, which its owner
+# gave it, stays out; a simulator goes by its name, whether DEVICE gives that or its UDID. The name ends with the "-"
+# that the summary's tools expect.
+if [[ $platform == device ]]; then
+	xcrun devicectl device info details --quiet --device "$device" --json-output "$project/device.json"
+	model=$(plutil -extract result.hardwareProperties.marketingName raw "$project/device.json")
+	identifier=$(plutil -extract result.hardwareProperties.udid raw "$project/device.json")
+else
+	model=$simulator_name
+	identifier=$simulator
+fi
+model=${model//[^[:alnum:]]/}
+prefix=${test%Tests}-$model-$(date +%Y%m%d%H%M%S)-
+perf=build/perf/ios
+# Whatever name or identifier DEVICE gives, the kept folder is the same, and a hash keeps the identifier out.
+kept="$HOME/Library/Application Support/yr-remaster/device-test-kept/$platform-$model-$(printf '%s' "$identifier" |
+	shasum | cut -c1-8)"
 settings=Documents/settings.yaml
-saved_settings=$project/settings.yaml
 # The engine opens the skirmish lobby as it last saved it (SkirmishLogic). To the engine an empty file is no lobby
 # saved, and it stands in for a missing one on a device, whose files can only be copied over.
 lobby=Documents/skirmish.yr.yaml
-saved_lobby=$project/skirmish.yr.yaml
-no_lobby=$project/no-lobby.yaml
+empty=$project/empty
+# A game saves itself as the app leaves the screen, over the player's autosave, and marks the save to be resumed
+# until the app comes back (InterruptedGame). Without an autosave of the player's to put back, a device keeps the
+# test's: the Load menu lists it and passes over it, as its map is gone (GameSaveBrowserLogic). An empty file in its
+# place would be a save that can't load. A mark that a test which failed in the background leaves on a device stays
+# until the app's next start, which resumes the autosave then in place.
+autosave=Documents/Saves/yr/$version/autosave.orasav
+autosave_mark=Documents/Saves/yr/$version/autosave.resume
+kept_files=("$settings" "$autosave" "$autosave_mark")
+[[ $lobby_test == false ]] || kept_files+=("$lobby")
+# A .partial folder is one that a run left as it stopped before it had changed any of the game's files.
+if [[ -d $kept.partial ]]; then
+	echo "Removing $kept.partial, left by a run that stopped before it changed any of the game's files"
+	rm -rf "$kept.partial"
+fi
+if [[ -n $(find "$kept" -type f 2>/dev/null) ]]; then
+	echo "An earlier run didn't put back these files of the game's on $device, whose only copies are in $kept:" >&2
+	(cd "$kept" && find . -type f | sed 's|^\./|  |') >&2
+	echo "End the game on $device if it is still running, then copy each back to its path in the game's container" \
+		"and remove $kept." >&2
+	exit 1
+fi
+rm -rf "$kept"
 
-# Takes the touch test map out of the game's folder of maps. A device's files can't be removed (put_app_file):
+# Takes the test map out of the game's folder of maps. A device's files can't be removed (put_app_file):
 # there the map's map.yaml is emptied, and the engine passes over a map that doesn't load, so it shows nowhere.
 remove_test_map() {
 	if [[ $platform == simulator ]]; then
@@ -164,41 +285,171 @@ remove_test_map() {
 	fi
 }
 
-# Puts the game's files back as they were before the test, each whether or not the one before could be, then reads
-# the touch test map's verdicts.
-finish_test() {
-	local status=$?
-	set +e
-	if [[ -f $saved_settings ]]; then
-		if ! put_app_file "$settings" "$saved_settings"; then
-			echo "The game keeps the test's settings; its own are in $saved_settings" >&2
+# Copies the benchmark's logs back and sums them up, passing the summary's options: the device's log, which the app
+# writes as the game goes, and the engine's render and tick times, which the engine writes at the game's end.
+read_benchmark() {
+	local series
+	mkdir -p "$perf"
+	for series in device render tick_time; do
+		get_app_file "Documents/Logs/$prefix$series.csv" "$perf/$prefix$series.csv" || rm -f "$perf/$prefix$series.csv"
+	done
+	if [[ ! -f $perf/${prefix}device.csv ]]; then
+		echo "The game left no device log for $prefix" >&2
+		return 1
+	fi
+	python3 tools/perf/device_summary.py "$prefix" --logs "$perf" "$@" >"$perf/${prefix}summary.txt" || {
+		cat "$perf/${prefix}summary.txt"
+		return 1
+	}
+	cat "$perf/${prefix}summary.txt"
+}
+
+# Whether the life-cycle test's next start resumed the game, and when: once the save that it resumed has loaded, the
+# game writes a line in the debug.log of that start, which every start writes anew (PendingResume).
+read_restore() {
+	local line
+	if ! get_app_file Documents/Logs/debug.log "$project/debug.log"; then
+		echo "The next start's debug.log can't be copied from $device" >&2
+		return 1
+	fi
+	if line=$(grep -m 1 "^The interrupted game's save .* is resumed" "$project/debug.log"); then
+		echo "The next start resumed the game ${line##* is resumed }"
+		return
+	fi
+	if grep -q "^The interrupted game's save .* is being resumed" "$project/debug.log"; then
+		echo "The next start began to resume the game and hadn't finished when the test ended" >&2
+	else
+		echo "The next start didn't resume the game" >&2
+		grep "^The interrupted game's" "$project/debug.log" >&2 || echo "Its debug.log is in $project" >&2
+	fi
+	return 1
+}
+
+# Keeps a file of the game's aside in the .partial folder, if it has one. Nothing of the game's has changed yet, so
+# a copy that fails leaves nothing to put back.
+keep_aside() {
+	if app_file_exists "$1"; then
+		mkdir -p "$(dirname "$kept.partial/$1")"
+		if ! get_app_file "$1" "$kept.partial/$1"; then
+			echo "The game's $1 can't be kept aside" >&2
+			rm -rf "$kept.partial"
+			exit 1
+		fi
+	fi
+}
+
+# Puts a kept file back and lets its copy go, or takes the test's away where the game had none: on a device, which
+# can't remove a file, by copying the stand-in that the second argument names, if any, over it.
+put_back() {
+	if [[ -f $kept/$1 ]]; then
+		if put_app_file "$1" "$kept/$1"; then
+			rm "$kept/$1"
+		else
+			echo "The game on $device keeps the test's $1; its own is in $kept/$1" >&2
+			return 1
 		fi
 	elif [[ $platform == simulator ]]; then
-		remove_app_file "$settings"
+		remove_app_file "$1" || {
+			echo "The test's $1 can't be taken out of the game on $device" >&2
+			return 1
+		}
+	elif [[ -n ${2:-} ]]; then
+		put_app_file "$1" "$2" || {
+			echo "The game on $device keeps the test's $1" >&2
+			return 1
+		}
 	fi
-	if [[ $test != TouchTests ]]; then
-		if [[ -f $saved_lobby ]]; then
-			put_app_file "$lobby" "$saved_lobby" ||
-				echo "The game keeps the test's skirmish lobby; its own is in $saved_lobby" >&2
-		elif [[ $platform == simulator ]]; then
-			remove_app_file "$lobby"
-		else
-			put_app_file "$lobby" "$no_lobby" || echo "The game keeps the test's skirmish lobby" >&2
-		fi
-	fi
-	[[ $test == TouchTests ]] || exit "$status"
-	remove_test_map || echo "The touch test map is still in the game's folder of maps" >&2
+}
+
+# Reads the test map's verdicts from the game's lua.log.
+read_verdicts() {
 	if ! get_app_file Documents/Logs/lua.log "$project/lua.log"; then
 		echo "The game left no lua.log" >&2
-		exit 1
+		return 1
 	fi
-	grep "^TEST touch " "$project/lua.log"
-	if grep -q "^TEST touch .*: FAIL" "$project/lua.log" || ! grep -q "^TEST touch done" "$project/lua.log"; then
-		echo "The touch test map failed; see $project/lua.log" >&2
-		exit 1
+	grep "^TEST $map_name " "$project/lua.log"
+	if ! grep -q "^TEST $map_name started" "$project/lua.log"; then
+		echo "The $map_name test map never started; see $project/test-without-building.log" >&2
+		return 1
 	fi
-	exit "$status"
+	if grep -q "^TEST $map_name .*: FAIL" "$project/lua.log" ||
+		! grep -q "^TEST $map_name done" "$project/lua.log"; then
+		echo "The $map_name test map failed; see $project/lua.log" >&2
+		return 1
+	fi
 }
+
+# Ends the run with the status given, saying that the test was played if nothing failed. A run that Ctrl-C ended
+# ends by it, so that a shell running it in a loop stops too.
+end_run() {
+	if (($1 == 0)) && [[ $ran == true && $skipped == false ]]; then
+		echo "Played $test; its screens are in $screens."
+	fi
+	if [[ $interrupted == true ]]; then
+		trap - INT
+		kill -INT $$
+	fi
+	exit "$1"
+}
+
+# Puts the game's files back as they were before the test, each whether or not the one before could be, then reads
+# what the test map left: its verdicts, or the benchmark's logs.
+finish_test() {
+	local status=$? file
+	# A Ctrl-C from here on only marks the run, which sees to the game's files first.
+	trap 'interrupted=true' INT
+	set +e
+	# The game of a test that was stopped may still be running, and would save itself over the files put back.
+	if [[ $testing == true ]]; then
+		echo "The run stopped during $test, whose game may still be running on $device: the game's own files stay" \
+			"in $kept. End the game there, then copy each back to its path in the game's container and remove" \
+			"$kept." >&2
+		# Its map goes all the same: a save or a mark that the test's game leaves loads nothing without it.
+		if [[ -n $map_name ]] && ! remove_test_map; then
+			echo "The $map_name test map is still in the game's folder of maps" >&2
+		fi
+		end_run 1
+	fi
+	for file in "${kept_files[@]}"; do
+		if [[ $file == "$lobby" ]]; then
+			put_back "$file" "$empty" || status=1
+		else
+			put_back "$file" || status=1
+		fi
+	done
+	[[ ! -d $kept ]] || find "$kept" -depth -type d -empty -delete
+	[[ -n $map_name ]] || end_run "$status"
+	if ! remove_test_map; then
+		echo "The $map_name test map is still in the game's folder of maps" >&2
+		status=1
+	fi
+	# Before the test ran, or when it skipped itself, the device holds no results of this run's.
+	[[ $ran == true && $skipped == false ]] || end_run "$status"
+	case $test in
+	PerformanceTests)
+		read_benchmark || status=1
+		if [[ ! -f $perf/${prefix}render.csv ]]; then
+			echo "The game didn't reach its end; what the device logged is in $perf" >&2
+			status=1
+		fi
+		;;
+	LifecycleTests)
+		read_benchmark --require-return || status=1
+		read_restore || status=1
+		;;
+	*) read_verdicts || status=1 ;;
+	esac
+	end_run "$status"
+}
+
+# The tests leave a device alone for minutes at a time, so a locked one would fail only after the build.
+if [[ $platform == device ]]; then
+	xcrun devicectl device info lockState --quiet --device "$device" --json-output "$project/lock.json"
+	if [[ $(plutil -extract result.passcodeRequired raw "$project/lock.json") == true ]]; then
+		echo "$device is locked: unlock it, with Auto-Lock set to Never, and run this again" >&2
+		exit 1
+	fi
+fi
 
 run_xcodebuild build-for-testing -project "$project/DeviceTests.xcodeproj" -scheme DeviceTests \
 	-configuration Release -derivedDataPath "$project/DerivedData" -allowProvisioningUpdates \
@@ -208,32 +459,54 @@ run_xcodebuild build-for-testing -project "$project/DeviceTests.xcodeproj" -sche
 products=$project/DerivedData/Build/Products
 rm -rf "$products/Release-$sdk/DeviceTestsHost.app"
 cp -Rc "$game" "$products/Release-$sdk/DeviceTestsHost.app"
-# Nothing of the game's changes before the trap that puts it back is set.
-if [[ $test != UnitOrderTests ]]; then
-	if ! get_app_file "$settings" "$saved_settings"; then
-		rm -f "$saved_settings"
-	fi
-	if [[ $test != TouchTests ]] && ! get_app_file "$lobby" "$saved_lobby"; then
-		rm -f "$saved_lobby"
-	fi
-	: >"$no_lobby"
-	trap finish_test EXIT
-	if [[ $test == TouchTests ]]; then
-		put_app_file "$map" mods/yr/maps/test/touch
-	else
-		put_app_file "$lobby" "$no_lobby"
-	fi
+# Nothing of the game's changes before the trap that puts it back is set. By then the copies are on the disk, before
+# their folder takes the kept one's name, and so is the name.
+skipped=false
+ran=false
+testing=false
+interrupted=false
+list_documents
+# A lobby test's start names no game, so it would resume one that the player left in the background, in place of
+# the menu that the test plays; on a device nothing can take the mark away for the test.
+if [[ $lobby_test == true ]] && app_file_exists "$autosave_mark"; then
+	echo "$device has a game to resume, which $test would open in place of the menu: start the game there and" \
+		"end that game from its menu, then run the test again. Nothing was changed" >&2
+	exit 1
+fi
+mkdir -p "$kept.partial"
+for file in "${kept_files[@]}"; do
+	keep_aside "$file"
+done
+sync
+mv "$kept.partial" "$kept"
+sync
+: >"$empty"
+trap finish_test EXIT
+# Ctrl-C reaches xcodebuild too, which may end without a failure of its own: the run ends all the same.
+trap 'interrupted=true; exit 130' INT
+if [[ -n $map_name ]]; then
+	put_app_file "$map" "mods/yr/maps/test/$map_name"
+	# A start that never loads the map would leave an earlier run's lua.log, and its verdicts, in place.
+	put_app_file Documents/Logs/lua.log "$empty"
+elif [[ $lobby_test == true ]]; then
+	put_app_file "$lobby" "$empty"
 fi
 # The screens that a failed test kept show how far it came, so they are kept too.
 played=true
-run_xcodebuild test-without-building -xctestrun "$(find "$products" -maxdepth 1 -name '*.xctestrun' | head -n 1)" \
-	-only-testing "DeviceTests/$test" -resultBundlePath "$project/Results.xcresult" || played=false
+ran=true
+testing=true
+# xcodebuild hands the test runner each TEST_RUNNER_ variable without its prefix.
+TEST_RUNNER_YR_BENCHMARK_PREFIX=$prefix run_xcodebuild test-without-building \
+	-xctestrun "$(find "$products" -maxdepth 1 -name '*.xctestrun' | head -n 1)" -only-testing "DeviceTests/$test" \
+	-resultBundlePath "$project/Results.xcresult" || played=false
+testing=false
 [[ -d $project/Results.xcresult ]] || exit 1
 
 # A test that skips itself, as the lobby's do on a screen whose layout they don't know (D-287), keeps no screen.
 xcrun xcresulttool get test-results summary --path "$project/Results.xcresult" >"$project/summary.json"
 if [[ $(plutil -extract result raw "$project/summary.json") == Skipped ]]; then
 	echo "$test skipped itself on this device; its reason is in $project/Results.xcresult."
+	skipped=true
 	exit 0
 fi
 
@@ -256,4 +529,3 @@ if [[ $played == false ]]; then
 	echo "$test failed; the screens it kept are in $screens." >&2
 	exit 1
 fi
-echo "Played $test; its screens are in $screens."

@@ -9,7 +9,7 @@ five parts, each a PR stacked on the one before:
 | M13b | Touch controls | `touch-controls.md`, the scheme Wenbo approved; `touch-input.md`, how it is built |
 | M13c | The adaptive UI: the iPhone's drawer, 44-point targets, the safe area, the UI scale | `adaptive-ui.md` |
 | M13d | Game files installed from the Files app | this note |
-| M13e | Frame rate and memory in a mid-game skirmish, the full skirmish on both devices, the report | this note, later |
+| M13e | Frame rate and memory in a mid-game skirmish, the full skirmish on both devices, the report | this note |
 
 M12's report ends with sixteen risks. M13a settles risks 1 (Retina), 11 (120 Hz), 13 (energy, in part) and 14
 (backups), and the pause and audio session that M12 left to M13.
@@ -152,8 +152,9 @@ marker found then is the start's to resume.
 
 A single-player game talks to a server in the same app over a loopback socket, and iOS may take back a
 suspended app's sockets (Technical Note TN2277). If that happens, the game reports its connection lost, and
-the autosave is still in the Load menu. M13e checks on Wenbo's iPhone whether the connection survives long
-times in the background. Loading the autosave by itself then would be code that nothing here can test.
+the autosave is still in the Load menu. On the iPhone 17 Pro Max it survived ten minutes of suspension, in
+one run with the screen unlocked (M13e, "The life cycle on the device"). Loading the autosave by itself
+after a lost connection would be code that nothing here can test.
 
 **When the app starts** and finds the marker, it deletes the marker and loads the autosave, as the Load
 menu would (`Game.CreateAndStartLocalServer` with `LoadGameSave`), at the tick after the menu's map has
@@ -271,6 +272,158 @@ Renewing the profile needs the Mac unlocked, because Xcode keeps the account's c
 *Rejected:* building again every week, which takes twenty minutes where signing takes one, and gains
 nothing while the code hasn't changed.
 
+## On the devices (M13e)
+
+M13e measures the game on Wenbo's iPhone and iPad and plays a skirmish there by touch. On 24 December he asked for
+tests to do the playing for him, so each run is an XCUITest that `device-test.sh` starts. His part is to connect
+the devices and leave them unlocked, with Auto-Lock set to Never: the life-cycle check leaves a device alone for ten
+minutes, and the script refuses a locked one.
+
+The script keeps aside what a test changes of the game's files (the settings, the skirmish lobby, the autosave and
+its mark) and lets each copy go once it is back. A game that a test plays saves itself whenever the app leaves the
+screen, for the test's own trip to the background or for a call, an alert or Control Center over the game, so every
+test keeps the autosave and its mark, and ends the app after it without that save (`GameTestCase`): left running, its
+game would save itself over the autosave that the script had put back, the next time the app left the screen. The
+lobby's two start with no game of their own, so they would resume one that the player left in the background in place
+of their menu: they refuse to run while a game is marked, as nothing can take a mark away on a device. The copies go
+to `~/Library/Application Support/yr-remaster/device-test-kept/`, under each file's path in the game's container:
+outside any checkout, which removing a worktree would delete with its ignored files, and in a folder for each device,
+named by its model, or a simulator's name, and a hash of its identifier, which stays the same whether the run names
+the device or gives its identifier. No run empties that folder: a file that a run couldn't put back stays there, the
+only copy of the player's own, and so does every file of a run stopped during its test, whose game may still be
+running and would save itself over what was put back; the run fails, and the next run on that device refuses to start
+until they have been copied back. One gap is known: a test whose runner dies, which iOS may end for memory as it runs
+in the background throughout, or whose device drops its connection, ends without the teardown that ends the app, and
+the files go back all the same; a look at the device's processes before the put-back would close it. The copies are
+made in a `.partial` folder that becomes the kept one once all are made and written to the disk, so that a run cut
+short as it copies, or by a power cut, leaves nothing to mistake for the only copies.
+
+On a device the script tells a file that isn't there from a copy that failed by a listing of the game's Documents,
+read before the run (`devicectl device info files`). The listing names each file by its path below Documents, its
+folders' files too, as on Wenbo's iPhone on 24 December: `settings.yaml`, `Content/yr/<archive>`, `Logs/lua.log`. A
+file that the listing missed would go unkept and the test would write over it, so the script first requires the
+game's content in `Content/yr`, which every run needs, and changes nothing without it.
+
+### Frame rate and memory
+
+The scene is `perf-skirmish`, the renderers' benchmark (D-027): four AIs build from their corners on rich purses and
+fight while the camera tours the map, and the game ends by itself at tick 18000, after 12 minutes. Its first three
+minutes are the early game, minutes 5 to 8 the mid-game that PLAN names, and its last three the late game.
+
+The run uses the engine's benchmark mode (`Launch.Benchmark`): at the game's end the engine writes each of its
+performance series by tick (`render`, `tick_time` and the rest) and quits. Those are times on the CPU. What a player
+sees is the frame rate after the presenter's pacing, and what makes iOS end an app is its memory, so the host adds
+both:
+
+- **The host's log.** While `Launch.Benchmark` is among the launch arguments, the host writes `<prefix>device.csv`
+  beside the engine's series, one line a second: the frames that the engine drew in that second (it counts them in
+  `Game.RenderFrame`), the app's footprint, the memory left to it before iOS ends it, the thermal state and Low
+  Power Mode. Each line is flushed as it is written, so a run that iOS ends still leaves its numbers.
+- **`yrs_read_device_load`**, in the Swift services, reads the footprint (`phys_footprint`, the number that iOS holds
+  against an app's limit), the memory left (`os_proc_available_memory`), the thermal state and Low Power Mode, as
+  plain C numbers (D-014). The host's log reads it once a second, on a thread of its own.
+- **`device-test.sh TEAM DEVICE PerformanceTests`** puts the map into the game's folder of maps, starts it with the
+  benchmark on and the device's own UI scale, waits until the game has quit, and copies the series back into
+  `build/perf/ios/`, each run named after the test, the device's model (not the name its owner gave it) and the
+  run's start. `tools/perf/device_summary.py` prints each window's frames a second (median, 5th percentile, lowest),
+  the footprint's peak against the limit, the seconds spent hot or in Low Power Mode, and the engine's render and
+  tick times. The test keeps a screen in each window, so a window's lowest second may be the screen's.
+
+A test can't switch Low Power Mode, so the log records whether it was on; one run with it on, switched by Wenbo,
+shows the cap of 30 frames.
+
+*Rejected:*
+- **Instruments (`xctrace`)**: a trace for each run, read by hand, where a CSV goes straight into the report.
+- **`XCTMemoryMetric` around the run**: memory alone, without the frame rate.
+- **The engine's performance text** (`Debug.PerfText`): on the screen only.
+- **A count in the Metal presenter**: the engine already counts the frames it draws, and the presenter shows each.
+
+### A skirmish by touch
+
+`touch-skirmish`, a test map, holds a short skirmish: the player's MCV and a purse, and an enemy's reactor on the
+same screen, with no AI and with build times cut short. `SkirmishTests` plays it with fingers alone, as M13b's touch
+test plays its cases, through an iPhone's drawer and an iPad's sidebar:
+
+1. two taps on the MCV select it and deploy it;
+2. the sidebar builds a power plant and barracks, and a tap places each;
+3. a tap selects the barracks and a tap on open ground sets their rally point; the infantry tab trains five
+   soldiers, who gather there;
+4. the app goes to the background for half a minute and comes back, as when a call comes in;
+5. a box that a finger draws selects the soldiers, and a tap on the reactor sends them against it;
+6. the reactor falls and the game declares the victory.
+
+The map's script writes each step's verdict to `lua.log`, which `device-test.sh` reads back, as for the touch test.
+The points reach 290 points right of the screen's centre, clear of an iPhone Pro Max's drawer rail and of an iPad's
+sidebar; on a narrower screen, such as a closed iPhone Duo's, the test skips itself. The checks allow for a
+building's footprint around the tapped cell. Played once on the Mac by orders in place of taps, a check of the map
+that isn't kept, the steps pass, and the reactor falls 20 seconds after the order.
+
+The fourth step makes the game save itself as the app leaves the screen, over the player's autosave, which the
+script keeps aside with its mark, as for every test.
+
+*Rejected:* a skirmish against an AI. Its moves differ from game to game, so taps planned ahead miss, and beating it
+takes far longer than a test should.
+
+### The life cycle on the device
+
+M13a left three checks for the devices: whether the game's loopback connection survives a long time in the
+background, how long a restore takes, and an interruption. `LifecycleTests` plays the benchmark map for four
+minutes, sends the app to the background for ten, brings it back for one, then sends it away again and ends it
+there, as iOS ends a suspended app. The next start resumes the autosave, and a screen every ten seconds, named by
+the seconds since the launch, shows when the restore ends.
+
+The host's log stops while iOS suspends the app. Under `xcodebuild test-without-building` on the iPhone 17 Pro Max
+and the iPad Pro 11-inch (M4), iOS didn't suspend it: the log went on through the ten minutes without a frame. The
+paused game ticked on all the same, as its tick counts the orders of the game's server, which a pause doesn't stop
+(D-290). `device_summary.py` reports each stretch away: a gap in the log, or over five seconds without a frame in
+which the game ticked on at half its speed or more, which a game that hangs or loads doesn't. It gives the game's
+tick as the app left, as it came back and 30 seconds after the return, and leaves the stretch, the line before it
+and the first line back out of the frame rates. A stretch that the log ends in, as the app's end in the background
+ends it, has no return to report. The tick stands still after the return if the connection was lost, and plays on
+only for the few ticks whose orders the game already had. The game went on if the log goes on for those 30 seconds
+and the game played at least half its speed in them; `device-test.sh TEAM DEVICE LifecycleTests` fails otherwise
+(`--require-return`). Only a suspension puts the connection at risk, so under Xcode a pass shows the game going on
+after a time away, not after a suspension, and the summary marks such a stretch as not suspended.
+
+M13e checked the suspension itself once, without Xcode: devicectl alone launched the game on the benchmark map,
+brought Settings to the front for ten minutes, brought the game back for one and ended it, with the player's
+settings, autosave and mark kept aside as `device-test.sh` keeps them. iOS suspended the game, its log stopping for
+599.8 seconds, and the same process came back. In the 30 seconds after the return the game played 750 ticks, its
+full speed: the connection survived. The iPhone stayed unlocked, as its Auto-Lock is off for the tests, so a
+suspension with the screen locked wasn't tried. Its steps, for a run again (DEVICE as for `device-test.sh`, APP the
+app's bundle ID from `app_bundle_id`, PREFIX a run's name ending in "-", and PID the process that the launch gives):
+
+```sh
+# First, as device-test.sh does: keep the player's Documents/settings.yaml and Documents/Saves/yr/<version>/
+# autosave.orasav and autosave.resume aside with devicectl device copy from, and copy the benchmark map to
+# Documents/maps/yr/<version>/perf-skirmish with devicectl device copy to.
+xcrun devicectl device process launch --device DEVICE --terminate-existing APP --app-arg=Launch.Map=perf-skirmish \
+	--app-arg=Launch.Benchmark=PREFIX --app-arg=Game.IntroductionPromptVersion=1 \
+	--app-arg=Debug.SystemInformationVersionPrompt=6 --app-arg=Debug.SendSystemInformation=False
+sleep 240
+xcrun devicectl device process launch --device DEVICE com.apple.Preferences  # Settings to the front
+sleep 600
+xcrun devicectl device process launch --device DEVICE APP  # the same process back, as its PID shows
+sleep 60
+xcrun devicectl device process terminate --device DEVICE --pid PID
+# Then copy Documents/Logs/PREFIXdevice.csv back, empty the map's map.yaml, put the kept files back, and run
+# python3 tools/perf/device_summary.py PREFIX --logs <folder> --require-return.
+```
+
+As a start begins to resume the save, the game writes a line in that start's `debug.log` (`PendingResume`), and
+another once the save has loaded (`INotifyGameLoaded`), with the game's tick, the milliseconds since the engine's
+start (the launch from there until the game plays) and those since its load began (the restore's own time). Every
+start writes `debug.log` anew, so the second line is there only if that start resumed the game, and the script fails
+without it, saying whether the restore began and hadn't finished within the test's four minutes, whose end waits for
+the log's five-second flush, or didn't begin. `lua.log` wouldn't do: the engine writes it anew only for a map with a
+script, which the menu isn't, so a start that didn't resume would leave the first start's in place. A resume whose
+load never ends, as when its server fails, is forgotten when the menu's map loads again, which happens before the
+app's start resumes a game and otherwise only after a game; a later save of the same map, loaded from the menu, gives
+no line.
+
+The interruption is the skirmish's fourth step. A test can't place a call, and to the app a call is what the home
+button is: it resigns active.
+
 ## Tests
 
 | What | How |
@@ -282,3 +435,6 @@ nothing while the code hasn't changed.
 | Life cycle | NUnit tests of the state machine and of the save's and the marker's files. On the simulators, driven by `simctl`: home and back (the save and its marker, the marker gone again, the game timer going on, the pause and unpause in the next save's orders), then home and ended (the next start resumes the game). Then the same on the iPhone |
 | Re-signing | `resign.sh` on a copy of the device build, with the profile's renewal and the install left out. Then on Wenbo's iPhone: the app starts, its files still there |
 | The Files app | NUnit tests of the resolver with a stand-in for the host: the picker after the folders, a cancel, a folder that isn't the release, a host that fails, the ID files downloaded before they are read, also from a hidden stand-in by the name in its own case; of the action: each file downloaded before it is copied, also from a stand-in, and named meanwhile; both inside a folder that can't be listed. CI's Linux job runs them on a disk that minds case, as an iPhone's does and the Mac's doesn't; they ran so here on a disk image too. Swift tests of a download on the Mac. By hand on the iPhone's and the iPad's simulators: the game without its files, a cancel, an empty folder, and a copy of the game's folder in "On My iPhone" chosen, copied, and the main menu. On Wenbo's devices by hand, from iCloud Drive |
+| Frame rate and memory | Swift tests of `yrs_read_device_load` on the Mac; pytest for `device_summary.py`; `PerformanceTests` on Wenbo's iPhone and iPad |
+| A skirmish by touch | `SkirmishTests` on Wenbo's iPhone and iPad, judged by the map's verdicts; the steps played once by orders on the Mac first |
+| Life cycle on the devices | pytest for the stretches away in `device_summary.py`; `LifecycleTests` on Wenbo's iPhone and iPad, judged by the return in the log and the restore's line in `debug.log`; NUnit for `PendingResume`; a suspension once, without Xcode, by devicectl alone |

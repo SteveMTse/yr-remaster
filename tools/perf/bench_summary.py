@@ -29,6 +29,8 @@ TO_PERCENT = 100.0
 DEFAULT_LOGS = pathlib.Path.home() / "Library" / "Application Support" / "OpenRA" / "Logs"
 HEADER = ("tick", "time [ms]")
 RUN_SEPARATOR = "-"
+# The iOS app's own log beside the engine's series, in a form of its own (tools/perf/device_summary.py).
+DEVICE_LOG = "device"
 
 
 @dataclass(frozen=True)
@@ -162,7 +164,7 @@ def load_run(
 
     Run prefixes end with "-" and engine series names never contain one, so the files of
     a run with a longer prefix (m1-opengl-old- next to m1-opengl-) are not mistaken for
-    series of this run.
+    series of this run. The iOS app's own log, DEVICE_LOG, is no series of the engine's.
 
     With ticks, only the samples of those ticks are kept, after the first skip are dropped.
     """
@@ -173,7 +175,7 @@ def load_run(
     run: dict[str, Summary] = {}
     for path in sorted(logs.glob(f"{glob.escape(prefix)}*.csv")):
         series = path.name.removeprefix(prefix).removesuffix(".csv")
-        if RUN_SEPARATOR in series:
+        if RUN_SEPARATOR in series or series == DEVICE_LOG:
             continue
 
         if ticks is None:

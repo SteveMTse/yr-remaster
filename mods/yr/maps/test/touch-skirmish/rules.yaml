@@ -1,0 +1,18 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, touch-skirmish.lua
+	MissionData:
+		Briefing: A short skirmish played by a finger on an iPhone or iPad: platform/ios/DeviceTests.swift plays it and reads its results from lua.log.
+
+# The power plant, the barracks and each soldier come within the device test's waits (touch-skirmish.lua).
+gapowr:
+	Buildable:
+		BuildDuration: 100
+
+gapile:
+	Buildable:
+		BuildDuration: 100
+
+e1:
+	Buildable:
+		BuildDuration: 50

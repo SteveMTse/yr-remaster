@@ -3814,6 +3814,38 @@ it, more than the spike needs.
 Consequences: a second app, the runner, stays on the device beside the game; the device needs UI
 Automation on in its Developer settings; a person compares the two screens.
 
+## D-260 — M13e measures the devices from inside the app, under the engine's benchmark (2026-12-24, M13)
+Context: PLAN's step 4 asks for 60 frames a second in a mid-game skirmish on Wenbo's devices, 30 on low battery,
+and memory measured against the iPhone's limits, and M13's acceptance wants the numbers in the report. The engine's
+benchmark mode writes its times on the CPU by tick, which leave out the presenter's pacing and the memory that iOS
+counts against an app.
+Decision: the scene is the `perf-skirmish` map (D-027), run in the engine's benchmark mode by an XCUITest that
+`device-test.sh` starts (`PerformanceTests`). While `Launch.Benchmark` is set, the iOS host writes
+`<prefix>device.csv` beside the engine's series: each second, the frames that the engine drew (`Game.RenderFrame`),
+and from the Swift services (`yrs_read_device_load`) the app's footprint, the memory left to it before iOS ends
+it, the thermal state and Low Power Mode. `tools/perf/device_summary.py` sums up three windows: the early game (the
+first three minutes), the mid-game (minutes 5 to 8) and the late game (the last three).
+Rejected: Instruments' traces, read by hand; `XCTMemoryMetric`, memory alone; the engine's performance text, on
+the screen only; a frame count in the Metal presenter, which the engine's own count makes needless.
+Consequences: the runs need the devices connected and unlocked, with Auto-Lock set to Never, as the life-cycle check
+leaves a device alone for ten minutes. Low Power Mode, which no test can switch, is recorded, and its cap shows in a
+run that Wenbo switches it on for.
+
+## D-261 — An automated skirmish by touch stands in for Wenbo's own (2026-12-24, M13)
+Context: M13's acceptance is that Wenbo plays a full skirmish on his iPhone and iPad with no keyboard or mouse. On
+24 December he asked for tests to do it instead: "Can you automate these tests? I don't want to play myself".
+Decision: `touch-skirmish`, a test map, holds a short skirmish: the player's MCV and a purse, an enemy's reactor
+with no AI on the same screen, and short build times. `SkirmishTests` plays it by touch alone on both devices: it
+deploys the MCV, builds a power plant and barracks and places them, sets the barracks' rally point and trains
+soldiers, sends the app to the background and back, then selects the soldiers with a box and sends them against
+the reactor until the game declares the victory. The map's script writes each step's verdict to `lua.log`, as
+M13b's touch test does. With the frame rate and memory of the four AIs' game (D-260), it stands for the full
+skirmish.
+Rejected: a skirmish against an AI, whose moves differ from game to game, so that taps planned ahead miss, and whose
+defeat takes far longer than a test should.
+Consequences: the test proves each step of a skirmish by touch, not a long game's play; D-260's run carries a long
+game's load.
+
 ## D-270 — The engine measures an SDL window in points on iOS as on macOS (2026-12-23, M13)
 Context: on iOS the engine drew at one pixel per point and the drawable stretched the frame two or three
 times, so text and the UI were soft (M12's risk 1). SDL measures windows and the positions of input events
@@ -4152,6 +4184,9 @@ Consequences: the windows on a skirmish's path fit the closed screen. The iPhone
 change, but for the compact info window's width; the game menu moves on any window under 1100 wide, a Mac's small
 window included, where it overlapped the info window. ra2's debug tab, a developer panel, keeps its layout,
 which phones cut off.
+Amended on 24 December 2026 (M13e): yr's copy of the debug tab, the cheats tab, fits phones after all. On a compact
+screen it hides its visualizations, a developer's overlays, and on a narrow one its columns close up, the buttons
+two to a row (adaptive-ui.md).
 
 ## D-288 — On a touch screen the world's tooltip stays hidden (2026-12-24, M13)
 Context: the engine raises a tooltip for what lies under the pointer, after a short delay. A finger leaves the
@@ -4191,3 +4226,28 @@ files and a copy of our own that find the files without the engine's helpers, wh
 Consequences: the content screens keep their 32-point buttons on an iPhone, for a screen seen once. The access
 to the chosen folder lasts until the next choice or the app's end. iCloud Drive's downloads can't be tried on
 the simulators, which have no account: Wenbo's devices try them.
+
+## D-290 — iOS didn't suspend the app under Xcode's tests, so a suspension was checked without them (2026-12-24, M13)
+Context: `LifecycleTests` sends the game to the background for ten minutes, where iOS should suspend it, and the
+summary judged the game's loopback connection to its server (Technical Note TN2277) by the ticks after the gap
+that a suspension leaves in the host's log. On the iPhone 17 Pro Max, under `xcodebuild test-without-building`,
+iOS never suspended the app: the log went on through the ten minutes without a frame, while the paused game ticked
+on, and the summary failed a run whose test, save, return and restore had all passed; nor did iOS suspend it later
+on the iPad Pro 11-inch (M4). An answer on Apple's developer forums says that iOS relaxes its suspension for an
+app attached to Xcode ("Force background suspension", https://developer.apple.com/forums/thread/776754); that this
+covers an app under XCTest is a reading of these two runs, not established.
+Decision: `device_summary.py` counts two kinds of stretch away: a gap in the log, as iOS suspended the app, and
+over five seconds without a frame in which the game ticked on at half its speed or more, which a game that hangs
+or loads doesn't, reported as not suspended. Both are judged from the first line back. Whether the connection
+survives a real suspension was checked once without Xcode: devicectl alone launched the game on the benchmark map,
+brought Settings to the front for ten minutes and the game back for one. iOS suspended the game for the ten
+minutes, and after the return the game played on at its full speed.
+Rejected: waiting in the test for the state `runningBackgroundSuspended`, which never comes under Xcode;
+`devicectl device process suspend`, which stops the process without iOS's own suspension, the one that may take
+sockets back; a mode of `device-test.sh` that drives the game with devicectl in place of XCTest, a second way of
+running the game in the script for a check made once; a column for the app's state in the host's log, which would
+make the stretches exact, at the cost of the log's format, for what its frames and ticks already show.
+Consequences: `LifecycleTests` checks under Xcode what it can: the save as the app leaves, the game going on after
+ten minutes away, and the restore; its pass doesn't test the connection, and the summary says so by marking the
+stretch as not suspended. The connection's survival rests on one run on the iPhone, unlocked, as its Auto-Lock is
+off for the tests: a suspension with the screen locked wasn't tried.

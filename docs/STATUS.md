@@ -7,10 +7,13 @@ _Claude Code updates this file at the end of every session and every milestone._
 - **Milestone:** the Mac version is complete (24 December). M11b, the app's final check, ran by itself at Wenbo's
   word (D-248): the app in `/Applications` played test maps and two skirmishes of AIs as a new account. The iOS
   port goes on in M13, in a session and worktree of its own, and M14, the films, in another.
-- **Merged into `main`:** everything up to #118, #110 and #120 (24 December): M0 to M4, M5a to M5k, M6a to M6g, M7
-  to M10, M11a to M11c, M12 and M13a to M13c2. Before M9's six PRs went in, each of their commits passed CI's
-  checks on its own, and so did their merge with `main`.
-- **Up for merge:** M13d, the game's files from the Files app (#119).
+- **Merged into `main`:** everything up to #120 (24 December): M0 to M4, M5a to M5k, M6a to M6g, M7 to M10, M11a
+  to M11c, M12 and M13a to M13d. Before M9's six PRs went in, each of their commits passed CI's checks on its own,
+  and so did their merge with `main`.
+- **In progress:** M13e, the iOS port on Wenbo's iPhone and iPad (`m13e-devices`), is ready in #121: every
+  device test passes on both, 60 FPS in the mid-game and 30 in Low Power Mode. M13 then has left the import's
+  runs, which wait for a restart of the Mac and for the game's folder in iCloud Drive, and the layouts that Wenbo
+  picks in the canvas.
 - **Played again after the true speeds:** on `main`, every mission of both campaigns of Yuri's Revenge is still won
   and lost on hard, now that units move at the original's speeds (task 112).
 - **Left for the Mac version:** nothing. What Wenbo notes when he plays becomes an issue (D-248); the known gaps
@@ -51,7 +54,7 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M11 | macOS .app — Mac version complete | ✅ merged: M11a (#61); M11b (#120), the app's final check as a new account, by itself (D-248) | [M11a](reports/M11a.md), [M11b](reports/M11b.md) |
 | M11c | Cheats (D-246) | ✅ merged (#110): the game clicks through the Cheats tab by itself, in the development build and in the installed app (D-247) | [M11c](reports/M11c.md) |
 | M12 | iOS feasibility spike | ✅ merged (#105): passes on the iPad and iPhone simulators and on Wenbo's iPhone, the menu, a map, units ordered by touch; a Go for M13 | [M12](reports/M12.md) |
-| M13 | iOS full port | 🟡 M13a (#107), M13b (#108), M13c1 (#109) and M13c2 (#117) merged; the rest goes on in a session of its own | [M13a](reports/M13a.md), [M13b](reports/M13b.md), [M13c1](reports/M13c1.md), [M13c2](reports/M13c2.md) |
+| M13 | iOS full port | 🟡 M13a (#107), M13b (#108), M13c1 (#109), M13c2 (#117) and M13d (#119) merged; M13e on the devices ready in #121; left: the import's runs and the layouts Wenbo picks | [M13a](reports/M13a.md), [M13b](reports/M13b.md), [M13c1](reports/M13c1.md), [M13c2](reports/M13c2.md), [M13d](reports/M13d.md), [M13e](reports/M13e.md) |
 | M14 | Cutscenes (stretch) | ⬜ | |
 
 ## Current milestone tasks (M4d)
@@ -214,8 +217,9 @@ the rest. Its parts are PRs of their own, in this order:
           in the report; every commit checked
     - [x] report (`reports/M13c2.md`)
     - [x] PR #117, against main
-- [ ] M13d, the game's files installed from the Files app, checked by name and hash. Branch
-      `m13d-files-import`, on main after #117; its section of `design/ios-port.md` (D-289):
+- [x] M13d, the game's files installed from the Files app, checked by name and hash. Branch
+      `m13d-files-import`, on main after #117; its section of `design/ios-port.md` (D-289); merged
+      as #119 on 24 Dec:
   - [x] the engine's installer asks for the game's folder in the Files app; the ID files and each
         copy are downloaded from iCloud Drive first, a missing file is named, and each copy is
         compared with the game's file, as `install_content.py` does
@@ -227,12 +231,26 @@ the rest. Its parts are PRs of their own, in this order:
         folder, a file that iCloud shows as a hidden stand-in is downloaded by the name in its own
         case, the file is named while it downloads, a sheet that UIKit drops doesn't keep the
         picker busy; the installer's tests also on a disk that minds case, as an iPhone's
-  - [ ] the import played on the iPhone's and the iPad's simulators, by an automated test; it waits
-        for a restart of the Mac, whose simulator service hangs, and moves to M13e (a known gap)
+  - [x] the import's run on the iPhone's and the iPad's simulators, an automated test, handed to
+        M13e: it waits for a restart of the Mac, whose simulator service hangs (a known gap)
   - [x] report (`reports/M13d.md`)
-  - [x] PR, against main (#119), ready; the simulator run is its known gap
-- [ ] M13e, the import's run on the simulators after a restart; a mid-game skirmish's frame rate
-      and memory; a full skirmish on the iPhone and iPad, by an automated test; report; PR
+  - [x] PR #119, against main
+- [x] M13e, on the devices: a mid-game skirmish's frame rate and memory; a full skirmish on the
+      iPhone and iPad, by an automated test; report; PR. Branch `m13e-devices`, on main after #119
+      (D-260, D-261, D-290):
+  - [x] the device's load read in Swift, the host's log under the engine's benchmark, and
+        `device_summary.py`, which reports each time away, suspended or not
+  - [x] `PerformanceTests`, `LifecycleTests` and `SkirmishTests`; the restore's lines in
+        `debug.log`; `device-test.sh` keeps the player's files aside and puts them back
+  - [x] on the iPhone 17 Pro Max and the iPad Pro 11-inch (M4): every test passes; 60 FPS in the
+        mid-game, 30 in Low Power Mode; footprint peaks of 1,059 and 1,189 MiB
+  - [x] the suspension without Xcode: the game's connection survived ten minutes (D-290);
+        `resign.sh` on the iPhone
+  - [x] six reviews, a final look and two more on the summary's change, all approving
+  - [x] the import's runs, handed to M13's next part: on the simulators after a restart of the
+        Mac, and from iCloud Drive on a device once Wenbo puts the game's folder there
+  - [x] report (`reports/M13e.md`)
+  - [x] PR #121, against main
 
 ## M5 tasks
 

@@ -5,9 +5,8 @@ import XCTest
 /// there. XCUITest can read nothing in the game's view, which Metal draws, so the test keeps the screen from
 /// before and after the order for a person to compare; it fails only where it can't play the order.
 @MainActor
-final class UnitOrderTests: XCTestCase {
+final class UnitOrderTests: GameTestCase {
 	func testMcvDrivesToTappedGround() {
-		let game = XCUIApplication()
 		// The first start's two windows are taken as answered, without the system information, as the
 		// simulators' runs have them; a touch is a left click, which orders only in the classic mouse style.
 		game.launchArguments = [
@@ -43,57 +42,44 @@ final class UnitOrderTests: XCTestCase {
 /// offsets below are those of the units and spots that the script places, and its header lists them. The screen after
 /// each step is kept, for the gestures that only a person can judge: a hold on a build icon and a pinch.
 @MainActor
-final class TouchTests: XCTestCase {
+final class TouchTests: GameTestCase {
 	/// How far the ring's buttons are from the spot held, in points (mods/yr/chrome/touch.yaml).
 	private static let ringRadius: CGFloat = 48
-
-	private let game = XCUIApplication()
 
 	/// Where the game lays its UI out (gameArea), read once it has started.
 	private var area = CGRect.zero
 
-	/// Whether the game lays its chrome out for an iPhone, with the sidebar in a drawer that a tap on its tab opens.
-	private var isCompact: Bool {
-		area.isCompactGameArea
+	/// Where the chrome puts what the test taps, in the game's area.
+	private var screen: GameScreen {
+		GameScreen(game: game, area: area)
 	}
 
 	func testEveryGesture() {
-		// The engine saves the settings that launch arguments change: device-test.sh keeps the app's settings
-		// aside for the run and puts them back after it.
-		game.launchArguments = [
-			"Launch.Map=touch",
-			"Graphics.ViewportDistance=Native",
-			"Graphics.UIScale=1",
-			"Game.IntroductionPromptVersion=1",
-			"Debug.SystemInformationVersionPrompt=6",
-			"Debug.SendSystemInformation=False",
-		].map { "--app-arg=\($0)" }
-		XCUIDevice.shared.orientation = .landscapeLeft
-		game.launch()
+		game.launchForTest(with: ["Launch.Map=touch"] + XCUIApplication.testLayout)
 		wait(20)
 		area = game.gameArea
 		keepScreen(named: "start")
 
 		// tap: a tap on a tank selects it, and a tap on open ground sends it there.
-		map(-150, -45).tap()
+		screen.map(-150, -45).tap()
 		wait(1)
-		map(-300, -60).tap()
+		screen.map(-300, -60).tap()
 		wait(10)
 		keepScreen(named: "tap")
 
 		// double-tap: a double tap on a soldier selects every soldier on the screen, and a tap sends them. A tap
 		// selects only what it lands on, and a soldier's figure stands above and right of its cell's centre.
-		map(10, 73).doubleTap()
+		screen.map(10, 73).doubleTap()
 		wait(1)
-		map(-300, 90).tap()
+		screen.map(-300, 90).tap()
 		wait(10)
 		keepScreen(named: "double-tap")
 
 		// box: one finger dragged around both tanks, the first where the tap sent it, selects them, and a tap sends
 		// them. The drag starts at the box's right, on open ground: its left is under an iPhone's command column.
-		map(-110, -100).press(forDuration: 0.1, thenDragTo: map(-340, 45))
+		screen.map(-110, -100).press(forDuration: 0.1, thenDragTo: screen.map(-340, 45))
 		wait(1)
-		map(-60, -90).tap()
+		screen.map(-60, -90).tap()
 		wait(10)
 		keepScreen(named: "box")
 
@@ -104,43 +90,43 @@ final class TouchTests: XCTestCase {
 		wait(1)
 		game.gameElement.twoFingerTap()
 		wait(1)
-		map(60, 30).tap()
+		screen.map(60, 30).tap()
 		// Long enough for a tank that the two-finger tap left selected to reach the ground tapped.
 		wait(10)
 		firstGroup.tap()
 		wait(1)
-		map(120, -90).tap()
+		screen.map(120, -90).tap()
 		wait(10)
 		keepScreen(named: "strip")
 
 		// ring-force-move: with the group still selected, a hold on open ground opens the ring there, and its
 		// force-move, left of the spot held, sends the tanks to the spot.
-		map(120, 0).press(forDuration: 1)
+		screen.map(120, 0).press(forDuration: 1)
 		wait(1)
 		keepScreen(named: "ring")
-		map(120 - Self.ringRadius, 0).tap()
+		screen.map(120 - Self.ringRadius, 0).tap()
 		wait(10)
 		keepScreen(named: "ring-force-move")
 
 		// ring-attack-move: the same with the ring's attack-move, right of the spot held.
-		map(120, 90).press(forDuration: 1)
+		screen.map(120, 90).press(forDuration: 1)
 		wait(1)
-		map(120 + Self.ringRadius, 90).tap()
+		screen.map(120 + Self.ringRadius, 90).tap()
 		wait(10)
 		keepScreen(named: "ring-attack-move")
 
 		// fold-hold: a hold on the strip's fold button leaves the group selected, so a tap on open ground sends it.
 		foldButton.press(forDuration: 1)
 		wait(1)
-		map(-60, 30).tap()
+		screen.map(-60, 30).tap()
 		wait(10)
 		keepScreen(named: "fold-hold")
 
 		// minimap: a tap on the minimap's centre moves the view there and sends nothing; the script waits five
 		// seconds after the view has moved before it looks at the group. On an iPhone the minimap is in the
 		// sidebar's drawer, which a tap on its tab opens.
-		if isCompact {
-			drawerTab(whileOpen: false).tap()
+		if screen.isCompact {
+			screen.drawerTab(whileOpen: false).tap()
 			wait(1)
 			keepScreen(named: "drawer-open")
 		}
@@ -151,35 +137,27 @@ final class TouchTests: XCTestCase {
 		// placement: by now the script has moved the view beside the base. A tap on the sidebar's first build icon
 		// builds it, in a few seconds on the test map; a tap on the icon once it is ready starts its placement,
 		// which closes an iPhone's drawer, and a tap on the ground places it there, where the drawer was.
-		firstBuildIcon.tap()
+		screen.buildIcon(column: 0).tap()
 		wait(6)
-		firstBuildIcon.tap()
+		screen.buildIcon(column: 0).tap()
 		wait(1)
 		keepScreen(named: "placing")
-		map(60, 0).tap()
+		screen.map(60, 0).tap()
 		wait(2)
 		keepScreen(named: "placement")
 
 		// A tap on the first build icon starts its production again, and a hold puts it on hold.
-		if isCompact {
-			drawerTab(whileOpen: false).tap()
-			wait(1)
-		}
-		firstBuildIcon.tap()
+		screen.openProduction()
+		screen.buildIcon(column: 0).tap()
 		wait(1)
-		firstBuildIcon.press(forDuration: 1)
+		screen.buildIcon(column: 0).press(forDuration: 1)
 		wait(1)
 		keepScreen(named: "production-held")
 		XCTAssertEqual(game.state, .runningForeground, "the game stopped during the gestures")
-		// The engine writes its logs to disk every five seconds, and the run ends the game.
-		wait(6)
 
 		// Fingers spread apart zoom in. XCUITest pinches at the centre of the game's area, which an iPhone's drawer,
 		// open since the hold, covers: the drawer closes first.
-		if isCompact {
-			drawerTab(whileOpen: true).tap()
-			wait(1)
-		}
+		screen.closeProduction()
 		game.gameElement.pinch(withScale: 2, velocity: 1)
 		wait(2)
 		keepScreen(named: "pinched")
@@ -188,75 +166,52 @@ final class TouchTests: XCTestCase {
 	/// The strip's button of group 1, at the top left beside the support powers' column (mods/yr/chrome/touch.yaml):
 	/// on an iPhone right of the command column, with buttons of 44 points.
 	private var firstGroup: XCUICoordinate {
-		isCompact ? screen(124 + 48 + 22, 10 + 22) : screen(80 + 28 + 19, 10 + 18)
+		screen.isCompact ? screen.point(124 + 48 + 22, 10 + 22) : screen.point(80 + 28 + 19, 10 + 18)
 	}
 
 	/// The strip's fold button, left of its group buttons.
 	private var foldButton: XCUICoordinate {
-		isCompact ? screen(124 + 22, 10 + 22) : screen(80 + 12, 10 + 18)
+		screen.isCompact ? screen.point(124 + 22, 10 + 22) : screen.point(80 + 12, 10 + 18)
 	}
 
 	/// The centre of the minimap, in the top right corner of the sidebar's top part
 	/// (mods/yr/chrome/ingame-player.yaml): 219 to 17 points from the part's right edge, 49 to 206 from the top. In an
 	/// iPhone's drawer, 468 points wide, the part stands left of the production.
 	private var minimapCentre: XCUICoordinate {
-		fromRight(isCompact ? 234 + 118 : 118, 127)
+		screen.fromRight(screen.isCompact ? 234 + 118 : 118, 127)
 	}
+}
 
-	/// The first icon of the sidebar's production palette, 210 points from the right edge and 2 below the top of the
-	/// production, 60 by 48. The production stands 275 points from the top, or 30 in an iPhone's drawer.
-	private var firstBuildIcon: XCUICoordinate {
-		fromRight(210 - 30, (isCompact ? 30 : 275) + 2 + 24)
-	}
+/// A test of the game that ends the app once the test is over. Left running, the test's game would save itself over
+/// the player's autosave, which device-test.sh puts back after the test, the next time the app left the screen
+/// (InterruptedGame); terminate() ends the app without that save.
+@MainActor
+class GameTestCase: XCTestCase {
+	let game = XCUIApplication()
 
-	/// The tab of an iPhone's drawer, in the middle of the rail at the right edge while the drawer is closed and at the
-	/// drawer's left edge while it is open (SidebarDrawerLogic).
-	private func drawerTab(whileOpen open: Bool) -> XCUICoordinate {
-		fromRight((open ? 468 : 0) + 22, area.height / 2)
-	}
+	override func tearDown() {
+		// XCTest tears a test down on the main thread. The engine writes its logs every five seconds, and the script
+		// reads what the test left in them.
+		MainActor.assumeIsolated {
+			if game.state != .notRunning {
+				wait(6)
+				game.terminate()
+			}
+		}
 
-	/// The point at an offset in points from the centre of the screen, where the map's centre cell is: the world's
-	/// view fills the screen, under what covers its edges too (D-285).
-	private func map(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
-		game.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(CGVector(dx: x, dy: y))
-	}
-
-	/// The point at an offset in points from the top left corner of the game's area.
-	private func screen(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
-		game.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: area.minX + x, dy: area.minY + y))
-	}
-
-	/// The point at points left of the game area's right edge and below its top.
-	private func fromRight(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
-		screen(area.width - x, y)
-	}
-
-	/// Gives the game the time that what it was given takes to show: nothing in its view, which Metal draws, can say.
-	private func wait(_ seconds: TimeInterval) {
-		Thread.sleep(forTimeInterval: seconds)
+		super.tearDown()
 	}
 }
 
 /// The skirmish lobby, where M13b's tests of the menus play: the game started with the settings of a test, past the
 /// preview's warning and through the main menu. The menus take an iPhone's compact layout there (D-283): the lobby
 /// fills its screen, and stands 900 by 600 points in a larger screen's centre.
-@MainActor
-class LobbyTestCase: XCTestCase {
-	let game = XCUIApplication()
-
+class LobbyTestCase: GameTestCase {
 	/// Where the game lays its UI out (gameArea), read once it has started.
 	private(set) var area = CGRect.zero
 
 	func openLobby() throws {
-		game.launchArguments = [
-			"Graphics.ViewportDistance=Native",
-			"Graphics.UIScale=1",
-			"Game.IntroductionPromptVersion=1",
-			"Debug.SystemInformationVersionPrompt=6",
-			"Debug.SendSystemInformation=False",
-		].map { "--app-arg=\($0)" }
-		XCUIDevice.shared.orientation = .landscapeLeft
-		game.launch()
+		game.launchForTest(with: XCUIApplication.testLayout)
 		wait(20)
 		area = game.gameArea
 		try XCTSkipIf(
@@ -301,11 +256,7 @@ class LobbyTestCase: XCTestCase {
 
 	/// The point at an offset in points from the top left corner of the game's area.
 	func screen(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
-		game.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: area.minX + x, dy: area.minY + y))
-	}
-
-	func wait(_ seconds: TimeInterval) {
-		Thread.sleep(forTimeInterval: seconds)
+		GameScreen(game: game, area: area).point(x, y)
 	}
 
 	/// The point at an offset in points from the top left corner of a box of this size in the game area's centre.
@@ -398,6 +349,173 @@ final class ListTests: LobbyTestCase {
 	}
 }
 
+/// The frame rate and memory of a skirmish of four AIs on the device (D-260): the renderers' benchmark map,
+/// perf-skirmish, played to its end in the engine's benchmark mode at the device's own settings. The game quits at its
+/// end, after 12 minutes, and device-test.sh copies the logs back and sums them up with tools/perf/device_summary.py.
+@MainActor
+final class PerformanceTests: GameTestCase {
+	/// The game ends at tick 18000, at 25 ticks a second: on a device that keeps up, 12 minutes after the map has
+	/// loaded.
+	private static let longestRun: TimeInterval = 25 * 60
+
+	func testSkirmishOfFourAIs() throws {
+		// device-test.sh names the run, so that its logs are its own: the engine writes its series only at the game's
+		// end.
+		let prefix = try XCTUnwrap(
+			ProcessInfo.processInfo.environment["YR_BENCHMARK_PREFIX"], "device-test.sh names the run")
+		let started = Date()
+		game.launchForTest(with: ["Launch.Map=perf-skirmish", "Launch.Benchmark=\(prefix)"])
+
+		// A screen in each window that the summary reads: the early game, the mid-game and the late game.
+		for (name, minutes) in [("early-game", 2.0), ("mid-game", 7.0), ("late-game", 11.0)] {
+			wait(max(0, started.addingTimeInterval(minutes * 60).timeIntervalSinceNow))
+			XCTAssertEqual(game.state, .runningForeground, "the game stopped before the \(name)")
+			keepScreen(named: name)
+		}
+
+		let left = started.addingTimeInterval(Self.longestRun).timeIntervalSinceNow
+		XCTAssertTrue(game.wait(for: .notRunning, timeout: left), "the game hadn't ended after 25 minutes")
+	}
+}
+
+/// M13a's life cycle on the device (docs/design/ios-port.md, "The app's life cycle"): a skirmish of four AIs,
+/// perf-skirmish, spends ten minutes in the background and goes on once the app is back, which the run's log shows by
+/// its ticks; then, sent to the background again and ended there, as iOS ends a suspended app, the game is resumed from
+/// its autosave at the next start, and a screen every ten seconds shows how long the restore of its minutes takes.
+@MainActor
+final class LifecycleTests: GameTestCase {
+	private static let timeAway: TimeInterval = 10 * 60
+
+	func testLongTimeAwayAndRestore() throws {
+		// device-test.sh names the run, so that its log is its own.
+		let prefix = try XCTUnwrap(
+			ProcessInfo.processInfo.environment["YR_BENCHMARK_PREFIX"], "device-test.sh names the run")
+		game.launchForTest(with: ["Launch.Map=perf-skirmish", "Launch.Benchmark=\(prefix)"])
+		// The map loads in under a minute, and the AIs play for three.
+		wait(4 * 60)
+		keepScreen(named: "before-away")
+
+		XCUIDevice.shared.press(.home)
+		wait(Self.timeAway)
+		XCTAssertNotEqual(game.state, .notRunning, "iOS ended the app in the background")
+		game.activate()
+		wait(60)
+		keepScreen(named: "back")
+
+		// iOS ends a suspended app without telling it: the second time away ends with the app's end, once the
+		// autosave is written.
+		XCUIDevice.shared.press(.home)
+		wait(15)
+		game.terminate()
+
+		// The next start names no game of its own, so it resumes the autosave once the menu's map has loaded. The
+		// restore ends as the game opens on its in-game menu: the screens, named by the seconds since the launch,
+		// show when.
+		let launched = Date()
+		game.launchForTest(with: [])
+		while Date().timeIntervalSince(launched) < 4 * 60 {
+			wait(10)
+			keepScreen(named: "restore-\(Int(Date().timeIntervalSince(launched)))s")
+		}
+		XCTAssertEqual(game.state, .runningForeground, "the game stopped during the restore")
+	}
+}
+
+/// A short skirmish by touch alone (D-261): on the touch-skirmish test map the player deploys the MCV, builds a power
+/// plant and barracks from the sidebar, trains soldiers, leaves the app for half a minute and comes back, then sends
+/// the soldiers against the enemy's reactor until the game declares the victory. The map's script judges each step by
+/// what the game shows and writes its verdicts to lua.log, which device-test.sh reads; the test keeps the screens. Its
+/// points on the map are the script's cells, at 30 * (dx - dy) points across and 15 * (dx + dy) down from the centre.
+@MainActor
+final class SkirmishTests: GameTestCase {
+	/// Where the game lays its UI out (gameArea), read once it has started.
+	private var area = CGRect.zero
+
+	/// Where the chrome puts what the test taps, in the game's area.
+	private var screen: GameScreen {
+		GameScreen(game: game, area: area)
+	}
+
+	/// How far right of the screen's centre the test's points reach: the box's first corner.
+	private static let rightmostPoint: CGFloat = 290
+
+	func testSkirmishByTouch() throws {
+		game.launchForTest(with: ["Launch.Map=touch-skirmish"] + XCUIApplication.testLayout)
+		wait(20)
+		area = game.gameArea
+		// An iPhone's drawer keeps a rail 44 points wide at the game area's right edge, an iPad's sidebar 234 points
+		// (mods/yr/chrome/ingame-player.yaml): the points clear them on an iPhone Pro Max and on an iPad, not on a
+		// narrower screen, such as a closed iPhone Duo's.
+		let covered: CGFloat = area.isCompactGameArea ? 44 : 234
+		try XCTSkipIf(
+			game.frame.width / 2 + Self.rightmostPoint > area.maxX - covered,
+			"the skirmish's points don't fit beside the sidebar of a game area \(Int(area.width)) points wide")
+		keepScreen(named: "start")
+
+		// deploy: a tap selects the MCV, at the centre, and a tap on it once it is selected deploys it.
+		screen.map(0, 0).tap()
+		wait(1)
+		screen.map(0, 0).tap()
+		wait(6)
+		keepScreen(named: "deploy")
+
+		// power-plant and barracks: the sidebar's first and second buildings, each placed right of the yard.
+		build(column: 0, at: screen.map(180, 0), named: "power-plant")
+		build(column: 1, at: screen.map(90, 105), named: "barracks")
+
+		// soldiers: a tap selects the barracks and a tap on open ground sets their rally point; the infantry tab's
+		// first icon, tapped once for each soldier, trains them, and they gather at the rally point.
+		screen.map(90, 105).tap()
+		wait(1)
+		screen.map(210, 135).tap()
+		wait(1)
+		screen.openProduction()
+		screen.productionTab(.infantry).tap()
+		wait(1)
+		for _ in 1...5 {
+			screen.buildIcon(column: 0).tap()
+			wait(0.5)
+		}
+		screen.closeProduction()
+		wait(25)
+		keepScreen(named: "soldiers")
+
+		// The app leaves the screen for half a minute, as for a call, and the game goes on where it was once it is
+		// back.
+		XCUIDevice.shared.press(.home)
+		wait(30)
+		game.activate()
+		// A device takes seconds to bring the app back and turn its screen to landscape again: five on an iPhone 17
+		// Pro Max, where a check after a fixed wait of five found the app still in the background.
+		XCTAssertTrue(game.wait(for: .runningForeground, timeout: 30), "the game didn't come back from the background")
+		wait(5)
+		keepScreen(named: "returned")
+
+		// victory: one finger's box around the rally point selects the soldiers, and a tap on the enemy's reactor sends
+		// them against it. The box starts at its bottom right, on open ground.
+		screen.map(Self.rightmostPoint, 175).press(forDuration: 0.1, thenDragTo: screen.map(130, 95))
+		wait(1)
+		screen.map(150, -105).tap()
+		wait(40)
+		keepScreen(named: "victory")
+		XCTAssertEqual(game.state, .runningForeground, "the game stopped")
+	}
+
+	/// Builds the building in this column of the sidebar's first row and places it at the spot: a tap on its icon
+	/// starts it, in a few seconds on the test map, a tap once it is ready starts its placement, which closes an
+	/// iPhone's drawer, and a tap on the ground places it.
+	private func build(column: Int, at spot: XCUICoordinate, named name: String) {
+		screen.openProduction()
+		screen.buildIcon(column: column).tap()
+		wait(6)
+		screen.buildIcon(column: column).tap()
+		wait(1)
+		spot.tap()
+		wait(3)
+		keepScreen(named: name)
+	}
+}
+
 extension CGRect {
 	/// Whether a game area this size takes an iPhone's compact layout: one under 600 points high (D-279).
 	var isCompactGameArea: Bool {
@@ -421,9 +539,110 @@ extension XCUIApplication {
 	var gameArea: CGRect {
 		gameElement.frame.offsetBy(dx: -frame.minX, dy: -frame.minY)
 	}
+
+	/// The settings at which the touch, lobby and skirmish tests find their points: the first zoom, at a UI scale of 1.
+	static let testLayout = ["Graphics.ViewportDistance=Native", "Graphics.UIScale=1"]
+
+	/// Launches the game in landscape with these settings and past the engine's prompts. The engine saves the settings
+	/// that launch arguments change: device-test.sh keeps the app's settings aside for the run and puts them back after
+	/// it.
+	@MainActor
+	func launchForTest(with settings: [String]) {
+		launchArguments = (settings + [
+			"Game.IntroductionPromptVersion=1",
+			"Debug.SystemInformationVersionPrompt=6",
+			"Debug.SendSystemInformation=False",
+		]).map { "--app-arg=\($0)" }
+		XCUIDevice.shared.orientation = .landscapeLeft
+		launch()
+	}
+}
+
+/// Where the game's chrome puts what the tests tap, in its game area at a UI scale of 1 (mods/yr/chrome/
+/// ingame-player.yaml): an iPhone's compact layout keeps the sidebar in a drawer, which a tap on its tab opens.
+@MainActor
+struct GameScreen {
+	/// The production tabs above the sidebar's palette, in their row's order.
+	enum ProductionTab: Int {
+		case building, support, infantry, vehicle, aircraft, naval
+	}
+
+	let game: XCUIApplication
+
+	/// Where the game lays its UI out (XCUIApplication.gameArea).
+	let area: CGRect
+
+	/// Whether the game lays its chrome out for an iPhone, with the sidebar in a drawer.
+	var isCompact: Bool {
+		area.isCompactGameArea
+	}
+
+	/// The point at an offset in points from the centre of the screen, where the map's centre cell is: the world's
+	/// view fills the screen, under what covers its edges too (D-285).
+	func map(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
+		game.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(CGVector(dx: x, dy: y))
+	}
+
+	/// The point at an offset in points from the top left corner of the game's area.
+	func point(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
+		game.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: area.minX + x, dy: area.minY + y))
+	}
+
+	/// The point at points left of the game area's right edge and below its top.
+	func fromRight(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
+		point(area.width - x, y)
+	}
+
+	/// An icon in the first row of the sidebar's production palette, by its column: 60 by 48 points with 2 between,
+	/// the first 210 points from the right edge, 2 below the production's top.
+	func buildIcon(column: Int) -> XCUICoordinate {
+		fromRight(210 - 30 - CGFloat(column) * 62, productionTop + 2 + 24)
+	}
+
+	/// A production tab's button, 30 by 32 points in the row that starts 207 points from the right edge, with its top
+	/// 30 points above the production's.
+	func productionTab(_ tab: ProductionTab) -> XCUICoordinate {
+		fromRight(207 - 15 - CGFloat(tab.rawValue) * 30, productionTop - 30 + 16)
+	}
+
+	/// The tab of an iPhone's drawer, in the middle of the rail at the right edge while the drawer is closed and at the
+	/// drawer's left edge while it is open (SidebarDrawerLogic).
+	func drawerTab(whileOpen open: Bool) -> XCUICoordinate {
+		fromRight((open ? 468 : 0) + 22, area.height / 2)
+	}
+
+	/// Opens an iPhone's drawer, which is closed, so that its production shows; a larger screen shows it always.
+	func openProduction() {
+		guard isCompact else {
+			return
+		}
+
+		drawerTab(whileOpen: false).tap()
+		Thread.sleep(forTimeInterval: 1)
+	}
+
+	/// Closes an iPhone's drawer, which is open.
+	func closeProduction() {
+		guard isCompact else {
+			return
+		}
+
+		drawerTab(whileOpen: true).tap()
+		Thread.sleep(forTimeInterval: 1)
+	}
+
+	/// The top of the sidebar's production: 275 points from the top, or 30 in an iPhone's drawer.
+	private var productionTop: CGFloat {
+		isCompact ? 30 : 275
+	}
 }
 
 extension XCTestCase {
+	/// Gives the game the time that what it was given takes to show: nothing in its view, which Metal draws, can say.
+	func wait(_ seconds: TimeInterval) {
+		Thread.sleep(forTimeInterval: seconds)
+	}
+
 	/// Keeps the screen as it is now among the test's results, where device-test.sh finds it by its name.
 	@MainActor
 	func keepScreen(named name: String) {
