@@ -1,6 +1,8 @@
 # The touch controls (docs/design/touch-input.md), which the world's TouchControls trait loads on iOS: the strip of
 # control groups, at the top left beside ra2's column of support powers, the minimap's taps, which move the view, and
-# the ring of commands that a hold opens.
+# the ring of commands that a hold opens. On a compact screen the strip stands right of the support powers, and its
+# buttons are 44 points square (docs/design/adaptive-ui.md); its sizes count the comparisons as ingame-player.yaml's
+# header says.
 Container@TOUCH_CONTROLS:
 	Width: WINDOW_WIDTH
 	Height: WINDOW_HEIGHT
@@ -8,31 +10,31 @@ Container@TOUCH_CONTROLS:
 		Container@CONTROL_GROUP_STRIP:
 			Logic: ControlGroupStripLogic
 				Spacing: 4
-			X: 80
+			X: 80 * (WINDOW_HEIGHT >= 600) + 124 * (WINDOW_HEIGHT < 600)
 			Y: 10
-			Width: 470
-			Height: 36
+			Width: 470 * (WINDOW_HEIGHT >= 600) + 528 * (WINDOW_HEIGHT < 600)
+			Height: 36 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 			Children:
 				# A hold gives a right click, which a plain button lets through to the map, where it deselects: the fold
 				# button's holder and the groups' container take what their buttons leave.
 				Container@FOLD_HOLDER:
-					Width: 24
-					Height: 36
+					Width: 24 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+					Height: 36 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 					ClickThrough: False
 					Children:
 						Button@FOLD:
-							Width: 24
-							Height: 36
+							Width: 24 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Height: 36 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 							Font: Bold
 				Container@GROUPS:
-					X: 28
-					Width: 420
-					Height: 36
+					X: 28 * (WINDOW_HEIGHT >= 600) + 48 * (WINDOW_HEIGHT < 600)
+					Width: 420 * (WINDOW_HEIGHT >= 600) + 480 * (WINDOW_HEIGHT < 600)
+					Height: 36 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 					ClickThrough: False
 					Children:
 						ControlGroupButton@GROUP_TEMPLATE:
-							Width: 38
-							Height: 36
+							Width: 38 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Height: 36 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 							Font: Bold
 		MinimapTouch@MINIMAP_TOUCH:
 		CommandRing@COMMAND_RING:

@@ -1,0 +1,702 @@
+# ra2's chrome/ingame-player.yaml as of 707d083d, laid out again by the compact rule of D-279: a screen under 600
+# of the UI's units high takes the iPhone's sidebar drawer, command column and stance row
+# (docs/design/adaptive-ui.md). On a screen that isn't compact every widget stands where ra2 has it. The layout
+# expressions count a comparison as 1 where it holds and 0 where it doesn't, so
+# `a * (WINDOW_HEIGHT >= 600) + b * (WINDOW_HEIGHT < 600)` is a on a screen that isn't compact and b on one that is.
+Container@PLAYER_WIDGETS:
+	Logic: LoadIngameChatLogic
+	Children:
+		Container@CHAT_ROOT:
+		LogicKeyListener@PLAYER_KEYHANDLER:
+			Logic: RemoveFromControlGroupHotkeyLogic
+				RemoveFromControlGroupKey: RemoveFromControlGroup
+		ControlGroups@CONTROLGROUPS:
+			SelectGroupKeyPrefix: ControlGroupSelect
+			CreateGroupKeyPrefix: ControlGroupCreate
+			AddToGroupKeyPrefix: ControlGroupAddTo
+			CombineWithGroupKeyPrefix: ControlGroupCombineWith
+			JumpToGroupKeyPrefix: ControlGroupJumpTo
+		LogicTicker@SIDEBAR_TICKER:
+		Container@SUPPORT_POWERS:
+			Logic: SupportPowerBinLogic
+			X: 10 * (WINDOW_HEIGHT >= 600) + 54 * (WINDOW_HEIGHT < 600)
+			Y: 10
+			Children:
+				SupportPowers@SUPPORT_PALETTE:
+					IconSize: 60, 48
+					IconSpriteOffset: -1, -1
+					TooltipContainer: TOOLTIP_CONTAINER
+					ReadyText: supportpowers-support-powers-palette.ready
+					HoldText: supportpowers-support-powers-palette.hold
+					HotkeyPrefix: SupportPower
+					HotkeyCount: 6
+				Container@PALETTE_FOREGROUND:
+					Children:
+						Image@ICON_TEMPLATE:
+							Logic: AddFactionSuffixLogic
+							X: 0 - 2
+							Y: 0 - 2
+							Width: 62
+							Height: 50
+							IgnoreMouseOver: true
+							ImageCollection: sidebar
+							ImageName: background-supportoverlay
+		SupportPowerTimer@SUPPORT_POWER_TIMER:
+			X: 80 * (WINDOW_HEIGHT >= 600) + 124 * (WINDOW_HEIGHT < 600)
+			Y: 10
+			Order: Descending
+		Image@COMMAND_BAR_BACKGROUND:
+			Logic: AddFactionSuffixLogic, HideOnCompactScreenLogic
+			X: 5
+			Y: WINDOW_HEIGHT - HEIGHT - 5
+			Width: 459
+			Height: 31
+			ImageCollection: sidebar
+			ImageName: background-commandbar
+			ClickThrough: False
+		# The panel behind the command column and the stance row, an L at the bottom left of a compact screen.
+		Background@COMMAND_COLUMN_BACKDROP:
+			Logic: ShowOnCompactScreenLogic
+			Y: WINDOW_HEIGHT - HEIGHT
+			Width: 44
+			Height: 352
+			Background: dialog4
+		Background@STANCE_ROW_BACKDROP:
+			Logic: ShowOnCompactScreenLogic
+			X: 44
+			Y: WINDOW_HEIGHT - HEIGHT
+			Width: 176
+			Height: 44
+			Background: dialog4
+		Container@COMMAND_BAR:
+			Logic: CommandBarLogic
+				HighlightOnButtonPress: True
+			X: 36 * (WINDOW_HEIGHT >= 600)
+			Y: WINDOW_HEIGHT - HEIGHT - 10 * (WINDOW_HEIGHT >= 600)
+			Width: 270 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+			Height: 26 * (WINDOW_HEIGHT >= 600) + 352 * (WINDOW_HEIGHT < 600)
+			Children:
+				LogicKeyListener@MODIFIER_OVERRIDES:
+				Button@ATTACK_MOVE:
+					Width: 33 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+					Height: 26 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+					VisualHeight: 0
+					Background:
+					Key: AttackMove
+					DisableKeySound: true
+					TooltipText: button-command-bar-attack-move.tooltip
+					TooltipDesc: button-command-bar-attack-move.tooltipdesc
+					TooltipContainer: TOOLTIP_CONTAINER
+					TooltipTemplate: BUTTON_WITH_DESC_HIGHLIGHT_TOOLTIP
+					Children:
+						Image@ICON:
+							Logic: AddFactionSuffixLogic
+							X: 5
+							Y: 3 * (WINDOW_HEIGHT >= 600) + 9 * (WINDOW_HEIGHT < 600)
+							ImageCollection: command-icons
+							ImageName: attack-move
+				Button@FORCE_MOVE:
+					X: 39 * (WINDOW_HEIGHT >= 600)
+					Y: 44 * (WINDOW_HEIGHT < 600)
+					Width: 26 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+					Height: 26 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+					VisualHeight: 0
+					Background:
+					DisableKeySound: true
+					TooltipText: button-command-bar-force-move.tooltip
+					TooltipDesc: button-command-bar-force-move.tooltipdesc
+					TooltipContainer: TOOLTIP_CONTAINER
+					TooltipTemplate: BUTTON_WITH_DESC_HIGHLIGHT_TOOLTIP
+					Children:
+						Image@ICON:
+							Logic: AddFactionSuffixLogic
+							X: 5 * (WINDOW_HEIGHT >= 600) + 9 * (WINDOW_HEIGHT < 600)
+							Y: 3 * (WINDOW_HEIGHT >= 600) + 9 * (WINDOW_HEIGHT < 600)
+							ImageCollection: command-icons
+							ImageName: force-move
+				Button@FORCE_ATTACK:
+					X: 71 * (WINDOW_HEIGHT >= 600)
+					Y: 88 * (WINDOW_HEIGHT < 600)
+					Width: 26 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+					Height: 26 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+					VisualHeight: 0
+					Background:
+					DisableKeySound: true
+					TooltipText: button-command-bar-force-attack.tooltip
+					TooltipDesc: button-command-bar-force-attack.tooltipdesc
+					TooltipContainer: TOOLTIP_CONTAINER
+					TooltipTemplate: BUTTON_WITH_DESC_HIGHLIGHT_TOOLTIP
+					Children:
+						Image@ICON:
+							Logic: AddFactionSuffixLogic
+							X: 5 * (WINDOW_HEIGHT >= 600) + 9 * (WINDOW_HEIGHT < 600)
+							Y: 3 * (WINDOW_HEIGHT >= 600) + 9 * (WINDOW_HEIGHT < 600)
+							ImageCollection: command-icons
+							ImageName: force-attack
+				Button@GUARD:
+					X: 103 * (WINDOW_HEIGHT >= 600)
+					Y: 132 * (WINDOW_HEIGHT < 600)
+					Width: 29 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+					Height: 26 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+					VisualHeight: 0
+					Background:
+					Key: Guard
+					DisableKeySound: true
+					TooltipText: button-command-bar-guard.tooltip
+					TooltipDesc: button-command-bar-guard.tooltipdesc
+					TooltipContainer: TOOLTIP_CONTAINER
+					Children:
+						Image@ICON:
+							Logic: AddFactionSuffixLogic
+							X: 3 * (WINDOW_HEIGHT >= 600) + 7 * (WINDOW_HEIGHT < 600)
+							Y: 3 * (WINDOW_HEIGHT >= 600) + 9 * (WINDOW_HEIGHT < 600)
+							ImageCollection: command-icons
+							ImageName: guard
+				Button@DEPLOY:
+					X: 138 * (WINDOW_HEIGHT >= 600)
+					Y: 176 * (WINDOW_HEIGHT < 600)
+					Width: 27 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+					Height: 26 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+					VisualHeight: 0
+					Background:
+					Key: Deploy
+					DisableKeyRepeat: true
+					DisableKeySound: true
+					TooltipText: button-command-bar-deploy.tooltip
+					TooltipDesc: button-command-bar-deploy.tooltipdesc
+					TooltipContainer: TOOLTIP_CONTAINER
+					Children:
+						Image@ICON:
+							Logic: AddFactionSuffixLogic
+							X: 5 * (WINDOW_HEIGHT >= 600) + 8 * (WINDOW_HEIGHT < 600)
+							Y: 3 * (WINDOW_HEIGHT >= 600) + 9 * (WINDOW_HEIGHT < 600)
+							ImageCollection: command-icons
+							ImageName: deploy
+				Button@SCATTER:
+					X: 171 * (WINDOW_HEIGHT >= 600)
+					Y: 220 * (WINDOW_HEIGHT < 600)
+					Width: 29 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+					Height: 26 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+					VisualHeight: 0
+					Background:
+					Key: Scatter
+					DisableKeyRepeat: true
+					DisableKeySound: true
+					TooltipText: button-command-bar-scatter.tooltip
+					TooltipDesc: button-command-bar-scatter.tooltipdesc
+					TooltipContainer: TOOLTIP_CONTAINER
+					Children:
+						Image@ICON:
+							Logic: AddFactionSuffixLogic
+							X: 5 * (WINDOW_HEIGHT >= 600) + 7 * (WINDOW_HEIGHT < 600)
+							Y: 3 * (WINDOW_HEIGHT >= 600) + 9 * (WINDOW_HEIGHT < 600)
+							ImageCollection: command-icons
+							ImageName: scatter
+				Button@STOP:
+					X: 207 * (WINDOW_HEIGHT >= 600)
+					Y: 264 * (WINDOW_HEIGHT < 600)
+					Width: 22 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+					Height: 26 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+					VisualHeight: 0
+					Background:
+					Key: Stop
+					DisableKeyRepeat: true
+					DisableKeySound: true
+					TooltipText: button-command-bar-stop.tooltip
+					TooltipDesc: button-command-bar-stop.tooltipdesc
+					TooltipContainer: TOOLTIP_CONTAINER
+					Children:
+						Image@ICON:
+							Logic: AddFactionSuffixLogic
+							X: 5 * (WINDOW_HEIGHT >= 600) + 11 * (WINDOW_HEIGHT < 600)
+							Y: 3 * (WINDOW_HEIGHT >= 600) + 9 * (WINDOW_HEIGHT < 600)
+							ImageCollection: command-icons
+							ImageName: stop
+				Button@QUEUE_ORDERS:
+					X: 235 * (WINDOW_HEIGHT >= 600)
+					Y: 308 * (WINDOW_HEIGHT < 600)
+					Width: 35 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+					Height: 26 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+					VisualHeight: 0
+					Background:
+					DisableKeySound: true
+					TooltipText: button-command-bar-queue-orders.tooltip
+					TooltipDesc: button-command-bar-queue-orders.tooltipdesc
+					TooltipContainer: TOOLTIP_CONTAINER
+					TooltipTemplate: BUTTON_WITH_DESC_HIGHLIGHT_TOOLTIP
+					Children:
+						Image@ICON:
+							Logic: AddFactionSuffixLogic
+							X: 5 * (WINDOW_HEIGHT >= 600) + 4 * (WINDOW_HEIGHT < 600)
+							Y: 3 * (WINDOW_HEIGHT >= 600) + 9 * (WINDOW_HEIGHT < 600)
+							ImageCollection: command-icons
+							ImageName: queue-orders
+		Container@STANCE_BAR:
+			Logic: StanceSelectorLogic
+			X: 324 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+			Y: WINDOW_HEIGHT - HEIGHT - 10 * (WINDOW_HEIGHT >= 600)
+			Width: 101 * (WINDOW_HEIGHT >= 600) + 176 * (WINDOW_HEIGHT < 600)
+			Height: 21 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+			Children:
+				Button@STANCE_ATTACKANYTHING:
+					Width: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+					Height: 21 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+					VisualHeight: 0
+					Background:
+					Key: StanceAttackAnything
+					DisableKeyRepeat: true
+					DisableKeySound: true
+					TooltipText: button-stance-bar-attackanything.tooltip
+					TooltipDesc: button-stance-bar-attackanything.tooltipdesc
+					TooltipContainer: TOOLTIP_CONTAINER
+					Children:
+						Image@ICON:
+							Logic: AddFactionSuffixLogic
+							X: 5 * (WINDOW_HEIGHT >= 600) + 9 * (WINDOW_HEIGHT < 600)
+							Y: 1 * (WINDOW_HEIGHT >= 600) + 11 * (WINDOW_HEIGHT < 600)
+							ImageCollection: stance-icons
+							ImageName: attack-anything
+				Button@STANCE_DEFEND:
+					X: 29 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+					Width: 20 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+					Height: 21 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+					VisualHeight: 0
+					Background:
+					Key: StanceDefend
+					DisableKeyRepeat: true
+					DisableKeySound: true
+					TooltipText: button-stance-bar-defend.tooltip
+					TooltipDesc: button-stance-bar-defend.tooltipdesc
+					TooltipContainer: TOOLTIP_CONTAINER
+					Children:
+						Image@ICON:
+							Logic: AddFactionSuffixLogic
+							X: 5 * (WINDOW_HEIGHT >= 600) + 11 * (WINDOW_HEIGHT < 600)
+							Y: 1 * (WINDOW_HEIGHT >= 600) + 11 * (WINDOW_HEIGHT < 600)
+							ImageCollection: stance-icons
+							ImageName: defend
+				Button@STANCE_RETURNFIRE:
+					X: 52 * (WINDOW_HEIGHT >= 600) + 88 * (WINDOW_HEIGHT < 600)
+					Width: 22 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+					Height: 21 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+					VisualHeight: 0
+					Background:
+					Key: StanceReturnFire
+					DisableKeyRepeat: true
+					DisableKeySound: true
+					TooltipText: button-stance-bar-returnfire.tooltip
+					TooltipDesc: button-stance-bar-returnfire.tooltipdesc
+					TooltipContainer: TOOLTIP_CONTAINER
+					Children:
+						Image@ICON:
+							Logic: AddFactionSuffixLogic
+							X: 5 * (WINDOW_HEIGHT >= 600) + 12 * (WINDOW_HEIGHT < 600)
+							Y: 1 * (WINDOW_HEIGHT >= 600) + 11 * (WINDOW_HEIGHT < 600)
+							ImageCollection: stance-icons
+							ImageName: return-fire
+				Button@STANCE_HOLDFIRE:
+					X: 76 * (WINDOW_HEIGHT >= 600) + 132 * (WINDOW_HEIGHT < 600)
+					Width: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+					Height: 21 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+					VisualHeight: 0
+					Background:
+					Key: StanceHoldFire
+					DisableKeyRepeat: true
+					DisableKeySound: true
+					TooltipText: button-stance-bar-holdfire.tooltip
+					TooltipDesc: button-stance-bar-holdfire.tooltipdesc
+					TooltipContainer: TOOLTIP_CONTAINER
+					Children:
+						Image@ICON:
+							Logic: AddFactionSuffixLogic
+							X: 5 * (WINDOW_HEIGHT >= 600) + 9 * (WINDOW_HEIGHT < 600)
+							Y: 1 * (WINDOW_HEIGHT >= 600) + 11 * (WINDOW_HEIGHT < 600)
+							ImageCollection: stance-icons
+							ImageName: hold-fire
+		# On a compact screen the sidebar is a drawer (docs/design/adaptive-ui.md): it shows while open, and the rail
+		# at its left edge, with the game's menu and the drawer's tab, moves with it.
+		Container@SIDEBAR_DRAWER:
+			Logic: SidebarDrawerLogic
+				HideWhileOpen: CONTROL_GROUP_STRIP
+			Width: WINDOW_WIDTH
+			Height: WINDOW_HEIGHT
+			Children:
+				Container@SIDEBAR:
+					X: WINDOW_WIDTH - WIDTH
+					Width: 234 * (WINDOW_HEIGHT >= 600) + 468 * (WINDOW_HEIGHT < 600)
+					Height: WINDOW_HEIGHT
+					Children:
+						Image@SIDEBAR_BACKGROUND_TOP:
+							Logic: AddFactionSuffixLogic
+							X: 0
+							Y: 0
+							Width: 234
+							Height: 275
+							ImageCollection: sidebar
+							ImageName: background-top
+							ClickThrough: false
+							Children:
+								Container@TOP_BUTTONS:
+									Logic: MenuButtonsChromeLogic
+									X: 0
+									Y: 0
+									Children:
+										MenuButton@DEBUG_BUTTON:
+											Logic: AddFactionSuffixLogic
+											Key: escape Shift
+											X: 85
+											Y: 21
+											Width: 62
+											Height: 23
+											Background: debug-button
+											TooltipText: button-top-buttons-debug-tooltip
+											TooltipContainer: TOOLTIP_CONTAINER
+											VisualHeight: 0
+										MenuButton@OPTIONS_BUTTON:
+											Logic: AddFactionSuffixLogic
+											Key: escape
+											X: 147
+											Y: 21
+											Width: 69
+											Height: 23
+											Background: options-button
+											TooltipText: button-top-buttons-options-tooltip
+											TooltipContainer: TOOLTIP_CONTAINER
+											VisualHeight: 0
+										Button@REPAIR_BUTTON:
+											Logic: RepairOrderButtonLogic, AddFactionSuffixLogic
+											X: 32
+											Y: 212
+											Width: 44
+											Height: 34
+											Background: repair-button
+											Key: Repair
+											TooltipText: button-top-buttons-repair-tooltip
+											TooltipContainer: TOOLTIP_CONTAINER
+											VisualHeight: 0
+											Children:
+												Image@ICON:
+													X: 6
+													Y: 7
+													ImageCollection: order-icons
+										Button@BEACON_BUTTON:
+											Logic: BeaconOrderButtonLogic, AddFactionSuffixLogic
+											X: 117
+											Y: 212
+											Width: 41
+											Height: 34
+											Background: beacon-button
+											Key: PlaceBeacon
+											TooltipText: button-top-buttons-beacon-tooltip
+											TooltipContainer: TOOLTIP_CONTAINER
+											VisualHeight: 0
+											Children:
+												Image@ICON:
+													X: 6
+													Y: 7
+													ImageCollection: order-icons
+										Button@SELL_BUTTON:
+											Logic: SellOrderButtonLogic, AddFactionSuffixLogic
+											X: 158
+											Y: 212
+											Width: 43
+											Height: 34
+											Background: sell-button
+											Key: Sell
+											TooltipText: button-top-buttons-sell-tooltip
+											TooltipContainer: TOOLTIP_CONTAINER
+											VisualHeight: 0
+											Children:
+												Image@ICON:
+													X: 6
+													Y: 7
+													ImageCollection: order-icons
+								Container@RADAR:
+									Logic: IngameRadarDisplayLogic
+									Children:
+										LogicTicker@RADAR_TICKER:
+										Image@INSIGNIA:
+											Logic: AddFactionSuffixLogic
+											X: 15
+											Y: 49
+											ImageCollection: radar
+											ImageName: insignia
+										ColorBlock@RADAR_FADETOBLACK:
+											X: 15
+											Y: 49
+											Width: 202
+											Height: 157
+										Radar@RADAR_MINIMAP:
+											WorldInteractionController: INTERACTION_CONTROLLER
+											X: 15
+											Y: 49
+											Width: 202
+											Height: 157
+											SoundUp: RadarUp
+											SoundDown: RadarDown
+											Children:
+										VideoPlayer@PLAYER:
+											X: 15
+											Y: 49
+											Width: 202
+											Height: 157
+											Skippable: false
+								Label@GAME_TIMER:
+									Logic: GameTimerLogic
+									X: 0
+									Y: 0
+									Width: PARENT_WIDTH
+									Height: 23
+									Align: Center
+									Font: TinyBold
+								LabelWithTooltip@CASH:
+									Logic: IngameCashCounterLogic
+									X: 35
+									Y: 0
+									Width: 50
+									Height: 23
+									Font: Bold
+									Text: labelwithtooltip-player-widgets-cash
+									TooltipContainer: TOOLTIP_CONTAINER
+									TooltipTemplate: SIMPLE_TOOLTIP
+									Children:
+										Image@CASH_ICON:
+											Logic: AddFactionSuffixLogic
+											X: 0 - 20
+											Y: 4
+											ImageCollection: cash-icons
+											ImageName: cash-normal
+								LabelWithTooltip@POWER:
+									Logic: IngamePowerCounterLogic
+									X: PARENT_WIDTH - WIDTH - 34
+									Y: 0
+									Width: 50
+									Height: 23
+									Align: Right
+									Font: Bold
+									Text: labelwithtooltip-player-widgets-power
+									TooltipContainer: TOOLTIP_CONTAINER
+									TooltipTemplate: SIMPLE_TOOLTIP
+									Children:
+										Image@POWER_ICON:
+											Logic: AddFactionSuffixLogic
+											X: PARENT_WIDTH + 3
+											Y: 3
+											ImageCollection: power-icons
+											ImageName: power-normal
+						Container@SIDEBAR_PRODUCTION:
+							Logic: ClassicProductionLogic
+							X: 234 * (WINDOW_HEIGHT < 600)
+							# The production logic counts the rows that fit below this as if it were on
+							# the screen: the sidebar stands at the top.
+							Y: 275 * (WINDOW_HEIGHT >= 600) + 30 * (WINDOW_HEIGHT < 600)
+							Width: 234
+							Height: 250
+							Children:
+								Container@PALETTE_BACKGROUND:
+									Children:
+										Image@ROW_TEMPLATE:
+											Logic: AddFactionSuffixLogic
+											Width: 234
+											Height: 50
+											ClickThrough: false
+											ImageCollection: sidebar
+											ImageName: background-iconrow
+										Image@BOTTOM_CAP:
+											Logic: AddFactionSuffixLogic
+											Width: 234
+											Height: 66
+											ClickThrough: false
+											ImageCollection: sidebar
+											ImageName: background-bottom
+								# Its bars stand where its bounds say on the screen, whatever its parent's place.
+								PowerMeter:
+									X: WINDOW_WIDTH - 230
+									Y: 270 * (WINDOW_HEIGHT >= 600) + 25 * (WINDOW_HEIGHT < 600)
+									MeterAlongside: ROW_TEMPLATE
+									ParentContainer: PALETTE_BACKGROUND
+									MeterHeight: 3
+									PowerUnitsPerBar: 25
+									TickWait: 4
+									ImageCollection: power-meter
+									NoPowerImage: power-meter-none
+									AvailablePowerImage: power-meter-available
+									UsedPowerImage: power-meter-danger
+									OverUsedPowerImage: power-meter-disabled
+									FlashPowerImage: power-meter-used
+								LogicTicker@PRODUCTION_TICKER:
+								ProductionPalette@PRODUCTION_PALETTE:
+									X: 24
+									Y: 2
+									TooltipContainer: TOOLTIP_CONTAINER
+									ReadyText: productionpalette-sidebar-production-palette.ready
+									HoldText: productionpalette-sidebar-production-palette.hold
+									IconSize: 60, 48
+									IconMargin: 2, 2
+									IconSpriteOffset: -1, -1
+									MinimumRows: 4
+									MaximumRows: 6
+									HotkeyPrefix: Production
+									HotkeyCount: 24
+								Container@PRODUCTION_TYPES:
+									X: 27
+									Y: 0 - 30
+									Width: 180
+									Height: 32
+									Children:
+										ProductionTypeButton@BUILDING:
+											Logic: AddFactionSuffixLogic
+											Width: 30
+											Height: 32
+											VisualHeight: 0
+											Background: buildings-button
+											TooltipText: button-production-types-building-tooltip
+											TooltipContainer: TOOLTIP_CONTAINER
+											ProductionGroup: Building
+											Key: ProductionTypeBuilding
+											Children:
+												Image@ICON:
+													Logic: AddFactionSuffixLogic
+													X: 6
+													Y: 4
+													ImageCollection: production-icons
+										ProductionTypeButton@SUPPORT:
+											Logic: AddFactionSuffixLogic
+											X: 30
+											Width: 30
+											Height: 32
+											VisualHeight: 0
+											Background: support-button
+											TooltipText: button-production-types-support-tooltip
+											TooltipContainer: TOOLTIP_CONTAINER
+											ProductionGroup: Support
+											Key: ProductionTypeDefense
+											Children:
+												Image@ICON:
+													Logic: AddFactionSuffixLogic
+													X: 5
+													Y: 7
+													ImageCollection: production-icons
+										ProductionTypeButton@INFANTRY:
+											Logic: AddFactionSuffixLogic
+											X: 60
+											Width: 30
+											Height: 32
+											VisualHeight: 0
+											Background: infantry-button
+											TooltipText: button-production-types-infantry-tooltip
+											TooltipContainer: TOOLTIP_CONTAINER
+											ProductionGroup: Infantry
+											Key: ProductionTypeInfantry
+											Children:
+												Image@ICON:
+													Logic: AddFactionSuffixLogic
+													X: 5
+													Y: 6
+													ImageCollection: production-icons
+										ProductionTypeButton@VEHICLE:
+											Logic: AddFactionSuffixLogic
+											X: 90
+											Width: 30
+											Height: 32
+											VisualHeight: 0
+											Background: vehicles-button
+											TooltipText: button-production-types-vehicle-tooltip
+											TooltipContainer: TOOLTIP_CONTAINER
+											ProductionGroup: Vehicle
+											Key: ProductionTypeVehicle
+											Children:
+												Image@ICON:
+													Logic: AddFactionSuffixLogic
+													X: 5
+													Y: 6
+													ImageCollection: production-icons
+										ProductionTypeButton@AIRCRAFT:
+											Logic: AddFactionSuffixLogic
+											X: 120
+											Width: 30
+											Height: 32
+											VisualHeight: 0
+											Background: aircrafts-button
+											TooltipText: button-production-types-aircraft-tooltip
+											TooltipContainer: TOOLTIP_CONTAINER
+											ProductionGroup: Aircraft
+											Key: ProductionTypeAircraft
+											Children:
+												Image@ICON:
+													Logic: AddFactionSuffixLogic
+													X: 5
+													Y: 7
+													ImageCollection: production-icons
+										ProductionTypeButton@NAVAL:
+											Logic: AddFactionSuffixLogic
+											X: 150
+											Width: 30
+											Height: 32
+											VisualHeight: 0
+											Background: ships-button
+											TooltipText: button-production-types-naval-tooltip
+											TooltipContainer: TOOLTIP_CONTAINER
+											ProductionGroup: Ship
+											Key: ProductionTypeNaval
+											Children:
+												Image@ICON:
+													Logic: AddFactionSuffixLogic
+													X: 6
+													Y: 4
+													ImageCollection: production-icons
+										Button@SCROLL_UP_BUTTON:
+											Logic: AddFactionSuffixLogic
+											X: 89
+											Y: PARENT_HEIGHT + 305
+											Width: 77
+											Height: 27
+											VisualHeight: 0
+											Background: scrollup-buttons
+											TooltipText: button-production-types-scroll-up-tooltip
+											TooltipContainer: TOOLTIP_CONTAINER
+										Button@SCROLL_DOWN_BUTTON:
+											Logic: AddFactionSuffixLogic
+											X: 12
+											Y: PARENT_HEIGHT + 305
+											Width: 77
+											Height: 27
+											VisualHeight: 0
+											Background: scrolldown-buttons
+											TooltipText: button-production-types-scroll-down-tooltip
+											TooltipContainer: TOOLTIP_CONTAINER
+				Container@SIDEBAR_RAIL:
+					Logic: MenuButtonsChromeLogic
+					X: WINDOW_WIDTH - WIDTH
+					Width: 44
+					Height: WINDOW_HEIGHT
+					Children:
+						MenuButton@OPTIONS_BUTTON:
+							Key: escape
+							Width: 44
+							Height: 44
+							Text: button-sidebar-rail-menu
+							Font: Bold
+						Button@SIDEBAR_TAB:
+							Y: (PARENT_HEIGHT - HEIGHT) / 2
+							Width: 44
+							Height: 88
+							Font: Bold
+		Container@HPF_OVERLAY:
+			Logic: HierarchicalPathFinderOverlayLogic
+			X: WINDOW_WIDTH - WIDTH - 260
+			Y: 40
+			Width: 175
+			Height: 60
+			Children:
+				DropDownButton@HPF_OVERLAY_LOCOMOTOR:
+					Width: PARENT_WIDTH
+					Height: 25
+					Text: dropdownbutton-hpf-overlay-locomotor
+					Font: Regular
+				DropDownButton@HPF_OVERLAY_CHECK:
+					Y: 0 + 35
+					Width: PARENT_WIDTH
+					Height: 25
+					Text: dropdownbutton-hpf-overlay-check
+					Font: Regular

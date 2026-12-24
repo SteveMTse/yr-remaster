@@ -28,22 +28,28 @@ The insets are UIKit's, read at run time (`UIWindow.safeAreaInsets`), never writ
 A screen is **compact** when its height, as the layout counts it (`WINDOW_HEIGHT`: the safe area's height over
 the UI scale), is under 600: the height that the engine's windows, the lobby first, were laid out for. Every
 iPhone is compact and every iPad in landscape isn't, whatever the scale picked, and a layout asks the screen,
-never the device's model. Chrome YAML says it with the layout expressions' conditional:
-`Height: WINDOW_HEIGHT < 600 ? 44 : 26`.
+never the device's model. The layout expressions have no conditional, but they count a comparison as 1 where it
+holds and 0 where it doesn't, so chrome YAML gives a field both layouts' values as a sum:
+`Height: 26 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)`.
 
 ## The safe area
 
 The game is drawn into the safe area alone, and the rest of the screen stays black: the letterbox that the
 approved scheme's "nothing is drawn under the Dynamic Island or the rounded corners" asks for.
 
-- The Swift layer reads the key window's insets and hands them over as four floats in points:
-  `yrs_safe_area_insets(float *top, float *left, float *bottom, float *right)` in `platform/apple/services`.
+- The Metal layer, which holds the game's view, reads its insets and hands them over as four floats in points:
+  `yrm_window_safe_area(context, &top, &left, &bottom, &right)`, zero on the Mac. It lays the view out first,
+  as UIKit may not have worked the safe area out before its first layout pass.
 - `TouchWindow` reports the safe area as the window: `NativeWindowSize`, `EffectiveWindowSize` and
-  `SurfaceSize` lose the insets. It takes them again when the window's size changes, and moves the fingers' and
-  the mouse's positions by the insets, so that the engine counts from the safe area's corner.
+  `SurfaceSize` lose the insets, rounded up to whole points. It reads them as it is made, before the engine
+  lays out any UI, and again once a frame, and moves the fingers' and the mouse's positions by the insets, so
+  that the engine counts from the safe area's corner; a finger on a black band acts at the safe area's edge.
 - The engine draws its frame into a screen buffer of `SurfaceSize` and puts it on the window as one quad
   (`Renderer.EndFrame`). The Metal layer's window pass draws into the safe area's rectangle of the drawable,
   which it clears black first: `yrm_set_window_insets(context, left, top, right, bottom)`, in pixels.
+- On iOS the view's one accessibility element, `GameAreaElement`, covers that rectangle, the view inside its safe
+  area rounded out to whole points: VoiceOver hands a finger on it straight to the game (direct interaction), and
+  the device tests read from it where the game is.
 - On the Mac, and wherever the insets are zero, nothing changes.
 
 *Rejected:* drawing the world to the screen's edges and only the chrome inside the safe area, which is what
@@ -59,29 +65,44 @@ yr takes its own copy of ra2's `chrome/ingame-player.yaml`, in place of ra2's in
 and size stays as ra2's.
 
 ```
- closed                                              open
-+----+------------------------------------+----+    +----+-------------------+----+-----------------+
-| C  | [<][1][2][3][4][5][6][7][8][9][0]   | M  |    | C  | strip             | M  | credits, power  |
-| O  | powers, timers                      |    |    | O  |                   |    | minimap         |
-| M  |                                     | T  |    | M  |       world       | T  | tabs            |
-| M  |               world                 | A  |    | M  |                   | A  | build icons     |
-| A  |                                     | B  |    | A  |                   | B  |                 |
-| N  | [stances]                           |    |    | N  | [stances]         |    |                 |
-+----+------------------------------------+----+    +----+-------------------+----+-----------------+
+ closed                                             open
++----+---+----------------------------------+----+  +----+---+-------+----+-----------+-----------+
+|    | P | [<][1][2][3][4][5][6][7][8][9][0] | M  |  |    | P |       | M  | credits,  | tabs      |
+| C  | O | timers                           |    |  | C  | O |       |    | power,    |           |
+| O  | W |                                  | T  |  | O  | W | world | T  | minimap   | build     |
+| L  | E |              world               | A  |  | L  | E |       | A  |           | icons     |
+|    | R |                                  | B  |  |    | R |       | B  | repair,   |           |
+|    | S | [stances]                        |    |  |    | S |[stanc.|    | sell      |           |
++----+---+----------------------------------+----+  +----+---+-------+----+-----------+-----------+
 ```
 
-- **The drawer.** The sidebar's widgets, ra2's siblings at `X: WINDOW_WIDTH - 234`, go into one container,
-  `Container@SIDEBAR_DRAWER`, at the right edge. A rail on its left edge holds the game's menu button (M) and
-  the drawer's tab (TAB), each at least 44 points, so that the menu stays at hand with the drawer closed.
-  `SidebarDrawerLogic` (yr) opens and closes it:
-  - compact: closed at the start; a tap on the tab opens or closes it, and so does the start of a structure's
-    placement, which then has the whole map; the drawer's X moves by the sidebar's width, at once;
-  - not compact: always open, with no rail, as ra2 has it.
-  Widgets are looked up by id through the whole tree, so the engine's logic still finds every one in the
-  container.
-- **The command column.** The command bar's eight buttons stand in a column at the left edge, 44 points each;
-  the four stance buttons in a row at the bottom, beside it. The art keeps its size and is centred.
-- **The strip and the support powers** begin right of the column; the strip's buttons are 44 points square.
+- **The drawer.** One above the other, the sidebar's two parts need 541 points or more, and the smallest safe
+  area is 381 points high. So on a compact screen they stand side by side at the right edge: ra2's top part
+  (credits, power, the minimap, the repair, sell and beacon buttons, the menu), and right of it the production
+  (its tabs and rows of build icons). `Container@SIDEBAR` holds both, and on a screen that isn't compact it
+  puts them where ra2 has them.
+  - **It shows; it doesn't slide.** The drawer opens by showing that container and closes by hiding it. The
+    power meter draws its bars where its own bounds say on the screen, which a moving parent would leave
+    behind, and a hidden container takes no taps.
+  - **The rail.** On the drawer's left edge, a rail holds the game's menu button (M) and the drawer's tab
+    (TAB), each at least 44 points. It moves by the sidebar's width as the drawer opens and closes, so the
+    menu stays at hand with the drawer closed. Its menu button is a second `OPTIONS_BUTTON` under its own
+    `MenuButtonsChromeLogic`, which opens the same game menu as the sidebar's own.
+  - **`SidebarDrawerLogic`** (yr) opens and closes it. Compact: closed at the start; a tap on the tab opens or
+    closes it, and the start of a structure's placement closes it, so that the placement has the whole map.
+    The control-group strip, which reaches under the open drawer, hides while it is open. Not compact: always
+    open, with no rail, as ra2 has it.
+  - **Its rows.** The production logic counts the rows that fit from `SIDEBAR_PRODUCTION`'s Y, as if on the
+    screen; the container stands at the top, so up to six rows show on the iPhone, and the palette scrolls
+    past them as ra2's does on a short screen.
+- **The command column and the stance row.** ra2's own buttons, laid out again by the compact rule: the
+  command bar's eight in a column at the left edge, the stance bar's four in a row at the bottom beside it, an
+  L at the bottom left where ra2's bar stands, each 44 points with its icon centred. ra2's art for the bar, a
+  strip, can't stand behind a column, so it
+  hides on a compact screen (`HideOnCompactScreenLogic`), and ra2's dark tooltip panel stands behind the
+  buttons instead (`ShowOnCompactScreenLogic`).
+- **The strip and the support powers** begin right of the column; the strip's buttons are 44 points square,
+  and the timers keep their place below the strip.
 
 ## Targets of 44 points
 
@@ -123,27 +144,53 @@ upstream changes over by hand (D-279).
 ## Interfaces
 
 ```csharp
-// OpenRA.Platforms.Metal: the insets in points, from the Swift layer; zero on the Mac
+// OpenRA.Platforms.Metal: the insets in whole points, from the Metal layer; none on the Mac
 readonly struct SafeAreaInsets
 {
-	public readonly float Top, Left, Bottom, Right;
-	public Size Inside(Size window);                 // the window without the insets
-	public float2 FromWindow(float2 windowPoint);    // a point in the window, counted from the safe area's corner
+	public readonly int Top, Left, Bottom, Right;
+	public Size Inside(Size window, float unitsPerPoint);                 // the window less the insets
+	public (int Left, int Top, int Right, int Bottom) InUnits(float unitsPerPoint);
+	public float2 FromWindow(float2 point, float unitsPerPoint, Size inside);  // from the safe area's corner
+	public float2 ToWindowPoints(float2 point, float unitsPerPoint);      // back, for the keyboard's field
 }
 
-// OpenRA.Mods.YR: opens and closes the sidebar's drawer
-sealed class SidebarDrawerLogic : ChromeLogic
+// OpenRA.Mods.YR: the compact rule of D-279, for chrome logic
+static class CompactScreen
 {
+	public const int Height = 600;
+	public static bool IsCompact(int windowHeight);
+}
+
+// Show or hide their widget on a compact screen
+class ShowOnCompactScreenLogic : ChromeLogic
+class HideOnCompactScreenLogic : ChromeLogic
+
+// Whether the drawer is open: the tab's taps and the starts of a placement
+sealed class SidebarDrawer
+{
+	public SidebarDrawer(bool compact);
+	public bool IsCompact { get; }
 	public bool IsOpen { get; }
 	public void Toggle();
+	public void Update(bool placingStructure);   // once a tick
 }
+
+// Shows the sidebar while the drawer is open, moves the rail, labels the tab, hides the strip while open
+sealed class SidebarDrawerLogic : ChromeLogic
 ```
 
 ## Tests
 
-- NUnit: `SafeAreaInsets`' arithmetic, with odd and zero insets; `TouchWindow`'s positions through a recorded
-  window; the drawer's states: compact or not, the tab, a placement's start, a game's end.
-- The touch test map grows a case that opens the drawer, picks a structure, places it and checks with Lua that
-  it stands; the other cases move with the strip.
+- NUnit: `SafeAreaInsets`' arithmetic, with odd, negative and zero insets and at a UI scale; the compact rule
+  and the two logics that it decides; the drawer's states: compact or not, the tab, a placement's start, one
+  that goes on, the next one; the minimap's taps under a hidden parent. `TouchWindow` reads SDL's events and
+  `SidebarDrawerLogic` needs a world and the mod's buttons: the device tests play them.
+- Swift: the Metal layer's window pass inside the insets, its bands black, scissors moved and clipped, and
+  insets reset or out of range.
+- The touch test map grows a placement case: a tap builds the sidebar's first structure, a tap on it once ready
+  starts its placement, and a tap places it, which Lua finds. On an iPhone the drawer opens for the minimap and
+  the build icon, the placement's start must close it, and the ground tapped is under where it was. The device
+  tests lay their taps out from where the game draws, which they read from the game view's accessibility
+  element, and the other cases move with the strip.
 - Screenshots on both simulators, and the Mac's game screen against ra2's, which must not change.
 - `make check`, `make test`, the per-commit checks, as before.

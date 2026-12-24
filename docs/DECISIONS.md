@@ -3727,11 +3727,29 @@ Context: the iPhone's safe area, about 380 points high on the smallest of Wenbo'
 smaller than any screen the engine's windows were laid out for; the iPad's isn't. The widget loader refuses a
 widget id that two chrome files define, so yr can change common's or ra2's chrome only by taking whole files.
 Decision: a layout is compact when `WINDOW_HEIGHT`, the safe area's height over the UI scale, is under 600, and
-chrome YAML says so with the layout expressions' conditional. yr takes its own copies of the files it lays out
+chrome YAML says so in the layout expressions, which have no conditional but count a comparison as 1 or 0:
+`26 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)`. yr takes its own copies of the files it lays out
 again, ra2's in-game player chrome in M13c1 and the menus on a skirmish's path in M13c2; on a screen that isn't
 compact they keep the upstream positions and sizes. M13c comes in those two PRs, as one would pass 3,000 lines.
 Rejected: a layout by the device's model, which a new device or another UI scale would break; laying the
 iPhone's widgets out again in C# at run time, which the chrome YAML can say; an engine patch that merges chrome
-files or picks variants of a widget by the screen, where copies in the mod do.
+files or picks variants of a widget by the screen, where copies in the mod do; one that adds a conditional to the
+expressions, which say the same with what they have.
 Consequences: on an engine update yr's copies need the upstream files' changes brought over by hand; the
 design note lists the copies and where each came from.
+
+## D-280 — The iPhone's drawer shows the sidebar's two parts side by side, and doesn't slide (2026-12-23, M13)
+Context: ra2's sidebar is fixed art, a top part over the production, at least 541 points high; the iPhone's
+safe area is about 380. Its power meter places its bars on the screen by its own bounds, outside its parent's,
+and the engine only lays widgets out once. ra2's command bar is a strip of icons over one picture of the bar.
+Decision: on a compact screen the two parts stand side by side at the right edge, 468 points wide, in one
+container that the drawer shows while open and hides while closed. A rail with the game's menu and the drawer's
+tab moves to the open drawer's edge, and the control-group strip, which reaches under the open drawer, hides
+while it is open. ra2's own command and stance buttons are laid out again by the compact rule, 44 points each;
+their picture hides, and ra2's dark tooltip panel stands behind them.
+Rejected: one column, which doesn't fit; a drawer that slides by moving its container, which would leave the
+power meter's bars on the map; copies of the command bar and stance bar for the iPhone, which would repeat twelve
+buttons' YAML; a smaller UI scale on the iPhone, which would shrink its targets under 44 points.
+Consequences: the open drawer leaves about 190 points of the map beside the command column on the smallest
+iPhone; it closes by itself as a placement starts. A hidden sidebar takes no keys, so a keyboard's production
+hotkeys work on the iPhone only with the drawer open.
