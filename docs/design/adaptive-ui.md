@@ -10,7 +10,7 @@ It comes in two PRs, as together they would pass CLAUDE.md's 3,000 lines:
 
 | Part | What |
 |------|------|
-| M13c1 | The safe area; the iPhone's game screen: the drawer, the command column, 44-point targets; the UI scale, which Wenbo picks from screenshots |
+| M13c1 | The safe area; the iPhone's game screen: the drawer, the command column, 44-point targets; the iPad's UI scale, which Wenbo picked from screenshots |
 | M13c2 | The menus on a skirmish's path (the first start's prompts, the main menu, the lobby and its map chooser, the game's menu, the end of a game) on the iPhone; the settings that the host forces, hidden on iOS; the lobby's device tests on the iPhone; tooltips on a touch screen |
 
 ## Screens, in points
@@ -133,12 +133,17 @@ are already as large. The last four keep ra2's size, known gaps for Wenbo's play
 
 ## The UI scale
 
-Wenbo picks it from screenshots of a skirmish's start (`touch-controls.md`). The engine resets any scale
+Wenbo picked it from screenshots of a skirmish's start (`touch-controls.md`). The engine resets any scale
 above 1 that leaves the screen, divided by it, smaller than 1024 by 720 points (`MinEffectiveResolution`, which
-the load screen checks), and its settings menu offers only the scales that stay above that size. So the iPad
-takes 1 or 1.25 (1.5 would leave 917 points across), and the iPhone, under that size already at 1, takes 1
-only, which its command column needs too. The host sets the iPad's pick at the first start, and the settings
-menu still changes it.
+the load screen checks), and its settings menu offers only the scales that stay above that size. So the 13-inch
+iPad takes 1 or 1.25 (1.5 would leave 917 points across), and the iPhone, under that size already at 1, takes 1
+only, which its command column needs too. Wenbo picked 1.25 for the iPad (D-282).
+
+The host asks for it at the first start only, before the engine has saved any settings, on a screen that isn't
+compact, so that the settings menu still changes it: a launch argument at every start would undo the menu's
+change. The engine keeps it where the screen allows it and drops it to 1 on the iPads smaller than 13 inches
+(an 11-inch one's 1210 by 834 points leave 968 across at 1.25), where its menu offers only 1 too. The device
+tests ask for 1, whatever the host asks for.
 
 ## The menus (M13c2)
 
