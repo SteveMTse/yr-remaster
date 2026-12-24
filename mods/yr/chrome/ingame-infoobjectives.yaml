@@ -1,4 +1,6 @@
-# The engine's list of objectives, with a label for each text beside its checkbox, whose own text can't wrap.
+# The engine's list of objectives, with a label for each text beside its checkbox, whose own text can't wrap. On a
+# screen under 600 of the UI's units high, compact by D-279, the list is as high as the info window leaves it below its
+# title (docs/design/adaptive-ui.md): `a * (WINDOW_HEIGHT >= 600) + b * (WINDOW_HEIGHT < 600)` is b there.
 Container@MISSION_OBJECTIVES:
 	Height: PARENT_HEIGHT
 	Width: PARENT_WIDTH
@@ -21,7 +23,7 @@ Container@MISSION_OBJECTIVES:
 			X: 20
 			Y: 60
 			Width: PARENT_WIDTH - 40
-			Height: 325
+			Height: 325 * (WINDOW_HEIGHT >= 600) + (PARENT_HEIGHT - 80) * (WINDOW_HEIGHT < 600)
 			TopBottomSpacing: 15
 			ItemSpacing: 15
 			Children:

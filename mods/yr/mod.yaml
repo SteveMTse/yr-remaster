@@ -218,7 +218,7 @@ ChromeLayout:
 	yr|chrome/mainmenu-prompts.yaml
 	yr|chrome/mainmenu-prerelease-notification.yaml
 	yr|chrome/ingame-infoobjectives.yaml
-	common|chrome/ingame-infostats.yaml
+	yr|chrome/ingame-infostats.yaml
 	common|chrome/musicplayer.yaml
 	common|chrome/tooltips.yaml
 	yr|chrome/ingame.yaml
@@ -226,15 +226,15 @@ ChromeLayout:
 	common|chrome/ingame-chat.yaml
 	common|chrome/ingame-transients.yaml
 	yr|chrome/ingame-fmvplayer.yaml
-	common|chrome/ingame-menu.yaml
-	common|chrome/ingame-info.yaml
-	common|chrome/ingame-info-lobby-options.yaml
+	yr|chrome/ingame-menu.yaml
+	yr|chrome/ingame-info.yaml
+	yr|chrome/ingame-info-lobby-options.yaml
 	common|chrome/ingame-infoscripterror.yaml
 	common|chrome/ingame-infobriefing.yaml
 	ra2|chrome/ingame-debug.yaml
 	common|chrome/ingame-perf.yaml
 	common|chrome/ingame-infochat.yaml
-	common|chrome/settings.yaml
+	yr|chrome/settings.yaml
 	yr|chrome/settings-display.yaml
 	common|chrome/settings-audio.yaml
 	common|chrome/settings-input.yaml

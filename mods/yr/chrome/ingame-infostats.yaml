@@ -1,0 +1,194 @@
+# common's chrome/ingame-infostats.yaml as of the engine's release-20250330, laid out again by the compact rule of
+# D-279: a screen under 600 of the UI's units high takes the iPhone's player list, which follows the info window's
+# height, and whose columns after the name stand 70 further left, as the window stands right of the game menu there
+# (docs/design/adaptive-ui.md). On a compact screen under 700 wide, the closed screen of a foldable iPhone, they close
+# up further, where `- c * (WINDOW_WIDTH < 700)` takes c off (D-287). On a screen that isn't compact every widget
+# stands where common has it. The layout expressions count a comparison as 1 where it holds and 0 where it
+# doesn't, so `a * (WINDOW_HEIGHT >= 600) + b * (WINDOW_HEIGHT < 600)` is a on a screen that isn't compact and b
+# on one that is.
+Container@SKIRMISH_STATS:
+	Height: PARENT_HEIGHT
+	Width: PARENT_WIDTH
+	Logic: GameInfoStatsLogic
+	Children:
+		Container@OBJECTIVE:
+			Height: 75
+			Children:
+				Label@MISSION:
+					X: 20
+					Y: 22
+					Width: 482 - 140 * (WINDOW_WIDTH < 700)
+					Height: 25
+					Font: MediumBold
+					Text: label-mission-objective
+				Label@STATS_STATUS:
+					X: 100
+					Y: 22
+					Width: PARENT_WIDTH - 10
+					Height: 25
+					Font: MediumBold
+				Checkbox@STATS_CHECKBOX:
+					X: 20
+					Y: 55
+					Width: 482 - 140 * (WINDOW_WIDTH < 700)
+					Height: 20
+					Font: Bold
+					Text: checkbox-stats-objective
+					Disabled: true
+					TextColorDisabled: FFFFFF
+		Container@STATS_HEADERS:
+			X: 22
+			Y: 81
+			Width: PARENT_WIDTH - 44
+			Children:
+				Label@NAME:
+					X: 10
+					Width: 210 * (WINDOW_HEIGHT >= 600) + 140 * (WINDOW_HEIGHT < 600) - 31 * (WINDOW_WIDTH < 700)
+					Height: 25
+					Text: label-stats-player
+					Font: Bold
+				Label@FACTION:
+					X: 230 * (WINDOW_HEIGHT >= 600) + 160 * (WINDOW_HEIGHT < 600) - 35 * (WINDOW_WIDTH < 700)
+					Width: 120
+					Height: 25
+					Text: label-stats-faction
+					Font: Bold
+				Label@SCORE:
+					X: 397 * (WINDOW_HEIGHT >= 600) + 327 * (WINDOW_HEIGHT < 600) - 68 * (WINDOW_WIDTH < 700)
+					Width: 60
+					Height: 25
+					Text: label-stats-score
+					Font: Bold
+				Label@ACTIONS:
+					X: 457 * (WINDOW_HEIGHT >= 600) + 387 * (WINDOW_HEIGHT < 600) - 80 * (WINDOW_WIDTH < 700)
+					Width: 80
+					Height: 25
+					Text: label-stats-actions
+					Font: Bold
+		ScrollPanel@PLAYER_LIST:
+			X: 20
+			Y: 105
+			Width: PARENT_WIDTH - 40
+			Height: 280 * (WINDOW_HEIGHT >= 600) + (PARENT_HEIGHT - 125) * (WINDOW_HEIGHT < 600)
+			ItemSpacing: 5
+			Children:
+				ScrollItem@TEAM_TEMPLATE:
+					Background: scrollheader
+					Width: PARENT_WIDTH - 26
+					Height: 20
+					X: 2
+					Visible: false
+					Children:
+						Label@TEAM:
+							X: 6
+							Y: 0
+							Width: 160
+							Height: 20
+							Font: Bold
+						Label@TEAM_SCORE:
+							X: 392 * (WINDOW_HEIGHT >= 600) + 322 * (WINDOW_HEIGHT < 600) - 68 * (WINDOW_WIDTH < 700)
+							Y: 0
+							Width: 60 - 10 * (WINDOW_WIDTH < 700)
+							Height: 20
+							Font: Bold
+				Container@PLAYER_TEMPLATE:
+					Width: PARENT_WIDTH - 26
+					Height: 25
+					X: 2
+					Children:
+						Image@PROFILE:
+							ImageCollection: lobby-bits
+							X: 8
+							Y: 4
+							Visible: false
+						ClientTooltipRegion@PROFILE_TOOLTIP:
+							X: 8
+							Y: 4
+							Width: 16
+							Height: 16
+							Visible: false
+							TooltipContainer: TOOLTIP_CONTAINER
+							Template: ANONYMOUS_PLAYER_TOOLTIP
+						Label@NAME:
+							X: 29
+							Width: 191 * (WINDOW_HEIGHT >= 600) + 121 * (WINDOW_HEIGHT < 600) - 31 * (WINDOW_WIDTH < 700)
+							Height: 25
+							Shadow: True
+						Image@FACTIONFLAG:
+							X: 230 * (WINDOW_HEIGHT >= 600) + 160 * (WINDOW_HEIGHT < 600) - 35 * (WINDOW_WIDTH < 700)
+							Y: 5
+							Width: 32
+							Height: 16
+						LabelWithTooltip@FACTION:
+							X: 264 * (WINDOW_HEIGHT >= 600) + 194 * (WINDOW_HEIGHT < 600) - 35 * (WINDOW_WIDTH < 700)
+							Width: 123 - 33 * (WINDOW_WIDTH < 700)
+							Height: 25
+							Shadow: True
+							TooltipContainer: TOOLTIP_CONTAINER
+							TooltipTemplate: SIMPLE_TOOLTIP
+						Label@SCORE:
+							X: 392 * (WINDOW_HEIGHT >= 600) + 322 * (WINDOW_HEIGHT < 600) - 68 * (WINDOW_WIDTH < 700)
+							Width: 60 - 10 * (WINDOW_WIDTH < 700)
+							Height: 25
+							Shadow: True
+						Checkbox@MUTE:
+							X: 457 * (WINDOW_HEIGHT >= 600) + 387 * (WINDOW_HEIGHT < 600) - 80 * (WINDOW_WIDTH < 700)
+							Width: 25
+							Height: 25
+							Checkmark: mute
+							Background: checkbox-toggle
+							TooltipContainer: TOOLTIP_CONTAINER
+						Button@KICK:
+							X: 485 * (WINDOW_HEIGHT >= 600) + 415 * (WINDOW_HEIGHT < 600) - 80 * (WINDOW_WIDTH < 700)
+							Width: 25
+							Height: 25
+							Background: checkbox-toggle
+							TooltipContainer: TOOLTIP_CONTAINER
+							Children:
+								Image:
+									ImageCollection: lobby-bits
+									ImageName: kick
+									X: 7
+									Y: 7
+				Container@SPECTATOR_TEMPLATE:
+					Width: PARENT_WIDTH - 26
+					Height: 25
+					X: 2
+					Children:
+						Image@PROFILE:
+							ImageCollection: lobby-bits
+							X: 8
+							Y: 4
+							Visible: false
+						ClientTooltipRegion@PROFILE_TOOLTIP:
+							X: 8
+							Y: 4
+							Width: 16
+							Height: 16
+							Visible: false
+							TooltipContainer: TOOLTIP_CONTAINER
+							Template: ANONYMOUS_PLAYER_TOOLTIP
+						Label@NAME:
+							X: 29
+							Width: 191 * (WINDOW_HEIGHT >= 600) + 121 * (WINDOW_HEIGHT < 600) - 31 * (WINDOW_WIDTH < 700)
+							Height: 25
+							Shadow: True
+						Checkbox@MUTE:
+							X: 457 * (WINDOW_HEIGHT >= 600) + 387 * (WINDOW_HEIGHT < 600) - 80 * (WINDOW_WIDTH < 700)
+							Width: 25
+							Height: 25
+							Checkmark: mute
+							Background: checkbox-toggle
+							TooltipContainer: TOOLTIP_CONTAINER
+						Button@KICK:
+							X: 485 * (WINDOW_HEIGHT >= 600) + 415 * (WINDOW_HEIGHT < 600) - 80 * (WINDOW_WIDTH < 700)
+							Width: 25
+							Height: 25
+							Background: checkbox-toggle
+							TooltipContainer: TOOLTIP_CONTAINER
+							Children:
+								Image:
+									ImageCollection: lobby-bits
+									ImageName: kick
+									X: 7
+									Y: 7
