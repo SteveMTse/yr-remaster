@@ -3,6 +3,14 @@ World:
 		Scripts: yr|scripts/test-map.lua, yr|scripts/trigger-test.lua, yr|scripts/ore-drop-test.lua, mission-later-errands.lua
 	MissionData:
 		Briefing: Regression test for the steps of the later campaigns' scripts. It writes its results to lua.log.
+	# What the talkers' script plays. The sound's name isn't a speech's, nor the speech's a sound's, so that a step that
+	# played the one for the other would ask for a name that isn't there, and stop the game.
+	MissionSounds:
+		Sounds:
+			Blast:
+				Files: expnew09.wav
+		Speeches:
+			Hint: gexpbarb.wav
 	# Whoever a team sends somewhere stands in that cell when its script goes on.
 	MissionTeams:
 		StrayDistance: 0c512

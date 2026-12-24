@@ -49,8 +49,8 @@ Players:
 		Name: Walled
 		Faction: america
 		Color: 909090
-	PlayerReference@Idlers:
-		Name: Idlers
+	PlayerReference@Talkers:
+		Name: Talkers
 		Faction: russia
 		Color: 8040A0
 	PlayerReference@Miners:

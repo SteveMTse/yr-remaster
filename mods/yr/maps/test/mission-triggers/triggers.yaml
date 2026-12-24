@@ -424,6 +424,23 @@ World:
 						Events:
 							0: AttackedByAnyone
 						Actions:
+			seized:
+				Repeat: Always
+				Actors: Seized
+				Triggers:
+					seized-by-red:
+						Events:
+							0: AttackedBy
+								House: Red
+						Actions:
+					seized-by-foe:
+						Events:
+							0: AttackedByAnyone
+						Actions:
+					seized-hurt:
+						Events:
+							0: FirstDamaged
+						Actions:
 			slain:
 				Repeat: Always
 				Actors: Slain

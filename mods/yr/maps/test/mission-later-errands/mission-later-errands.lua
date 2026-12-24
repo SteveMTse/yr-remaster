@@ -16,7 +16,8 @@
                       up to the wall on it, before its script goes on;
      scouts-shut-in   a tank that walls shut in comes to the step after its scouting at once, where it stands;
      scouts-by-air    an aircraft, which can't drive, comes to the step after its scouting at once;
-     goes-on-idling   a script that has its soldier show an idle picture comes to the step after it within a second;
+     goes-on-talking  a script that has its soldier show an idle picture, then plays a sound and a speech, comes to
+                      the step after them within a second;
      harvests         a miner and a soldier take the posture Harvest: the miner brings its refinery two loads while the
                       soldier stands and the script waits; stopped, the miner brings a load again while the script
                       still waits; and the script goes on once the miner is gone;
@@ -187,8 +188,9 @@ ScoutsByAir = function()
 	GoesOnAtOnce("scouts-by-air", "a team's aircraft had scouted", "fliers", "Fliers", "orca", 9)
 end
 
-GoesOnIdling = function()
-	GoesOnAtOnce("goes-on-idling", "a soldier's script had shown an idle picture", "idlers", "Idlers", "e1", 6)
+GoesOnTalking = function()
+	GoesOnAtOnce("goes-on-talking", "a soldier's script had shown an idle picture and played a sound and a speech",
+		"talkers", "Talkers", "e1", 6)
 end
 
 Harvests = function()
@@ -308,12 +310,12 @@ end
 
 WorldLoaded = function()
 	TestMap.Start("mission-later-errands", { "gathers", "leader-falls", "scouts", "scouts-shut-in", "scouts-by-air",
-		"goes-on-idling", "harvests", "slave-stands", "waits-for-ore", "slave-works-on" })
+		"goes-on-talking", "harvests", "slave-stands", "waits-for-ore", "slave-works-on" })
 	TestMap.Look(Mission.Waypoint(1))
 
 	-- The mission begins in the tick after the one that loads the script.
 	Trigger.AfterDelay(1, function()
-		Utils.Do({ Gathers, LeaderFalls, Scouts, ScoutsShutIn, ScoutsByAir, GoesOnIdling, Harvests, SlaveStands,
+		Utils.Do({ Gathers, LeaderFalls, Scouts, ScoutsShutIn, ScoutsByAir, GoesOnTalking, Harvests, SlaveStands,
 			WaitsForOre, SlaveWorksOn },
 			function(case) case() end)
 	end)

@@ -63,16 +63,16 @@ namespace OpenRA.Mods.YR.Missions
 		}
 	}
 
-	[Desc("The house hit a carrier.")]
+	[Desc("The house hit a carrier, or took it over with a controller.")]
 	public sealed class AttackedByEvent : ByHouseEvent
 	{
-		public override Occurrence ListensTo => Occurrence.Attacked;
+		public override Occurrence ListensTo => Occurrence.Attacked | Occurrence.Controlled;
 	}
 
-	[Desc("Someone who is no friend of its owner's hit a carrier.")]
+	[Desc("Someone who is no friend of its owner's hit a carrier, or took it over with a controller.")]
 	public sealed class AttackedByAnyoneEvent : MissionEvent
 	{
-		public override Occurrence ListensTo => Occurrence.Attacked;
+		public override Occurrence ListensTo => Occurrence.Attacked | Occurrence.Controlled;
 
 		public override bool IsMet(MissionTrigger trigger, in MissionMoment moment)
 		{
