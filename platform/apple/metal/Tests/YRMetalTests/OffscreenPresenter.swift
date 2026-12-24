@@ -9,6 +9,8 @@ import Testing
 final class OffscreenPresenter: Presenter {
 	var vsync = true
 	var isVisible = true
+	/// What the tests have UIKit report as the safe area.
+	var safeAreaInsets = SafeAreaInsets.zero
 
 	/// How many drawables the context took, one per frame that drew or cleared the window.
 	private(set) var drawablesTaken = 0

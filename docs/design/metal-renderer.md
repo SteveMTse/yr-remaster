@@ -445,6 +445,8 @@ copied into a caller buffer. Swift never throws across the boundary.
 context   yrm_context_create(view, shader_dir, err, cap) / _destroy / _set_vsync /
           _device_name / _stats / _next_message
 targets   yrm_bind_framebuffer(ctx, fb) / yrm_bind_window(ctx) / yrm_present(ctx)
+window    yrm_window_safe_area(ctx, &top, &left, &bottom, &right) /
+          yrm_set_window_insets(ctx, left, top, right, bottom)   // adaptive-ui.md
 state     yrm_clear(ctx, color, depth) / yrm_set_depth_test / yrm_set_blend_mode /
           yrm_set_scissor / yrm_disable_scissor
 buffers   yrm_vertex_buffer_create / _write / _destroy, yrm_index_buffer_create / _destroy

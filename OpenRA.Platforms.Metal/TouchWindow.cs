@@ -31,9 +31,11 @@ namespace OpenRA.Platforms.Metal
 		const float DoubleTapDistancePoints = 40;
 
 		readonly IPlatformWindow inner;
+		readonly MetalGraphicsContext metal;
 		readonly TouchGestureSettings settings = new();
 		readonly TouchGestures gestures;
 		readonly OnScreenKeyboard keyboard;
+		readonly MouseInSafeArea mouseInSafeArea;
 		readonly HashSet<long> fingersOnScreen = new();
 		GCHandle self;
 
@@ -41,15 +43,21 @@ namespace OpenRA.Platforms.Metal
 		List<SDL.SDL_Event> queued = new();
 		List<SDL.SDL_Event> handing = new();
 
-		float unitsPerPoint = 1;
+		SafeAreaInsets insets;
+		(int Left, int Top, int Right, int Bottom) drawnInsets;
 		long lastTime;
 		bool hadInputFocus;
 
 		public unsafe TouchWindow(IPlatformWindow inner)
 		{
 			this.inner = inner;
+			metal = (MetalGraphicsContext)inner.Context;
 			gestures = new TouchGestures(settings);
 			keyboard = new OnScreenKeyboard(this, () => Ui.KeyboardFocusWidget);
+			mouseInSafeArea = new MouseInSafeArea(this, keyboard);
+
+			// Before the engine lays out any UI, which it never lays out again for a window of another size.
+			UpdateInsets();
 
 			// The fingers are the recognizer's alone, and a trackpad's or mouse's pointer stays a mouse. An Apple Pencil
 			// comes as a finger: on iOS, SDL 2's compatibility layer turns its mouse off with the fingers'.
@@ -64,11 +72,13 @@ namespace OpenRA.Platforms.Metal
 		}
 
 		public IGraphicsContext Context => inner.Context;
-		public Size NativeWindowSize => inner.NativeWindowSize;
-		public Size EffectiveWindowSize => inner.EffectiveWindowSize;
+
+		// The engine sees the safe area as the window, counted from its corner (D-278).
+		public Size NativeWindowSize => insets.Inside(inner.NativeWindowSize, 1);
+		public Size EffectiveWindowSize => insets.Inside(inner.EffectiveWindowSize, UnitsPerPoint);
 		public float NativeWindowScale => inner.NativeWindowScale;
 		public float EffectiveWindowScale => inner.EffectiveWindowScale;
-		public Size SurfaceSize => inner.SurfaceSize;
+		public Size SurfaceSize => insets.Inside(inner.SurfaceSize, inner.NativeWindowScale);
 		public int DisplayCount => inner.DisplayCount;
 		public int CurrentDisplay => inner.CurrentDisplay;
 		public bool HasInputFocus => inner.HasInputFocus;
@@ -82,9 +92,12 @@ namespace OpenRA.Platforms.Metal
 			remove => inner.OnWindowScaleChanged -= value;
 		}
 
+		// The UI's units to a point, which the UI's scale sets.
+		float UnitsPerPoint => (float)inner.EffectiveWindowSize.Width / inner.NativeWindowSize.Width;
+
 		public void PumpInput(IInputHandler inputHandler)
 		{
-			unitsPerPoint = (float)inner.EffectiveWindowSize.Width / inner.NativeWindowSize.Width;
+			UpdateInsets();
 			UpdateSettings();
 
 			// Every input passes the keyboard, which sees the presses: a finger's and a mouse's.
@@ -97,7 +110,7 @@ namespace OpenRA.Platforms.Metal
 			ForgetVanishedFingers(keyboard);
 			lastTime = Math.Max(lastTime, SDL.SDL_GetTicks());
 			gestures.Tick(lastTime, keyboard);
-			inner.PumpInput(keyboard);
+			inner.PumpInput(mouseInSafeArea);
 
 			if (hadInputFocus && !inner.HasInputFocus)
 				gestures.Cancel(keyboard);
@@ -109,6 +122,7 @@ namespace OpenRA.Platforms.Metal
 		// The UI's scale and the engine's settings may change at any time.
 		void UpdateSettings()
 		{
+			var unitsPerPoint = UnitsPerPoint;
 			settings.Slop = SlopPoints * unitsPerPoint;
 			settings.DoubleTapDistance = DoubleTapDistancePoints * unitsPerPoint;
 
@@ -124,14 +138,18 @@ namespace OpenRA.Platforms.Metal
 		{
 			// The watch may queue more while these are handed on.
 			(queued, handing) = (handing, queued);
-			var size = inner.EffectiveWindowSize;
+			var window = inner.EffectiveWindowSize;
+			var inside = EffectiveWindowSize;
+			var unitsPerPoint = UnitsPerPoint;
 			foreach (var e in handing)
 			{
 				var finger = e.tfinger;
 				if (SDL.SDL_GetTouchDeviceType(finger.touchId) != SDL.SDL_TouchDeviceType.SDL_TOUCH_DEVICE_DIRECT)
 					continue;
 
-				var position = new float2(finger.x * size.Width, finger.y * size.Height);
+				// SDL gives a finger's position as a share of the whole window.
+				var inWindow = new float2(finger.x * window.Width, finger.y * window.Height);
+				var position = insets.FromWindow(inWindow, unitsPerPoint, inside);
 				lastTime = Math.Max(lastTime, finger.timestamp);
 				switch (e.type)
 				{
@@ -199,10 +217,12 @@ namespace OpenRA.Platforms.Metal
 		// iOS shows its keyboard while SDL takes text, and SDL moves the view up to keep the field clear of it.
 		void ITextInput.Start(Rectangle field)
 		{
+			var unitsPerPoint = UnitsPerPoint;
+			var corner = insets.ToWindowPoints(new float2(field.X, field.Y), unitsPerPoint);
 			var rect = new SDL.SDL_Rect
 			{
-				x = (int)(field.X / unitsPerPoint),
-				y = (int)(field.Y / unitsPerPoint),
+				x = (int)corner.X,
+				y = (int)corner.Y,
 				w = (int)(field.Width / unitsPerPoint),
 				h = (int)(field.Height / unitsPerPoint)
 			};
@@ -212,6 +232,43 @@ namespace OpenRA.Platforms.Metal
 		}
 
 		void ITextInput.Stop() => SDL.SDL_StopTextInput();
+
+		// UIKit's safe area, which the Metal layer draws the frame inside. It is read again once a frame, though the
+		// UI keeps the layout it was given.
+		void UpdateInsets()
+		{
+			insets = metal.SafeArea();
+			var pixels = insets.InUnits(inner.NativeWindowScale);
+			if (pixels == drawnInsets)
+				return;
+
+			drawnInsets = pixels;
+			metal.SetWindowInsets(pixels.Left, pixels.Top, pixels.Right, pixels.Bottom);
+		}
+
+		// The engine's own SDL input counts the mouse's positions from the whole window's corner.
+		sealed class MouseInSafeArea : IInputHandler
+		{
+			readonly TouchWindow window;
+			readonly IInputHandler next;
+
+			public MouseInSafeArea(TouchWindow window, IInputHandler next)
+			{
+				this.window = window;
+				this.next = next;
+			}
+
+			public void OnMouseInput(MouseInput input)
+			{
+				var inside = window.EffectiveWindowSize;
+				input.Location = window.insets.FromWindow(input.Location, window.UnitsPerPoint, inside);
+				next.OnMouseInput(input);
+			}
+
+			public void ModifierKeys(Modifiers mods) => next.ModifierKeys(mods);
+			public void OnKeyInput(KeyInput input) => next.OnKeyInput(input);
+			public void OnTextInput(string text) => next.OnTextInput(text);
+		}
 
 		// As the engine's own SDL input reads them.
 		static Modifiers MakeModifiers(int raw)

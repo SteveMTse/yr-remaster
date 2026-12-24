@@ -53,14 +53,6 @@ final class Context {
 		}
 	}
 
-	/// The engine's scissor rectangle, in the bound target's pixels as OpenGL counts them.
-	private struct Scissor {
-		let x: Int
-		let y: Int
-		let width: Int
-		let height: Int
-	}
-
 	/// Where a draw's vertices are read from.
 	private enum VertexRuns {
 		/// All from the base buffer, as the engine asked for them.
@@ -103,6 +95,8 @@ final class Context {
 	private var isDepthTestEnabled = false
 	private var blendMode = BlendMode.none
 	private var scissor: Scissor?
+	/// The drawable's insets that the window target keeps out of, as the engine set them.
+	private var windowInsets = WindowInsets.zero
 
 	private var commandBuffer: (any MTLCommandBuffer)?
 	private var encoder: (any MTLRenderCommandEncoder)?
@@ -170,6 +164,11 @@ final class Context {
 
 	func setVSync(_ enabled: Bool) {
 		presenter?.vsync = enabled
+	}
+
+	/// The edges of the window's view that the system covers, in points; none without a window.
+	var safeAreaInsets: SafeAreaInsets {
+		presenter?.safeAreaInsets ?? .zero
 	}
 
 	func statistics() -> yrm_stats {
@@ -395,15 +394,15 @@ final class Context {
 	}
 
 	/// Clears the bound target inside the scissor to (0, 0, 0, 1) and depth 1, as the engine's
-	/// OpenGL clears do. A whole-target clear before any draw becomes the pass's load action;
-	/// any other clear is a quad, since a Metal pass can't be cleared partway.
+	/// OpenGL clears do. A whole-target clear before any draw becomes the pass's load action,
+	/// which clears the window's bands with it; any other clear is a quad, since a Metal pass
+	/// can't be cleared partway.
 	func clear(color: Bool, depth: Bool) {
 		guard color || depth, let rect = scissorRect() else {
 			return
 		}
 
-		let size = targetSize
-		if encoder == nil, rect.x == 0, rect.y == 0, rect.width == size.width, rect.height == size.height {
+		if encoder == nil, targetArea.isWhole(rect) {
 			switch target {
 			case .window:
 				windowClear.add(color: color, depth: depth)
@@ -446,6 +445,19 @@ final class Context {
 
 	func disableScissor() {
 		scissor = nil
+	}
+
+	/// Keeps the window target out of `insets` of the drawable, in pixels: the window the engine
+	/// draws into, clears and scissors is the drawable's rectangle inside them, and the bands
+	/// around it stay black (docs/design/adaptive-ui.md, "The safe area"). An open window pass
+	/// moves its later draws there at once, as a new OpenGL viewport would.
+	func setWindowInsets(_ insets: WindowInsets) {
+		let before = windowArea
+		windowInsets = insets
+		let after = windowArea
+		if case .window = target, let encoder, after != before {
+			encoder.setViewport(after.viewport)
+		}
 	}
 
 	// MARK: Drawing
@@ -638,41 +650,28 @@ final class Context {
 
 	// MARK: Passes and command buffers
 
-	private var targetSize: (width: Int, height: Int) {
+	private var targetArea: TargetArea {
 		switch target {
 		case .framebuffer(let framebuffer):
-			(framebuffer.color.width, framebuffer.color.height)
+			.framebuffer(width: framebuffer.color.width, height: framebuffer.color.height)
 		case .window:
-			drawable.map { ($0.texture.width, $0.texture.height) } ?? presenter?.drawableSize ?? (0, 0)
+			windowArea
 		}
 	}
 
-	/// The scissor as Metal takes it for the bound target: clamped to the target, as OpenGL
-	/// clips it silently, and flipped for the window, whose rows OpenGL counts from the bottom.
-	/// Nil when no pixel is inside it.
+	private var windowArea: TargetArea {
+		let size = drawableSize
+		return .window(drawableWidth: size.width, height: size.height, insets: windowInsets)
+	}
+
+	/// The size of the frame's drawable or, before the frame has one, of the layer's drawables.
+	private var drawableSize: (width: Int, height: Int) {
+		drawable.map { ($0.texture.width, $0.texture.height) } ?? presenter?.drawableSize ?? (0, 0)
+	}
+
+	/// The scissor as Metal takes it for the bound target; nil when no pixel is inside it.
 	private func scissorRect() -> MTLScissorRect? {
-		let size = targetSize
-		guard let scissor else {
-			return size.width > 0 && size.height > 0 ? MTLScissorRect(x: 0, y: 0, width: size.width, height: size.height) : nil
-		}
-
-		let left = min(max(scissor.x, 0), size.width)
-		let right = min(max(scissor.x + scissor.width, 0), size.width)
-		let firstRow = min(max(scissor.y, 0), size.height)
-		let endRow = min(max(scissor.y + scissor.height, 0), size.height)
-		guard left < right, firstRow < endRow else {
-			return nil
-		}
-
-		let y: Int
-		switch target {
-		case .window:
-			y = size.height - endRow
-		case .framebuffer:
-			y = firstRow
-		}
-
-		return MTLScissorRect(x: left, y: y, width: right - left, height: endRow - firstRow)
+		targetArea.scissorRect(scissor)
 	}
 
 	/// The open render pass on the bound target, opened if needed with the pending clears as its
@@ -727,12 +726,31 @@ final class Context {
 		case .window:
 			windowClear = PendingClear()
 			drawableIsFresh = false
+			placeWindow(on: encoder)
 		}
 
 		passBindings = PassBindings(clipYSign: clipYSign)
 		stats.render_passes += 1
 		self.encoder = encoder
 		return encoder
+	}
+
+	/// Spreads a new window pass's clip space over the window target alone, where a pass by
+	/// itself spreads it over the whole drawable. The bands outside keep the black that each
+	/// frame's first window pass clears the drawable to, as its load action. Insets that had to
+	/// be cut to fit the drawable are reported once.
+	private func placeWindow(on encoder: any MTLRenderCommandEncoder) {
+		let size = drawableSize
+		let fitted = windowInsets.fitted(width: size.width, height: size.height)
+		if fitted != windowInsets {
+			messages.report("window-insets", "the window's insets (\(windowInsets)) don't fit its "
+				+ "\(size.width)×\(size.height) drawable; it was drawn inside (\(fitted))")
+		}
+
+		let area = windowArea
+		if !area.coversTexture {
+			encoder.setViewport(area.viewport)
+		}
 	}
 
 	private func configure(_ attachment: MTLRenderPassColorAttachmentDescriptor, texture: any MTLTexture,

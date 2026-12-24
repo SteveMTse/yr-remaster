@@ -1,5 +1,6 @@
 #if os(macOS)
 import AppKit
+import CYRMetal
 import Metal
 import QuartzCore
 import Testing
@@ -66,6 +67,19 @@ private func pointer(to view: NSView) -> UnsafeMutableRawPointer {
 
 	presenter.vsync = true
 	#expect(layer.displaySyncEnabled)
+}
+
+/// Nothing covers a Mac's window, so the engine lays its UI out over all of it, as it did before the safe area.
+@MainActor @Test func aMacWindowHasNoSafeArea() throws {
+	let view = makeView()
+	var error = [CChar](repeating: 0, count: 256)
+	let made = error.withUnsafeMutableBufferPointer {
+		yrm_context_create(pointer(to: view), repositoryShaders, $0.baseAddress, Int32($0.count))
+	}
+	let context = try #require(made, "no context: \(text(of: error))")
+	defer { yrm_context_destroy(context) }
+
+	#expect(safeArea(context) == [0, 0, 0, 0])
 }
 
 /// A view in no window can never be seen, so no frame needs a drawable.
