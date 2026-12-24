@@ -18,8 +18,9 @@ using FS = OpenRA.FileSystem.FileSystem;
 namespace OpenRA.Mods.YR.Installer
 {
 	/// <summary>
-	/// Copies files as <c>Copy</c> does, but gives each its name only once it is whole. The game takes a file that is there
-	/// for installed, so one that a power cut left half-written would never be copied again. Where the host has a way to
+	/// Copies files as <c>Copy</c> does, but gives each its name only once it is whole and the same as the game's file. The
+	/// game takes a file that is there for installed, so one that a power cut left half-written, or a bad read made
+	/// another, would never be copied again. Where the host has a way to
 	/// the player's folders, each file is downloaded before it is copied, as it may be only in the cloud (D-289).
 	/// </summary>
 	public class CopyWholeSourceAction : ISourceAction
@@ -69,6 +70,10 @@ namespace OpenRA.Mods.YR.Installer
 					var single = new MiniYaml(actionYaml.Value, new[] { new MiniYamlNode(partial, node.Value) });
 					copy.RunActionOnSource(single, path, modData, new List<string>(), updateMessage);
 
+					// As install_content.py compares its copies. Only the two files' equality counts, so the engine's hash serves.
+					if (Hash(partial) != Hash(source))
+						throw new InvalidDataException($"The copy of {node.Value.Value} differs from the game's file.");
+
 					// A power cut must not find the name on the disk before the contents.
 					using (var file = File.OpenWrite(partial))
 						file.Flush(flushToDisk: true);
@@ -81,6 +86,12 @@ namespace OpenRA.Mods.YR.Installer
 					Directory.Delete(folder, recursive: true);
 				}
 			}
+		}
+
+		static string Hash(string path)
+		{
+			using (var file = File.OpenRead(path))
+				return CryptoUtil.SHA1Hash(file);
 		}
 	}
 }

@@ -335,5 +335,29 @@ label-copying-filename-progress = Copying { $filename }, { $progress } %
 
 			Assert.That(filesApp.Downloaded, Is.EqualTo(new[] { Source("first.dat") }).IgnoreCase);
 		}
+
+		[Test]
+		public void ACopyThatDiffersFromTheGamesFileGetsNoName()
+		{
+			// A read that went wrong, as a cloud's might: the game's file changes under the copy.
+			using (var source = File.Create(Source("first.dat")))
+				source.SetLength(InstallFromSourceLogic.ShowPercentageThreshold);
+
+			void ChangeTheGamesFile(string message)
+			{
+				if (!message.EndsWith(", 100 %", StringComparison.Ordinal))
+					return;
+
+				// The copy still reads the file, which a writer that shares it with no one would have to wait for.
+				var path = Source("first.dat");
+				using (var source = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite))
+					source.WriteByte(1);
+			}
+
+			var extracted = new List<string>();
+			Assert.That(() => Install(ChangeTheGamesFile, extracted, "first.dat"), Throws.TypeOf<InvalidDataException>());
+			Assert.That(Installed(), Is.Empty);
+			Assert.That(extracted, Is.Empty);
+		}
 	}
 }

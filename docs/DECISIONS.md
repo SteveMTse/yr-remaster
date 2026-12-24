@@ -4111,9 +4111,10 @@ gives it, so the installer's folders (D-241) find nothing there, and Wenbo keeps
 Decision: the engine's installer stays the screen. `GameFolderSourceResolver` tries its folders and then, where
 the host has set `FolderAccess.Current`, asks the player for a folder: on iOS the Files app's folder picker,
 which the services layer shows and waits on, on the installer's task. The ID files, and each file that
-`CopyWholeSourceAction` copies, are downloaded first where they are only in iCloud Drive. The engine found each
-name of a path without regard to case by listing every folder from the root, which an iOS app may not do above
-the folder that the player gives it: engine patch 0134 takes a name that is there as written without the
+`CopyWholeSourceAction` copies, are downloaded first where they are only in iCloud Drive, and each copy is
+compared with the game's file before it takes its name, as `install_content.py` compares its copies. The engine
+found each name of a path without regard to case by listing every folder from the root, which an iOS app may not
+do above the folder that the player gives it: engine patch 0134 takes a name that is there as written without the
 listing. `yr-content`'s prompt says where the folder goes on a Mac and on an iPhone or iPad, and its messages for
 a release that isn't found and a failed copy say what to do next on both.
 Rejected: a screen of our own beside the engine's, which already tells the release by its hash, shows the

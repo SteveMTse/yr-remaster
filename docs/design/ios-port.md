@@ -199,7 +199,8 @@ for the music or the missions.
 
 This is the logic of `install_content.py`, from the same file: `yr-content`'s `origin.yaml` gives the
 archives' names, the folder they come from and the ID file's hash, and only the identified release's
-packages are copied. A run that fails deletes the files it copied.
+packages are copied. Each copy takes its name only once it is whole and its hash is the game's file's, as
+the tool compares its copies. A run that fails deletes the files it copied.
 
 ### How
 
@@ -234,6 +235,7 @@ int32_t yrs_download(const char *path);
 | The release's folder without a file that a ticked package needs | The run stops; its copies are deleted; `install.log` names the file |
 | Files only in iCloud Drive | Downloaded as the installer reaches them; with no network the run stops as above |
 | Not enough room | The run stops as above |
+| A copy that differs from the game's file, as a bad read leaves it | The run stops as above, before the copy takes its name |
 | The app goes to the background while it copies | iOS suspends it, and the copy goes on when it comes back. If iOS ends the app, the next run copies that file again (D-241) |
 | The files are installed already | The installer offers nothing to copy, as on the Mac |
 
