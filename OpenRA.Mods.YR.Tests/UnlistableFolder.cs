@@ -11,6 +11,8 @@
 
 using System;
 using System.Diagnostics;
+using System.IO;
+using NUnit.Framework;
 
 namespace OpenRA.Mods.YR.Tests
 {
@@ -26,6 +28,16 @@ namespace OpenRA.Mods.YR.Tests
 		{
 			this.path = path;
 			ChangeMode("111");
+			try
+			{
+				// A process that the mode doesn't bind, such as one of root's, can't stand in for the sandbox.
+				Assume.That(() => Directory.GetFileSystemEntries(path), Throws.InstanceOf<UnauthorizedAccessException>());
+			}
+			catch
+			{
+				ChangeMode("755");
+				throw;
+			}
 		}
 
 		public void Dispose()
@@ -36,7 +48,10 @@ namespace OpenRA.Mods.YR.Tests
 		void ChangeMode(string mode)
 		{
 			using (var chmod = Process.Start("chmod", new[] { mode, path }))
+			{
 				chmod.WaitForExit();
+				Assert.That(chmod.ExitCode, Is.Zero, $"chmod {mode} {path}");
+			}
 		}
 	}
 }

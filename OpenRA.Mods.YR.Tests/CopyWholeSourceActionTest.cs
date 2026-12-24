@@ -90,26 +90,6 @@ label-copying-filename-progress = Copying { $filename }, { $progress } %
 			return extracted;
 		}
 
-		// The player's folder in the Files app, whose files may be only in the cloud.
-		sealed class FilesApp : IFolderAccess
-		{
-			// What a download does to a file, as one that is only in the cloud gets its contents.
-			public Action<string> Downloading = _ => { };
-
-			public List<string> Downloaded { get; } = new List<string>();
-
-			public string AskForFolder()
-			{
-				throw new AssertionException("Asked the player for a folder.");
-			}
-
-			public void Download(string path)
-			{
-				Downloaded.Add(path);
-				Downloading(path);
-			}
-		}
-
 		string[] Installed()
 		{
 			return Directory.GetFileSystemEntries(content).OrderBy(path => path, StringComparer.Ordinal).ToArray();
@@ -263,7 +243,7 @@ label-copying-filename-progress = Copying { $filename }, { $progress } %
 			// A file that is only in the cloud is on the device by its name, without its contents.
 			File.WriteAllText(Source("first.dat"), "");
 			File.WriteAllText(Source("second.dat"), "");
-			var filesApp = new FilesApp { Downloading = path => File.WriteAllText(path, "downloaded") };
+			var filesApp = new FolderAccessStandIn { Downloading = path => File.WriteAllText(path, "downloaded") };
 
 			Install(new CopyWholeSourceAction(filesApp), _ => { }, new List<string>(), "first.dat", "second.dat");
 			Assert.That(filesApp.Downloaded, Is.EqualTo(new[] { Source("first.dat"), Source("second.dat") }).IgnoreCase);
@@ -278,7 +258,7 @@ label-copying-filename-progress = Copying { $filename }, { $progress } %
 			Directory.CreateDirectory(content);
 			File.WriteAllText(Target("first.dat"), "installed before");
 
-			var filesApp = new FilesApp();
+			var filesApp = new FolderAccessStandIn();
 			Install(new CopyWholeSourceAction(filesApp), _ => { }, new List<string>(), "first.dat");
 			Assert.That(filesApp.Downloaded, Is.Empty);
 		}
@@ -288,7 +268,7 @@ label-copying-filename-progress = Copying { $filename }, { $progress } %
 		{
 			File.WriteAllText(Source("first.dat"), "the game");
 			File.WriteAllText(Source("second.dat"), "");
-			var filesApp = new FilesApp
+			var filesApp = new FolderAccessStandIn
 			{
 				Downloading = path =>
 				{
@@ -322,7 +302,7 @@ label-copying-filename-progress = Copying { $filename }, { $progress } %
 		public void TheGameDownloadsThroughTheHostsWayToFolders()
 		{
 			File.WriteAllText(Source("first.dat"), "the game");
-			var filesApp = new FilesApp();
+			var filesApp = new FolderAccessStandIn();
 			FolderAccess.Current = filesApp;
 			try
 			{
