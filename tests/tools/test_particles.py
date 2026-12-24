@@ -295,3 +295,96 @@ def test_gas_frames_reads_delete_on_state_limit_by_its_first_letter_alone(value:
 def test_gas_frames_reads_an_empty_delete_on_state_limit() -> None:
     """gas_frames reads an empty DeleteOnStateLimit as no limit, without taking a first letter."""
     assert particles.gas_frames(_gas(GAS_A + FRAMES + "DeleteOnStateLimit=\n")).ends_on_last_frame is False
+
+
+# --- smoke_frames ---
+
+SMOKE_A = "[SmokeA]\nBehavesLike=Smoke\nImage=puffa\n"
+
+
+def _smoke(text: str) -> IniSection:
+    """The section SmokeA of rules of the text."""
+    section = parse_ini(text).section("SmokeA")
+    assert section is not None
+    return section
+
+
+def test_smoke_frames_reads_the_particle() -> None:
+    """smoke_frames returns the image, the frames and the frames a state lasts of the section it reads."""
+    frames = particles.smoke_frames(_smoke(SMOKE_A + FRAMES))
+    assert frames == particles.ParticleFrames(
+        image="puffa", start_frame=2, end_frame=9, frames_per_state=4, ends_on_last_frame=False
+    )
+
+
+def test_smoke_frames_starts_on_frame_zero_without_a_start_frame() -> None:
+    """smoke_frames reads StartFrame as 0 when the section has none."""
+    assert particles.smoke_frames(_smoke(SMOKE_A + "EndStateAI=9\nStateAIAdvance=4\n")).start_frame == 0
+
+
+@pytest.mark.parametrize(("value", "ends"), [("yes", True), ("true", True), ("no", False), (None, False)])
+def test_smoke_frames_reads_delete_on_state_limit_by_its_first_letter(value: str | None, ends: bool) -> None:
+    """smoke_frames reads DeleteOnStateLimit by its first letter, and as false when the section has none."""
+    line = "" if value is None else f"DeleteOnStateLimit={value}\n"
+    assert particles.smoke_frames(_smoke(SMOKE_A + FRAMES + line)).ends_on_last_frame is ends
+
+
+@pytest.mark.parametrize("value", ["Gas", "g"])
+def test_smoke_frames_raises_when_the_particle_is_no_smoke(value: str) -> None:
+    """smoke_frames raises when BehavesLike isn't Smoke."""
+    with pytest.raises(particles.ParticleError, match="not Smoke"):
+        particles.smoke_frames(_smoke(f"[SmokeA]\nBehavesLike={value}\nImage=puffa\n{FRAMES}"))
+
+
+def test_smoke_frames_reads_smoke_in_any_letter_case() -> None:
+    """smoke_frames accepts BehavesLike=smoke."""
+    text = "[SmokeA]\nBehavesLike=smoke\nImage=puffa\n" + FRAMES
+    assert particles.smoke_frames(_smoke(text)).image == "puffa"
+
+
+@pytest.mark.parametrize(
+    ("text", "named"),
+    [
+        ("[SmokeA]\nImage=puffa\n" + FRAMES, "BehavesLike"),
+        ("[SmokeA]\nBehavesLike=Smoke\n" + FRAMES, "Image"),
+        ("[SmokeA]\nBehavesLike=Smoke\nImage=\n" + FRAMES, "Image"),
+        (SMOKE_A + "StateAIAdvance=4\n", "EndStateAI"),
+        (SMOKE_A + "EndStateAI=9\n", "StateAIAdvance"),
+    ],
+)
+def test_smoke_frames_raises_without_a_key_it_needs(text: str, named: str) -> None:
+    """smoke_frames raises when the section lacks BehavesLike, Image, EndStateAI or StateAIAdvance."""
+    with pytest.raises(particles.ParticleError, match=named):
+        particles.smoke_frames(_smoke(text))
+
+
+@pytest.mark.parametrize("key", ["StartFrame", "EndStateAI", "StateAIAdvance"])
+@pytest.mark.parametrize("value", ["two", "-3"])
+def test_smoke_frames_raises_on_a_frame_value_that_isnt_whole(key: str, value: str) -> None:
+    """smoke_frames raises when a frame value isn't a whole number."""
+    with pytest.raises(particles.ParticleError, match=key):
+        particles.smoke_frames(_smoke(SMOKE_A + _frames(**{key: value})))
+
+
+@pytest.mark.parametrize(
+    ("frames", "named"),
+    [
+        ("StartFrame=2\nEndStateAI=9\nStateAIAdvance=0\n", "StateAIAdvance"),
+        ("StartFrame=9\nEndStateAI=2\nStateAIAdvance=4\n", "shows no frame"),
+        ("StartFrame=2\nEndStateAI=2\nStateAIAdvance=4\n", "shows no frame"),
+        ("StartFrame=2\nEndStateAI=2\nStateAIAdvance=4\nDeleteOnStateLimit=yes\n", "shows no frame"),
+    ],
+)
+def test_smoke_frames_raises_on_frames_it_cant_show(frames: str, named: str) -> None:
+    """smoke_frames raises when a state lasts no frame, or the end frame doesn't come after the first, whether
+    the particle loops or ends there."""
+    with pytest.raises(particles.ParticleError, match=named):
+        particles.smoke_frames(_smoke(SMOKE_A + frames))
+
+
+@pytest.mark.parametrize(("ends", "lifetime"), [("no", 0), ("yes", 4)])
+def test_a_smoke_particle_may_show_one_frame(ends: str, lifetime: int) -> None:
+    """A smoke particle whose end frame comes right after its first shows that one frame."""
+    keys = f"StartFrame=2\nEndStateAI=3\nStateAIAdvance=4\nDeleteOnStateLimit={ends}\n"
+    frames = particles.smoke_frames(_smoke(SMOKE_A + keys))
+    assert (frames.length, frames.max_lifetime) == (1, lifetime)
