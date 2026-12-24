@@ -11,3 +11,7 @@
 ^SmokeSystem:
 	Inherits: ^ParticleSystem
 	SmokeSystem:
+
+^SparkSystem:
+	Inherits: ^ParticleSystem
+	SparkSystem:
