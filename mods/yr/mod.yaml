@@ -222,7 +222,7 @@ ChromeLayout:
 	common|chrome/musicplayer.yaml
 	common|chrome/tooltips.yaml
 	yr|chrome/ingame.yaml
-	ra2|chrome/ingame-observer.yaml
+	yr|chrome/ingame-observer.yaml
 	common|chrome/ingame-chat.yaml
 	common|chrome/ingame-transients.yaml
 	yr|chrome/ingame-fmvplayer.yaml

@@ -9,6 +9,7 @@
  */
 #endregion
 
+using System;
 using OpenRA.Widgets;
 
 namespace OpenRA.Mods.YR.Widgets
@@ -24,6 +25,10 @@ namespace OpenRA.Mods.YR.Widgets
 		[Desc("The id of the minimap.")]
 		public string Minimap = "RADAR_MINIMAP";
 
+		[Desc("Takes the taps on iOS only, over a minimap that the chrome of every platform has: elsewhere the minimap",
+			"keeps its own buttons.")]
+		public bool TouchScreenOnly;
+
 		Widget minimap;
 		bool lookedForMinimap;
 
@@ -36,14 +41,18 @@ namespace OpenRA.Mods.YR.Widgets
 			: base(other)
 		{
 			Minimap = other.Minimap;
+			TouchScreenOnly = other.TouchScreenOnly;
 		}
 
 		public override Widget Clone() { return new MinimapTouchWidget(this); }
 
-		// Wherever the player's chrome puts the minimap, and only while it shows: the iPhone's drawer hides the container
-		// around it, not the minimap itself.
+		// Wherever the chrome puts the minimap, and only while it shows: the iPhone's drawer hides the container around
+		// it, not the minimap itself.
 		public override bool EventBoundsContains(int2 location)
 		{
+			if (TouchScreenOnly && !OperatingSystem.IsIOS())
+				return false;
+
 			var found = FindMinimap();
 			return found != null && IsShown(found) && found.EventBoundsContains(location);
 		}
@@ -77,8 +86,8 @@ namespace OpenRA.Mods.YR.Widgets
 			return true;
 		}
 
-		// Once: the player's chrome is loaded before this, and with no minimap of its own a search of the whole widget
-		// tree at every input would find none either.
+		// Once: the chrome is loaded before this, and with no minimap of its own a search of the whole widget tree at
+		// every input would find none either.
 		Widget FindMinimap()
 		{
 			if (!lookedForMinimap)
