@@ -119,14 +119,6 @@ private func drained<Result>(_ body: () throws -> Result) rethrows -> Result {
 	}
 }
 
-@c @implementation public func yrm_set_window_insets(_ context: OpaquePointer?, _ left: Int32, _ top: Int32,
-	_ right: Int32, _ bottom: Int32) {
-	drained {
-		Handle.object(context, as: Context.self)?.setWindowInsets(
-			WindowInsets(left: Int(left), top: Int(top), right: Int(right), bottom: Int(bottom)))
-	}
-}
-
 @c @implementation public func yrm_clear(_ context: OpaquePointer?, _ color: Bool, _ depth: Bool) {
 	drained {
 		Handle.object(context, as: Context.self)?.clear(color: color, depth: depth)

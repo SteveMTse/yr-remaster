@@ -3,7 +3,7 @@ import Testing
 
 @testable import YRMetal
 
-// The window's safe area and insets, through the C API as the engine calls it. A context made through the C API on a
+// The window's safe area, through the C API as the engine calls it. A context made through the C API on a
 // test's own layer would have to be visible to draw, so the tests that need a window borrow a handle to a rig's
 // context, whose window is always visible.
 
@@ -46,23 +46,4 @@ func safeArea(_ context: OpaquePointer) -> [Float] {
 	withExtendedLifetime(rig) {
 		#expect(safeArea(Handle.borrow(rig.context)) == [1, 2.5, 3, 4])
 	}
-}
-
-/// The engine passes its insets as left, top, right and bottom, and each must keep its own edge of the drawable.
-@Test func windowInsetsSetThroughTheCAPIKeepTheirEdges() throws {
-	let rig = try GPURig(window: (width: 8, height: 6))
-	let window = try #require(rig.window)
-	try withExtendedLifetime(rig) {
-		let context = Handle.borrow(rig.context)
-		yrm_set_window_insets(context, 1, 2, 3, 0)
-		try rig.fill(GPURig.quad(left: -1, bottom: -1, right: 1, top: 1, color: blue))
-		yrm_present(context)
-		try rig.waitForGPU()
-		#expect(nextMessage(context) == nil)
-	}
-
-	// The window is 4 × 4 at (1, 2): rows 2 to 5, columns 1 to 4.
-	let row = [blackPixel, bluePixel, bluePixel, bluePixel, bluePixel, blackPixel, blackPixel, blackPixel]
-	let band = Array(repeating: blackPixel, count: 8)
-	#expect(try window.lastDrawablePixels() == [band, band, row, row, row, row])
 }

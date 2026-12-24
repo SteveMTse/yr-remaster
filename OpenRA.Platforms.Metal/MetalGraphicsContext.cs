@@ -285,20 +285,12 @@ namespace OpenRA.Platforms.Metal
 			NativeMethods.ContextSetVSync(Handle, enabled);
 		}
 
-		/// <summary>UIKit's safe area of the game's view, in points; none on the Mac (D-278).</summary>
+		/// <summary>UIKit's safe area of the game's view, in points; none on the Mac (D-285).</summary>
 		public SafeAreaInsets SafeArea()
 		{
 			VerifyThreadAffinity();
 			NativeMethods.WindowSafeArea(Handle, out var top, out var left, out var bottom, out var right);
 			return new SafeAreaInsets(top, left, bottom, right);
-		}
-
-		/// <summary>Puts the window's frame inside these insets of the drawable, in pixels, with black around
-		/// it.</summary>
-		public void SetWindowInsets(int left, int top, int right, int bottom)
-		{
-			VerifyThreadAffinity();
-			NativeMethods.SetWindowInsets(Handle, left, top, right, bottom);
 		}
 
 		public void Dispose()

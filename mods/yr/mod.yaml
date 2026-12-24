@@ -221,11 +221,11 @@ ChromeLayout:
 	common|chrome/ingame-infostats.yaml
 	common|chrome/musicplayer.yaml
 	common|chrome/tooltips.yaml
-	common|chrome/ingame.yaml
+	yr|chrome/ingame.yaml
 	ra2|chrome/ingame-observer.yaml
 	common|chrome/ingame-chat.yaml
 	common|chrome/ingame-transients.yaml
-	common|chrome/ingame-fmvplayer.yaml
+	yr|chrome/ingame-fmvplayer.yaml
 	common|chrome/ingame-menu.yaml
 	common|chrome/ingame-info.yaml
 	common|chrome/ingame-info-lobby-options.yaml

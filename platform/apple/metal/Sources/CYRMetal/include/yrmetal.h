@@ -154,10 +154,6 @@ void yrm_present(yrm_context *context);
 // safeAreaInsets (the Dynamic Island, the rounded corners, the home indicator), read after a layout pass, since the
 // engine asks before UIKit's first; zero on a Mac and without a window. NULL out-pointers are skipped.
 void yrm_window_safe_area(yrm_context *context, float *top, float *left, float *bottom, float *right);
-// Keeps the window target out of these insets of the drawable, in pixels: the window that the engine draws into,
-// clears and scissors is the drawable's rectangle inside them, and the bands around it stay black. Zero, the default,
-// is the whole drawable. Insets below zero, or that leave no pixel of the drawable, are cut to fit and reported once.
-void yrm_set_window_insets(yrm_context *context, int32_t left, int32_t top, int32_t right, int32_t bottom);
 
 // State, kept across targets like OpenGL's.
 void yrm_clear(yrm_context *context, bool color, bool depth);   // to (0, 0, 0, 1) and 1, in the scissor

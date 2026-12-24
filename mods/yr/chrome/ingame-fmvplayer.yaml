@@ -1,0 +1,16 @@
+# common's chrome/ingame-fmvplayer.yaml as of the engine's release-20250330, with the backdrop over the whole window,
+# under the Dynamic Island, the rounded corners and the home indicator of a phone's screen too, and the video inside
+# the window's safe area (D-285, engine patch 0132). Where nothing covers the screen the insets are zero, and the
+# player stands where common has it.
+Background@FMVPLAYER:
+	X: 0 - SAFE_INSET_LEFT
+	Y: 0 - SAFE_INSET_TOP
+	Width: WINDOW_WIDTH + SAFE_INSET_LEFT + SAFE_INSET_RIGHT
+	Height: WINDOW_HEIGHT + SAFE_INSET_TOP + SAFE_INSET_BOTTOM
+	Background: dialog5
+	Children:
+		VideoPlayer@PLAYER:
+			X: SAFE_INSET_LEFT
+			Y: SAFE_INSET_TOP
+			Width: WINDOW_WIDTH
+			Height: WINDOW_HEIGHT

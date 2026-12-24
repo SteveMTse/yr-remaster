@@ -35,7 +35,6 @@ namespace OpenRA.Platforms.Metal
 		readonly TouchGestureSettings settings = new();
 		readonly TouchGestures gestures;
 		readonly OnScreenKeyboard keyboard;
-		readonly MouseInSafeArea mouseInSafeArea;
 		readonly HashSet<long> fingersOnScreen = new();
 		GCHandle self;
 
@@ -43,8 +42,9 @@ namespace OpenRA.Platforms.Metal
 		List<SDL.SDL_Event> queued = new();
 		List<SDL.SDL_Event> handing = new();
 
-		SafeAreaInsets insets;
-		(int Left, int Top, int Right, int Bottom) drawnInsets;
+		// Read where the window's size, UIKit's insets or the UI's scale may change: the UI asks for it for every widget
+		// that it draws.
+		Rectangle safeArea;
 		long lastTime;
 		bool hadInputFocus;
 
@@ -54,10 +54,9 @@ namespace OpenRA.Platforms.Metal
 			metal = (MetalGraphicsContext)inner.Context;
 			gestures = new TouchGestures(settings);
 			keyboard = new OnScreenKeyboard(this, () => Ui.KeyboardFocusWidget);
-			mouseInSafeArea = new MouseInSafeArea(this, keyboard);
 
-			// Before the engine lays out any UI, which it never lays out again for a window of another size.
-			UpdateInsets();
+			// Before the engine lays out any UI.
+			ReadSafeArea();
 
 			// The fingers are the recognizer's alone, and a trackpad's or mouse's pointer stays a mouse. An Apple Pencil
 			// comes as a finger: on iOS, SDL 2's compatibility layer turns its mouse off with the fingers'.
@@ -73,12 +72,13 @@ namespace OpenRA.Platforms.Metal
 
 		public IGraphicsContext Context => inner.Context;
 
-		// The engine sees the safe area as the window, counted from its corner (D-278).
-		public Size NativeWindowSize => insets.Inside(inner.NativeWindowSize, 1);
-		public Size EffectiveWindowSize => insets.Inside(inner.EffectiveWindowSize, UnitsPerPoint);
+		// The world fills the whole window, and the UI is laid out in its safe area (D-285).
+		public Size NativeWindowSize => inner.NativeWindowSize;
+		public Size EffectiveWindowSize => inner.EffectiveWindowSize;
 		public float NativeWindowScale => inner.NativeWindowScale;
 		public float EffectiveWindowScale => inner.EffectiveWindowScale;
-		public Size SurfaceSize => insets.Inside(inner.SurfaceSize, inner.NativeWindowScale);
+		public Size SurfaceSize => inner.SurfaceSize;
+		public Rectangle SafeArea => safeArea;
 		public int DisplayCount => inner.DisplayCount;
 		public int CurrentDisplay => inner.CurrentDisplay;
 		public bool HasInputFocus => inner.HasInputFocus;
@@ -97,7 +97,6 @@ namespace OpenRA.Platforms.Metal
 
 		public void PumpInput(IInputHandler inputHandler)
 		{
-			UpdateInsets();
 			UpdateSettings();
 
 			// Every input passes the keyboard, which sees the presses: a finger's and a mouse's.
@@ -110,7 +109,11 @@ namespace OpenRA.Platforms.Metal
 			ForgetVanishedFingers(keyboard);
 			lastTime = Math.Max(lastTime, SDL.SDL_GetTicks());
 			gestures.Tick(lastTime, keyboard);
-			inner.PumpInput(mouseInSafeArea);
+			inner.PumpInput(keyboard);
+
+			// UIKit's safe area changes with the screen, as the window's size does in the pump: a foldable iPhone's
+			// other screen has its own.
+			ReadSafeArea();
 
 			if (hadInputFocus && !inner.HasInputFocus)
 				gestures.Cancel(keyboard);
@@ -139,8 +142,6 @@ namespace OpenRA.Platforms.Metal
 			// The watch may queue more while these are handed on.
 			(queued, handing) = (handing, queued);
 			var window = inner.EffectiveWindowSize;
-			var inside = EffectiveWindowSize;
-			var unitsPerPoint = UnitsPerPoint;
 			foreach (var e in handing)
 			{
 				var finger = e.tfinger;
@@ -148,8 +149,7 @@ namespace OpenRA.Platforms.Metal
 					continue;
 
 				// SDL gives a finger's position as a share of the whole window.
-				var inWindow = new float2(finger.x * window.Width, finger.y * window.Height);
-				var position = insets.FromWindow(inWindow, unitsPerPoint, inside);
+				var position = new float2(finger.x * window.Width, finger.y * window.Height);
 				lastTime = Math.Max(lastTime, finger.timestamp);
 				switch (e.type)
 				{
@@ -218,11 +218,10 @@ namespace OpenRA.Platforms.Metal
 		void ITextInput.Start(Rectangle field)
 		{
 			var unitsPerPoint = UnitsPerPoint;
-			var corner = insets.ToWindowPoints(new float2(field.X, field.Y), unitsPerPoint);
 			var rect = new SDL.SDL_Rect
 			{
-				x = (int)corner.X,
-				y = (int)corner.Y,
+				x = (int)(field.X / unitsPerPoint),
+				y = (int)(field.Y / unitsPerPoint),
 				w = (int)(field.Width / unitsPerPoint),
 				h = (int)(field.Height / unitsPerPoint)
 			};
@@ -232,43 +231,6 @@ namespace OpenRA.Platforms.Metal
 		}
 
 		void ITextInput.Stop() => SDL.SDL_StopTextInput();
-
-		// UIKit's safe area, which the Metal layer draws the frame inside. It is read again once a frame, though the
-		// UI keeps the layout it was given.
-		void UpdateInsets()
-		{
-			insets = metal.SafeArea();
-			var pixels = insets.InUnits(inner.NativeWindowScale);
-			if (pixels == drawnInsets)
-				return;
-
-			drawnInsets = pixels;
-			metal.SetWindowInsets(pixels.Left, pixels.Top, pixels.Right, pixels.Bottom);
-		}
-
-		// The engine's own SDL input counts the mouse's positions from the whole window's corner.
-		sealed class MouseInSafeArea : IInputHandler
-		{
-			readonly TouchWindow window;
-			readonly IInputHandler next;
-
-			public MouseInSafeArea(TouchWindow window, IInputHandler next)
-			{
-				this.window = window;
-				this.next = next;
-			}
-
-			public void OnMouseInput(MouseInput input)
-			{
-				var inside = window.EffectiveWindowSize;
-				input.Location = window.insets.FromWindow(input.Location, window.UnitsPerPoint, inside);
-				next.OnMouseInput(input);
-			}
-
-			public void ModifierKeys(Modifiers mods) => next.ModifierKeys(mods);
-			public void OnKeyInput(KeyInput input) => next.OnKeyInput(input);
-			public void OnTextInput(string text) => next.OnTextInput(text);
-		}
 
 		// As the engine's own SDL input reads them.
 		static Modifiers MakeModifiers(int raw)
@@ -289,7 +251,14 @@ namespace OpenRA.Platforms.Metal
 		public void SetHardwareCursor(IHardwareCursor cursor) => inner.SetHardwareCursor(cursor);
 		public void SetWindowTitle(string title) => inner.SetWindowTitle(title);
 		public void SetRelativeMouseMode(bool mode) => inner.SetRelativeMouseMode(mode);
-		public void SetScaleModifier(float scale) => inner.SetScaleModifier(scale);
+
+		public void SetScaleModifier(float scale)
+		{
+			inner.SetScaleModifier(scale);
+			ReadSafeArea();
+		}
+
+		void ReadSafeArea() => safeArea = metal.SafeArea().Of(inner.EffectiveWindowSize, UnitsPerPoint);
 
 		public unsafe void Dispose()
 		{
