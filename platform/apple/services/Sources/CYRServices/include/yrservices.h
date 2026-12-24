@@ -43,7 +43,8 @@ int32_t yrs_pick_folder(char *path, int32_t capacity);
 
 // Waits until the contents of the file at `path` are on the device, downloading them where they are only
 // in iCloud Drive or another provider's cloud, also for a file that the folder shows under another name
-// until then. A path with no file is no error: the caller finds the file missing. Returns 0; -1 when
+// until then. A path with no file is no error where the file system alone answers for it, though a
+// provider may answer with an error of its own; the caller finds the file missing. Returns 0; -1 when
 // `path` is NULL; -2 on the main thread, the game's, which a download would hold up; or else a code of the
 // error with which the provider refused, never 0.
 int32_t yrs_download(const char *path);

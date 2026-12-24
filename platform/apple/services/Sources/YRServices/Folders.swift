@@ -33,8 +33,9 @@ enum Folders {
 
 	/// Waits until the contents of the file at `path` are on the device. A coordinated read has the file's
 	/// provider, such as iCloud Drive, download them first where they are only in its cloud, also for a file
-	/// that the folder shows under another name until then. A path with no file is no error: the caller
-	/// finds the file missing. Throws the provider's error when it can't download the file.
+	/// that the folder shows under another name until then. A path with no file is no error where the file
+	/// system alone answers for it, though a provider may answer with an error of its own; the caller finds
+	/// the file missing. Throws the provider's error when it can't download the file.
 	static func download(_ path: String) throws {
 		let file = URL(fileURLWithPath: path)
 		var coordination: NSError?

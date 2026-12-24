@@ -216,9 +216,10 @@ in `yrservices.h`. Both wait, for the player or for a download, so both refuse t
   again.
 - `CopyWholeSourceAction` downloads each file before it copies it, and shows the file's name meanwhile. A
   download that fails stops the run before the file is written.
-- Both find a file by its name in any case and download it, by its own name where none was found
-  (`FolderAccess.Fetch`): iCloud Drive may show a file that is only in the cloud under another name, such as
-  a hidden stand-in, until it is downloaded.
+- Both find a file by its name in any case and download it (`FolderAccess.Fetch`). iCloud Drive may show a
+  file that is only in the cloud as a hidden stand-in, `.<name>.icloud`, until it is downloaded, and knows it
+  by its own name in its own case, which an iPhone's disk minds: where no file is found, the stand-in, found
+  without regard to case, gives that name.
 - The iOS host sets `FolderAccess.Current` to the services' two functions. On the Mac it stays unset.
 - The engine found each name of a path without regard to case by listing every folder from the root, which
   an iOS app may not do above the folder that the player gives it. Engine patch 0134 takes a path that is
@@ -233,7 +234,7 @@ in `yrservices.h`. Both wait, for the player or for a download, so both refuse t
 | The player cancels | The installer finds no release and offers "Retry", which opens the picker again |
 | A folder that isn't the release, or holds another | The same; the installer names the release that it looks for |
 | The release's folder without a file that a ticked package needs | The run stops; its copies are deleted; `install.log` names the file |
-| Files only in iCloud Drive | Downloaded as the installer reaches them, which names each meanwhile; with no network the run stops as above |
+| Files only in iCloud Drive | Downloaded as the installer reaches them, which names each meanwhile; the ID file, which the detection reads, under "Searching" alone. With no network the run stops as above |
 | Not enough room | The run stops as above |
 | A copy that differs from the game's file, as a bad read leaves it | The run stops as above, before the copy takes its name |
 | The app goes to the background while it copies | iOS suspends it, and the copy goes on when it comes back. If iOS ends the app, the next run copies that file again (D-241) |
@@ -280,4 +281,4 @@ nothing while the code hasn't changed.
 | Audio session | Swift tests of the state machine. By hand on the device: sound after a timer's alarm |
 | Life cycle | NUnit tests of the state machine and of the save's and the marker's files. On the simulators, driven by `simctl`: home and back (the save and its marker, the marker gone again, the game timer going on, the pause and unpause in the next save's orders), then home and ended (the next start resumes the game). Then the same on the iPhone |
 | Re-signing | `resign.sh` on a copy of the device build, with the profile's renewal and the install left out. Then on Wenbo's iPhone: the app starts, its files still there |
-| The Files app | NUnit tests of the resolver with a stand-in for the host: the picker after the folders, a cancel, a folder that isn't the release, a host that fails, the ID files downloaded before they are read, by their own names too; of the action: each file downloaded before it is copied, by its own name too, and named meanwhile; both inside a folder that can't be listed, and run once more on a case-sensitive disk image, as an iPhone's disk minds case where the Mac's doesn't. Swift tests of a download on the Mac. By hand on the iPhone's and the iPad's simulators: the game without its files, a cancel, an empty folder, and a copy of the game's folder in "On My iPhone" chosen, copied, and the main menu. On Wenbo's devices by hand, from iCloud Drive |
+| The Files app | NUnit tests of the resolver with a stand-in for the host: the picker after the folders, a cancel, a folder that isn't the release, a host that fails, the ID files downloaded before they are read, also from a hidden stand-in by the name in its own case; of the action: each file downloaded before it is copied, also from a stand-in, and named meanwhile; both inside a folder that can't be listed. CI's Linux job runs them on a disk that minds case, as an iPhone's does and the Mac's doesn't; they ran so here on a disk image too. Swift tests of a download on the Mac. By hand on the iPhone's and the iPad's simulators: the game without its files, a cancel, an empty folder, and a copy of the game's folder in "On My iPhone" chosen, copied, and the main menu. On Wenbo's devices by hand, from iCloud Drive |
