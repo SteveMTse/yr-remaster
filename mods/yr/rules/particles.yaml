@@ -1,0 +1,13 @@
+# The original's particle systems that a mission puts at a waypoint (docs/design/mission-particles.md). Each is an actor
+# that shows nothing itself and owns nothing: its trait puts the particles out, as effects. The import writes the
+# systems, each of which inherits one of these.
+^ParticleSystem:
+	Immobile:
+		OccupiesSpace: false
+	BodyOrientation:
+		QuantizedFacings: 1
+	AlwaysVisible:
+
+^SmokeSystem:
+	Inherits: ^ParticleSystem
+	SmokeSystem:

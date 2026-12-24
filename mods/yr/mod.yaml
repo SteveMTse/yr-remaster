@@ -132,6 +132,7 @@ Rules:
 	ra2|rules/civilian-naval.yaml
 	yr|rules/defaults.yaml
 	yr|rules/misc.yaml
+	yr|rules/particles.yaml
 	yr|rules/world.yaml
 	yr|rules/player.yaml
 	yr|rules/ai.yaml
