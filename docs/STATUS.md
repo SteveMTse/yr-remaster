@@ -7,10 +7,10 @@ _Claude Code updates this file at the end of every session and every milestone._
 - **Milestone:** the Mac version is complete (24 December). M11b, the app's final check, ran by itself at Wenbo's
   word (D-248): the app in `/Applications` played test maps and two skirmishes of AIs as a new account. The iOS
   port goes on in M13, in a session and worktree of its own, and M14, the films, in another.
-- **Merged into `main`:** everything up to #118, #110 and #120 (24 December): M0 to M4, M5a to M5k, M6a to M6g, M7
-  to M10, M11a to M11c, M12 and M13a to M13c2. Before M9's six PRs went in, each of their commits passed CI's
-  checks on its own, and so did their merge with `main`.
-- **Up for merge:** M13d, the game's files from the Files app (#119).
+- **Merged into `main`:** everything up to #120 (24 December): M0 to M4, M5a to M5k, M6a to M6g, M7 to M10, M11a
+  to M11c, M12 and M13a to M13d. Before M9's six PRs went in, each of their commits passed CI's checks on its own,
+  and so did their merge with `main`.
+- **In progress:** M13e, the iOS port on Wenbo's iPhone and iPad (`m13e-devices`).
 - **Played again after the true speeds:** on `main`, every mission of both campaigns of Yuri's Revenge is still won
   and lost on hard, now that units move at the original's speeds (task 112).
 - **Left for the Mac version:** nothing. What Wenbo notes when he plays becomes an issue (D-248); the known gaps
@@ -214,8 +214,9 @@ the rest. Its parts are PRs of their own, in this order:
           in the report; every commit checked
     - [x] report (`reports/M13c2.md`)
     - [x] PR #117, against main
-- [ ] M13d, the game's files installed from the Files app, checked by name and hash. Branch
-      `m13d-files-import`, on main after #117; its section of `design/ios-port.md` (D-289):
+- [x] M13d, the game's files installed from the Files app, checked by name and hash. Branch
+      `m13d-files-import`, on main after #117; its section of `design/ios-port.md` (D-289); merged
+      as #119 on 24 Dec:
   - [x] the engine's installer asks for the game's folder in the Files app; the ID files and each
         copy are downloaded from iCloud Drive first, a missing file is named, and each copy is
         compared with the game's file, as `install_content.py` does
@@ -227,12 +228,13 @@ the rest. Its parts are PRs of their own, in this order:
         folder, a file that iCloud shows as a hidden stand-in is downloaded by the name in its own
         case, the file is named while it downloads, a sheet that UIKit drops doesn't keep the
         picker busy; the installer's tests also on a disk that minds case, as an iPhone's
-  - [ ] the import played on the iPhone's and the iPad's simulators, by an automated test; it waits
-        for a restart of the Mac, whose simulator service hangs, and moves to M13e (a known gap)
+  - [x] the import's run on the iPhone's and the iPad's simulators, an automated test, handed to
+        M13e: it waits for a restart of the Mac, whose simulator service hangs (a known gap)
   - [x] report (`reports/M13d.md`)
-  - [x] PR, against main (#119), ready; the simulator run is its known gap
+  - [x] PR #119, against main
 - [ ] M13e, the import's run on the simulators after a restart; a mid-game skirmish's frame rate
-      and memory; a full skirmish on the iPhone and iPad, by an automated test; report; PR
+      and memory; a full skirmish on the iPhone and iPad, by an automated test; report; PR. Branch
+      `m13e-devices`, on main after #119 (D-260, D-261)
 
 ## M5 tasks
 
