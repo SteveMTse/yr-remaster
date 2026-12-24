@@ -10,7 +10,7 @@ _Claude Code updates this file at the end of every session and every milestone._
 - **Merged into `main`:** everything up to #120 (24 December): M0 to M4, M5a to M5k, M6a to M6g, M7 to M10, M11a
   to M11c, M12 and M13a to M13d. Before M9's six PRs went in, each of their commits passed CI's checks on its own,
   and so did their merge with `main`.
-- **In progress:** M13e, the iOS port on Wenbo's iPhone and iPad (`m13e-devices`), is ready, its PR open: every
+- **In progress:** M13e, the iOS port on Wenbo's iPhone and iPad (`m13e-devices`), is ready in #121: every
   device test passes on both, 60 FPS in the mid-game and 30 in Low Power Mode. M13 then has left the import's
   runs, which wait for a restart of the Mac and for the game's folder in iCloud Drive, and the layouts that Wenbo
   picks in the canvas.
@@ -54,7 +54,7 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M11 | macOS .app — Mac version complete | ✅ merged: M11a (#61); M11b (#120), the app's final check as a new account, by itself (D-248) | [M11a](reports/M11a.md), [M11b](reports/M11b.md) |
 | M11c | Cheats (D-246) | ✅ merged (#110): the game clicks through the Cheats tab by itself, in the development build and in the installed app (D-247) | [M11c](reports/M11c.md) |
 | M12 | iOS feasibility spike | ✅ merged (#105): passes on the iPad and iPhone simulators and on Wenbo's iPhone, the menu, a map, units ordered by touch; a Go for M13 | [M12](reports/M12.md) |
-| M13 | iOS full port | 🟡 M13a (#107), M13b (#108), M13c1 (#109), M13c2 (#117) and M13d (#119) merged; M13e on the devices ready; left: the import's runs and the layouts Wenbo picks | [M13a](reports/M13a.md), [M13b](reports/M13b.md), [M13c1](reports/M13c1.md), [M13c2](reports/M13c2.md), [M13d](reports/M13d.md), [M13e](reports/M13e.md) |
+| M13 | iOS full port | 🟡 M13a (#107), M13b (#108), M13c1 (#109), M13c2 (#117) and M13d (#119) merged; M13e on the devices ready in #121; left: the import's runs and the layouts Wenbo picks | [M13a](reports/M13a.md), [M13b](reports/M13b.md), [M13c1](reports/M13c1.md), [M13c2](reports/M13c2.md), [M13d](reports/M13d.md), [M13e](reports/M13e.md) |
 | M14 | Cutscenes (stretch) | ⬜ | |
 
 ## Current milestone tasks (M4d)
@@ -250,7 +250,7 @@ the rest. Its parts are PRs of their own, in this order:
   - [x] the import's runs, handed to M13's next part: on the simulators after a restart of the
         Mac, and from iCloud Drive on a device once Wenbo puts the game's folder there
   - [x] report (`reports/M13e.md`)
-  - [ ] PR, against main
+  - [x] PR #121, against main
 
 ## M5 tasks
 
