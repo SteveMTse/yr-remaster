@@ -3752,4 +3752,5 @@ power meter's bars on the map; copies of the command bar and stance bar for the 
 buttons' YAML; a smaller UI scale on the iPhone, which would shrink its targets under 44 points.
 Consequences: the open drawer leaves about 190 points of the map beside the command column on the smallest
 iPhone; it closes by itself as a placement starts. A hidden sidebar takes no keys, so a keyboard's production
-hotkeys work on the iPhone only with the drawer open.
+hotkeys work on the iPhone only with the drawer open. It goes on ticking while hidden, as a
+`TickWhileHiddenContainer`, since its ticks play the radar's and the cash counter's sounds.

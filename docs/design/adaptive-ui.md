@@ -11,7 +11,7 @@ It comes in two PRs, as together they would pass CLAUDE.md's 3,000 lines:
 | Part | What |
 |------|------|
 | M13c1 | The safe area; the iPhone's game screen: the drawer, the command column, 44-point targets; the UI scale, which Wenbo picks from screenshots |
-| M13c2 | The menus on a skirmish's path (the first start's prompts, the main menu, the lobby and its map chooser, the game's menu, the end of a game) on the iPhone; the settings that the host forces, hidden on iOS; the lobby's device tests on the iPhone |
+| M13c2 | The menus on a skirmish's path (the first start's prompts, the main menu, the lobby and its map chooser, the game's menu, the end of a game) on the iPhone; the settings that the host forces, hidden on iOS; the lobby's device tests on the iPhone; tooltips on a touch screen |
 
 ## Screens, in points
 
@@ -37,9 +37,12 @@ holds and 0 where it doesn't, so chrome YAML gives a field both layouts' values 
 The game is drawn into the safe area alone, and the rest of the screen stays black: the letterbox that the
 approved scheme's "nothing is drawn under the Dynamic Island or the rounded corners" asks for.
 
-- The Metal layer, which holds the game's view, reads its insets and hands them over as four floats in points:
-  `yrm_window_safe_area(context, &top, &left, &bottom, &right)`, zero on the Mac. It lays the view out first,
-  as UIKit may not have worked the safe area out before its first layout pass.
+- The Metal layer, which holds the game's view, reads its window's insets and hands them over as four floats in
+  points: `yrm_window_safe_area(context, &top, &left, &bottom, &right)`, zero on the Mac. It lays the window out
+  first, as UIKit may not have worked the safe area out before its first layout pass. The window's, not the
+  view's: SDL moves the view up while the on-screen keyboard would cover the text field being typed in, and the
+  view's own safe area, which UIKit works out from where the view stands, would grow by as much and push the
+  game back down under the keyboard.
 - `TouchWindow` reports the safe area as the window: `NativeWindowSize`, `EffectiveWindowSize` and
   `SurfaceSize` lose the insets, rounded up to whole points. It reads them as it is made, before the engine
   lays out any UI, and again once a frame, and moves the fingers' and the mouse's positions by the insets, so
@@ -47,9 +50,9 @@ approved scheme's "nothing is drawn under the Dynamic Island or the rounded corn
 - The engine draws its frame into a screen buffer of `SurfaceSize` and puts it on the window as one quad
   (`Renderer.EndFrame`). The Metal layer's window pass draws into the safe area's rectangle of the drawable,
   which it clears black first: `yrm_set_window_insets(context, left, top, right, bottom)`, in pixels.
-- On iOS the view's one accessibility element, `GameAreaElement`, covers that rectangle, the view inside its safe
-  area rounded out to whole points: VoiceOver hands a finger on it straight to the game (direct interaction), and
-  the device tests read from it where the game is.
+- On iOS the view's one accessibility element, `GameAreaElement`, covers that rectangle, the view inside the
+  same insets rounded out to whole points: VoiceOver hands a finger on it straight to the game (direct
+  interaction), and the device tests read from it where the game is and make their two-finger gestures on it.
 - On the Mac, and wherever the insets are zero, nothing changes.
 
 *Rejected:* drawing the world to the screen's edges and only the chrome inside the safe area, which is what
@@ -89,9 +92,17 @@ and size stays as ra2's.
     menu stays at hand with the drawer closed. Its menu button is a second `OPTIONS_BUTTON` under its own
     `MenuButtonsChromeLogic`, which opens the same game menu as the sidebar's own.
   - **`SidebarDrawerLogic`** (yr) opens and closes it. Compact: closed at the start; a tap on the tab opens or
-    closes it, and the start of a structure's placement closes it, so that the placement has the whole map.
-    The control-group strip, which reaches under the open drawer, hides while it is open. Not compact: always
-    open, with no rail, as ra2 has it.
+    closes it, and the start of a structure's placement closes it, so that the placement has the whole map; so
+    does a switch to another structure's placement, which the player may pick from the drawer opened while
+    placing. The control-group strip, which reaches under the open drawer, hides while it is open. Each close
+    empties the tooltip container: a finger leaves the pointer where it lifted, and the engine looks again for
+    what is under it only when it moves, so the tooltip of the icon that started a placement would stay over the
+    map until the next touch. The engine's `Ui.ResetTooltips` would raise instead the tooltip of whatever the map
+    has under that spot, which the player didn't touch. Not compact: always open, with no rail, as ra2 has it.
+  - **Closed, the sidebar ticks on.** It is a `TickWhileHiddenContainer` (yr): the engine stops a hidden
+    widget's whole subtree, and the sidebar's ticks play the radar's sounds as it comes up or goes down and the
+    cash counter's ticks. It draws nothing and takes no input while closed, so the iPhone pays what the iPad
+    pays for an open sidebar, without its drawing.
   - **Its rows.** The production logic counts the rows that fit from `SIDEBAR_PRODUCTION`'s Y, as if on the
     screen; the container stands at the top, so up to six rows show on the iPhone, and the palette scrolls
     past them as ra2's does on a short screen.
@@ -106,8 +117,8 @@ and size stays as ra2's.
 
 ## Targets of 44 points
 
-On a compact screen these grow to at least 44 by 44 points; the rest are already as large (the ring's buttons,
-the build icons):
+On a compact screen the first four grow to at least 44 by 44 points; the ring's buttons and the build icons
+are already as large. The last four keep ra2's size, known gaps for Wenbo's play-test:
 
 | Widget | ra2's size | Compact |
 |--------|------------|---------|
@@ -115,13 +126,19 @@ the build icons):
 | The stance buttons | about 22 × 21 | 44 × 44 |
 | The strip's buttons, its fold button | 38 × 36, 24 × 36 | 44 × 44 |
 | The game's menu, the drawer's tab | (new on the rail) | 44 × 44, 44 × 88 |
-| The sidebar's repair, sell and beacon buttons | about 43 × 34 | 44 high, where their art allows; else a known gap |
+| The sidebar's repair, sell and beacon buttons | about 43 × 34 | Unchanged: they fill slots in the sidebar's art, which a taller button would overrun |
+| The sidebar's six production tabs | 30 × 32 | Unchanged: six of 44 points don't fit the sidebar's 234 |
+| The palette's scroll buttons | 77 × 27 | Unchanged: they stand below the palette's last row, in ra2's art |
+| The debug menu's button | 62 × 23 | Unchanged: it shows only in the debug mode |
 
 ## The UI scale
 
-Wenbo picks it from screenshots of a skirmish's start (`touch-controls.md`): the iPad at 1, 1.25 and 1.5; the
-iPhone at 1, the only scale at which its sidebar fits. The host then sets that scale at the first start, by
-the screen's size, and the settings menu still changes it.
+Wenbo picks it from screenshots of a skirmish's start (`touch-controls.md`). The engine resets any scale
+above 1 that leaves the screen, divided by it, smaller than 1024 by 720 points (`MinEffectiveResolution`, which
+the load screen checks), and its settings menu offers only the scales that stay above that size. So the iPad
+takes 1 or 1.25 (1.5 would leave 917 points across), and the iPhone, under that size already at 1, takes 1
+only, which its command column needs too. The host sets the iPad's pick at the first start, and the settings
+menu still changes it.
 
 ## The menus (M13c2)
 
@@ -131,6 +148,10 @@ iPhone), the lobby with its tabs and map chooser, the game's menu, the end of a 
 those common files and lays them out by the compact rule, as above. The settings menu hides on iOS the mouse
 settings that the host sets at each start (M13b's known gap). Off that path (the server browser, replays, the
 mission browser, the asset browser) the windows stay as they are, a known gap on the iPhone.
+
+Tooltips, which touch-input.md leaves to M13c, are M13c2's too: the engine raises them for what is under the
+pointer, which a finger leaves where it lifted, so a tap's spot keeps its tooltip, the map's included, until
+the next touch elsewhere.
 
 ## yr's copies
 
@@ -172,19 +193,26 @@ sealed class SidebarDrawer
 	public bool IsCompact { get; }
 	public bool IsOpen { get; }
 	public void Toggle();
-	public void Update(bool placingStructure);   // once a tick
+	public void Update(object placement);   // once a tick: the placement under way, or null
 }
 
-// Shows the sidebar while the drawer is open, moves the rail, labels the tab, hides the strip while open
+// Shows the sidebar while the drawer is open, moves the rail, labels the tab, hides the strip while open,
+// empties the tooltip container as it closes
 sealed class SidebarDrawerLogic : ChromeLogic
+
+// A container whose subtree ticks while it is hidden too: the sidebar
+class TickWhileHiddenContainerWidget : ContainerWidget
 ```
 
 ## Tests
 
 - NUnit: `SafeAreaInsets`' arithmetic, with odd, negative and zero insets and at a UI scale; the compact rule
   and the two logics that it decides; the drawer's states: compact or not, the tab, a placement's start, one
-  that goes on, the next one; the minimap's taps under a hidden parent. `TouchWindow` reads SDL's events and
-  `SidebarDrawerLogic` needs a world and the mod's buttons: the device tests play them.
+  that goes on, the next one, a switch to another; the minimap's taps under a hidden parent; the container
+  that ticks while hidden, and draws and takes nothing. `TouchWindow` reads SDL's events and
+  `SidebarDrawerLogic` needs a world and the mod's buttons, which need the mod's data: the device tests play
+  them, and their minimap and placement cases fail if the tab doesn't open the drawer or a placement doesn't
+  close it.
 - Swift: the Metal layer's window pass inside the insets, its bands black, scissors moved and clipped, and
   insets reset or out of range.
 - The touch test map grows a placement case: a tap builds the sidebar's first structure, a tap on it once ready
