@@ -161,6 +161,7 @@ Rules:
 	yr|rules/imported/civilians.yaml
 	yr|rules/imported/values.yaml
 	yr|rules/imported/sounds.yaml
+	yr|rules/imported/particle-systems.yaml
 
 Sequences:
 	ra2|sequences/aircraft.yaml
@@ -193,6 +194,7 @@ Sequences:
 	yr|sequences/imported/infantry.yaml
 	yr|sequences/imported/structures.yaml
 	yr|sequences/imported/effects.yaml
+	yr|sequences/imported/particles.yaml
 
 ModelSequences:
 	ra2|sequences/voxels.yaml

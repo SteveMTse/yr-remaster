@@ -168,7 +168,8 @@ IMPORTED_FILES = mods/yr/fluent/imported/game.ftl mods/yr/rules/imported/civilia
 	mods/yr/audio/imported/voices.yaml mods/yr/audio/imported/music.yaml \
 	mods/yr/rules/imported/sounds.yaml mods/yr/weapons/imported/sounds.yaml \
 	mods/yr/sequences/imported/infantry.yaml mods/yr/sequences/imported/structures.yaml \
-	mods/yr/sequences/imported/effects.yaml mods/yr/uibits/imported/flags.png mods/yr/uibits/imported/radar-yuri.png \
+	mods/yr/sequences/imported/effects.yaml mods/yr/rules/imported/particle-systems.yaml \
+	mods/yr/sequences/imported/particles.yaml mods/yr/uibits/imported/flags.png mods/yr/uibits/imported/radar-yuri.png \
 	mods/yr/tilesets/imported/snow.yaml mods/yr/tilesets/imported/urban.yaml mods/yr/tilesets/imported/newurban.yaml \
 	mods/yr/tilesets/imported/desert.yaml mods/yr/tilesets/imported/lunar.yaml
 
