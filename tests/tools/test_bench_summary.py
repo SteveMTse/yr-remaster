@@ -212,6 +212,12 @@ def test_load_run_ignores_runs_with_a_longer_prefix(tmp_path: pathlib.Path) -> N
     assert list(bs.load_run(tmp_path, "gl-")) == ["render"]
 
 
+def test_load_run_skips_the_ios_apps_own_log(tmp_path: pathlib.Path) -> None:
+    write_csv(tmp_path, "m13e-render.csv", [1.0])
+    (tmp_path / "m13e-device.csv").write_text("time [ms],tick\n1000,25\n", encoding="utf-8")
+    assert list(bs.load_run(tmp_path, "m13e-")) == ["render"]
+
+
 def test_load_run_treats_the_prefix_literally(tmp_path: pathlib.Path) -> None:
     write_csv(tmp_path, "a[1]-render.csv", [1.0])
     write_csv(tmp_path, "a1-render.csv", [9.0])
