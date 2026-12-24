@@ -119,20 +119,20 @@ def test_frame_rates_divide_by_the_time_since_the_line_before() -> None:
     assert ds.frame_rates(seconds) == [30.0, 60.0, 15.0]
 
 
-def test_a_line_that_ends_a_stretch_away_has_no_frame_rate() -> None:
+def test_the_lines_on_either_side_of_a_gap_have_no_frame_rate() -> None:
     seconds = [
         ds.Second(1000, 0, 60, 1, 1, 0, False),
         ds.Second(601000, 0, 30, 1, 1, 0, False),
         ds.Second(602000, 0, 60, 1, 1, 0, False),
     ]
-    assert ds.frame_rates(seconds) == [60.0, None, 60.0]
+    assert ds.frame_rates(seconds) == [None, None, 60.0]
 
 
 def test_each_line_of_a_stretch_that_ios_kept_running_has_no_frame_rate(tmp_path: pathlib.Path) -> None:
     rates = ds.frame_rates(ds.read_device_log(write_device_log(tmp_path, awake_run())))
 
-    assert rates[119] == rates[721] == 60.0
-    assert set(rates[120:721]) == {None}
+    assert rates[118] == rates[721] == 60.0
+    assert set(rates[119:721]) == {None}
 
 
 # --- windows -------------------------------------------------------------------
@@ -336,7 +336,7 @@ def test_a_gap_of_exactly_the_limit_is_no_stretch_away(tmp_path: pathlib.Path) -
     assert ds.frame_rates(seconds) == [60.0, 12.0]
 
 
-def test_a_window_leaves_out_the_line_that_ends_a_stretch_away(tmp_path: pathlib.Path) -> None:
+def test_a_window_leaves_out_the_lines_on_either_side_of_a_gap(tmp_path: pathlib.Path) -> None:
     seconds = ds.read_device_log(write_device_log(tmp_path, away_run()))
 
     early = ds.summarise_window(
@@ -344,7 +344,7 @@ def test_a_window_leaves_out_the_line_that_ends_a_stretch_away(tmp_path: pathlib
     )
 
     assert early is not None
-    assert (early.seconds, early.fps_min) == (179, 60.0)
+    assert (early.seconds, early.fps_min) == (178, 60.0)
 
 
 def test_a_steady_log_has_no_stretch_away(tmp_path: pathlib.Path) -> None:
@@ -417,7 +417,51 @@ def test_a_game_that_is_loading_is_not_away(tmp_path: pathlib.Path) -> None:
 def test_a_log_that_ends_in_the_background_has_no_stretch_away(
     tmp_path: pathlib.Path, lines: list[str]
 ) -> None:
-    assert stretches(tmp_path, lines) == []
+    seconds = ds.read_device_log(write_device_log(tmp_path, lines))
+
+    assert ds.time_away(seconds) == []
+    assert set(ds.frame_rates(seconds)[119:]) == {None}
+
+
+def frameless(time_ms: int, tick: int) -> str:
+    return f"{time_ms},{tick},0,800,2000,0,0\n"
+
+
+@pytest.mark.parametrize(("return_ms", "away"), [(6000, False), (6001, True)], ids=["5000-ms", "5001-ms"])
+def test_a_stretch_without_frames_is_away_only_over_the_limit(
+    tmp_path: pathlib.Path, return_ms: int, away: bool
+) -> None:
+    lines = ["1000,25,60,800,2000,0,0\n", *(frameless(ms, ms // 40) for ms in range(2000, 6000, 1000))]
+    lines.append(f"{return_ms},150,60,800,2000,0,0\n")
+
+    assert [found.suspended for found in stretches(tmp_path, lines)] == ([False] if away else [])
+
+
+@pytest.mark.parametrize(("ticks", "away"), [(125, True), (124, False)], ids=["half-speed", "under-half"])
+def test_a_stretch_without_frames_is_away_only_while_the_game_ticks_on_at_half_its_speed(
+    tmp_path: pathlib.Path, ticks: int, away: bool
+) -> None:
+    lines = [
+        "1000,1000,60,800,2000,0,0\n",
+        *(frameless(ms, 1000 + ms // 1000) for ms in range(2000, 11000, 1000)),
+    ]
+    lines.append(f"11000,{1000 + ticks},60,800,2000,0,0\n")
+
+    assert [found.suspended for found in stretches(tmp_path, lines)] == ([False] if away else [])
+
+
+def test_a_suspension_whose_log_woke_before_the_game_drew(tmp_path: pathlib.Path) -> None:
+    woke = [frameless(721000, 3000), frameless(722000, 3000)]
+    after = [
+        f"{second * 1000},{3000 + (second - 722) * TICKS_PER_SECOND},60,800,2000,0,0\n"
+        for second in range(723, 783)
+    ]
+
+    found = stretches(tmp_path, away_run()[:120] + woke + after)
+
+    assert [(away.seconds, away.tick, away.suspended, away.tick_at_return) for away in found] == [
+        (603, 3000, True, 3025)
+    ]
 
 
 def test_a_window_leaves_out_a_stretch_that_ios_kept_running(tmp_path: pathlib.Path) -> None:
@@ -427,22 +471,27 @@ def test_a_window_leaves_out_a_stretch_that_ios_kept_running(tmp_path: pathlib.P
     early = ds.summarise_window("early game", ds.WINDOWS["early game"], seconds, rates, None)
 
     assert early is not None
-    assert (early.seconds, early.fps_min) == (120, 60.0)
+    assert (early.seconds, early.fps_min) == (119, 60.0)
     assert ds.summarise_window("mid-game", ds.WINDOWS["mid-game"], seconds, rates, None) is None
 
 
 @pytest.mark.parametrize(
     ("lines", "line"),
     [
-        (away_run(), "Away 601 s at tick 3000: the game went on to tick 3775 in the 30 s after the return."),
+        (
+            away_run(),
+            "Away 601 s from tick 3000 to tick 3025: "
+            "the game went on to tick 3775 in the 30 s after the return.",
+        ),
         (
             away_run(1),
-            "Away 601 s at tick 3000: the game reached only tick 3031 in the 30 s after the return.",
+            "Away 601 s from tick 3000 to tick 3001: "
+            "the game reached only tick 3031 in the 30 s after the return.",
         ),
-        (away_run()[:125], "Away 601 s at tick 3000: the log ends 4 s after the return."),
+        (away_run()[:125], "Away 601 s from tick 3000 to tick 3025: the log ends 4 s after the return."),
         (
             awake_run(),
-            "Away 601 s at tick 3000, not suspended: "
+            "Away 601 s from tick 3000 to tick 18025, not suspended: "
             "the game went on to tick 18775 in the 30 s after the return.",
         ),
     ],

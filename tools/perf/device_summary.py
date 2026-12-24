@@ -12,13 +12,14 @@ and 95th percentile).
 
 The engine writes its series only when the game ends: a run that iOS ended early has the device's log alone.
 
-iOS suspends an app in the background, so the log stops then. Under Xcode's tests iOS keeps the app
-running instead, and the log goes on without frames, as the game draws nothing in the background. Each such
-stretch is reported with the game's tick before it and 30 seconds after the return: the tick, which counts
-the orders that the game's server sends, stands still if the connection to that server didn't survive the
-time away (Technical Note TN2277), which only a suspension puts at risk. ``--require-return`` makes that the
-run's verdict: the game went on if the log goes on for those 30 seconds and the game played at least half its
-speed in them.
+iOS suspends an app in the background, so the log stops then. It may keep the app running instead, as it
+did under Xcode's tests on an iPhone, and then the log goes on without frames, as the game draws nothing in
+the background. Each such stretch is reported with the game's tick as the app left, as it came back and 30
+seconds after the return: the tick, which counts the orders that the game's server sends, stands still if
+the connection to that server didn't survive the time away (Technical Note TN2277). Only a suspension puts
+the connection at risk, so a stretch that iOS kept running, reported as not suspended, doesn't test it.
+``--require-return`` makes that the run's verdict: the game went on if the log goes on for those 30 seconds
+and the game played at least half its speed in them.
 """
 
 from __future__ import annotations
@@ -43,10 +44,12 @@ MS_PER_SECOND = 1000.0
 THERMAL_STATES = {-1: "unknown", 0: "nominal", 1: "fair", 2: "serious", 3: "critical"}
 HOT = 2  # serious and critical, where the app presents at most 30 frames a second
 ENGINE_SERIES = ("render", "tick_time")
-AWAY_MS = 5000  # a line this long after the one before comes from an app that iOS suspended; and no frame
-# drawn for this long, while the game ticks on, is an app that iOS kept running in the background
+AWAY_MS = 5000  # a line longer than this after the one before comes from an app that iOS suspended; and no
+# frame drawn for longer than this, while the game ticks on at half its speed or more, from an app in the
+# background that iOS kept running
 RETURN_SECONDS = 30  # the lines after a return in which the game should go on
-TICKS_PER_SECOND = 25  # the default game speed's: a tick every 40 ms
+TICKS_PER_SECOND = 25  # the default game speed's
+MS_A_TICK = 1000 // TICKS_PER_SECOND
 # A game that goes on plays at least half its speed in the lines after a return. One whose connection to its
 # server was lost plays only the few ticks whose orders it already had, and an app that ends soon after leaves
 # too few lines.
@@ -168,32 +171,44 @@ def read_device_log(path: pathlib.Path) -> list[Second]:
     return seconds
 
 
-def _stretches_away(seconds: list[Second]) -> list[tuple[int, int, bool]]:
+def _suspended_in(seconds: list[Second], before: int, end: int) -> bool | None:
+    """Whether the lines after ``before`` up to ``end``, frameless but for ``end``, were time away: True if
+    iOS suspended the app in them, False if it kept the app running, and None if they weren't.
+
+    The log stopped for over AWAY_MS if iOS suspended the app. Otherwise the app was away if the lines
+    lasted over AWAY_MS while the game ticked on at half its speed or more: the tick, which counts the
+    orders of the game's server, runs on while the game is paused in the background, but stands still
+    while the game hangs or loads.
+    """
+    if any(
+        seconds[line].time_ms - seconds[line - 1].time_ms > AWAY_MS for line in range(before + 1, end + 1)
+    ):
+        return True
+
+    duration_ms = seconds[end].time_ms - seconds[before].time_ms
+    ticks = seconds[end].tick - seconds[before].tick
+    return False if duration_ms > AWAY_MS and 2 * ticks * MS_A_TICK >= duration_ms else None
+
+
+def _stretches_away(seconds: list[Second]) -> list[tuple[int, int | None, bool]]:
     """Each stretch away as the line before it, the first line back and whether iOS suspended the app.
 
-    A stretch runs from a line that drew frames to the next one that did, past lines that drew none. It is
-    away if the log stopped in it for over AWAY_MS, as iOS suspended the app, or if it lasted over AWAY_MS
-    while the game ticked on at half its speed or more: the tick, which counts the orders of the game's
-    server, runs on while the game is paused in the background, but stands still while the game hangs or
-    loads. A stretch that the log ends in, as the app's end in the background ends it, has no return and
-    isn't one.
+    A stretch runs from a line that drew frames to the next one that did, past lines that drew none; lines
+    before the first that drew frames belong to none, as the game hadn't started. The first line back is None
+    for a stretch that the log ends in, as the app's end in the background ends it.
     """
-    found: list[tuple[int, int, bool]] = []
+    found: list[tuple[int, int | None, bool]] = []
     drawn: int | None = None  # the last line so far that drew frames
     for index, second in enumerate(seconds):
         if second.frames == 0:
             continue
-        if drawn is not None:
-            before = seconds[drawn]
-            suspended = any(
-                seconds[line].time_ms - seconds[line - 1].time_ms > AWAY_MS
-                for line in range(drawn + 1, index + 1)
-            )
-            duration_ms = second.time_ms - before.time_ms
-            ticked_on = 2 * (second.tick - before.tick) * MS_PER_SECOND >= duration_ms * TICKS_PER_SECOND
-            if suspended or (duration_ms > AWAY_MS and ticked_on):
-                found.append((drawn, index, suspended))
+        if drawn is not None and (suspended := _suspended_in(seconds, drawn, index)) is not None:
+            found.append((drawn, index, suspended))
         drawn = index
+
+    last = len(seconds) - 1
+    if drawn is not None and drawn < last and (suspended := _suspended_in(seconds, drawn, last)) is not None:
+        found.append((drawn, None, suspended))
 
     return found
 
@@ -201,8 +216,9 @@ def _stretches_away(seconds: list[Second]) -> list[tuple[int, int, bool]]:
 def frame_rates(seconds: list[Second]) -> list[float | None]:
     """Each line's frames a second: its frames over the time since the line before, or since the log began.
 
-    None for a line whose time was spent in the background in part: one after a gap in the log, whose frames
-    span the time that iOS suspended the app, and each line of a stretch away and the first one back.
+    None for a line whose second was spent in the background in part: one after a gap in the log, whose
+    frames span the time that iOS suspended the app, and each line of a stretch away, the line before it,
+    during which the app left, and the first one back, during which it returned.
     """
     rates: list[float | None] = []
     previous = 0
@@ -212,15 +228,18 @@ def frame_rates(seconds: list[Second]) -> list[float | None]:
         previous = second.time_ms
 
     for before, back, _ in _stretches_away(seconds):
-        rates[before + 1 : back + 1] = [None] * (back - before)
+        end = len(seconds) - 1 if back is None else back
+        rates[before : end + 1] = [None] * (end + 1 - before)
 
     return rates
 
 
 def time_away(seconds: list[Second]) -> list[Away]:
-    """Each stretch away, with the tick before it and up to RETURN_SECONDS of log after the return."""
+    """Each stretch away that the app came back from, with up to RETURN_SECONDS of log after the return."""
     stretches: list[Away] = []
     for before, back, suspended in _stretches_away(seconds):
+        if back is None:
+            continue
         after = min(RETURN_SECONDS, len(seconds) - 1 - back)
         stretches.append(
             Away(
@@ -309,7 +328,8 @@ def _footprint_line(seconds: list[Second], peak: Second) -> str:
 
 def _away_line(away: Away) -> str:
     """A stretch away, and what the log shows of the game after it."""
-    stretch = f"Away {away.seconds} s at tick {away.tick}{'' if away.suspended else ', not suspended'}"
+    kind = "" if away.suspended else ", not suspended"
+    stretch = f"Away {away.seconds} s from tick {away.tick} to tick {away.tick_at_return}{kind}"
     if away.seconds_after_return < RETURN_SECONDS:
         return f"{stretch}: the log ends {away.seconds_after_return} s after the return."
 
@@ -406,7 +426,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--require-return",
         action="store_true",
-        help="fail unless the app was away and the game went on after each return",
+        help="fail unless the app was away and the game went on after each return; a stretch that iOS kept"
+        " running counts, though only a suspension tests the game's connection",
     )
     args = parser.parse_args(argv)
 
