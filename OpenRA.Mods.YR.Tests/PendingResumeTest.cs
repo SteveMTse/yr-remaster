@@ -23,20 +23,28 @@ namespace OpenRA.Mods.YR.Tests
 		}
 
 		[Test]
+		public void TheResumeGivesALineAsItsLoadBegins()
+		{
+			Assert.That(new PendingResume().Start("Saves/yr/0.13/autosave.orasav", "map", 2500), Is.EqualTo(
+				"The interrupted game's save Saves/yr/0.13/autosave.orasav is being resumed, 2500 ms after the app's start."));
+		}
+
+		[Test]
 		public void TheResumedSaveGivesItsLineOnceItHasLoaded()
 		{
 			var pending = new PendingResume();
-			pending.Start("Saves/yr/0.13/autosave.orasav", "map");
+			pending.Start("Saves/yr/0.13/autosave.orasav", "map", 2500);
 
 			Assert.That(pending.Loaded("map", 3000, 8250), Is.EqualTo(
-				"The interrupted game's save Saves/yr/0.13/autosave.orasav is resumed at tick 3000, 8250 ms after the app's start."));
+				"The interrupted game's save Saves/yr/0.13/autosave.orasav is resumed at tick 3000, " +
+				"8250 ms after the app's start and 5750 ms after its load began."));
 		}
 
 		[Test]
 		public void TheResumedSaveIsForgottenOnceItsLineIsGiven()
 		{
 			var pending = new PendingResume();
-			pending.Start("autosave.orasav", "map");
+			pending.Start("autosave.orasav", "map", 2500);
 			pending.Loaded("map", 3000, 8250);
 
 			Assert.That(pending.Loaded("map", 3000, 9000), Is.Null);
@@ -46,7 +54,7 @@ namespace OpenRA.Mods.YR.Tests
 		public void ASaveOfAnotherMapIsNotTheResumedOne()
 		{
 			var pending = new PendingResume();
-			pending.Start("autosave.orasav", "map");
+			pending.Start("autosave.orasav", "map", 0);
 
 			Assert.That(pending.Loaded("other map", 10, 20), Is.Null);
 			Assert.That(pending.Loaded("map", 10, 20), Is.Not.Null);
@@ -56,11 +64,21 @@ namespace OpenRA.Mods.YR.Tests
 		public void ALaterResumeTakesThePlaceOfAnEarlierOne()
 		{
 			var pending = new PendingResume();
-			pending.Start("first.orasav", "first map");
-			pending.Start("second.orasav", "second map");
+			pending.Start("first.orasav", "first map", 0);
+			pending.Start("second.orasav", "second map", 0);
 
 			Assert.That(pending.Loaded("first map", 1, 1), Is.Null);
 			Assert.That(pending.Loaded("second map", 1, 1), Does.Contain("second.orasav"));
+		}
+
+		[Test]
+		public void AForgottenResumeGivesNoLineForALaterSaveOfItsMap()
+		{
+			var pending = new PendingResume();
+			pending.Start("autosave.orasav", "map", 0);
+			pending.Forget();
+
+			Assert.That(pending.Loaded("map", 10, 20), Is.Null);
 		}
 	}
 }

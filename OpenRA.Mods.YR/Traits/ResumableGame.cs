@@ -80,6 +80,11 @@ namespace OpenRA.Mods.YR.Traits
 		void IWorldLoaded.WorldLoaded(World w, WorldRenderer wr)
 		{
 			Current = this;
+
+			// The menu's map loads before the app's start resumes a game (YRHost's Lifecycle waits for it) and again only once
+			// a game has ended, so a resume that hasn't loaded by then never will.
+			if (w.Type == WorldType.Shellmap)
+				Resuming.Forget();
 		}
 
 		void INotifyGameLoaded.GameLoaded(World w)
@@ -138,7 +143,7 @@ namespace OpenRA.Mods.YR.Traits
 				Order.Command($"state {Session.ClientState.Ready}")
 			};
 
-			Resuming.Start(path, map.Uid);
+			Log.Write("debug", Resuming.Start(path, map.Uid, Game.RunTime));
 			Game.CreateAndStartLocalServer(map.Uid, orders);
 		}
 	}
