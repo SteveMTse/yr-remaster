@@ -5,9 +5,8 @@ import XCTest
 /// there. XCUITest can read nothing in the game's view, which Metal draws, so the test keeps the screen from
 /// before and after the order for a person to compare; it fails only where it can't play the order.
 @MainActor
-final class UnitOrderTests: XCTestCase {
+final class UnitOrderTests: GameTestCase {
 	func testMcvDrivesToTappedGround() {
-		let game = XCUIApplication()
 		// The first start's two windows are taken as answered, without the system information, as the
 		// simulators' runs have them; a touch is a left click, which orders only in the classic mouse style.
 		game.launchArguments = [
@@ -43,11 +42,9 @@ final class UnitOrderTests: XCTestCase {
 /// offsets below are those of the units and spots that the script places, and its header lists them. The screen after
 /// each step is kept, for the gestures that only a person can judge: a hold on a build icon and a pinch.
 @MainActor
-final class TouchTests: XCTestCase {
+final class TouchTests: GameTestCase {
 	/// How far the ring's buttons are from the spot held, in points (mods/yr/chrome/touch.yaml).
 	private static let ringRadius: CGFloat = 48
-
-	private let game = XCUIApplication()
 
 	/// Where the game lays its UI out (gameArea), read once it has started.
 	private var area = CGRect.zero
@@ -187,13 +184,31 @@ final class TouchTests: XCTestCase {
 	}
 }
 
+/// A test of the game that ends the app once the test is over. Left running, the test's game would save itself over
+/// the player's autosave, which device-test.sh puts back after the test, the next time the app left the screen
+/// (InterruptedGame); terminate() ends the app without that save.
+@MainActor
+class GameTestCase: XCTestCase {
+	let game = XCUIApplication()
+
+	override func tearDown() {
+		// XCTest tears a test down on the main thread. The engine writes its logs every five seconds, and the script
+		// reads what the test left in them.
+		MainActor.assumeIsolated {
+			if game.state != .notRunning {
+				wait(6)
+				game.terminate()
+			}
+		}
+
+		super.tearDown()
+	}
+}
+
 /// The skirmish lobby, where M13b's tests of the menus play: the game started with the settings of a test, past the
 /// preview's warning and through the main menu. The menus take an iPhone's compact layout there (D-283): the lobby
 /// fills its screen, and stands 900 by 600 points in a larger screen's centre.
-@MainActor
-class LobbyTestCase: XCTestCase {
-	let game = XCUIApplication()
-
+class LobbyTestCase: GameTestCase {
 	/// Where the game lays its UI out (gameArea), read once it has started.
 	private(set) var area = CGRect.zero
 
@@ -340,12 +355,10 @@ final class ListTests: LobbyTestCase {
 /// perf-skirmish, played to its end in the engine's benchmark mode at the device's own settings. The game quits at its
 /// end, after 12 minutes, and device-test.sh copies the logs back and sums them up with tools/perf/device_summary.py.
 @MainActor
-final class PerformanceTests: XCTestCase {
+final class PerformanceTests: GameTestCase {
 	/// The game ends at tick 18000, at 25 ticks a second: on a device that keeps up, 12 minutes after the map has
 	/// loaded.
 	private static let longestRun: TimeInterval = 25 * 60
-
-	private let game = XCUIApplication()
 
 	func testSkirmishOfFourAIs() throws {
 		// device-test.sh names the run, so that its logs are its own: the engine writes its series only at the game's
@@ -372,10 +385,8 @@ final class PerformanceTests: XCTestCase {
 /// its ticks; then, sent to the background again and ended there, as iOS ends a suspended app, the game is resumed from
 /// its autosave at the next start, and a screen every ten seconds shows how long the restore of its minutes takes.
 @MainActor
-final class LifecycleTests: XCTestCase {
+final class LifecycleTests: GameTestCase {
 	private static let timeAway: TimeInterval = 10 * 60
-
-	private let game = XCUIApplication()
 
 	func testLongTimeAwayAndRestore() throws {
 		// device-test.sh names the run, so that its log is its own.
@@ -418,9 +429,7 @@ final class LifecycleTests: XCTestCase {
 /// what the game shows and writes its verdicts to lua.log, which device-test.sh reads; the test keeps the screens. Its
 /// points on the map are the script's cells, at 30 * (dx - dy) points across and 15 * (dx + dy) down from the centre.
 @MainActor
-final class SkirmishTests: XCTestCase {
-	private let game = XCUIApplication()
-
+final class SkirmishTests: GameTestCase {
 	/// Where the game lays its UI out (gameArea), read once it has started.
 	private var area = CGRect.zero
 

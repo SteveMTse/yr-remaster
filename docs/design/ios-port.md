@@ -281,14 +281,16 @@ minutes, and the script refuses a locked one.
 The script keeps aside what a test changes of the game's files (the settings, the skirmish lobby, the autosave and
 its mark) and lets each copy go once it is back. A game that a test plays saves itself whenever the app leaves the
 screen, for the test's own trip to the background or for a call, an alert or Control Center over the game, so every
-test but the lobby's two, `UnitOrderTests` among them, keeps the autosave and its mark. The copies go to
-`~/Library/Application Support/yr-remaster/device-test-kept/`, under each file's path in the game's container:
-outside any checkout, which removing a worktree would delete with its ignored files, and in a folder for each device,
-named by its model and a hash of its identifier, which stays the same whether the run names the device or gives its
-identifier. No run empties that folder: a file that a run couldn't put back stays there, the only copy of the
-player's own, the run fails, and the next run on that device refuses to start until it has been copied back. The
-copies are made in a `.partial` folder that becomes the kept one once all are made and written to the disk, so that
-a run cut short as it copies, or by a power cut, leaves nothing to mistake for the only copies.
+test but the lobby's two, `UnitOrderTests` among them, keeps the autosave and its mark, and every test ends the app
+after it without that save (`GameTestCase`): left running, its game would save itself over the autosave that the
+script had put back, the next time the app left the screen. The copies go to `~/Library/Application
+Support/yr-remaster/device-test-kept/`, under each file's path in the game's container: outside any checkout, which
+removing a worktree would delete with its ignored files, and in a folder for each device, named by its model and a
+hash of its identifier, which stays the same whether the run names the device or gives its identifier. No run empties
+that folder: a file that a run couldn't put back stays there, the only copy of the player's own, the run fails, and
+the next run on that device refuses to start until it has been copied back. The copies are made in a `.partial`
+folder that becomes the kept one once all are made and written to the disk, so that a run cut short as it copies, or
+by a power cut, leaves nothing to mistake for the only copies.
 
 On a device the script tells a file that isn't there from a copy that failed by a listing of the game's Documents,
 read before the run (`devicectl device info files`). The listing names each file by its path below Documents, its
