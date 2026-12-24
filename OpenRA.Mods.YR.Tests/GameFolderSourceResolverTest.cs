@@ -89,7 +89,8 @@ namespace OpenRA.Mods.YR.Tests
 			return new GameFolderSourceResolver(player).FindSourcePath(source);
 		}
 
-		// A host whose native library lacks the picker, as an older build's would.
+		// A host whose native library lacks the picker, as an older build's would. NUnit records a failure that the
+		// resolver's catch swallows.
 		sealed class HostWithoutAPicker : IFolderAccess
 		{
 			public string AskForFolder()
@@ -99,7 +100,7 @@ namespace OpenRA.Mods.YR.Tests
 
 			public void Download(string path)
 			{
-				throw new AssertionException("Downloaded with no folder chosen.");
+				Assert.Fail("Downloaded with no folder chosen.");
 			}
 		}
 

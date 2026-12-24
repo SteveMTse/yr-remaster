@@ -18,7 +18,7 @@ namespace OpenRA.Mods.YR.Tests
 {
 	/// <summary>
 	/// The host's way to the player's folders, as the Files app gives it: the player's answers in turn, and the files that
-	/// it downloads. A test that runs out of answers fails.
+	/// it downloads. A test that runs out of answers fails, even where the code under test catches what it throws.
 	/// </summary>
 	sealed class FolderAccessStandIn : IFolderAccess
 	{
@@ -37,10 +37,10 @@ namespace OpenRA.Mods.YR.Tests
 
 		public string AskForFolder()
 		{
-			if (answers.Count == 0)
-				throw new AssertionException("Asked the player for a folder once more than the test expects.");
-
 			Asked++;
+			if (answers.Count == 0)
+				Assert.Fail("Asked the player for a folder once more than the test expects.");
+
 			return answers.Dequeue();
 		}
 
