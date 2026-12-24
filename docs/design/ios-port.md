@@ -9,7 +9,7 @@ five parts, each a PR stacked on the one before:
 | M13b | Touch controls | `touch-controls.md`, the scheme Wenbo approved; `touch-input.md`, how it is built |
 | M13c | The adaptive UI: the iPhone's drawer, 44-point targets, the safe area, the UI scale | `adaptive-ui.md` |
 | M13d | Game files installed from the Files app | this note |
-| M13e | Frame rate and memory in a mid-game skirmish, the full skirmish on both devices, the report | this note, later |
+| M13e | Frame rate and memory in a mid-game skirmish, the full skirmish on both devices, the report | this note |
 
 M12's report ends with sixteen risks. M13a settles risks 1 (Retina), 11 (120 Hz), 13 (energy, in part) and 14
 (backups), and the pause and audio session that M12 left to M13.
@@ -271,6 +271,63 @@ Renewing the profile needs the Mac unlocked, because Xcode keeps the account's c
 *Rejected:* building again every week, which takes twenty minutes where signing takes one, and gains
 nothing while the code hasn't changed.
 
+## On the devices (M13e)
+
+M13e measures the game on Wenbo's iPhone and iPad and plays a skirmish there by touch. On 24 December he asked for
+tests to do the playing for him, so each run is an XCUITest that `device-test.sh` starts; his part is to connect
+the devices.
+
+### Frame rate and memory
+
+The scene is `perf-skirmish`, the renderers' benchmark (D-027): four AIs build from their corners on rich purses and
+fight while the camera tours the map, and the game ends by itself at tick 18000, after 12 minutes. Its first three
+minutes are the early game, minutes 5 to 8 the mid-game that PLAN names, and its last three the late game.
+
+The run uses the engine's benchmark mode (`Launch.Benchmark`): at the game's end the engine writes each of its
+performance series by tick (`render`, `tick_time` and the rest) and quits. Those are times on the CPU. What a player
+sees is the frame rate after the presenter's pacing, and what makes iOS end an app is its memory, so the host adds
+both:
+
+- **The host's log.** While `Launch.Benchmark` is among the launch arguments, the host writes `<prefix>device.csv`
+  beside the engine's series, one line a second: the frames that the engine drew in that second (it counts them in
+  `Game.RenderFrame`), the app's footprint, the memory left to it before iOS ends it, the thermal state and Low
+  Power Mode. Each line is flushed as it is written, so a run that iOS ends still leaves its numbers.
+- **`yrs_device_load`**, in the Swift services, reads the footprint (`phys_footprint`, the number that iOS holds
+  against an app's limit), the memory left (`os_proc_available_memory`), the thermal state and Low Power Mode, as
+  plain C numbers (D-014). The host's log reads it once a second, on a thread of its own.
+- **`device-test.sh TEAM DEVICE PerformanceTests`** puts the map into the game's folder of maps, starts it with the
+  benchmark on and the device's own UI scale, waits until the game has quit, and copies the series back into
+  `build/perf/<device>/`. `tools/perf/device_summary.py` prints each window's frames a second (median, 5th
+  percentile, lowest), the footprint's peak against the limit, the seconds spent hot or in Low Power Mode, and the
+  engine's render and tick times.
+
+A test can't switch Low Power Mode, so the log records whether it was on; one run with it on, switched by Wenbo,
+shows the cap of 30 frames.
+
+*Rejected:*
+- **Instruments (`xctrace`)**: a trace for each run, read by hand, where a CSV goes straight into the report.
+- **`XCTMemoryMetric` around the run**: memory alone, without the frame rate.
+- **The engine's performance text** (`Debug.PerfText`): on the screen only.
+- **A count in the Metal presenter**: the engine already counts the frames it draws, and the presenter shows each.
+
+### A skirmish by touch
+
+`touch-skirmish`, a test map, holds a short skirmish: the player's MCV and a purse, and a small enemy base with no AI
+on the same screen, with build times cut short. `SkirmishTests` plays it with fingers alone, as M13b's touch test
+plays its cases, through an iPhone's drawer and an iPad's sidebar:
+
+1. two taps on the MCV select it and deploy it;
+2. the sidebar builds a power plant and barracks, and a tap places each;
+3. the infantry tab trains soldiers;
+4. the app goes to the background for half a minute and comes back, as when a call comes in;
+5. a double tap selects the soldiers, and a tap on the enemy's base sends them against it;
+6. the base falls and the game declares the victory.
+
+The map's script writes each step's verdict to `lua.log`, which `device-test.sh` reads back, as for the touch test.
+
+*Rejected:* a skirmish against an AI. Its moves differ from game to game, so taps planned ahead miss, and beating it
+takes far longer than a test should.
+
 ## Tests
 
 | What | How |
@@ -282,3 +339,5 @@ nothing while the code hasn't changed.
 | Life cycle | NUnit tests of the state machine and of the save's and the marker's files. On the simulators, driven by `simctl`: home and back (the save and its marker, the marker gone again, the game timer going on, the pause and unpause in the next save's orders), then home and ended (the next start resumes the game). Then the same on the iPhone |
 | Re-signing | `resign.sh` on a copy of the device build, with the profile's renewal and the install left out. Then on Wenbo's iPhone: the app starts, its files still there |
 | The Files app | NUnit tests of the resolver with a stand-in for the host: the picker after the folders, a cancel, a folder that isn't the release, a host that fails, the ID files downloaded before they are read, also from a hidden stand-in by the name in its own case; of the action: each file downloaded before it is copied, also from a stand-in, and named meanwhile; both inside a folder that can't be listed. CI's Linux job runs them on a disk that minds case, as an iPhone's does and the Mac's doesn't; they ran so here on a disk image too. Swift tests of a download on the Mac. By hand on the iPhone's and the iPad's simulators: the game without its files, a cancel, an empty folder, and a copy of the game's folder in "On My iPhone" chosen, copied, and the main menu. On Wenbo's devices by hand, from iCloud Drive |
+| Frame rate and memory | Swift tests of `yrs_device_load` on the Mac; pytest for `device_summary.py`; `PerformanceTests` on Wenbo's iPhone and iPad |
+| A skirmish by touch | `SkirmishTests` on Wenbo's iPhone and iPad, judged by the map's verdicts |

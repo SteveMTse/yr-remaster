@@ -3750,6 +3750,36 @@ it, more than the spike needs.
 Consequences: a second app, the runner, stays on the device beside the game; the device needs UI
 Automation on in its Developer settings; a person compares the two screens.
 
+## D-260 — M13e measures the devices from inside the app, under the engine's benchmark (2026-12-24, M13)
+Context: PLAN's step 4 asks for 60 frames a second in a mid-game skirmish on Wenbo's devices, 30 on low battery,
+and memory measured against the iPhone's limits, and M13's acceptance wants the numbers in the report. The engine's
+benchmark mode writes its times on the CPU by tick, which leave out the presenter's pacing and the memory that iOS
+counts against an app.
+Decision: the scene is the `perf-skirmish` map (D-027), run in the engine's benchmark mode by an XCUITest that
+`device-test.sh` starts (`PerformanceTests`). While `Launch.Benchmark` is set, the iOS host writes
+`<prefix>device.csv` beside the engine's series: each second, the frames that the engine drew (`Game.RenderFrame`),
+and from the Swift services (`yrs_device_load`) the app's footprint, the memory left to it before iOS ends it, the
+thermal state and Low Power Mode. `tools/perf/device_summary.py` sums up three windows: the early game (the first
+three minutes), the mid-game (minutes 5 to 8) and the late game (the last three).
+Rejected: Instruments' traces, read by hand; `XCTMemoryMetric`, memory alone; the engine's performance text, on
+the screen only; a frame count in the Metal presenter, which the engine's own count makes needless.
+Consequences: the runs need the devices connected and unlocked. Low Power Mode, which no test can switch, is
+recorded, and its cap shows in a run that Wenbo switches it on for.
+
+## D-261 — An automated skirmish by touch stands in for Wenbo's own (2026-12-24, M13)
+Context: M13's acceptance is that Wenbo plays a full skirmish on his iPhone and iPad with no keyboard or mouse. On
+24 December he asked for tests to do it instead: "Can you automate these tests? I don't want to play myself".
+Decision: `touch-skirmish`, a test map, holds a short skirmish: the player's MCV and a purse, a small enemy base
+with no AI on the same screen, and short build times. `SkirmishTests` plays it by touch alone on both devices: it
+deploys the MCV, builds a power plant and barracks and places them, trains soldiers, sends the app to the
+background and back, then selects the soldiers and sends them against the base until the game declares the
+victory. The map's script writes each step's verdict to `lua.log`, as M13b's touch test does. With the frame rate
+and memory of the four AIs' game (D-260), it stands for the full skirmish.
+Rejected: a skirmish against an AI, whose moves differ from game to game, so that taps planned ahead miss, and whose
+defeat takes far longer than a test should.
+Consequences: the test proves each step of a skirmish by touch, not a long game's play; D-260's run carries a long
+game's load.
+
 ## D-270 — The engine measures an SDL window in points on iOS as on macOS (2026-12-23, M13)
 Context: on iOS the engine drew at one pixel per point and the drawable stretched the frame two or three
 times, so text and the UI were soft (M12's risk 1). SDL measures windows and the positions of input events
