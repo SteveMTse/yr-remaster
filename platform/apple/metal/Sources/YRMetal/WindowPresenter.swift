@@ -82,10 +82,11 @@ final class WindowPresenter: Presenter {
 		}
 	}
 
-	/// UIKit's safe area of the view, in points: what the Dynamic Island, the rounded corners and the home indicator
-	/// cover; a Mac's window has none. The window is laid out first, as UIKit works the safe area out in a layout pass
-	/// that may not have run yet: the engine asks once, as its window is made and before any of its UI is laid out,
-	/// and never lays its widgets out again, so an early zero would leave the whole UI laid out for the full screen.
+	/// UIKit's safe area of the view's window, in points (`gameSafeAreaInsets`): what the Dynamic Island, the rounded
+	/// corners and the home indicator cover; a Mac's window has none. The window is laid out first, as UIKit works
+	/// the safe area out in a layout pass that may not have run yet: the engine asks once, as its window is made and
+	/// before any of its UI is laid out, and never lays its widgets out again, so an early zero would leave the whole
+	/// UI laid out for the full screen.
 	var safeAreaInsets: SafeAreaInsets {
 		#if os(macOS)
 		return .zero
@@ -97,7 +98,7 @@ final class WindowPresenter: Presenter {
 		return MainActor.assumeIsolated {
 			let root: UIView = view.window ?? view
 			root.layoutIfNeeded()
-			let insets = view.safeAreaInsets
+			let insets = view.gameSafeAreaInsets
 			return SafeAreaInsets(top: Float(insets.top), left: Float(insets.left), bottom: Float(insets.bottom),
 				right: Float(insets.right))
 		}
