@@ -3532,6 +3532,17 @@ draw right today, each a change of its own to check by eye. The model typed into
 Consequences: without the import the plane has upstream's model. The fidelity report compares such a
 row for its own actors alone.
 
+## D-227 — Wenbo's two skirmishes move from M5 to the end of the Mac version (2026-12-23, M9)
+Context: M5's acceptance is met: the rules diff, the combat checks and the four-player game. Its plan
+also asks Wenbo to play two skirmishes, judge whether they feel like Yuri's Revenge and have his notes
+filed as issues before it closes. On 23 December he said he will play once everything is finished.
+Decision: M5 closes now. His two skirmishes, and the issues from his notes, become a step of M11's
+final check, beside his trial of the app in a second Mac account, when the campaigns, the HD art and
+the finished app are all in one place.
+Rejected: keeping M5 open until he plays, which leaves a finished milestone marked as in progress for
+weeks; dropping the play-test, which only he can judge.
+Consequences: what his notes find is fixed in M11 or later, not in M5's branches, which are merged.
+
 ## D-228 — A psychic's takeover is an attack that does no harm (2026-12-23, M9)
 Context: in the original a psychic takes a unit over with a shot. A mission can be won as a house of
 the player's attacks a carrier and lost at the carrier's first damage, so that the player has to take

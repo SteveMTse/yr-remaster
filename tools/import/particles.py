@@ -58,8 +58,8 @@ def animation_name(rules: IniFile, key: AnimationKey) -> str:
 
 
 @dataclass(frozen=True)
-class GasFrames:
-    """The frames a gas particle shows, and when it ends, in the game's frames.
+class ParticleFrames:
+    """The frames a particle of gas or smoke shows, and when it ends, in the game's frames.
 
     Like a range's end, its end frame is the first frame it doesn't show.
     """
@@ -115,15 +115,25 @@ def particle_section(art: IniFile, rules: IniFile, animation: str, link: int) ->
     return section
 
 
-def gas_frames(section: IniSection) -> GasFrames:
+def gas_frames(section: IniSection) -> ParticleFrames:
     """The frames of the gas particle `section` describes."""
+    return _particle_frames(section, "Gas")
+
+
+def smoke_frames(section: IniSection) -> ParticleFrames:
+    """The frames of the smoke particle `section` describes."""
+    return _particle_frames(section, "Smoke")
+
+
+def _particle_frames(section: IniSection, behaves_like: str) -> ParticleFrames:
+    """The frames of the particle `section` describes, which must behave like `behaves_like`."""
     where = section.name
     behaves = section.get("BehavesLike")
     if behaves is None:
         raise ParticleError(f"{where}: names no BehavesLike")
     text = behaves.text.strip()
-    if text.casefold() != "gas":
-        raise ParticleError(f"{where}: behaves like {text!r}, not Gas")
+    if text.casefold() != behaves_like.casefold():
+        raise ParticleError(f"{where}: behaves like {text!r}, not {behaves_like}")
     value = section.get("Image")
     image = value.text.strip() if value is not None else ""
     if not image:
@@ -139,7 +149,7 @@ def gas_frames(section: IniSection) -> GasFrames:
         )
     ends_value = section.get("DeleteOnStateLimit")
     ends = ini_bool(ends_value.text) if ends_value is not None else False
-    return GasFrames(
+    return ParticleFrames(
         image=image,
         start_frame=start,
         end_frame=end,

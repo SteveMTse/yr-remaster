@@ -545,6 +545,22 @@ def test_lepton_rate_rejects(text: str) -> None:
         c.lepton_rate(text)
 
 
+@pytest.mark.parametrize(
+    ("text", "value"),
+    [("0.035", 35), ("0.0125", 13), ("0.0124", 12), ("0", 0), ("1", 1000), (".5", 500), ("1.2", 1200)],
+)
+def test_thousandths(text: str, value: int) -> None:
+    """A share is read exactly and written in thousandths, rounded half up."""
+    assert c.thousandths(text) == value
+
+
+@pytest.mark.parametrize("text", ["-0.1", "1e3", "", "x", "0,5", "5%"])
+def test_thousandths_rejects(text: str) -> None:
+    """A share has to be a plain decimal, not below zero."""
+    with pytest.raises(c.ConversionError, match="a share"):
+        c.thousandths(text)
+
+
 @pytest.mark.parametrize(("text", "value"), [("5", 20), ("0.125", 1), ("2.625", 11)])
 def test_climb_rate(text: str, value: int) -> None:
     """A climb is a rate in leptons a frame like any other."""

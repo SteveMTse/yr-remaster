@@ -66,7 +66,9 @@ every number and every image. No number from his files is typed here.
 - **Units.** One of the original's frames is one tick; a lepton is 4 WDist. The import rounds a decimal speed to the
   nearest WDist and a factor to the nearest thousandth, half up, and a chance to the nearest percent. It takes a
   `Translucency` of 0, 25, 50 or 75, and leaves out a system whose particles have another, or whose numbers are
-  negative where ours aren't, saying so.
+  negative where ours aren't, saying so. So it does one that lacks a number which ours can't do without, as no
+  default would stand for the original's: how often it spawns, how many may be out, a spark's colours and life, and
+  how long a smoke particle lasts unless it ends with its last frame.
 
 ## Rejected
 

@@ -123,6 +123,7 @@ files["mods/yr/maps/test/mission-discovery"] = { read_globals = triggers }
 files["mods/yr/maps/test/mission-later-houses"] = { read_globals = triggers }
 files["mods/yr/maps/test/mission-later-storms"] = { read_globals = triggers }
 files["mods/yr/maps/test/mission-crates"] = { read_globals = triggers }
+files["mods/yr/maps/test/mission-particles"] = { read_globals = triggers }
 
 -- And for the one that lays ore, which those of the mission maps read that need ore as they play.
 local oreDrop = { "LayOre" }

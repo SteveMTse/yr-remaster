@@ -4,8 +4,9 @@ _Claude Code updates this file at the end of every session and every milestone._
 
 ## Current
 
-- **Milestone:** M9, the Allied campaign of the first Red Alert 2, is in preparation. Beside it, at Wenbo's word of
-  22 December, M12, the iOS spike, began in a session and worktree of its own.
+- **Milestone:** M9, the Allied campaign of the first Red Alert 2, is finished and up for merge as six stacked PRs,
+  `m9a-first-game-maps` to `m9f-particle-systems` ([report](reports/M9.md)); M10 comes next. Beside it the iOS port
+  goes on in a session and worktree of its own.
 - **Merged into `main`:** everything up to #103 (22 December): M0 to M4, M5a to M5j, M6a to M6f, M7, M8 and M11a.
   The nine PRs of 22 December were first merged together in a scratch worktree, where CI's checks and every
   self-checking test map passed.
@@ -13,7 +14,7 @@ _Claude Code updates this file at the end of every session and every milestone._
   bridges lifted above the ground, whole in HD (task 129, D-169).
 - **Played again after the true speeds:** on `main`, every mission of both campaigns of Yuri's Revenge is still won
   and lost on hard, now that units move at the original's speeds (task 112).
-- **Left for the Mac version:** Wenbo's two skirmishes for M5; M9 and M10; the rest of M11.
+- **Left for the Mac version:** M10; the rest of M11, whose final check has Wenbo's two skirmishes (D-227).
 - **Scope (22 December):** each milestone stops at PLAN.md's acceptance criteria, and what a review finds beyond them
   is a known gap in its report. Wenbo: "High quality work is still expected. But don't overdo it."
 - **In parallel (D-087):** sessions work in worktrees of their own under the main checkout's git-ignored
@@ -41,11 +42,11 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M2b | Metal renderer in Swift (D-013, D-014) | ✅ merged (#6–#14) | [M2b](reports/M2b.md) |
 | M3 | YR Allied + Soviet | ✅ merged: M3a (#15–#18), M3b (#20, #21), M3c (#22–#24) | [M3a](reports/M3a.md), [M3b](reports/M3b.md), [M3c](reports/M3c.md) |
 | M4 | Yuri faction | ✅ merged: M4a (#25, #26), M4b (#33–#36), M4c (#37, #38), M4d (#40), M4e (#43–#45), M4f (#46–#50), M4g (#51–#53) | [M4a](reports/M4a.md), [M4b](reports/M4b.md), [M4c](reports/M4c.md), [M4d](reports/M4d.md), [M4e](reports/M4e.md), [M4f](reports/M4f.md), [M4g](reports/M4g.md) |
-| M5 | Skirmish complete + fidelity | 🟡 merged: M5a (#39, #41, #42), M5b (#57), M5c (#63, #64), M5d to M5f (#67), M5g (#89), M5h (#91), M5i (#95), M5j (#97, #98, #100); left: your two skirmishes; the values still unchecked are known gaps (22 Dec) | [M5a](reports/M5a.md), [M5b](reports/M5b.md), [M5c to M5f](reports/M5.md), [M5g](reports/M5g.md), [M5h](reports/M5h.md), [M5i](reports/M5i.md), [M5j](reports/M5j.md), [M5j part 2](reports/M5j-2.md), [M5j part 3](reports/M5j-3.md) |
-| M6 | HD art | 🟡 merged: M6a (#54–#56), M6b (#65, #66), M6c (#96), M6d (#99), M6e (#102) and M6f (#103), in the two styles you picked (D-162); M6g, a high bridge's pieces among copies of themselves (D-168) and the low bridges lifted (D-169), up for merge | [M6a](reports/M6a.md), [M6b](reports/M6b.md) |
+| M5 | Skirmish complete + fidelity | ✅ merged: M5a (#39, #41, #42), M5b (#57), M5c (#63, #64), M5d to M5f (#67), M5g (#89), M5h (#91), M5i (#95), M5j (#97, #98, #100), M5k (#106); closed on 23 Dec at your word, your two skirmishes move to M11's final check (D-227); the values still unchecked are known gaps (22 Dec) | [M5a](reports/M5a.md), [M5b](reports/M5b.md), [M5c to M5f](reports/M5.md), [M5g](reports/M5g.md), [M5h](reports/M5h.md), [M5i](reports/M5i.md), [M5j](reports/M5j.md), [M5j part 2](reports/M5j-2.md), [M5j part 3](reports/M5j-3.md) |
+| M6 | HD art | ✅ merged: M6a (#54–#56), M6b (#65, #66), M6c (#96), M6d (#99), M6e (#102), M6f (#103) and M6g (#104, main 2af86791), in the two styles you picked (D-162) | [M6a](reports/M6a.md), [M6b](reports/M6b.md) |
 | M7 | Campaign framework + YR Allied | ✅ merged (#69–#83) | [M7](reports/M7.md) |
 | M8 | YR Soviet campaign | ✅ merged (#84–#88, #90, #92, #94) | [M8](reports/M8.md) |
-| M9 | RA2 Allied campaign | 🟡 in preparation: the triggers, scripts and effects its missions need | |
+| M9 | RA2 Allied campaign | 🟢 up for merge: `m9a` to `m9f`, six stacked PRs; every mission won and lost by its own triggers on every difficulty | [M9](reports/M9.md) |
 | M10 | RA2 Soviet campaign | ⬜ | |
 | M11 | macOS .app — Mac version complete | 🟡 M11a (#61) merged, built for real; the rest waits for the campaigns and M6's art | [M11a](reports/M11a.md) |
 | M12 | iOS feasibility spike | 🟡 up for merge (#105): passes on the iPad and iPhone simulators and on Wenbo's iPhone, the menu, a map, units ordered by touch; a Go for M13 | [M12](reports/M12.md) |
@@ -451,6 +452,27 @@ work was what those missions showed to be missing in the player ([its note](desi
 - [x] A house's base plan also puts up what nobody builds otherwise, which the first Allied mission needs (D-207)
 - [x] Test maps, each with its planted mistakes; independent reviews of every part; report, PRs
 
+## M9 tasks
+
+M9, the Allied campaign of the first Red Alert 2, is finished and up for merge as `m9a-first-game-maps` to
+`m9f-particle-systems` ([report](reports/M9.md)). Its missions are the same kind of data as the expansion's (D-190),
+built and played by M7's and M8's tools; the work was what they ask of the game that the expansion's missions never did.
+
+- [x] The first game's mission maps, built beside the expansion's, each with its own game's rules (D-221)
+- [x] What the player discovers by their own means, also after a spy darkens the map (D-223)
+- [x] The ship, the plane and the animations that only these missions name (D-224 to D-226)
+- [x] Six events of the later campaigns' triggers (task 97); more steps of the computer's scripts and actions of its
+      triggers
+- [x] Slave miners that stay at their work; buildings that can be neither sold nor repaired, in what a house must lose
+- [x] Lightning storms that triggers start
+- [x] Crates that give to all around them
+- [x] What scripts play by number (task 98)
+- [x] Particle systems that put smoke and sparks at a waypoint (D-222)
+- [x] A controller's takeover is an attack that does no harm (D-228); the test driver gets into buildings
+- [x] The bugs that playing found, each fixed with a case that fails without the fix
+- [x] Every mission won and lost by its own triggers on every difficulty; test maps with planted mistakes; an
+      independent review; report, PRs
+
 ## M11 tasks
 
 Branch `m11-mac-app`: the steps of the packaged app that depend on no other milestone. The
@@ -478,6 +500,7 @@ rest waits for the campaigns and for M6's art.
       off), Game Mode, a restart from the settings
 - [ ] The app's own icon; the switch between classic and HD art, with M6; a game controller,
       if Wenbo wants one
+- [ ] Wenbo's two skirmishes, his notes filed as issues (from M5, D-227)
 - [ ] The acceptance in a second account; M11b's report and PR
 
 ## Left for later
