@@ -281,14 +281,20 @@ minutes, and the script refuses a locked one.
 The script keeps aside what a test changes of the game's files (the settings, the skirmish lobby, the autosave and
 its mark) and lets each copy go once it is back. A game that a test plays saves itself whenever the app leaves the
 screen, for the test's own trip to the background or for a call, an alert or Control Center over the game, so every
-test that plays a map keeps the autosave and its mark. The copies go to
-`~/Library/Application Support/yr-remaster/device-test-kept/`, in a folder for each device, under each file's path in
-the game's container: outside any checkout, which removing a worktree would delete with its ignored files. No run
-empties that folder: a file that a run couldn't put back stays there, the only copy of the player's own, and the next
-run on that device refuses to start until it has been copied back. The copies are made in a `.partial` folder that
-becomes the kept one once all are made, so that a run cut short as it copies leaves nothing to mistake for the only
-copies. On a device the script tells a file that isn't there from a copy that failed by a listing of the game's
-Documents, read before the run.
+test but the lobby's two, `UnitOrderTests` among them, keeps the autosave and its mark. The copies go to
+`~/Library/Application Support/yr-remaster/device-test-kept/`, under each file's path in the game's container:
+outside any checkout, which removing a worktree would delete with its ignored files, and in a folder for each device,
+named by its model and a hash of its identifier, which stays the same whether the run names the device or gives its
+identifier. No run empties that folder: a file that a run couldn't put back stays there, the only copy of the
+player's own, the run fails, and the next run on that device refuses to start until it has been copied back. The
+copies are made in a `.partial` folder that becomes the kept one once all are made and written to the disk, so that
+a run cut short as it copies, or by a power cut, leaves nothing to mistake for the only copies.
+
+On a device the script tells a file that isn't there from a copy that failed by a listing of the game's Documents,
+read before the run (`devicectl device info files`). The listing names each file by its path below Documents, its
+folders' files too, as on Wenbo's iPhone on 24 December: `settings.yaml`, `Content/yr/<archive>`, `Logs/lua.log`. A
+file that the listing missed would go unkept and the test would write over it, so the script first requires the
+game's content in `Content/yr`, which every run needs, and changes nothing without it.
 
 ### Frame rate and memory
 
@@ -364,11 +370,15 @@ the orders of the game's server, so it stands still if the connection was lost, 
 whose orders the game already had. The game went on if the log goes on for those 30 seconds and the game played at
 least half its speed in them; `device-test.sh TEAM DEVICE LifecycleTests` fails otherwise (`--require-return`).
 
-Once the save that a start resumes has loaded (`INotifyGameLoaded`), the game writes a line in that start's
-`debug.log` (`PendingResume`), with the game's tick and the milliseconds since the app's start: the restore's time.
-Every start writes `debug.log` anew, so the line is there only if that start resumed the game, and the script fails
-without it, naming the reason that `debug.log` gives. `lua.log` wouldn't do: the engine writes it anew only for a
-map with a script, which the menu isn't, so a start that didn't resume would leave the first start's in place.
+As a start begins to resume the save, the game writes a line in that start's `debug.log` (`PendingResume`), and
+another once the save has loaded (`INotifyGameLoaded`), with the game's tick, the milliseconds since the app's start
+(the launch until the game plays) and those since its load began (the restore's own time). Every start writes
+`debug.log` anew, so the second line is there only if that start resumed the game, and the script fails without it,
+saying whether the restore began and hadn't finished within the test's four minutes, less the log's five-second
+flush, or didn't begin. `lua.log` wouldn't do: the engine writes it anew only for a map with a script, which the menu
+isn't, so a start that didn't resume would leave the first start's in place. A resume whose load never ends, as when
+its server fails, is forgotten when the menu's map loads again, which happens before the app's start resumes a game
+and otherwise only after a game; a later save of the same map, loaded from the menu, gives no line.
 
 The interruption is the skirmish's fourth step. A test can't place a call, and to the app a call is what the home
 button is: it resigns active.
