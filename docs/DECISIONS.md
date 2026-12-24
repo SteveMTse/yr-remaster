@@ -4184,6 +4184,9 @@ Consequences: the windows on a skirmish's path fit the closed screen. The iPhone
 change, but for the compact info window's width; the game menu moves on any window under 1100 wide, a Mac's small
 window included, where it overlapped the info window. ra2's debug tab, a developer panel, keeps its layout,
 which phones cut off.
+Amended on 24 December 2026 (M13e): yr's copy of the debug tab, the cheats tab, fits phones after all. On a compact
+screen it hides its visualizations, a developer's overlays, and on a narrow one its columns close up, the buttons
+two to a row (adaptive-ui.md).
 
 ## D-288 — On a touch screen the world's tooltip stays hidden (2026-12-24, M13)
 Context: the engine raises a tooltip for what lies under the pointer, after a short delay. A finger leaves the
