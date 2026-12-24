@@ -35,7 +35,7 @@ namespace OpenRA.Mods.YR
 			this.mapUid = mapUid;
 			startedAt = millisecondsSinceStart;
 			return FormattableString.Invariant(
-				$"The interrupted game's save {savePath} is being resumed, {millisecondsSinceStart} ms after the app's start.");
+				$"The interrupted game's save {savePath} is being resumed, {millisecondsSinceStart} ms after the engine's start.");
 		}
 
 		/// <summary>
@@ -49,7 +49,7 @@ namespace OpenRA.Mods.YR
 				return null;
 
 			var times = FormattableString.Invariant(
-				$"{millisecondsSinceStart} ms after the app's start and {millisecondsSinceStart - startedAt} ms after its load began");
+				$"{millisecondsSinceStart} ms after the engine's start and {millisecondsSinceStart - startedAt} ms after its load began");
 			var line = FormattableString.Invariant($"The interrupted game's save {savePath} is resumed at tick {tick}, {times}.");
 			Forget();
 			return line;

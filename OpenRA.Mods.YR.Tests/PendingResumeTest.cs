@@ -26,7 +26,7 @@ namespace OpenRA.Mods.YR.Tests
 		public void TheResumeGivesALineAsItsLoadBegins()
 		{
 			Assert.That(new PendingResume().Start("Saves/yr/0.13/autosave.orasav", "map", 2500), Is.EqualTo(
-				"The interrupted game's save Saves/yr/0.13/autosave.orasav is being resumed, 2500 ms after the app's start."));
+				"The interrupted game's save Saves/yr/0.13/autosave.orasav is being resumed, 2500 ms after the engine's start."));
 		}
 
 		[Test]
@@ -37,7 +37,7 @@ namespace OpenRA.Mods.YR.Tests
 
 			Assert.That(pending.Loaded("map", 3000, 8250), Is.EqualTo(
 				"The interrupted game's save Saves/yr/0.13/autosave.orasav is resumed at tick 3000, " +
-				"8250 ms after the app's start and 5750 ms after its load began."));
+				"8250 ms after the engine's start and 5750 ms after its load began."));
 		}
 
 		[Test]
