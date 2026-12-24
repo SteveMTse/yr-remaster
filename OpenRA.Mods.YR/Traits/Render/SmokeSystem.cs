@@ -9,14 +9,15 @@
  */
 #endregion
 
-using System;
+using OpenRA.Graphics;
+using OpenRA.Mods.YR.Effects;
 using OpenRA.Traits;
 
 namespace OpenRA.Mods.YR.Traits.Render
 {
 	[Desc("Puts out smoke around the actor's place, as a particle system of the original's that behaves like smoke. Only who",
 		"sees a particle's place sees the particle. The actor is removed when its Lifetime is over.")]
-	public class SmokeSystemInfo : TraitInfo, IParticleSystemInfo
+	public class SmokeSystemInfo : TraitInfo, IParticleSystemInfo, IRulesetLoaded
 	{
 		[FieldLoader.Require]
 		[Desc("Ticks from one particle to the next.")]
@@ -63,16 +64,80 @@ namespace OpenRA.Mods.YR.Traits.Render
 		[Desc("How see-through a particle is, in percent.")]
 		public readonly int Translucency = 0;
 
+		public void RulesetLoaded(Ruleset rules, ActorInfo ai)
+		{
+			if (SpawnInterval < 1)
+				throw new YamlException($"{ai.Name}: {nameof(SpawnInterval)} can't be below 1, but was {SpawnInterval}.");
+
+			if (Limit < 1)
+				throw new YamlException($"{ai.Name}: {nameof(Limit)} can't be below 1, but was {Limit}.");
+
+			if (Lifetime != -1 && Lifetime < 1)
+				throw new YamlException($"{ai.Name}: {nameof(Lifetime)} must be -1 or at least 1, but was {Lifetime}.");
+
+			if (SpawnRadius.Length < 0)
+				throw new YamlException($"{ai.Name}: {nameof(SpawnRadius)} can't be negative, but was {SpawnRadius}.");
+
+			if (Height.Length < 0)
+				throw new YamlException($"{ai.Name}: {nameof(Height)} can't be negative, but was {Height}.");
+
+			if (RiseSpeed.Length < 0)
+				throw new YamlException($"{ai.Name}: {nameof(RiseSpeed)} can't be negative, but was {RiseSpeed}.");
+
+			if (Slowing < 0 || Slowing > 1000)
+				throw new YamlException($"{ai.Name}: {nameof(Slowing)} must be from 0 to 1000, but was {Slowing}.");
+
+			if (Translucency != 0 && Translucency != 25 && Translucency != 50 && Translucency != 75)
+				throw new YamlException($"{ai.Name}: {nameof(Translucency)} must be 0, 25, 50 or 75, but was {Translucency}.");
+
+			if (!EndsWithLastFrame && ParticleLifetime < 1)
+				throw new YamlException($"{ai.Name}: {nameof(ParticleLifetime)} must be at least 1 when {nameof(EndsWithLastFrame)} "
+					+ $"is false, but was {ParticleLifetime}.");
+		}
+
 		public override object Create(ActorInitializer init) { return new SmokeSystem(this); }
 	}
 
 	public class SmokeSystem : ITick
 	{
-		public SmokeSystem(SmokeSystemInfo info) { }
+		readonly SmokeSystemInfo info;
+		int ticks;
+		int particleCount;
+
+		public SmokeSystem(SmokeSystemInfo info)
+		{
+			this.info = info;
+		}
+
+		/// <summary>Called by each of its particles when it ends, which may be after the actor is gone.</summary>
+		public void ParticleEnded()
+		{
+			--particleCount;
+		}
 
 		void ITick.Tick(Actor self)
 		{
-			throw new NotImplementedException();
+			++ticks;
+			if ((ticks - 1) % info.SpawnInterval == 0 && particleCount < info.Limit)
+				SpawnParticle(self);
+
+			if (ticks == info.Lifetime)
+				self.World.AddFrameEndTask(_ => self.Dispose());
+		}
+
+		void SpawnParticle(Actor self)
+		{
+			// A particle changes nothing in the game, so its chances come from the local random, as upstream's FloatingSprite's.
+			var random = self.World.LocalRandom;
+			var distance = random.Next(0, info.SpawnRadius.Length + 1);
+			var facing = new WAngle(random.Next(0, 1024));
+			var start = self.CenterPosition
+				+ new WVec(0, -distance, 0).Rotate(WRot.FromYaw(facing))
+				+ new WVec(0, 0, info.Height.Length);
+
+			var lifetime = info.EndsWithLastFrame ? -1 : info.ParticleLifetime + random.Next(1, info.ParticleLifetime + 1);
+			self.World.Add(new SmokeParticle(self.World, this, info, start, lifetime));
+			particleCount++;
 		}
 	}
 }
