@@ -4110,13 +4110,15 @@ checks the archives as `install_content.py` does and copies them. An iOS app may
 gives it, so the installer's folders (D-241) find nothing there, and Wenbo keeps his copy in the Files app.
 Decision: the engine's installer stays the screen. `GameFolderSourceResolver` tries its folders and then, where
 the host has set `FolderAccess.Current`, asks the player for a folder: on iOS the Files app's folder picker,
-which the services layer shows and waits on, on the installer's task. The ID files, and each file that
-`CopyWholeSourceAction` copies, are downloaded first where they are only in iCloud Drive, and each copy is
-compared with the game's file before it takes its name, as `install_content.py` compares its copies. The engine
-found each name of a path without regard to case by listing every folder from the root, which an iOS app may not
-do above the folder that the player gives it: engine patch 0134 takes a name that is there as written without the
-listing. `yr-content`'s prompt says where the folder goes on a Mac and on an iPhone or iPad, and its messages for
-a release that isn't found and a failed copy say what to do next on both.
+which the services layer shows and waits on, on the installer's task; any failure of the host's gives no
+folder. The ID files, and each file that `CopyWholeSourceAction` copies, are downloaded first where they are only
+in iCloud Drive, by their own names where iCloud shows them under others, and each copy is compared with the
+game's file before it takes its name, as `install_content.py` compares its copies. The engine found each name of a
+path without regard to case by listing every folder from the root, which an iOS app may not do above the folder
+that the player gives it: engine patch 0134 takes a path that is there as written as it is, and resolves any
+other below the deepest of its directories that is. `yr-content`'s prompt says where the folder goes on a Mac and
+on an iPhone or iPad, and its messages for a release that isn't found and a failed copy say what to do next. The
+log that the second names is, on an iPhone or iPad, among the app's files, which a Mac's Finder shows.
 Rejected: a screen of our own beside the engine's, which already tells the release by its hash, shows the
 progress and serves the Mac; the picker's copy of the whole folder, videos included; the app's `Documents`
 shown in the Files app; a prompt for each platform, which would need a copy of `common-content`'s layout and a

@@ -87,8 +87,9 @@ int32_t yrs_pick_folder(char *path, int32_t capacity); // M13d: the game's files
 int32_t yrs_download(const char *path);
 ```
 
-On macOS the package builds too, so its logic is tested by `swift test`. There the last three functions do
-nothing: a Mac app isn't suspended, and has no audio session.
+On macOS the package builds too, so its logic is tested by `swift test`. There the background work's two
+functions and the audio session's do nothing, as a Mac app isn't suspended and has no audio session, and the
+folder picker reports a cancel.
 
 ### Backups
 
@@ -204,36 +205,35 @@ the tool compares its copies. A run that fails deletes the files it copied.
 
 ### How
 
-```c
-// The folder that the player chooses in the Files app: its path, NUL-ended, in path (capacity bytes), and 0;
-// 1 when the player cancels; a negative code when the picker can't be shown: on the main thread, which it
-// would block, with no window, or for a path longer than capacity. It returns once the player has chosen.
-int32_t yrs_pick_folder(char *path, int32_t capacity);
-// Waits until the file's contents are on the device, downloading them where they are only in iCloud Drive:
-// 0, or the error's code.
-int32_t yrs_download(const char *path);
-```
+The services' two functions for it, `yrs_pick_folder` and `yrs_download`, are documented with their codes
+in `yrservices.h`. Both wait, for the player or for a download, so both refuse the main thread, the game's.
 
 - `GameFolderSourceResolver` tries its folders first, as on the Mac. Where none holds the release and the
   host has set `FolderAccess.Current`, it asks for a folder, downloads the release's ID files and checks
   them. The engine calls it on a task of its own, so the picker can wait for the player while the
-  installer's screen goes on drawing. A cancel, a folder that isn't the release and any error count as no
-  folder: the installer then says so, and "Retry" opens the picker again.
-- `CopyWholeSourceAction` downloads each file before it copies it. A download that fails stops the run
-  before the file is written.
+  installer's screen goes on drawing. A cancel, a folder that isn't the release and any error of the host's
+  count as no folder, with a line in `install.log`: the installer then says so, and "Retry" opens the picker
+  again.
+- `CopyWholeSourceAction` downloads each file before it copies it, and shows the file's name meanwhile. A
+  download that fails stops the run before the file is written.
+- Both find a file by its name in any case and download it, by its own name where none was found
+  (`FolderAccess.Fetch`): iCloud Drive may show a file that is only in the cloud under another name, such as
+  a hidden stand-in, until it is downloaded.
 - The iOS host sets `FolderAccess.Current` to the services' two functions. On the Mac it stays unset.
 - The engine found each name of a path without regard to case by listing every folder from the root, which
-  an iOS app may not do above the folder that the player gives it. Engine patch 0134 takes a name that is
-  there as written without the listing, so only the chosen folder is listed, for a name in another case.
+  an iOS app may not do above the folder that the player gives it. Engine patch 0134 takes a path that is
+  there as written as it is, and resolves any other below the deepest of its directories that is, so
+  nothing above the chosen folder is read.
 - The picker opens the folder in place. Its access starts as the player chooses it, and lasts until the next
-  choice or until the app ends.
+  choice or until the app ends. A sheet that UIKit closed without a word to the picker doesn't keep it busy:
+  the next call, from the installer's "Retry", shows a new one.
 
 | Case | What happens |
 |------|--------------|
 | The player cancels | The installer finds no release and offers "Retry", which opens the picker again |
 | A folder that isn't the release, or holds another | The same; the installer names the release that it looks for |
 | The release's folder without a file that a ticked package needs | The run stops; its copies are deleted; `install.log` names the file |
-| Files only in iCloud Drive | Downloaded as the installer reaches them; with no network the run stops as above |
+| Files only in iCloud Drive | Downloaded as the installer reaches them, which names each meanwhile; with no network the run stops as above |
 | Not enough room | The run stops as above |
 | A copy that differs from the game's file, as a bad read leaves it | The run stops as above, before the copy takes its name |
 | The app goes to the background while it copies | iOS suspends it, and the copy goes on when it comes back. If iOS ends the app, the next run copies that file again (D-241) |
@@ -280,4 +280,4 @@ nothing while the code hasn't changed.
 | Audio session | Swift tests of the state machine. By hand on the device: sound after a timer's alarm |
 | Life cycle | NUnit tests of the state machine and of the save's and the marker's files. On the simulators, driven by `simctl`: home and back (the save and its marker, the marker gone again, the game timer going on, the pause and unpause in the next save's orders), then home and ended (the next start resumes the game). Then the same on the iPhone |
 | Re-signing | `resign.sh` on a copy of the device build, with the profile's renewal and the install left out. Then on Wenbo's iPhone: the app starts, its files still there |
-| The Files app | NUnit tests of the resolver with a stand-in for the host: the picker after the folders, a cancel, a folder that isn't the release, a picker that fails, the ID files downloaded before they are read; of the action: each file downloaded before it is copied. Swift tests of a download on the Mac. XCUITest on the iPhone's and the iPad's simulators: the game without its files, the picker choosing a copy of the game's folder in "On My iPhone", the copy, the main menu; a cancel and an empty folder. On Wenbo's devices by hand, from iCloud Drive |
+| The Files app | NUnit tests of the resolver with a stand-in for the host: the picker after the folders, a cancel, a folder that isn't the release, a host that fails, the ID files downloaded before they are read, by their own names too; of the action: each file downloaded before it is copied, by its own name too, and named meanwhile; both inside a folder that can't be listed, and run once more on a case-sensitive disk image, as an iPhone's disk minds case where the Mac's doesn't. Swift tests of a download on the Mac. By hand on the iPhone's and the iPad's simulators: the game without its files, a cancel, an empty folder, and a copy of the game's folder in "On My iPhone" chosen, copied, and the main menu. On Wenbo's devices by hand, from iCloud Drive |
