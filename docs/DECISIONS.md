@@ -3758,13 +3758,14 @@ counts against an app.
 Decision: the scene is the `perf-skirmish` map (D-027), run in the engine's benchmark mode by an XCUITest that
 `device-test.sh` starts (`PerformanceTests`). While `Launch.Benchmark` is set, the iOS host writes
 `<prefix>device.csv` beside the engine's series: each second, the frames that the engine drew (`Game.RenderFrame`),
-and from the Swift services (`yrs_device_load`) the app's footprint, the memory left to it before iOS ends it, the
-thermal state and Low Power Mode. `tools/perf/device_summary.py` sums up three windows: the early game (the first
-three minutes), the mid-game (minutes 5 to 8) and the late game (the last three).
+and from the Swift services (`yrs_read_device_load`) the app's footprint, the memory left to it before iOS ends
+it, the thermal state and Low Power Mode. `tools/perf/device_summary.py` sums up three windows: the early game (the
+first three minutes), the mid-game (minutes 5 to 8) and the late game (the last three).
 Rejected: Instruments' traces, read by hand; `XCTMemoryMetric`, memory alone; the engine's performance text, on
 the screen only; a frame count in the Metal presenter, which the engine's own count makes needless.
-Consequences: the runs need the devices connected and unlocked. Low Power Mode, which no test can switch, is
-recorded, and its cap shows in a run that Wenbo switches it on for.
+Consequences: the runs need the devices connected and unlocked, with Auto-Lock set to Never, as the life-cycle check
+leaves a device alone for ten minutes. Low Power Mode, which no test can switch, is recorded, and its cap shows in a
+run that Wenbo switches it on for.
 
 ## D-261 — An automated skirmish by touch stands in for Wenbo's own (2026-12-24, M13)
 Context: M13's acceptance is that Wenbo plays a full skirmish on his iPhone and iPad with no keyboard or mouse. On
@@ -3773,8 +3774,9 @@ Decision: `touch-skirmish`, a test map, holds a short skirmish: the player's MCV
 with no AI on the same screen, and short build times. `SkirmishTests` plays it by touch alone on both devices: it
 deploys the MCV, builds a power plant and barracks and places them, sets the barracks' rally point and trains
 soldiers, sends the app to the background and back, then selects the soldiers with a box and sends them against
-the reactor until the game declares the victory. The map's script writes each step's verdict to `lua.log`, as M13b's touch test does. With the frame rate
-and memory of the four AIs' game (D-260), it stands for the full skirmish.
+the reactor until the game declares the victory. The map's script writes each step's verdict to `lua.log`, as
+M13b's touch test does. With the frame rate and memory of the four AIs' game (D-260), it stands for the full
+skirmish.
 Rejected: a skirmish against an AI, whose moves differ from game to game, so that taps planned ahead miss, and whose
 defeat takes far longer than a test should.
 Consequences: the test proves each step of a skirmish by touch, not a long game's play; D-260's run carries a long

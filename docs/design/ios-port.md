@@ -274,8 +274,15 @@ nothing while the code hasn't changed.
 ## On the devices (M13e)
 
 M13e measures the game on Wenbo's iPhone and iPad and plays a skirmish there by touch. On 24 December he asked for
-tests to do the playing for him, so each run is an XCUITest that `device-test.sh` starts; his part is to connect
-the devices.
+tests to do the playing for him, so each run is an XCUITest that `device-test.sh` starts. His part is to connect
+the devices and leave them unlocked, with Auto-Lock set to Never: the life-cycle check leaves a device alone for ten
+minutes, and the script refuses a locked one.
+
+The script keeps aside what a test changes of the game's files (the settings, the skirmish lobby, the autosave and
+its mark) in `build/ios/device-test-kept/`, under each file's path in the game's container, and lets each copy go
+once it is back. No run empties that folder: a file that a run couldn't put back stays there, the only copy of the
+player's own, and the next run refuses to start until it has been copied back. On a device it tells a file that
+isn't there from a copy that failed by a listing of the game's Documents, read before the run.
 
 ### Frame rate and memory
 
@@ -292,14 +299,15 @@ both:
   beside the engine's series, one line a second: the frames that the engine drew in that second (it counts them in
   `Game.RenderFrame`), the app's footprint, the memory left to it before iOS ends it, the thermal state and Low
   Power Mode. Each line is flushed as it is written, so a run that iOS ends still leaves its numbers.
-- **`yrs_device_load`**, in the Swift services, reads the footprint (`phys_footprint`, the number that iOS holds
+- **`yrs_read_device_load`**, in the Swift services, reads the footprint (`phys_footprint`, the number that iOS holds
   against an app's limit), the memory left (`os_proc_available_memory`), the thermal state and Low Power Mode, as
   plain C numbers (D-014). The host's log reads it once a second, on a thread of its own.
 - **`device-test.sh TEAM DEVICE PerformanceTests`** puts the map into the game's folder of maps, starts it with the
   benchmark on and the device's own UI scale, waits until the game has quit, and copies the series back into
-  `build/perf/ios/`, each run under a name of its own. `tools/perf/device_summary.py` prints each window's frames a
-  second (median, 5th percentile, lowest), the footprint's peak against the limit, the seconds spent hot or in Low
-  Power Mode, and the engine's render and tick times.
+  `build/perf/ios/`, each run named after the test, the device's model (not the name its owner gave it) and the
+  run's start. `tools/perf/device_summary.py` prints each window's frames a second (median, 5th percentile, lowest),
+  the footprint's peak against the limit, the seconds spent hot or in Low Power Mode, and the engine's render and
+  tick times. The test keeps a screen in each window, so a window's lowest second may be the screen's.
 
 A test can't switch Low Power Mode, so the log records whether it was on; one run with it on, switched by Wenbo,
 shows the cap of 30 frames.
@@ -325,9 +333,13 @@ test plays its cases, through an iPhone's drawer and an iPad's sidebar:
 6. the reactor falls and the game declares the victory.
 
 The map's script writes each step's verdict to `lua.log`, which `device-test.sh` reads back, as for the touch test.
-Every tap lands within the free part of the smallest screen, an iPhone's beside its drawer, and the checks allow for
-a building's footprint around the tapped cell. Played on the Mac by orders in place of taps, the steps pass, and
-the reactor falls 20 seconds after the order.
+The points reach 290 points right of the screen's centre, clear of an iPhone Pro Max's drawer rail and of an iPad's
+sidebar; on a narrower screen, such as a closed iPhone Duo's, the test skips itself. The checks allow for a
+building's footprint around the tapped cell. Played once on the Mac by orders in place of taps, a check of the map
+that isn't kept, the steps pass, and the reactor falls 20 seconds after the order.
+
+The fourth step makes the game save itself as the app leaves the screen, over the player's autosave, so the script
+keeps that and its mark aside, as for the life-cycle check.
 
 *Rejected:* a skirmish against an AI. Its moves differ from game to game, so taps planned ahead miss, and beating it
 takes far longer than a test should.
@@ -341,10 +353,15 @@ there, as iOS ends a suspended app. The next start resumes the autosave, and a s
 the seconds since the launch, shows when the restore ends.
 
 The host's log stops while iOS suspends the app. `device_summary.py` reports each such stretch with the game's tick
-before it and 30 seconds after the return, and leaves that line out of the frame rates. The tick counts the orders
-of the game's server, so it stands still if the connection was lost, and `device-test.sh TEAM DEVICE
-LifecycleTests` fails then (`--require-return`). The test's autosave goes over the player's, so the script keeps
-that aside and puts it back.
+before it and 30 seconds after the return, and leaves the line after it out of the frame rates. The tick counts
+the orders of the game's server, so it stands still if the connection was lost, and plays on only for the few ticks
+whose orders the game already had. The game went on if the log goes on for those 30 seconds and the game played at
+least half its speed in them; `device-test.sh TEAM DEVICE LifecycleTests` fails otherwise (`--require-return`).
+
+The map's script writes a line as the game starts, which it does again as the save loads. The next start names no
+map of its own, so the line is in its `lua.log` only if it resumed the game, and the script fails without it,
+naming the reason that `debug.log` gives. The test's autosave goes over the player's, so the script keeps that and
+its mark aside and puts them back.
 
 The interruption is the skirmish's fourth step. A test can't place a call, and to the app a call is what the home
 button is: it resigns active.
@@ -360,6 +377,6 @@ button is: it resigns active.
 | Life cycle | NUnit tests of the state machine and of the save's and the marker's files. On the simulators, driven by `simctl`: home and back (the save and its marker, the marker gone again, the game timer going on, the pause and unpause in the next save's orders), then home and ended (the next start resumes the game). Then the same on the iPhone |
 | Re-signing | `resign.sh` on a copy of the device build, with the profile's renewal and the install left out. Then on Wenbo's iPhone: the app starts, its files still there |
 | The Files app | NUnit tests of the resolver with a stand-in for the host: the picker after the folders, a cancel, a folder that isn't the release, a host that fails, the ID files downloaded before they are read, also from a hidden stand-in by the name in its own case; of the action: each file downloaded before it is copied, also from a stand-in, and named meanwhile; both inside a folder that can't be listed. CI's Linux job runs them on a disk that minds case, as an iPhone's does and the Mac's doesn't; they ran so here on a disk image too. Swift tests of a download on the Mac. By hand on the iPhone's and the iPad's simulators: the game without its files, a cancel, an empty folder, and a copy of the game's folder in "On My iPhone" chosen, copied, and the main menu. On Wenbo's devices by hand, from iCloud Drive |
-| Frame rate and memory | Swift tests of `yrs_device_load` on the Mac; pytest for `device_summary.py`; `PerformanceTests` on Wenbo's iPhone and iPad |
-| A skirmish by touch | `SkirmishTests` on Wenbo's iPhone and iPad, judged by the map's verdicts; the steps played by orders on the Mac first |
-| Life cycle on the devices | pytest for the stretches away in `device_summary.py`; `LifecycleTests` on Wenbo's iPhone and iPad |
+| Frame rate and memory | Swift tests of `yrs_read_device_load` on the Mac; pytest for `device_summary.py`; `PerformanceTests` on Wenbo's iPhone and iPad |
+| A skirmish by touch | `SkirmishTests` on Wenbo's iPhone and iPad, judged by the map's verdicts; the steps played once by orders on the Mac first |
+| Life cycle on the devices | pytest for the stretches away in `device_summary.py`; `LifecycleTests` on Wenbo's iPhone and iPad, judged by the return in the log and the restore in `lua.log` |
