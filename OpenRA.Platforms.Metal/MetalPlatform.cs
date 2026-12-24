@@ -9,6 +9,7 @@
  */
 #endregion
 
+using System;
 using OpenRA.Platforms.Default;
 using OpenRA.Primitives;
 
@@ -22,8 +23,11 @@ namespace OpenRA.Platforms.Metal
 		public IPlatformWindow CreateWindow(Size size, WindowMode windowMode, float scaleModifier,
 			int vertexBatchSize, int indexBatchSize, int videoDisplay, GLProfile profile)
 		{
-			return DefaultPlatform.CreateSdl2Window(size, windowMode, scaleModifier, vertexBatchSize,
+			var window = DefaultPlatform.CreateSdl2Window(size, windowMode, scaleModifier, vertexBatchSize,
 				indexBatchSize, videoDisplay, new MetalGraphicsApi());
+
+			// Only iOS has a touch screen for its pointer (docs/design/touch-input.md).
+			return OperatingSystem.IsIOS() ? new TouchWindow(window) : window;
 		}
 
 		public ISoundEngine CreateSound(string device) => defaultPlatform.CreateSound(device);

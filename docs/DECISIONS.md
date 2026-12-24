@@ -3632,3 +3632,79 @@ test: the autosave stays in the Load menu.
 Consequences: resuming plays the game again from its start, as every OpenRA save does, which takes time
 in a long game; the Mac carries the trait unused; the state machine is tested with NUnit, apart from the
 world.
+
+## D-274 — Touch follows the scheme Wenbo approved, read from SDL's finger events by a gesture recognizer in C# (2026-12-23, M13)
+Context: M13 makes the skirmish playable by touch, and PLAN.md asks for the scheme to be approved before
+it is built. M12 let SDL turn one finger into a mouse, which gives no camera, zoom, hold or deselect.
+Decision: the scheme of `design/touch-controls.md`, which Wenbo approved on 23 December with its three
+choices as proposed: a press and hold on the map opens a ring of four commands, one finger dragged on the
+map draws a selection box, and a two-finger tap deselects. On iOS SDL stops making mouse events of
+touches; a gesture recognizer in C# takes the finger events out of SDL's queue and gives each gesture as
+the mouse input, or the context-menu key, that it stands for, so that the engine's own widgets do the
+rest.
+Rejected: UIKit's gesture recognizers, which would fight SDL over every finger, split a gesture's timing
+between Swift and C#, and can't be tested on the Mac; touch events handed to every widget, a large engine
+patch where mouse input and one key say everything the gestures mean.
+Consequences: the recognizer is pure logic, tested with NUnit by scripted touches; a mouse, trackpad or
+keyboard on an iPad never passes through it; the ring of commands and the control-group strip are widgets
+of `OpenRA.Mods.YR`.
+
+## D-275 — A finger drags a list through engine patch 0131 (2026-12-23, M13)
+Context: On a touch screen a list is scrolled by dragging its items, but an OpenRA scroll panel can't be:
+an item takes a press before the panel sees it, and the moves that follow, so a finger dragged over a
+list moves nothing, and the scroll bar's thumb is too small for a finger. The settings, the lobby, the
+map chooser and the save browser are all such lists.
+Decision: patch 0131 makes `Widget.HandleMouseInputOuter` virtual and gives `ScrollPanelWidget` a switch,
+`ScrollByDragging`, that the iOS host turns on. A panel with more than it shows then holds back a press
+on its items: a drag up or down past the engine's scroll deadzone scrolls the list, and a release before
+it, or a drag across, gives the item the press and then what followed, so a tap clicks and a slider's
+thumb still slides. A touch tap comes as a press and a release together, so holding a press back never
+delays one.
+Rejected: a panel of the mod's own, for which every list of the engine's and the ra2 mod's chrome would
+have to be replaced; a recognizer that knows the widgets and turns a drag over a list into wheel steps,
+which would make the platform depend on the mods' widgets and move the list in steps, not with the
+finger.
+Consequences: with the switch off, as on the Mac, nothing changes. A mouse on an iPad drags lists too,
+and clicks an item when it is released rather than when it is pressed.
+
+## D-276 — The touch test map reaches the app through its user maps, for one run (2026-12-23, M13)
+Context: M13b's gestures are proved on the touch test map, whose Lua checks what each gesture orders, but
+the app's bundle leaves the test maps out (`game-data.sh`), so that a player never finds them among the
+missions, and the bundle is signed and read only. XCUITest can't read the game's view, which Metal draws,
+and the engine saves at every start the settings that launch arguments change, such as the zoom that the
+test needs to know where the units stand.
+Decision: `device-test.sh TEAM DEVICE TouchTests` puts the map into the game's folder of user maps in its
+Documents for the run, keeps the game's settings aside and puts them back after it, and reads the map's
+verdicts back from `Logs/lua.log`. On a simulator the folder is this Mac's; on a device `devicectl`
+copies to and from the app's container, and as it removes nothing, the map's folder is emptied after
+the run. The lobby's tests, `KeyboardTests` and `ListTests`, also keep aside the skirmish lobby that the
+engine saves at each change in it (`skirmish.yr.yaml`), with an empty file in its place for the run, which
+the engine takes for no lobby saved: they start from the engine's own lobby, and Wenbo's comes back after.
+Rejected: a build of the app that keeps the test map, which would test another bundle than the one that
+Wenbo plays; leaving the map, which would show among his missions; the private XCTest classes that
+synthesize any touch, which could also play the two-finger drag, but which a new Xcode may change.
+Consequences: on a device an empty folder of maps stays, which the engine skips at each start with one
+line in `debug.log`. The two-finger drag, which XCUITest's public API can't make, is tested by NUnit, by
+the simulator's two fingers by hand, and by Wenbo on his devices.
+
+## D-277 — The touch window reads its fingers from an SDL event watch, and the keyboard follows touches (2026-12-23, M13)
+Context: the review of M13b found that a finger's lift could be lost. The touch window took the fingers out of
+SDL's queue after its own pump, but SDL pumps again on the engine's first poll of the frame, and the engine
+throws away every finger event that it finds; SDL 2's compatibility layer also drops the event of a touch that
+iOS cancels. A lost lift left the recognizer waiting for that finger, and every gesture after it with it. The
+review also found that the keyboard, which followed the engine's keyboard focus, came up uninvited: the lobby's
+chat field takes the focus as the lobby opens.
+Decision: an SDL event watch, an `UnmanagedCallersOnly` method passed as a function pointer, copies each finger
+event as SDL queues it, in whichever pump; once a frame the window gives the recognizer SDL's list of the fingers
+on the screen, and a counted finger that has gone ends its gesture as a cancel does. The keyboard comes up for a
+press that lands on the widget with the keyboard's focus once the engine has handled it, for a release or a move
+that gives the focus to a widget it lands on (a list that a finger drags holds the press on its items back until
+then), and for a key that gives a widget the focus; it goes down for any other press, for the return key, or when
+that widget loses the focus. The engine's focus itself is left as it is.
+Rejected: a delegate passed to SDL2-CS's `SDL_AddEventWatch`, which native code on iOS calls through Xamarin's
+`MonoPInvokeCallback` mark, which the Metal platform doesn't reference; patching SDL 2's compatibility layer to
+pass the cancel on, a native fork for one event; clearing the engine's focus when a field takes it unpressed,
+which would take an iPad's hardware keyboard away from the field until it is tapped.
+Consequences: a text field that the engine focuses by itself shows no on-screen keyboard until it is tapped, and
+takes no typing from an iPad's hardware keyboard either until then, since iOS gives text only to a field that takes
+it; its keys, such as return, still reach the engine.

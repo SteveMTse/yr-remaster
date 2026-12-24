@@ -117,12 +117,35 @@ Branch `m13-ios-port`, on M12, which #105 merged into main: the iOS full port, a
 23 Dec. Design notes: `design/touch-controls.md` for the touch scheme, and `design/ios-port.md` for
 the rest. Its parts are PRs of their own, in this order:
 
-- [ ] The touch scheme (`design/touch-controls.md`), with Wenbo for his approval before it is built
+- [x] The touch scheme (`design/touch-controls.md`), approved by Wenbo on 23 Dec with its three
+      choices as proposed (D-274)
 - [x] M13a, iOS foundations (D-270–D-273): Retina, 60 FPS and 30 on low power or heat, the audio
       session, `Content/` kept out of backups, autosave on leaving and resume at the next start,
       `resign.sh`. Built and tested on the iPad and iPhone simulators (`reports/M13a.md`); the
-      independent review approves; up for merge as #107. On the devices with M13e
-- [ ] M13b, the touch controls as approved, with a device test of every gesture
+      independent review approves; merged as #107 on 23 Dec. On the devices with M13e
+- [ ] M13b, the touch controls as approved, with a device test of every gesture. Branch
+      `m13b-touch-controls`, on main after #107; design note `design/touch-input.md`
+      (D-275–D-277):
+  - [x] the gesture recognizer and its tests, the touch window, engine patch 0131 for lists
+  - [x] the command ring, the control-group strip, their chrome and their loading
+  - [x] the touch test map, played by XCUITest on the iPad and iPhone simulators
+  - [x] the review's fixes: fingers from an SDL event watch, vanished fingers, the keyboard by
+        taps, the minimap's tap, the fold button's hold, the timers below the strip, and a
+        keyboard device test
+  - [x] a device test of a list dragged by a finger (patch 0131 seen working); the touch test's
+        nine cases pass on both simulators, the lobby's two tests on the iPad's
+  - [x] the second review's fixes: the keyboard for a release or a key that gives a field the
+        focus, the two-finger drag past the view's deadzone at every angle, the minimap's lookup,
+        the timers' place on the screen
+  - [x] the third review approves; its smaller findings fixed (the keyboard for a move too, a
+        test of the key rule's guard, the design note); the lobby's tests keep the skirmish lobby
+        that the engine saves aside, so a run leaves Wenbo's lobby as it was
+  - [x] the last simulator runs, with the app built after the third review: the touch test's
+        nine cases on both simulators, the lobby's two tests on the iPad's; every commit checked
+  - [x] report (`reports/M13b.md`)
+  - [x] PR #108, against main
+  - [ ] every gesture on Wenbo's iPhone and iPad: waits for him to connect them (the iPhone is
+        paired but wasn't connected, the iPad isn't paired with this Mac)
 - [ ] M13c, the adaptive UI: the iPhone's drawer, 44-point targets, the safe area, the iPad's
       layout, and the UI scale that Wenbo picks from screenshots
 - [ ] M13d, game files installed from the Files app, checked by name and hash
