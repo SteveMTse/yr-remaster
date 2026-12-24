@@ -9,24 +9,24 @@
  */
 #endregion
 
+using System;
 using OpenRA.Widgets;
 
 namespace OpenRA.Mods.YR.Widgets.Logic
 {
 	/// <summary>
 	/// Shows its widget on a compact screen only (D-279): the iPhone's own copy of a part of the chrome, whose art or
-	/// arrangement bounds alone can't change.
+	/// arrangement bounds alone can't change. It follows the screen as a foldable iPhone opens and closes (D-286).
 	/// </summary>
 	public class ShowOnCompactScreenLogic : ChromeLogic
 	{
 		[ObjectCreator.UseCtor]
 		public ShowOnCompactScreenLogic(Widget widget)
-			: this(widget, Game.Renderer.Resolution.Height) { }
+			: this(widget, CompactScreen.ScreenHeight) { }
 
-		public ShowOnCompactScreenLogic(Widget widget, int windowHeight)
+		public ShowOnCompactScreenLogic(Widget widget, Func<int> screenHeight)
 		{
-			var compact = CompactScreen.IsCompact(windowHeight);
-			widget.IsVisible = () => compact;
+			widget.IsVisible = () => CompactScreen.IsCompact(screenHeight());
 		}
 	}
 }

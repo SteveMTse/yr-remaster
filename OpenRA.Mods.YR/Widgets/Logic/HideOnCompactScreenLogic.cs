@@ -9,21 +9,24 @@
  */
 #endregion
 
+using System;
 using OpenRA.Widgets;
 
 namespace OpenRA.Mods.YR.Widgets.Logic
 {
-	/// <summary>Hides its widget on a compact screen (D-279), where a copy of its own shows in its place.</summary>
+	/// <summary>
+	/// Hides its widget on a compact screen (D-279), where a copy of its own shows in its place. It follows the screen
+	/// as a foldable iPhone opens and closes (D-286).
+	/// </summary>
 	public class HideOnCompactScreenLogic : ChromeLogic
 	{
 		[ObjectCreator.UseCtor]
 		public HideOnCompactScreenLogic(Widget widget)
-			: this(widget, Game.Renderer.Resolution.Height) { }
+			: this(widget, CompactScreen.ScreenHeight) { }
 
-		public HideOnCompactScreenLogic(Widget widget, int windowHeight)
+		public HideOnCompactScreenLogic(Widget widget, Func<int> screenHeight)
 		{
-			var compact = CompactScreen.IsCompact(windowHeight);
-			widget.IsVisible = () => !compact;
+			widget.IsVisible = () => !CompactScreen.IsCompact(screenHeight());
 		}
 	}
 }

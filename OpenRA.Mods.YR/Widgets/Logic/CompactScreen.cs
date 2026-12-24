@@ -21,5 +21,11 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 		public const int Height = 600;
 
 		public static bool IsCompact(int windowHeight) => windowHeight < Height;
+
+		/// <summary>
+		/// The height of the game's screen in the UI's units, where its safe area lays the UI out (D-285). A foldable
+		/// iPhone changes it as it opens and closes (D-286), so chrome logic reads it as it decides, not once.
+		/// </summary>
+		public static int ScreenHeight() => Game.Renderer.SafeArea.Height;
 	}
 }

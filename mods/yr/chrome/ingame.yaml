@@ -2,9 +2,10 @@
 # window, where the world is drawn: under the Dynamic Island, the rounded corners and the home indicator of a phone's
 # screen too (D-285). The root lays its windows out in the window's safe area, and SAFE_INSET_LEFT, SAFE_INSET_TOP,
 # SAFE_INSET_RIGHT and SAFE_INSET_BOTTOM reach the window's edges from there (engine patch 0132). Where nothing covers
-# the screen they are zero, and every widget stands where common has it.
+# the screen they are zero, and every widget stands where common has it. The root's FollowWindowLogic lays the UI out
+# again as a foldable iPhone opens and closes (D-286).
 Container@INGAME_ROOT:
-	Logic: LoadIngamePlayerOrObserverUILogic
+	Logic: LoadIngamePlayerOrObserverUILogic, FollowWindowLogic
 	Children:
 		LogicKeyListener@GLOBAL_KEYHANDLER:
 			Logic: MusicHotkeyLogic, ScreenshotHotkeyLogic, MuteHotkeyLogic
