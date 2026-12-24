@@ -1,0 +1,101 @@
+#region Copyright & License Information
+/*
+ * Copyright (c) The OpenRA Developers and Contributors
+ * This file is part of OpenRA, which is free software. It is made
+ * available to you under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of
+ * the License, or (at your option) any later version. For more
+ * information, see COPYING.
+ */
+#endregion
+
+using NUnit.Framework;
+using OpenRA.Mods.YR.Traits;
+using OpenRA.Traits;
+
+namespace OpenRA.Mods.YR.Tests
+{
+	// A drawn run whose steps can't be taken would stop partway through, so the rules reject them at load, where a test
+	// map fails before its game starts.
+	[TestFixture]
+	public class InterfaceStepsTest
+	{
+		static void Load(string steps, string startTick = "1")
+		{
+			var info = TraitYaml.Load<InterfaceStepsInfo>(("Steps", steps), ("StartTick", startTick));
+			((IRulesetLoaded<ActorInfo>)info).RulesetLoaded(null, null);
+		}
+
+		[Test]
+		public void EachKindOfStepIsReadInOrder()
+		{
+			var steps = InterfaceStepsInfo.ParseSteps(new[]
+			{
+				"click DEBUG_BUTTON", "hidden WIN_MISSION", "wait 1500", "picture cheats-tab", "disabled PROMOTE_SELECTED"
+			});
+
+			Assert.That(steps, Has.Length.EqualTo(5));
+			Assert.That(steps[0].Kind, Is.EqualTo(InterfaceStepKind.Click));
+			Assert.That(steps[0].Argument, Is.EqualTo("DEBUG_BUTTON"));
+			Assert.That(steps[1].Kind, Is.EqualTo(InterfaceStepKind.Hidden));
+			Assert.That(steps[1].Argument, Is.EqualTo("WIN_MISSION"));
+			Assert.That(steps[2].Kind, Is.EqualTo(InterfaceStepKind.Wait));
+			Assert.That(steps[2].Milliseconds, Is.EqualTo(1500));
+			Assert.That(steps[3].Kind, Is.EqualTo(InterfaceStepKind.Picture));
+			Assert.That(steps[3].Argument, Is.EqualTo("cheats-tab"));
+			Assert.That(steps[4].Kind, Is.EqualTo(InterfaceStepKind.Disabled));
+			Assert.That(steps[4].Argument, Is.EqualTo("PROMOTE_SELECTED"));
+		}
+
+		[Test]
+		public void StepsFromTheRulesAreSplitAtCommas()
+		{
+			Assert.DoesNotThrow(() => Load("click DEBUG_BUTTON, wait 0, picture tab-2, click RESUME"));
+		}
+
+		[Test]
+		public void AnEmptyListIsRejected()
+		{
+			Assert.That(() => Load(""), Throws.TypeOf<YamlException>().With.Message.Contains("empty"));
+		}
+
+		[TestCase("0")]
+		[TestCase("-1")]
+		public void AStartTickBelowOneIsRejected(string startTick)
+		{
+			// The world counts its first tick as 1, so tick 0 never comes.
+			Assert.That(() => Load("wait 10", startTick), Throws.TypeOf<YamlException>().With.Message.Contains("StartTick"));
+		}
+
+		[TestCase("press DEBUG_BUTTON")]
+		[TestCase("Click DEBUG_BUTTON")]
+		public void AnUnknownKindIsRejected(string step)
+		{
+			Assert.That(() => Load(step), Throws.TypeOf<YamlException>().With.Message.Contains("none of"));
+		}
+
+		[TestCase("click")]
+		[TestCase("wait")]
+		public void AStepWithNothingToActOnIsRejected(string step)
+		{
+			Assert.That(() => Load(step), Throws.TypeOf<YamlException>().With.Message.Contains("needs a kind"));
+		}
+
+		[TestCase("wait soon")]
+		[TestCase("wait -5")]
+		[TestCase("wait 1.5")]
+		public void AWaitThatIsNoWholeNumberOfMillisecondsIsRejected(string step)
+		{
+			Assert.That(() => Load(step), Throws.TypeOf<YamlException>().With.Message.Contains("milliseconds"));
+		}
+
+		[TestCase("picture ../tab")]
+		[TestCase("picture tab/won")]
+		[TestCase("picture tab won")]
+		[TestCase("picture tab.png")]
+		public void APictureNameThatCouldLeaveTheFolderIsRejected(string step)
+		{
+			Assert.That(() => Load(step), Throws.TypeOf<YamlException>().With.Message.Contains("letters, digits and hyphens"));
+		}
+	}
+}
