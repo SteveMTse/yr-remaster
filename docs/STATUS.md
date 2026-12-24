@@ -228,12 +228,12 @@ the rest. Its parts are PRs of their own, in this order:
         folder, a file that iCloud shows as a hidden stand-in is downloaded by the name in its own
         case, the file is named while it downloads, a sheet that UIKit drops doesn't keep the
         picker busy; the installer's tests also on a disk that minds case, as an iPhone's
-  - [ ] the import played on the iPhone's and the iPad's simulators, which waits for Wenbo's leave
-        in the Desktop app's simulator panel
+  - [ ] the import played on the iPhone's and the iPad's simulators, by an automated test; it waits
+        for a restart of the Mac, whose simulator service hangs, and moves to M13e (a known gap)
   - [x] report (`reports/M13d.md`)
-  - [ ] PR, against main: a draft until the import has run on the simulators
-- [ ] M13e, a mid-game skirmish's frame rate and memory; Wenbo's full skirmish on his iPhone and
-      iPad; report; PR
+  - [x] PR, against main (#119), ready; the simulator run is its known gap
+- [ ] M13e, the import's run on the simulators after a restart; a mid-game skirmish's frame rate
+      and memory; a full skirmish on the iPhone and iPad, by an automated test; report; PR
 
 ## M5 tasks
 
