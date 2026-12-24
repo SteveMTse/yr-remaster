@@ -15,7 +15,8 @@ The engine writes its series only when the game ends: a run that iOS ended early
 iOS suspends an app in the background, so the log stops then. Each such stretch is reported with the game's
 tick before it and 30 seconds after the return: the tick, which counts the orders that the game's server
 sends, stands still if the connection to that server didn't survive the time away (Technical Note TN2277).
-``--require-return`` makes that the run's verdict.
+``--require-return`` makes that the run's verdict: the game went on if the log goes on for those 30 seconds
+and the game played at least half its speed in them.
 """
 
 from __future__ import annotations
@@ -32,7 +33,9 @@ HEADER = ("time [ms]", "tick", "frames", "footprint [MiB]", "available [MiB]", "
 LOWEST = (0, 0, 0, 0, 0, -1, 0)  # of each field; a thermal state that the app doesn't know is -1
 FIRST_ROW = 1
 EXIT_OK = 0
-EXIT_STOOD_STILL = 1
+EXIT_DIDNT_GO_ON = 1
+# As platform/ios/device-test.sh names a run: the test, the device's model and the run's start.
+EXAMPLE_PREFIX = "Performance-iPhone17ProMax-20261224150000-"
 EXIT_ERROR = 2
 MS_PER_SECOND = 1000.0
 THERMAL_STATES = {-1: "unknown", 0: "nominal", 1: "fair", 2: "serious", 3: "critical"}
@@ -40,6 +43,11 @@ HOT = 2  # serious and critical, where the app presents at most 30 frames a seco
 ENGINE_SERIES = ("render", "tick_time")
 AWAY_MS = 5000  # a line this long after the one before comes from an app that iOS suspended
 RETURN_SECONDS = 30  # the lines after a return in which the game should go on
+TICKS_PER_SECOND = 25  # the default game speed's: a tick every 40 ms
+# A game that goes on plays at least half its speed in the lines after a return. One whose connection to its
+# server was lost plays only the few ticks whose orders it already had, and an app that ends soon after leaves
+# too few lines.
+RETURN_TICKS = RETURN_SECONDS * TICKS_PER_SECOND // 2
 
 # At the default speed's 25 ticks a second, perf-skirmish's rules end the game at tick 18000.
 WINDOWS = {
@@ -85,12 +93,15 @@ class Away:
 
     seconds: int
     tick: int
-    tick_after_return: int
+    seconds_after_return: int  # the lines after the first one back, up to RETURN_SECONDS
+    tick_after_return: int  # the tick that many lines after the first one back
 
     @property
     def game_went_on(self) -> bool:
-        """Whether the game's tick grew after the return."""
-        return self.tick_after_return > self.tick
+        """Whether the log goes on RETURN_SECONDS after the return, with RETURN_TICKS played meanwhile."""
+        return (
+            self.seconds_after_return >= RETURN_SECONDS and self.tick_after_return - self.tick >= RETURN_TICKS
+        )
 
 
 def _whole_number(path: pathlib.Path, number: int, name: str, text: str, lowest: int) -> int:
@@ -167,13 +178,13 @@ def frame_rates(seconds: list[Second]) -> list[float | None]:
 
 
 def time_away(seconds: list[Second]) -> list[Away]:
-    """Each gap in the log longer than AWAY_MS, with the ticks before it and RETURN_SECONDS lines after."""
+    """Each gap in the log over AWAY_MS, with the tick before it and up to RETURN_SECONDS of log after it."""
     stretches: list[Away] = []
     for index in range(1, len(seconds)):
         gap = seconds[index].time_ms - seconds[index - 1].time_ms
         if gap > AWAY_MS:
-            after = seconds[min(index + RETURN_SECONDS, len(seconds) - 1)]
-            stretches.append(Away(gap // 1000, seconds[index - 1].tick, after.tick))
+            after = min(RETURN_SECONDS, len(seconds) - 1 - index)
+            stretches.append(Away(gap // 1000, seconds[index - 1].tick, after, seconds[index + after].tick))
 
     return stretches
 
@@ -239,6 +250,25 @@ def _engine_cells(summary: WindowSummary) -> list[str]:
     return cells
 
 
+def _footprint_line(seconds: list[Second], peak: Second) -> str:
+    """The footprint's peak and the limit that the memory left then implies, where the system reports one."""
+    line = f"Footprint peak: {peak.footprint_mib} MiB at tick {peak.tick}"
+    if all(second.available_mib == 0 for second in seconds):
+        return f"{line}; the system reported no limit."
+
+    limit = peak.footprint_mib + peak.available_mib
+    return f"{line}, with {peak.available_mib} MiB left; limit about {limit} MiB."
+
+
+def _after_return(away: Away) -> str:
+    """What the log shows of the game after a stretch away."""
+    if away.seconds_after_return < RETURN_SECONDS:
+        return f"the log ends {away.seconds_after_return} s after the return"
+
+    reached = "went on to" if away.game_went_on else "reached only"
+    return f"the game {reached} tick {away.tick_after_return} in the {RETURN_SECONDS} s after the return"
+
+
 def format_report(
     prefix: str, seconds: list[Second], windows: dict[str, WindowSummary | None], engine_written: bool
 ) -> str:
@@ -274,18 +304,13 @@ def format_report(
         _line(headers, widths),
         *(_line(row, widths) for row in rows),
         "",
-        f"Footprint peak: {peak.footprint_mib} MiB at tick {peak.tick}, with {peak.available_mib} MiB left; "
-        f"limit about {peak.footprint_mib + peak.available_mib} MiB.",
+        _footprint_line(seconds, peak),
         f"Hottest: {THERMAL_STATES[worst.thermal_state]}. "
         f"Low Power Mode: {sum(1 for second in seconds if second.low_power)} s.",
     ]
-    for away in time_away(seconds):
-        after = (
-            f"the game went on to tick {away.tick_after_return} in the {RETURN_SECONDS} s after the return"
-            if away.game_went_on
-            else "the game stood still after the return"
-        )
-        lines.append(f"Away {away.seconds} s at tick {away.tick}: {after}.")
+    lines += [
+        f"Away {away.seconds} s at tick {away.tick}: {_after_return(away)}." for away in time_away(seconds)
+    ]
     if not engine_written:
         lines.append("The engine wrote no series: the game didn't reach its end.")
 
@@ -302,7 +327,7 @@ def _line(cells: list[str], widths: list[int]) -> str:
 def summarise_run(logs: pathlib.Path, prefix: str) -> tuple[str, list[Away]]:
     """The report of one run and its stretches away; BenchmarkError if its files are missing or malformed."""
     if not prefix.endswith(bs.RUN_SEPARATOR):
-        raise bs.BenchmarkError(f"a run prefix must end with {bs.RUN_SEPARATOR!r}, as in m13e-iphone-")
+        raise bs.BenchmarkError(f"a run prefix must end with {bs.RUN_SEPARATOR!r}, as in {EXAMPLE_PREFIX}")
 
     seconds = read_device_log(logs / f"{prefix}{bs.DEVICE_LOG}.csv")
     rates = frame_rates(seconds)
@@ -314,19 +339,22 @@ def summarise_run(logs: pathlib.Path, prefix: str) -> tuple[str, list[Away]]:
 def main(argv: list[str] | None = None) -> int:
     """Command-line entry point.
 
-    Returns the exit code: 0 ok; 1 with --require-return when the log has no stretch away, or the game stood
-    still after one; 2 on a missing or malformed run.
+    Returns the exit code: 0 ok; 1 with --require-return when the log has no stretch away, or the game didn't
+    go on after one; 2 on a missing or malformed run.
     """
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument("prefix", help="the run's Launch.Benchmark prefix; ends with '-', e.g. m13e-iphone-")
+    parser.add_argument(
+        "prefix",
+        help=f"the run's Launch.Benchmark prefix; ends with '-', e.g. {EXAMPLE_PREFIX}",
+    )
     parser.add_argument(
         "--logs",
         type=pathlib.Path,
         required=True,
         metavar="DIR",
-        help="the folder that the run's CSV files were copied into, e.g. build/perf/iphone",
+        help="the folder that the run's CSV files were copied into, e.g. build/perf/ios",
     )
     parser.add_argument(
         "--require-return",
@@ -344,9 +372,9 @@ def main(argv: list[str] | None = None) -> int:
     sys.stdout.write(report)
     if args.require_return and not (stretches and all(away.game_went_on for away in stretches)):
         print(
-            "device_summary: the app was never away, or the game stood still after a return", file=sys.stderr
+            "device_summary: the app was never away, or the game didn't go on after a return", file=sys.stderr
         )
-        return EXIT_STOOD_STILL
+        return EXIT_DIDNT_GO_ON
 
     return EXIT_OK
 
