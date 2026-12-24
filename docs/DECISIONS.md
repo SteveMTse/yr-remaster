@@ -3708,3 +3708,30 @@ which would take an iPad's hardware keyboard away from the field until it is tap
 Consequences: a text field that the engine focuses by itself shows no on-screen keyboard until it is tapped, and
 takes no typing from an iPad's hardware keyboard either until then, since iOS gives text only to a field that takes
 it; its keys, such as return, still reach the engine.
+
+## D-278 — On iOS the game is drawn inside the screen's safe area, with black around it (2026-12-23, M13)
+Context: the approved touch scheme (D-274) says that nothing is drawn under the Dynamic Island or an iPhone's
+rounded corners, and the iPad's home indicator takes the bottom of its screen too. The engine lays out the
+world's view and the chrome in one space, the window's.
+Decision: `TouchWindow` reports UIKit's safe area as the window, from insets that the app's Swift layer reads,
+and moves the fingers' and the mouse's positions by them; the Metal layer's window pass draws the engine's
+frame into the safe area's rectangle of the drawable, cleared black first (`design/adaptive-ui.md`).
+Rejected: the world to the screen's edges with only the chrome inside, as many games do, which needs two
+spaces in the engine and draws under the island; substitutions such as `SAFE_LEFT` that every widget sees, an
+engine patch that leaves the world under the island as well.
+Consequences: the game loses the insets' width on each side of an iPhone and their height at the bottom; no
+engine patch; nothing changes on the Mac, whose insets are zero.
+
+## D-279 — A screen under 600 points high takes the compact layout, said in chrome YAML (2026-12-23, M13)
+Context: the iPhone's safe area, about 380 points high on the smallest of Wenbo's devices and the simulators, is
+smaller than any screen the engine's windows were laid out for; the iPad's isn't. The widget loader refuses a
+widget id that two chrome files define, so yr can change common's or ra2's chrome only by taking whole files.
+Decision: a layout is compact when `WINDOW_HEIGHT`, the safe area's height over the UI scale, is under 600, and
+chrome YAML says so with the layout expressions' conditional. yr takes its own copies of the files it lays out
+again, ra2's in-game player chrome in M13c1 and the menus on a skirmish's path in M13c2; on a screen that isn't
+compact they keep the upstream positions and sizes. M13c comes in those two PRs, as one would pass 3,000 lines.
+Rejected: a layout by the device's model, which a new device or another UI scale would break; laying the
+iPhone's widgets out again in C# at run time, which the chrome YAML can say; an engine patch that merges chrome
+files or picks variants of a widget by the screen, where copies in the mod do.
+Consequences: on an engine update yr's copies need the upstream files' changes brought over by hand; the
+design note lists the copies and where each came from.

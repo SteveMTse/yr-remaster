@@ -123,9 +123,9 @@ the rest. Its parts are PRs of their own, in this order:
       session, `Content/` kept out of backups, autosave on leaving and resume at the next start,
       `resign.sh`. Built and tested on the iPad and iPhone simulators (`reports/M13a.md`); the
       independent review approves; merged as #107 on 23 Dec. On the devices with M13e
-- [ ] M13b, the touch controls as approved, with a device test of every gesture. Branch
+- [x] M13b, the touch controls as approved, with a device test of every gesture. Branch
       `m13b-touch-controls`, on main after #107; design note `design/touch-input.md`
-      (D-275–D-277):
+      (D-275–D-277); merged as #108 on 23 Dec:
   - [x] the gesture recognizer and its tests, the touch window, engine patch 0131 for lists
   - [x] the command ring, the control-group strip, their chrome and their loading
   - [x] the touch test map, played by XCUITest on the iPad and iPhone simulators
@@ -147,7 +147,13 @@ the rest. Its parts are PRs of their own, in this order:
   - [ ] every gesture on Wenbo's iPhone and iPad: waits for him to connect them (the iPhone is
         paired but wasn't connected, the iPad isn't paired with this Mac)
 - [ ] M13c, the adaptive UI: the iPhone's drawer, 44-point targets, the safe area, the iPad's
-      layout, and the UI scale that Wenbo picks from screenshots
+      layout, and the UI scale that Wenbo picks from screenshots. Design note
+      `design/adaptive-ui.md` (D-278, D-279); two PRs:
+  - [x] the design note: a letterbox inside the safe area, the compact rule (under 600 points
+        high), yr's own copy of ra2's in-game chrome
+  - [ ] M13c1, branch `m13c-adaptive-ui`, on main after #108: the safe area; the iPhone's game
+        screen (the drawer, the command column, 44-point targets); Wenbo's pick of the UI scale
+  - [ ] M13c2: the menus on a skirmish's path on the iPhone; the forced mouse settings hidden
 - [ ] M13d, game files installed from the Files app, checked by name and hash
 - [ ] M13e, a mid-game skirmish's frame rate and memory; Wenbo's full skirmish on his iPhone and
       iPad; report; PR
