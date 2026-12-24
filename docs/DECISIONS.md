@@ -2670,12 +2670,15 @@ Decision: the tab and the lobby's checkbox are called Cheats, and three cheats j
 (`design/cheats.md`). God mode is a damage modifier on the player, which the engine's `Health` already takes
 from each unit's owner, owner changes included. Promote selected is a button for the engine's `DevLevelUp`.
 Win mission ends a mission won, through `MissionGoals.End`. Their orders work only where the engine's do. Our
-copy of ra2's panel fits them into the game menu, and the message that names the tab is restated whole.
+copy of ra2's panel fits them into the game menu, and the message that names the tab is restated whole. A
+skirmish shows the cheats when its lobby's checkbox is on; a mission has no lobby, so they are on in every
+mission, as the engine's developer mode is for one player already.
 Rejected: typed cheat codes, which the chat commands already are; an actor trait on every unit for god mode;
 an invulnerability condition like the iron curtain's; god mode that also stops crushing and takeovers; a cheat
 that wins a skirmish.
 Consequences: god mode doesn't stop what kills without harm, such as a crush or a script's kill, nor a
-takeover. The engine's chat commands and its drawings for developers stay as they were.
+takeover. The engine's chat commands and its drawings for developers stay as they were. A mission shows
+the sidebar's button and the Cheats tab whether or not the player wants them.
 
 ## D-139 — A garrisoned building lets its soldiers in itself (2026-12-20, M5)
 Context: the original's soldiers walk into civilian buildings, which become theirs, fire from

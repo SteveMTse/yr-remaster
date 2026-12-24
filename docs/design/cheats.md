@@ -15,7 +15,7 @@ player, and in one with more when its lobby turns them on. Each use is announced
 
 The tab and the lobby's checkbox are called Cheats, and three cheats join the engine's:
 
-- **God mode**: weapons do no harm to the player's units and buildings. `GodMode`, on the player, is a damage
+- **God mode**: weapons do no harm to the player's units and buildings. `GodModeCheat`, on the player, is a damage
   modifier that gives nought while it is on. The engine's `Health` takes the damage modifiers of the owner's player
   actor as well as the unit's own, and takes them again as the unit changes hands, so a unit that the player takes
   over is spared and one that it loses isn't, with no trait on any unit. Order `DevGodMode` turns it on and off.
@@ -28,6 +28,13 @@ The tab and the lobby's checkbox are called Cheats, and three cheats join the en
 
 An order of ours does nothing unless the player's `DeveloperMode` is enabled, as with the engine's own, and its use is
 announced as theirs is.
+
+## When the cheats show
+
+The engine enables developer mode in a game with one human, but shows its tab, and the sidebar's button that opens
+it, only when the lobby's checkbox is on. So a skirmish shows the cheats once its lobby's Cheats is ticked. A mission
+has no lobby, and `campaign.yaml` hides the checkbox, so it turns the cheats on instead (`CheckboxEnabled`): every
+mission shows them, and Win mission would be of no use otherwise.
 
 `chrome/ingame-cheats.yaml` is ra2's `ingame-debug.yaml` with god mode in a fourth row of checkboxes and three buttons
 to a row, so that the tab still fits the game menu. Its logic, `CheatsMenuLogic`, runs beside the engine's
@@ -48,19 +55,23 @@ call. Test map `cheats` checks them.
 
 | Case | What happens | Checked by |
 | --- | --- | --- |
-| A unit changes hands | the engine asks its new owner for damage modifiers | test map `cheats`, `changes-hands` |
+| The player loses a unit | its new owner's modifiers are asked, and it takes harm | test map `cheats`, `loses-a-unit` |
+| The player takes a unit | the player's god mode spares it | `cheats`, `takes-a-unit` |
 | God mode turned off again | the modifier is asked at each hit | `cheats`, `harms-again` |
+| A kill outright, with god mode on | the unit dies | `cheats`, `kills` |
 | A heal or a repair | damage modifiers apply only to harm | the engine's `Health` |
-| Win, with the mission over | `MissionGoals.End` does nothing | its tests |
-| Win in a skirmish | no `WinMissionCheat`, no button | `cheats` is a mission; a drawn skirmish |
+| Win, in a mission | the mission is won | `cheats`, `wins` |
+| Win, with the mission over | nothing: the order is refused before it is announced, and `MissionGoals.End` returns at once | no test: each guard is one line |
+| Win in a skirmish | no `WinMissionCheat`, no button | a drawn skirmish |
+| A mission | the cheats are on, with no checkbox | a drawn mission |
 | Several humans, no cheats in the lobby | the orders do nothing, and the engine hides the tab | `DeveloperMode` |
 
 ## Interfaces
 
-- `GodModeInfo` / `GodMode` (player): `Enabled`, which order `DevGodMode` turns over and Lua sets.
-- `WinMissionCheatInfo` / `WinMissionCheat` (player, in missions): `CanWin`, `Win()`, order `DevWinMission`.
+- `GodModeCheatInfo` / `GodModeCheat` (player): `Enabled`, which order `DevGodMode` turns over and Lua sets.
+- `WinMissionCheatInfo` / `WinMissionCheat` (player, in missions): `IsMission`, `Win()`, order `DevWinMission`.
 - `CheatsMenuLogic`: widgets `GOD_MODE`, `PROMOTE_SELECTED` and `WIN_MISSION`, each optional.
-- Lua: `GodModeProperties.GodMode`, `WinMissionCheatProperties.WinMission`.
+- Lua: `GodModeProperties.GodMode`, `WinMissionProperties.WinMission`.
 
 **Rejected**
 - *Typed cheat codes*: the chat commands already are such codes, and the tab does all that a code would.
