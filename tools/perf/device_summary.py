@@ -151,12 +151,16 @@ def read_device_log(path: pathlib.Path) -> list[Second]:
     return seconds
 
 
-def frame_rates(seconds: list[Second]) -> list[float]:
-    """Each line's frames a second: its frames over the time since the line before, or since the log began."""
-    rates: list[float] = []
+def frame_rates(seconds: list[Second]) -> list[float | None]:
+    """Each line's frames a second: its frames over the time since the line before, or since the log began.
+
+    None for a line that ends a stretch away, whose frames span the time that iOS suspended the app.
+    """
+    rates: list[float | None] = []
     previous = 0
     for second in seconds:
-        rates.append(second.frames * MS_PER_SECOND / (second.time_ms - previous))
+        interval = second.time_ms - previous
+        rates.append(None if interval > AWAY_MS else second.frames * MS_PER_SECOND / interval)
         previous = second.time_ms
 
     return rates
@@ -190,11 +194,15 @@ def summarise_window(
     name: str,
     ticks: bs.TickWindow,
     seconds: list[Second],
-    rates: list[float],
+    rates: list[float | None],
     engine: dict[str, list[tuple[int, float]]] | None,
 ) -> WindowSummary | None:
-    """The window's summary, or None when the log has no line in it."""
-    kept = [(second, rate) for second, rate in zip(seconds, rates, strict=True) if second.tick in ticks]
+    """The window's summary, or None when the log has no line in it that has a frame rate."""
+    kept = [
+        (second, rate)
+        for second, rate in zip(seconds, rates, strict=True)
+        if rate is not None and second.tick in ticks
+    ]
     if not kept:
         return None
 

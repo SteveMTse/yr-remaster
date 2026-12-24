@@ -119,6 +119,15 @@ def test_frame_rates_divide_by_the_time_since_the_line_before() -> None:
     assert ds.frame_rates(seconds) == [30.0, 60.0, 15.0]
 
 
+def test_a_line_that_ends_a_stretch_away_has_no_frame_rate() -> None:
+    seconds = [
+        ds.Second(1000, 0, 60, 1, 1, 0, False),
+        ds.Second(601000, 0, 30, 1, 1, 0, False),
+        ds.Second(602000, 0, 60, 1, 1, 0, False),
+    ]
+    assert ds.frame_rates(seconds) == [60.0, None, 60.0]
+
+
 # --- windows -------------------------------------------------------------------
 
 
@@ -258,6 +267,17 @@ def test_a_return_near_the_logs_end_reads_its_last_line(tmp_path: pathlib.Path) 
     lines = away_run(went_on=True)[:125]
     seconds = ds.read_device_log(write_device_log(tmp_path, lines))
     assert ds.time_away(seconds) == [ds.Away(601, 3000, 3125)]
+
+
+def test_a_window_leaves_out_the_line_that_ends_a_stretch_away(tmp_path: pathlib.Path) -> None:
+    seconds = ds.read_device_log(write_device_log(tmp_path, away_run(went_on=True)))
+
+    early = ds.summarise_window(
+        "early game", ds.WINDOWS["early game"], seconds, ds.frame_rates(seconds), None
+    )
+
+    assert early is not None
+    assert (early.seconds, early.fps_min) == (179, 60.0)
 
 
 def test_a_steady_log_has_no_stretch_away(tmp_path: pathlib.Path) -> None:
