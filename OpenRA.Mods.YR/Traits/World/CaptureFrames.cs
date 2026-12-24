@@ -62,8 +62,6 @@ namespace OpenRA.Mods.YR.Traits
 	// timestamped file, so the next frame would differ from run to run.
 	public class CaptureFrames : ITick
 	{
-		const int PollDelay = 250;
-
 		readonly CaptureFramesInfo info;
 		readonly bool editor;
 		readonly string directory;
@@ -97,17 +95,17 @@ namespace OpenRA.Mods.YR.Traits
 
 			Game.RunAfterDelay(info.SaveDelay, () =>
 			{
-				Directory.CreateDirectory(directory);
 				var path = Path.Combine(directory, $"tick-{tick}.png");
-
-				// A file left by an earlier run would pass for this one.
-				File.Delete(path);
-				Game.Renderer.SaveScreenshot(path);
-
 				if (next < info.Ticks.Length)
+				{
+					ScreenPictures.Save(path);
 					Freeze(world, false);
+				}
 				else
-					QuitOnceWritten(path);
+				{
+					// Quitting before the file appears would lose it.
+					ScreenPictures.Save(path, () => Game.RunAfterDelay(info.QuitDelay, Game.Exit));
+				}
 			});
 		}
 
@@ -120,16 +118,6 @@ namespace OpenRA.Mods.YR.Traits
 				world.SetLocalPauseState(frozen);
 			else
 				world.ReplayTimestep = frozen ? 0 : world.Timestep;
-		}
-
-		// The engine encodes the image on a worker thread, which takes seconds for a large window, and
-		// writes the file in one go when done: quitting before it appears would lose it.
-		void QuitOnceWritten(string path)
-		{
-			if (File.Exists(path))
-				Game.RunAfterDelay(info.QuitDelay, Game.Exit);
-			else
-				Game.RunAfterDelay(PollDelay, () => QuitOnceWritten(path));
 		}
 	}
 }

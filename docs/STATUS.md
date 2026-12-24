@@ -4,19 +4,17 @@ _Claude Code updates this file at the end of every session and every milestone._
 
 ## Current
 
-- **Milestone:** M10, the Soviet campaign of the first Red Alert 2, is finished and up for merge as
-  `m10-soviet-campaign` ([report](reports/M10.md)). M9, its Allied campaign, went into `main` on 24 December as
-  #111 to #116. M11b, the Mac version's last part, comes next. Beside them the iOS port goes on in a session and
-  worktree of its own.
-- **Merged into `main`:** everything up to #117 but #110 (24 December): M0 to M4, M5a to M5k, M6a to M6g, M7 to
-  M9, M11a, M12 and M13a to M13c2. Before M9's six PRs went in, each of their commits passed CI's checks on its
-  own, and so did their merge with `main`.
-- **Up for merge:** M10, and M11c, the cheats (#110), which waits for a look at its Cheats tab in the game, by
-  Wenbo's OK to click in the game's window.
+- **Milestone:** the Mac version is complete (24 December). M11b, the app's final check, ran by itself at Wenbo's
+  word (D-248): the app in `/Applications` played test maps and two skirmishes of AIs as a new account. The iOS
+  port goes on in M13, in a session and worktree of its own, and M14, the films, in another.
+- **Merged into `main`:** everything up to #118, #110 and #120 (24 December): M0 to M4, M5a to M5k, M6a to M6g, M7
+  to M10, M11a to M11c, M12 and M13a to M13c2. Before M9's six PRs went in, each of their commits passed CI's
+  checks on its own, and so did their merge with `main`.
+- **Up for merge:** M13d, the game's files from the Files app (#119).
 - **Played again after the true speeds:** on `main`, every mission of both campaigns of Yuri's Revenge is still won
   and lost on hard, now that units move at the original's speeds (task 112).
-- **Left for the Mac version:** M11b, the app's first run with the real archives, whose final check has Wenbo's
-  two skirmishes (D-227); and the look at M11c's Cheats tab.
+- **Left for the Mac version:** nothing. What Wenbo notes when he plays becomes an issue (D-248); the known gaps
+  are in [M11b's report](reports/M11b.md).
 - **Scope (22 December):** each milestone stops at PLAN.md's acceptance criteria, and what a review finds beyond them
   is a known gap in its report. Wenbo: "High quality work is still expected. But don't overdo it."
 - **In parallel (D-087):** sessions work in worktrees of their own under the main checkout's git-ignored
@@ -49,8 +47,9 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M7 | Campaign framework + YR Allied | ✅ merged (#69–#83) | [M7](reports/M7.md) |
 | M8 | YR Soviet campaign | ✅ merged (#84–#88, #90, #92, #94) | [M8](reports/M8.md) |
 | M9 | RA2 Allied campaign | ✅ merged (#111–#116); every mission won and lost by its own triggers on every difficulty | [M9](reports/M9.md) |
-| M10 | RA2 Soviet campaign | 🟢 up for merge: `m10-soviet-campaign`; every mission won and lost by its own triggers on every difficulty | [M10](reports/M10.md) |
-| M11 | macOS .app — Mac version complete | 🟡 M11a (#61) merged, built for real; M11b, the first run with the real archives, ends it with Wenbo's two skirmishes (D-227) | [M11a](reports/M11a.md) |
+| M10 | RA2 Soviet campaign | ✅ merged (#118); every mission won and lost by its own triggers on every difficulty | [M10](reports/M10.md) |
+| M11 | macOS .app — Mac version complete | ✅ merged: M11a (#61); M11b (#120), the app's final check as a new account, by itself (D-248) | [M11a](reports/M11a.md), [M11b](reports/M11b.md) |
+| M11c | Cheats (D-246) | ✅ merged (#110): the game clicks through the Cheats tab by itself, in the development build and in the installed app (D-247) | [M11c](reports/M11c.md) |
 | M12 | iOS feasibility spike | ✅ merged (#105): passes on the iPad and iPhone simulators and on Wenbo's iPhone, the menu, a map, units ordered by touch; a Go for M13 | [M12](reports/M12.md) |
 | M13 | iOS full port | 🟡 M13a (#107), M13b (#108), M13c1 (#109) and M13c2 (#117) merged; the rest goes on in a session of its own | [M13a](reports/M13a.md), [M13b](reports/M13b.md), [M13c1](reports/M13c1.md), [M13c2](reports/M13c2.md) |
 | M14 | Cutscenes (stretch) | ⬜ | |
@@ -306,7 +305,7 @@ and Soviet bots, M5f the Yuri bot, the four-player game and Wenbo's play-test.
       keeps its default speed (D-245); [report](reports/M5k.md)
 - [ ] The rest of the values that nothing compares: how a unit aims (primary sources found), what a hit does
       beside its damage and the abilities whose unit only ModEnc gives
-- [ ] Wenbo's two skirmishes; his notes become issues
+- [x] Wenbo's two skirmishes: played by four AIs in the installed app, at his word (D-248, M11b)
 
 ## M4e tasks
 
@@ -533,7 +532,7 @@ built and played by M7's and M8's tools; the work was what they ask of the game 
 ## M11 tasks
 
 Branch `m11-mac-app`: the steps of the packaged app that depend on no other milestone. The
-rest waits for the campaigns and for M6's art.
+rest waits for the campaigns and for M6's art. M11b, on `m11b-app-trial`: the final check.
 
 - [x] Design note `design/mac-app.md`; D-240 to D-243
 - [x] The app, archives of it and copies of the imported files kept out of git
@@ -552,13 +551,13 @@ rest waits for the campaigns and for M6's art.
       mended; the first click on a button stops the game until #67 is merged
 - [x] The menus clicked through and a skirmish played in the packaged app, with #67's line
       borrowed (21 Dec)
-- [ ] On a screen, with the real archives: the content prompt and the installation, the icon in
-      the Dock, Retina and full screen (the settings' "legacy" mode switches high resolution
-      off), Game Mode, a restart from the settings
-- [ ] The app's own icon; the switch between classic and HD art, with M6; a game controller,
-      if Wenbo wants one
-- [ ] Wenbo's two skirmishes, his notes filed as issues (from M5, D-227)
-- [ ] The acceptance in a second account; M11b's report and PR
+- [x] On a screen: Retina in the app's own pictures; full screen and Game Mode in M11a. The
+      installer's buttons with the real archives, the Dock's icon and a restart from the
+      settings are known gaps of M11b
+- [x] The switch between classic and HD art (M6b); no game controller, by Wenbo's answer of
+      24 Dec. The app's own icon is a known gap
+- [x] Wenbo's two skirmishes, played by four AIs in the installed app at his word (D-248)
+- [x] The acceptance as a new account, by itself (D-248); M11b's report and PR
 
 ## Left for later
 

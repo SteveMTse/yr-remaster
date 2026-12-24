@@ -139,6 +139,46 @@ there for a whole one, so a file that isn't must not have its name.
 | The game stops with an error | The launcher offers the account's `OpenRA/Logs`, where `exception-….log` has the reason. |
 | The development build runs beside the app | The engine tells them apart by their versions. |
 
+## Playing test maps in the app
+
+`run_test_map.py --app <app>` plays a test map in a packaged app as a new account of the Mac
+would have it (D-248):
+
+- **Its home** is a folder of its own, `build/testmaps/app-home`, made anew for each run. Its
+  support folder holds links to the content that the app's installer installs, `yr`, and with
+  `--hd-art` the HD art's too, and the map in the folder that the app's manifest names for the
+  player's maps. It holds no settings, so the game starts from the engine's defaults.
+- **Its environment** holds the home, the system's `PATH` and `TMPDIR`, and nothing else: none
+  of this account's tools, `dotnet` included, reaches the app, which holds its own runtime.
+  Like the Finder, it names no language.
+- **The runner starts the app's launcher** from the root folder, as the Finder does, with the
+  map, a window and no edge scrolling. The launcher starts the game as a task, in a process
+  group of its own within the launcher's session, and shows a crash prompt when the game
+  ends before it does. So the runner starts the launcher in a session of its own, stops every
+  group in it, the launcher's first, and ends a run at the game's exception log rather than at
+  its timeout.
+- **The verdicts and pictures** come from the game, as in a checkout's run: the map's
+  `lua.log`, and the pictures that its `InterfaceSteps` take (D-247), which are kept with the
+  logs.
+
+The content is linked rather than installed: the installer's check passes on Wenbo's copy, and
+the files it would copy are the ones that this account's content holds, so a copy would only
+cost the disk.
+
+| Case | What happens |
+|------|--------------|
+| The app's game outlives its launcher | It is stopped through the launcher's session. |
+| The game crashes | The launcher holds its prompt; the run ends at the exception log and fails. |
+| The app is named by a relative path | The runner makes it absolute, as the app starts from the root folder. |
+| The app lacks a launcher that runs, its manifest, or a folder for the player's maps | Nothing starts; the runner exits with 2. |
+| The player has no content of the installer's | The same. |
+| A game of the app or of a checkout already runs | The same. |
+
+It doesn't show the Finder's start, through Launch Services, the Dock and Gatekeeper's check,
+nor the installer's buttons, which M11a's rehearsal clicked with stand-ins for the archives.
+Its account shares this one's user and permissions, so a content folder that another account
+can't read would pass here; "Edge cases" says what the installer does then.
+
 ## Alternatives rejected
 
 - **The Mod SDK's `packaging/macos/buildpackage.sh`,** which the plan names (D-242).
@@ -176,5 +216,9 @@ reads a library. So CI covers neither the packaging, nor the app that comes out 
 reading of libraries: after a change to one of them, `pytest tests/tools` on a Mac is what
 tells.
 
-Only a person can judge the real build: its first start in a fresh account with the
-installation, the picture on a Retina screen and full screen, and Game Mode.
+`tests/tools/test_run_test_map.py` starts the app mode against a stand-in launcher that starts
+its game in a group of its own, as the engine's does: the arguments, the environment, the
+folder, the verdicts, the pictures and the stop.
+
+Only a person can judge how the game feels, the picture on a Retina screen and in full screen,
+and Game Mode.

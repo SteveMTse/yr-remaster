@@ -1,0 +1,74 @@
+MapFormat: 11
+
+RequiresMod: yr
+
+Title: Test: Cheats
+
+Author: YR Remaster (upstream ra2's Blank map by Matthias Mailänder)
+
+Tileset: TEMPERATE
+
+MapSize: 130,146
+
+Bounds: 1,1,128,144
+
+Visibility: MissionSelector
+
+Categories: Test
+
+Players:
+	PlayerReference@Neutral:
+		Name: Neutral
+		OwnsWorld: True
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Creeps:
+		Name: Creeps
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Tester:
+		Name: Tester
+		AllowBots: False
+		Playable: True
+		Required: True
+		LockFaction: True
+		Faction: russia
+		LockColor: True
+		Color: 4A7DFF
+		LockSpawn: True
+		LockTeam: True
+		Enemies: Enemy
+	PlayerReference@Enemy:
+		Name: Enemy
+		Faction: america
+		Color: B04040
+		Enemies: Tester, Bystander
+	PlayerReference@Bystander:
+		Name: Bystander
+		Faction: america
+		Color: C0C0C0
+		Enemies: Enemy
+
+Actors:
+	Spared: htnk
+		Owner: Tester
+		Location: 40,-10
+	Plant: napowr
+		Owner: Tester
+		Location: 44,-16
+	ShooterA: mtnk
+		Owner: Enemy
+		Location: 45,-9
+		MissionUnit:
+			Posture: Sleep
+	ShooterB: mtnk
+		Owner: Enemy
+		Location: 49,-15
+		MissionUnit:
+			Posture: Sleep
+
+Rules: yr|rules/campaign.yaml, rules.yaml
+
+Weapons: yr|maps/test/chrono/weapons.yaml
+
+FluentMessages: yr|fluent/campaign.ftl, mission.ftl

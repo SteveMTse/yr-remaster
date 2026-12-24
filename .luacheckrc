@@ -60,6 +60,11 @@ files["mods/yr/maps/test/gattling"] = { read_globals = drone }
 files["mods/yr/maps/test/tank-bunker"] = { read_globals = drone }
 files["mods/yr/maps/test/tractor-beam"] = { read_globals = drone }
 files["mods/yr/maps/test/disc-drain"] = { read_globals = drone }
+-- And for the one the cheats' two maps share; the first map also reads the drone's helper.
+files["mods/yr/scripts/cheats-test.lua"] = { read_globals = { "TestMap", "Spared", "Plant", "ShooterA" } }
+local cheats = { "FireTime", "Hits", "CountHits", "SetOn", "SetOnTank", "Spares" }
+files["mods/yr/maps/test/cheats"] = { read_globals = join(drone, cheats) }
+files["mods/yr/maps/test/cheats-tab"] = { read_globals = cheats }
 
 -- And for the one the maps with a high bridge share, which uses the drone's helper.
 files["mods/yr/scripts/bridge-test.lua"] = { read_globals = { "CreateHoldingFire" } }
