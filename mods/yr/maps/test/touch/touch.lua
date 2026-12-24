@@ -16,8 +16,12 @@
                        force-move sends the tanks to the spot held;
      ring-attack-move  the same with the ring's attack-move;
      fold-hold         a hold on the strip's fold button leaves the group selected, and a tap sends it;
-     minimap           a tap on the minimap moves the view there, and sends nothing.
-   A base stands off the screen, so that the sidebar has icons for a person to hold and the radar shows the minimap.
+     minimap           a tap on the minimap moves the view there, and sends nothing;
+     placement         a tap on the sidebar's first build icon builds it, a tap on the icon once it is ready starts
+                       its placement, which closes an iPhone's drawer, and a tap on the ground places it there. On
+                       an iPhone that ground is under the open drawer (docs/design/adaptive-ui.md).
+   A base stands off the screen, so that the sidebar has icons to build and the radar shows the minimap; the
+   placement's case looks at it.
 ]]
 
 Centre = CPos.New(80, 40) --          0, 0
@@ -31,6 +35,8 @@ StripSpot = CPos.New(79, 35) --     120, -90
 ForceMoveSpot = CPos.New(82, 38) -- 120, 0
 AttackMoveSpot = CPos.New(85, 41) -- 120, 90
 FoldSpot = CPos.New(80, 42) --      -60, 30
+PlacementLook = CPos.New(96, 36) -- the camera's cell for the placement's case
+PlacementSpot = CPos.New(97, 35) --  60, 0 from there, beside the base
 
 -- The device test waits for each step to show before it plays the next, so a case that gets nowhere in this
 -- long never will.
@@ -58,6 +64,12 @@ AllNear = function(actors, cell, cells)
 	end
 
 	return true
+end
+
+OwnedNear = function(player, cell, cells)
+	return Utils.Where(Map.ActorsInCircle(Map.CenterOfCell(cell), WDist.FromCells(cells)), function(actor)
+		return actor.Owner == player
+	end)
 end
 
 AnyNear = function(actors, cell, cells)
@@ -96,7 +108,7 @@ end
 WorldLoaded = function()
 	local tester = Player.GetPlayer("Tester")
 	TestMap.Start("touch", { "tap", "double-tap", "box", "strip", "deselect", "ring-force-move", "ring-attack-move",
-		"fold-hold", "minimap" })
+		"fold-hold", "minimap", "placement" })
 	TestMap.Look(Centre)
 
 	local tanks = PlaceAll("mtnk", tester, TankCells)
@@ -151,6 +163,13 @@ WorldLoaded = function()
 						end
 					end)
 				end, "the tap on the minimap never moved the view")
+		end,
+		function(onPassed)
+			TestMap.Look(PlacementLook)
+			local before = #OwnedNear(tester, PlacementSpot, 2)
+			Arrival("placement", function() return #OwnedNear(tester, PlacementSpot, 2) > before end,
+				"the structure built from the sidebar stands where the ground was tapped",
+				"no structure was placed where the ground was tapped")(onPassed)
 		end,
 	})
 end
