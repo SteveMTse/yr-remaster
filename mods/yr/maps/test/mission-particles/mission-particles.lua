@@ -13,13 +13,18 @@
                                 other;
      under-the-fog              a system where the player sees nothing comes and goes as one that he sees.
    The particles themselves change nothing in the game, so the script can't see them: a run shows them to whoever
-   watches it, at the first four waypoints.
+   watches it, at the first four waypoints, and its view goes to the sparks while they fly and then to the smoke that
+   stays.
 ]]
 
 local Neutral, Tester = Player.GetPlayer("Neutral"), Player.GetPlayer("Tester")
 
 -- The waypoints that the player sees; the last case's is far from all of them.
 SeenWaypoints = { 1, 2, 3, 4 }
+
+-- Where the view goes, so many ticks after the cases begin: to the sparks, which fly for a moment, then to the
+-- smoke that stays.
+ViewTour = { { 0, 2 }, { 35, 3 } }
 
 -- How many systems of a type stand on a waypoint. A system belongs to whoever owns the world.
 CountAt = function(type, waypoint)
@@ -91,6 +96,10 @@ WorldLoaded = function()
 
 	Utils.Do(SeenWaypoints, function(waypoint)
 		Actor.Create("camera", true, { Owner = Tester, Location = Mission.Waypoint(waypoint) })
+	end)
+
+	Utils.Do(ViewTour, function(stop)
+		Trigger.AfterDelay(1 + stop[1], function() Camera.Position = Map.CenterOfCell(Mission.Waypoint(stop[2])) end)
 	end)
 
 	-- The mission begins in the tick after the one that loads the script.
