@@ -1351,6 +1351,12 @@ def _things(word: str, meaning: triggers_dump.Meaning) -> list[dict[str, Any]]:
     return [{**thing, "mission": posture} for posture in (min(m.POSTURES), *sorted(m.OWN_POSTURES))]
 
 
+def _as_imported(word: str, thing: dict[str, Any]) -> dict[str, Any]:
+    """The thing as the import hands it on: a step that plays a sound or a speech by its number in the
+    original's list has the name that the number counts to instead."""
+    return {m.NUMBERED.get(kind, kind): value for kind, value in thing.items()} if word == "step" else thing
+
+
 def test_each_of_our_classes_loads_what_the_import_writes_for_it() -> None:
     # A class that lacks a field that the import writes, or needs one that it doesn't, refuses the rules of
     # every mission with its event, action or step. No test map shows it, as they are written by hand.
@@ -1360,7 +1366,7 @@ def test_each_of_our_classes_loads_what_the_import_writes_for_it() -> None:
     played = m.played_classes(m.MISSIONS)
     wrong = []
     for word, meanings in sections.items():
-        for thing in (thing for meaning in meanings.values() for thing in _things(word, meaning)):
+        for thing in (_as_imported(word, t) for meaning in meanings.values() for t in _things(word, meaning)):
             name = m.class_of(word, thing) + word.capitalize()
             if name in played:
                 written = (kind for kind, value in thing.items() if m.is_written(word, kind, value))

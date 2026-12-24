@@ -454,6 +454,7 @@ it doesn't search in every tick.
 | | `ChronoshiftToTarget` (`Target`) | their house puts the same ones beside the nearest enemy of that kind that it can see, where most of them find room | they are there, or the same |
 | | `ChronoshiftToBuilding` (`Type`, `Which`) | their house puts the same ones beside the building that `Which` picks of those that aren't their side's | the same |
 | `ScreenSteps.cs` | `CenterCameraOnTeam` (`Speed`) | the player's view glides to where the first of them stands | at once |
+| `MediaSteps.cs` | `PlaySpeech` (`Speech`), `PlaySound` (`Sound`) | — | at once: the player hears it wherever they look, as with the actions of these names |
 
 **What a click would do.** An engineer captures, a SEAL plants a charge, a spy slips in and a tank fires: the original
 decides by each unit's abilities, as ours does when a player clicks. So these steps ask the unit's own traits for the

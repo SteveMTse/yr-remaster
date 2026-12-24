@@ -3,7 +3,7 @@
 World:
 	MissionTriggers:
 		Waypoints:
-			# The middle of the scouts' walls; the tank that walls shut in; the soldier who idles; where the miner
+			# The middle of the scouts' walls; the tank that walls shut in; the soldier who talks; where the miner
 			# and its soldier come, between their refinery and the ore; the aircraft that scouts; the slave; the
 			# miner that walls shut in; and the slave miner.
 			1: 85,-25
@@ -36,13 +36,13 @@ World:
 						Actions:
 							0: Reinforce
 								Team: walled
-			idlers:
+			talkers:
 				Triggers:
-					idlers:
+					talkers:
 						Events:
 						Actions:
 							0: Reinforce
-								Team: idlers
+								Team: talkers
 			miners:
 				Triggers:
 					miners:
@@ -116,11 +116,15 @@ World:
 					0: Scout
 					1: SetLocal
 						Variable: 5
-			idlers:
+			talkers:
 				Steps:
 					0: IdleAnimation
 						AnimationNumber: 2
-					1: SetLocal
+					1: PlaySound
+						Sound: Blast
+					2: PlaySpeech
+						Speech: Hint
+					3: SetLocal
 						Variable: 6
 			miners:
 				Steps:
@@ -171,11 +175,11 @@ World:
 				Members: mtnk
 				Waypoint: 2
 				Script: walled
-			idlers:
-				House: Idlers
+			talkers:
+				House: Talkers
 				Members: e1
 				Waypoint: 3
-				Script: idlers
+				Script: talkers
 			miners:
 				House: Miners
 				Members: harv, e1
