@@ -1,0 +1,18 @@
+# The blast that hurts the armor case's four soldiers and the only-shows case's three: all of it to whoever stands
+# within six cells of its waypoint.
+MissionBlast:
+	Warhead@1Dam: SpreadDamage
+		Range: 0, 6c0
+		Falloff: 100, 100
+		Damage: 50
+		Versus:
+			None: 80
+
+# A soldier's shot: one in a case's time, at a soldier three cells off.
+M60:
+	ReloadDelay: 3000
+	Range: 3c900
+	Warhead@1Dam: SpreadDamage
+		Damage: 20
+		Versus:
+			None: 80
