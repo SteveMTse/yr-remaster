@@ -241,9 +241,9 @@ ChromeLayout:
 	common|chrome/settings-hotkeys.yaml
 	common|chrome/settings-advanced.yaml
 	common|chrome/credits.yaml
-	common|chrome/lobby.yaml
-	common|chrome/lobby-players.yaml
-	common|chrome/lobby-options.yaml
+	yr|chrome/lobby.yaml
+	yr|chrome/lobby-players.yaml
+	yr|chrome/lobby-options.yaml
 	common|chrome/lobby-music.yaml
 	common|chrome/lobby-mappreview.yaml
 	common|chrome/lobby-servers.yaml
@@ -252,7 +252,7 @@ ChromeLayout:
 	common|chrome/multiplayer-browserpanels.yaml
 	common|chrome/multiplayer-createserver.yaml
 	common|chrome/multiplayer-directconnect.yaml
-	common|chrome/map-chooser.yaml
+	yr|chrome/map-chooser.yaml
 	common|chrome/connection.yaml
 	common|chrome/replaybrowser.yaml
 	common|chrome/missionbrowser.yaml
