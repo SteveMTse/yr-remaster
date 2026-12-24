@@ -3,7 +3,8 @@
 # screen too (D-285). The root lays its windows out in the window's safe area, and SAFE_INSET_LEFT, SAFE_INSET_TOP,
 # SAFE_INSET_RIGHT and SAFE_INSET_BOTTOM reach the window's edges from there (engine patch 0132). Where nothing covers
 # the screen they are zero, and every widget stands where common has it. The root's FollowWindowLogic lays the UI out
-# again as a foldable iPhone opens and closes (D-286).
+# again as a foldable iPhone opens and closes (D-286). On a touch screen the tooltips' container keeps the world's
+# tooltip hidden, as a finger leaves the pointer where it lifted (D-288).
 Container@INGAME_ROOT:
 	Logic: LoadIngamePlayerOrObserverUILogic, FollowWindowLogic
 	Children:
@@ -72,4 +73,7 @@ Container@INGAME_ROOT:
 				Container@PERF_ROOT:
 		Container@MENU_ROOT:
 		TooltipContainer@TOOLTIP_CONTAINER:
+			Logic: HideTooltipsOnTouchScreenLogic
+				Tooltips:
+					WORLD_TOOLTIP:
 		MouseAttachment@MOUSE_ATTATCHMENT:
