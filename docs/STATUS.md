@@ -196,7 +196,7 @@ the rest. Its parts are PRs of their own, in this order:
           a narrow screen and the follower's summary names its 40 ms; the Mac's lock is answered
           in the report; every commit checked
     - [x] report (`reports/M13c2.md`)
-    - [ ] PR, against main
+    - [x] PR #117, against main
 - [ ] M13d, game files installed from the Files app, checked by name and hash
 - [ ] M13e, a mid-game skirmish's frame rate and memory; Wenbo's full skirmish on his iPhone and
       iPad; report; PR
