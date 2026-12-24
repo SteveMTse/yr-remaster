@@ -152,9 +152,9 @@ marker found then is the start's to resume.
 
 A single-player game talks to a server in the same app over a loopback socket, and iOS may take back a
 suspended app's sockets (Technical Note TN2277). If that happens, the game reports its connection lost, and
-the autosave is still in the Load menu. On the iPhone 17 Pro Max it survived ten minutes of suspension
-(M13e, "The life cycle on the device"). Loading the autosave by itself after a lost connection would be
-code that nothing here can test.
+the autosave is still in the Load menu. On the iPhone 17 Pro Max it survived ten minutes of suspension, in
+one run with the screen unlocked (M13e, "The life cycle on the device"). Loading the autosave by itself
+after a lost connection would be code that nothing here can test.
 
 **When the app starts** and finds the marker, it deletes the marker and loads the autosave, as the Load
 menu would (`Game.CreateAndStartLocalServer` with `LoadGameSave`), at the tick after the menu's map has
@@ -390,7 +390,25 @@ brought Settings to the front for ten minutes, brought the game back for one and
 settings, autosave and mark kept aside as `device-test.sh` keeps them. iOS suspended the game, its log stopping for
 599.8 seconds, and the same process came back. In the 30 seconds after the return the game played 750 ticks, its
 full speed: the connection survived. The iPhone stayed unlocked, as its Auto-Lock is off for the tests, so a
-suspension with the screen locked wasn't tried.
+suspension with the screen locked wasn't tried. Its steps, for a run again (DEVICE as for `device-test.sh`, APP the
+app's bundle ID from `app_bundle_id`, PREFIX a run's name ending in "-", and PID the process that the launch gives):
+
+```sh
+# First, as device-test.sh does: keep the player's Documents/settings.yaml and Documents/Saves/yr/<version>/
+# autosave.orasav and autosave.resume aside with devicectl device copy from, and copy the benchmark map to
+# Documents/maps/yr/<version>/perf-skirmish with devicectl device copy to.
+xcrun devicectl device process launch --device DEVICE --terminate-existing APP --app-arg=Launch.Map=perf-skirmish \
+	--app-arg=Launch.Benchmark=PREFIX --app-arg=Game.IntroductionPromptVersion=1 \
+	--app-arg=Debug.SystemInformationVersionPrompt=6 --app-arg=Debug.SendSystemInformation=False
+sleep 240
+xcrun devicectl device process launch --device DEVICE com.apple.Preferences  # Settings to the front
+sleep 600
+xcrun devicectl device process launch --device DEVICE APP  # the same process back, as its PID shows
+sleep 60
+xcrun devicectl device process terminate --device DEVICE --pid PID
+# Then copy Documents/Logs/PREFIXdevice.csv back, empty the map's map.yaml, put the kept files back, and run
+# python3 tools/perf/device_summary.py PREFIX --logs <folder> --require-return.
+```
 
 As a start begins to resume the save, the game writes a line in that start's `debug.log` (`PendingResume`), and
 another once the save has loaded (`INotifyGameLoaded`), with the game's tick, the milliseconds since the engine's
@@ -419,4 +437,4 @@ button is: it resigns active.
 | The Files app | NUnit tests of the resolver with a stand-in for the host: the picker after the folders, a cancel, a folder that isn't the release, a host that fails, the ID files downloaded before they are read, also from a hidden stand-in by the name in its own case; of the action: each file downloaded before it is copied, also from a stand-in, and named meanwhile; both inside a folder that can't be listed. CI's Linux job runs them on a disk that minds case, as an iPhone's does and the Mac's doesn't; they ran so here on a disk image too. Swift tests of a download on the Mac. By hand on the iPhone's and the iPad's simulators: the game without its files, a cancel, an empty folder, and a copy of the game's folder in "On My iPhone" chosen, copied, and the main menu. On Wenbo's devices by hand, from iCloud Drive |
 | Frame rate and memory | Swift tests of `yrs_read_device_load` on the Mac; pytest for `device_summary.py`; `PerformanceTests` on Wenbo's iPhone and iPad |
 | A skirmish by touch | `SkirmishTests` on Wenbo's iPhone and iPad, judged by the map's verdicts; the steps played once by orders on the Mac first |
-| Life cycle on the devices | pytest for the stretches away in `device_summary.py`; `LifecycleTests` on Wenbo's iPhone and iPad, judged by the return in the log and the restore's line in `debug.log`; NUnit for `PendingResume` |
+| Life cycle on the devices | pytest for the stretches away in `device_summary.py`; `LifecycleTests` on Wenbo's iPhone and iPad, judged by the return in the log and the restore's line in `debug.log`; NUnit for `PendingResume`; a suspension once, without Xcode, by devicectl alone |

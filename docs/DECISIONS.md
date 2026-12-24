@@ -4227,13 +4227,15 @@ Consequences: the content screens keep their 32-point buttons on an iPhone, for 
 to the chosen folder lasts until the next choice or the app's end. iCloud Drive's downloads can't be tried on
 the simulators, which have no account: Wenbo's devices try them.
 
-## D-290 — Under Xcode iOS doesn't suspend the app, so a suspension is checked without it (2026-12-24, M13)
+## D-290 — iOS didn't suspend the app under Xcode's tests, so a suspension was checked without them (2026-12-24, M13)
 Context: `LifecycleTests` sends the game to the background for ten minutes, where iOS should suspend it, and the
 summary judged the game's loopback connection to its server (Technical Note TN2277) by the ticks after the gap
 that a suspension leaves in the host's log. On the iPhone 17 Pro Max, under `xcodebuild test-without-building`,
 iOS never suspended the app: the log went on through the ten minutes without a frame, while the paused game ticked
-on, and the summary failed a run whose test, save, return and restore had all passed. Apple's engineers say that
-iOS relaxes its suspension for an app that Xcode runs (Apple Developer Forums, "Force background suspension").
+on, and the summary failed a run whose test, save, return and restore had all passed. An answer on Apple's
+developer forums says that iOS relaxes its suspension for an app attached to Xcode ("Force background suspension",
+https://developer.apple.com/forums/thread/776754); that this covers an app under XCTest is a reading of the one
+run, not established.
 Decision: `device_summary.py` counts two kinds of stretch away: a gap in the log, as iOS suspended the app, and
 over five seconds without a frame in which the game ticked on at half its speed or more, which a game that hangs
 or loads doesn't, reported as not suspended. Both are judged from the first line back. Whether the connection
