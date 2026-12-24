@@ -132,6 +132,20 @@ namespace OpenRA.Mods.YR.Tests
 			Assert.That(new DestroyedByAnyoneEvent().IsMet(null, Moment(Occurrence.Destroyed, null)), Is.False, "it was sold");
 		}
 
+		[Test]
+		public void ATakeoverIsAnAttackThatDoesNoHarm()
+		{
+			MissionEvent[] attacks = { new AttackedByEvent(), new AttackedByAnyoneEvent() };
+			foreach (var e in attacks)
+				Assert.That(e.ListensTo.HasFlag(Occurrence.Controlled), Is.True, e.GetType().Name);
+
+			MissionEvent[] harms = { new FirstDamagedEvent(), new HalfHealthInCombatEvent(), new QuarterHealthEvent() };
+			foreach (var e in harms)
+				Assert.That(e.ListensTo.HasFlag(Occurrence.Controlled), Is.False, e.GetType().Name);
+
+			Assert.That(new AttackedByAnyoneEvent().IsMet(null, Moment(Occurrence.Controlled, Red)), Is.True);
+		}
+
 		[TestCase(400, 200, true)]
 		[TestCase(400, 201, false)]
 		[TestCase(401, 200, true)]

@@ -140,7 +140,7 @@ its fields are its values in `triggers.yaml`. M7 plays these; each later campaig
 | `SpiedOn` | occurrence | a spy gets into a carrier |
 | `DiscoveredByPlayer` | occurrence | the player discovers a carrier ([what that is](#what-the-player-discovers)) |
 | `SelectedByPlayer` | occurrence | the player selects a carrier. The selection is local, so it travels as an order |
-| `AttackedBy`, `AttackedByAnyone` | occurrence | `House` hits a carrier; someone who is no friend of its owner's does |
+| `AttackedBy`, `AttackedByAnyone` | occurrence | `House` hits a carrier or takes it over with a controller, a shot that does no harm (D-228); someone who is no friend of its owner's does |
 | `FirstDamaged`, `QuarterHealth` | occurrence | a carrier is damaged, by whatever it was; and has a quarter of its health left or less |
 | `HalfHealthInCombat`, `QuarterHealthInCombat` | occurrence | somebody's fire, a friend's too, leaves a carrier with half of its health or less; with a quarter. The world's own damage doesn't count, nor the carrier's to itself |
 | `Destroyed`, `DestroyedNotInfiltrated` | occurrence | a carrier is killed, sold or taken by another side; the first counts one that goes into a building for good as well |
@@ -952,6 +952,7 @@ How a mission's map, its rules, its players and its ground come from the player'
 | --- | --- | --- |
 | A carrier dies and something waits for "destroyed" and a variable | the death is remembered only if the variable was already set | unit test |
 | Another side takes a carrier, by an engineer, mind control or the dominator | it is lost, and keeps its tag, but for a team's | unit test, test map |
+| A controller takes a carrier over | its house has attacked it, as its first owner's, before the loss; that is no damage (D-228) | unit test, test map |
 | Another side takes a transport | whoever is aboard and isn't that side's is lost too | test map, for mind control |
 | What another side takes brings something else along: a refinery the miner at its dock, a miner its slaves, a transport that is freed whom the other side had loaded into it | that changes sides as in any game, and isn't counted as lost | the code of the engine and of upstream's mod |
 | An engineer captures what a member of a team has become | the team's tag is told that he came in and that the building is lost, before that leaves the team; the triggers spring in the next tick, when, unless the player commands the team's house, it no longer carries the tag | test map |

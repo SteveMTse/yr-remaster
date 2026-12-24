@@ -29,6 +29,8 @@
      tells-hits-apart       a friend's hit, an enemy's, the one that leaves a quarter of the health, and a repair;
      judged-as-it-was       a hit counts as an enemy's by whose the target was then, and the tag goes on with its
                             carrier when that changes hands;
+     seized-as-attacked     a psychic who takes a car over has attacked it, as its foe and as his house, and has done
+                            it no harm;
      tells-ends-apart       a death by an enemy, one by its own house, a sale, and who vanishes without any;
      controlled             a car is lost once another house's controller takes it over, and not again as triggers give
                             it to a third house and back, which leaves it under control, nor as it goes back once that
@@ -100,6 +102,7 @@
 -- luacheck: globals Struck Turncoat GivenTaxi GivenPlant RedsLab
 -- luacheck: read globals GateRunner Squatter Nighthawk SkyWalker Walker Prize Captor Vault Thief Nest Lodger
 -- luacheck: read globals FriendsShooter RedShooter RedMarksman BlueMarksman Slain Slayer Suicide Sold Vanished
+-- luacheck: read globals Seized Seizer
 -- luacheck: read globals GuardA GuardB GuardC PairA PairB Single Mover ChainRunner IdleBarracks OwnSoldier OwnPlant
 -- luacheck: read globals FirstSoldier SoldiersFirstFoe SecondSoldier SoldiersController FirstPlant PlantsFirstFoe
 -- luacheck: read globals SecondPlant PlantsCaptor HeldBunker BunkersHolder BunkersCaptor
@@ -417,6 +420,19 @@ JudgedAsItWas = function()
 			Act = function() BlueMarksman.Attack(Turncoat, false, true) end,
 			Until = function() return Turncoat.Owner == Blue end,
 			Sprang = { ["turncoat-by-foe"] = 2 }
+		}
+	})
+end
+
+-- In the original the psychic takes it over with a shot that does no harm (D-228).
+Watch("seized-by-red", "seized-by-foe", "seized-hurt")
+SeizedAsAttacked = function()
+	PlaySteps("seized-as-attacked", {
+		{
+			After = "a psychic had taken it over",
+			Act = function() Seizer.Attack(Seized, true, true) end,
+			Until = function() return Seized.Owner == Red end,
+			Sprang = { ["seized-by-red"] = 1, ["seized-by-foe"] = 1, ["seized-hurt"] = 0 }
 		}
 	})
 end
@@ -1615,8 +1631,8 @@ end
 WorldLoaded = function()
 	TestMap.Start("mission-triggers", {
 		"enters-cell", "stands-there-already", "flies-over", "drives-over", "selected", "crosses-lines",
-		"captor-enters", "captor-comes-first", "spy-enters", "occupant-enters", "tells-hits-apart",
-		"judged-as-it-was", "tells-ends-apart", "controlled", "given-as-taken", "taken-as-it-deploys",
+		"captor-enters", "captor-comes-first", "spy-enters", "occupant-enters", "tells-hits-apart", "judged-as-it-was",
+		"seized-as-attacked", "tells-ends-apart", "controlled", "given-as-taken", "taken-as-it-deploys",
 		"controlled-in-team", "captured-in-team", "taken-with-rider", "given-with-rider", "vanishes-on-the-way",
 		"dominated", "rides-away", "springs-for-all", "springs-once", "springs-once-more", "goes-with-the-form",
 		"one-after-the-other", "acts-on-triggers", "low-power", "credits", "factories", "losses", "none-left", "types",
@@ -1628,12 +1644,13 @@ WorldLoaded = function()
 	Trigger.AfterDelay(1, function()
 		Utils.Do({
 			EntersCell, StandsThereAlready, FliesOver, DrivesOver, Selected, CrossesLines, CaptorEnters,
-			CaptorComesFirst, SpyEnters, OccupantEnters, TellsHitsApart, JudgedAsItWas, TellsEndsApart, IsControlled,
-			GivenAsTaken, TakenAsItDeploys, IsControlledInTeam, IsCapturedInTeam, IsTakenWithRider, IsGivenWithRider,
-			VanishesOnTheWay, IsDominated, RidesAway, SpringsForAll, SpringsOnce, SpringsOnceMore, GoesWithTheForm,
-			OneAfterTheOther, ActsOnTriggers, LowPower, Credits, Factories, Losses, NoneLeft, Types, Built, BridgeFalls,
-			Crate, Blast, GivesCarriers, DestroysCarriers, SellsCarrier, EmptiesCarrier, WakesCarriers, Discovery,
-			MovesCamera, ShowsAll, Countdown, Clocks, TechLevel, Difficulty, Variables, WaitsForVariable, PlayerWins
+			CaptorComesFirst, SpyEnters, OccupantEnters, TellsHitsApart, JudgedAsItWas, SeizedAsAttacked,
+			TellsEndsApart, IsControlled, GivenAsTaken, TakenAsItDeploys, IsControlledInTeam, IsCapturedInTeam,
+			IsTakenWithRider, IsGivenWithRider, VanishesOnTheWay, IsDominated, RidesAway, SpringsForAll, SpringsOnce,
+			SpringsOnceMore, GoesWithTheForm, OneAfterTheOther, ActsOnTriggers, LowPower, Credits, Factories, Losses,
+			NoneLeft, Types, Built, BridgeFalls, Crate, Blast, GivesCarriers, DestroysCarriers, SellsCarrier,
+			EmptiesCarrier, WakesCarriers, Discovery, MovesCamera, ShowsAll, Countdown, Clocks, TechLevel, Difficulty,
+			Variables, WaitsForVariable, PlayerWins
 		}, function(scene) scene() end)
 	end)
 end

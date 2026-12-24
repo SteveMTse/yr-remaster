@@ -286,7 +286,13 @@ namespace OpenRA.Mods.YR.Traits
 				holder = master;
 
 			if (isTaken)
+			{
+				// The controller's shot hit it while it was still its first owner's, and did it no harm (D-228).
+				if (Hears(Occurrence.Controlled))
+					mission.State.Raise(Tag, MomentOf(Occurrence.Controlled, master, master.Owner, oldOwner));
+
 				BeTaken(oldOwner, master);
+			}
 
 			// One stays in a team that goes over to the new house as a whole.
 			var left = Team != null && Team.Owner != newOwner ? Team : null;

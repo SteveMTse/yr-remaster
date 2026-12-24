@@ -3532,6 +3532,26 @@ draw right today, each a change of its own to check by eye. The model typed into
 Consequences: without the import the plane has upstream's model. The fidelity report compares such a
 row for its own actors alone.
 
+## D-228 — A psychic's takeover is an attack that does no harm (2026-12-23, M9)
+Context: in the original a psychic takes a unit over with a shot. A mission can be won as a house of
+the player's attacks a carrier and lost at the carrier's first damage, so that the player has to take
+it over unharmed: the takeover has to count as an attack and not as damage. Our player raised only the
+carrier's loss to whoever took it over, and only damage was an attack.
+Decision: as a controller takes a carrier over, its tag hears first that it was taken over by
+the controller's house, as its first owner's (`Occurrence.Controlled`), then the loss. The events of
+an attack, `AttackedBy` and `AttackedByAnyone`, hear the takeover; those of damage don't. The
+mission driver brings such an attack about with a psychic of that house, not with its tanks, where
+the carrier's tag would have the player lose as it is damaged (`Unharmed` in the plan).
+Rejected: a tag that looks at an attack before damage: the takeover did no damage, so it never was an
+attack. A takeover as an attack, with damage measured by the health that a moment records: tests
+and other code make moments of attacks without health, and an occurrence of its own says it
+plainly. An engineer's capture as an attack as well: he comes in, he doesn't fire. The psychic
+dominator's takeover as one: it is no shot at the carrier. Tanks as for any other attack, which
+end such a mission at their first hit.
+Consequences: a trigger that waits for an attack on a unit that a psychic takes over springs once
+more than before. A shot that takes nothing over, at a carrier that can't be controlled or at a
+controller who is full, is no attack.
+
 ## D-229 — A goal that the original never gives comes with the goal before it (2026-12-24, M9)
 Context: a mission's goal file names the triggers of the original that give each goal and that reach
 it. In one mission the only trigger that gives a goal starts asleep, and no trigger, team or script of

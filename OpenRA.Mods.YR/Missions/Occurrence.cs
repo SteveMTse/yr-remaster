@@ -63,6 +63,9 @@ namespace OpenRA.Mods.YR.Missions
 		Built = 1 << 12,
 
 		/// <summary>The countdown ran out.</summary>
-		CountdownOver = 1 << 13
+		CountdownOver = 1 << 13,
+
+		/// <summary>A controller took the carrier over: in the original by a shot that does no harm (D-228).</summary>
+		Controlled = 1 << 14
 	}
 }
