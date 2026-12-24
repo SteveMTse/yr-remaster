@@ -328,6 +328,11 @@ def test_an_event_is_its_class_with_a_field_for_each_value(event: dict[str, Any]
             ["0: PlayAnimation", "Animation: tboom", "Waypoint: 7"],
             id="an-image",
         ),
+        pytest.param(
+            {"action": "play-particles", "particles": "TSmoke", "waypoint": 7},
+            ["0: PlayParticles", "Particles: tsmoke", "Waypoint: 7"],
+            id="a-particle-system",
+        ),
     ],
 )
 def test_an_action_is_its_class_with_a_field_for_each_value(action: dict[str, Any], lines: list[str]) -> None:
@@ -551,12 +556,25 @@ def test_a_tag_whose_trigger_the_map_doesn_t_hold_is_left_out() -> None:
         pytest.param(
             {"action": "flash-cameo", "type": 12, "frames": 30}, "there is no type 12", id="a-type-by-number"
         ),
+        pytest.param(
+            {"action": "play-particles", "particles": 12, "waypoint": 7},
+            "there is no particles 12",
+            id="a-particle-system-past-the-list",
+        ),
     ],
 )
 def test_an_action_that_names_what_isn_t_there_is_left_out(action: dict[str, Any], why: str) -> None:
     actions = [action, {"action": "nothing"}]
     text, left_out = _converted(_dump(triggers={TRIGGER: {"actions": actions}}))
     assert left_out == [f"trigger 01000001, {action['action']}: {why}"]
+    assert _trigger(text)[-2:] == ["Actions:", "\t0: Nothing"]
+
+
+@pytest.mark.parametrize("share", ["ai-team-ratio", "aircraft-ratio", "infantry-ratio", "unit-ratio"])
+def test_an_action_that_sets_a_share_of_what_a_house_makes_is_left_out(share: str) -> None:
+    actions = [{"action": share, "percent": 40}, {"action": "nothing"}]
+    text, left_out = _converted(_dump(triggers={TRIGGER: {"actions": actions}}))
+    assert left_out == [f"trigger 01000001, {share}: nothing of ours reads the share"]
     assert _trigger(text)[-2:] == ["Actions:", "\t0: Nothing"]
 
 
@@ -1045,6 +1063,13 @@ def test_a_posture_that_ours_don_t_have_takes_a_class_of_its_own() -> None:
         "1: NotPlayed",
         "\tName: TakePostureRescue",
     ]
+
+
+@pytest.mark.parametrize("played", [None, frozenset(("TakePostureHarvestStep",))], ids=["unasked", "played"])
+def test_a_posture_that_a_step_of_its_own_plays_names_the_step(played: frozenset[str] | None) -> None:
+    steps = [{"step": "take-posture", "mission": "harvest"}]
+    text, _ = _converted(_dump(scripts={SCRIPT: {"steps": steps}}), played)
+    assert _block(text, "World", "MissionTeams", "Scripts", SCRIPT, "Steps") == ["0: TakePostureHarvest"]
 
 
 @pytest.mark.parametrize("off", [{"enabled": False}, {"difficulties": []}])

@@ -1,0 +1,10 @@
+# The laboratory, then the weather device.
+World:
+	MissionGoals:
+		Goals:
+			laboratory:
+				Text: csf-mission-sov10a
+				ReachedBy: 07C0419C
+			device:
+				Text: csf-mission-sov10c
+				GivenBy: 0A9F7180

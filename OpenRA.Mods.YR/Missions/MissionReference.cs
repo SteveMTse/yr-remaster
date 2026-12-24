@@ -34,7 +34,10 @@ namespace OpenRA.Mods.YR.Missions
 		Structure,
 
 		/// <summary>A type whose level the mission may change, which every player's MissionTechLevels names.</summary>
-		TechLevel
+		TechLevel,
+
+		/// <summary>The type of an actor that is one of the original's particle systems.</summary>
+		ParticleSystem
 	}
 
 	/// <summary>

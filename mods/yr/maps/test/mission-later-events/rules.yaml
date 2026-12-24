@@ -1,0 +1,29 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, yr|scripts/trigger-test.lua, mission-later-events.lua
+	MissionData:
+		Briefing: Regression test for the events of triggers that only the later campaigns have. Runs by itself and writes its results to lua.log.
+	MissionGoals:
+		Goals:
+			Watch:
+				Text: mission-later-events-goal
+	MissionTriggers:
+		BlastWeapon: MissionBlast
+	# Nobody here makes teams, but every mission names how near its teams must come.
+	MissionTeams:
+		StrayDistance: 2c0
+
+# A car takes the whole of what a shot or a blast does: a shot leaves one that has a little more than half of its health
+# with less than a half, and one that has a little less than a quarter with something left.
+taxi:
+	Health:
+		HP: 400
+	Armor:
+		Type: TestTarget
+
+# The scout sees the house's plant only from close by, and is there and back within a step's minute.
+e1:
+	Mobile:
+		Speed: 95
+	RevealsShroud:
+		Range: 3c0

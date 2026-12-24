@@ -141,19 +141,24 @@ its fields are its values in `triggers.yaml`. M7 plays these; each later campaig
 | `SelectedByPlayer` | occurrence | the player selects a carrier. The selection is local, so it travels as an order |
 | `AttackedBy`, `AttackedByAnyone` | occurrence | `House` hits a carrier; someone who is no friend of its owner's does |
 | `FirstDamaged`, `QuarterHealth` | occurrence | a carrier is damaged, by whatever it was; and has a quarter of its health left or less |
+| `HalfHealthInCombat`, `QuarterHealthInCombat` | occurrence | somebody's fire, a friend's too, leaves a carrier with half of its health or less; with a quarter. The world's own damage doesn't count, nor the carrier's to itself |
 | `Destroyed`, `DestroyedNotInfiltrated` | occurrence | a carrier is killed, sold or taken by another side; the first counts one that goes into a building for good as well |
 | `DestroyedByAnyone` | occurrence | someone who is no friend of its owner's kills a carrier |
 | `AllDestroyed`, `AllUnitsDestroyed`, `AllLandUnitsDestroyed`, `AllNavalUnitsDestroyed`, `AllBuildingsDestroyed` | state | `House` has none left: of anything; of infantry, vehicles and ships; of infantry and vehicles; of ships; of buildings. Aircraft never count |
 | `BuildingsDestroyed`, `UnitsDestroyed` | state | the trigger's house has lost `Count` to others: buildings; infantry, vehicles and ships |
 | `NoFactoriesLeft`, `CreditsBelow` | state | the trigger's house has no building that produces; has less than `Credits` |
 | `LowPower`, `FullPower` | state | `House` uses more power than it makes; doesn't |
+| `HouseDiscovered` | state | the player has seen something of `House`'s on the map since the mission began, whatever has become of it |
 | `BuildingBuilt` | occurrence | the trigger's house finished a building of `Type` |
+| `UnitBuilt`, `InfantryTrained`, `AircraftBuilt` | occurrence | the trigger's house finished a unit of `Type`; the three are one event under three names |
 | `BuildingExists`, `BuildingGone` | state | the trigger's house has one of `Type`; has none |
 | `TypeExists`, `TypeGone` | state | at least `Count` of `Type` are in the world, whoever's; none is |
 | `BridgeDestroyed` | occurrence | the part of a bridge that lies over a cell with the tag falls |
 
 An event that passes in a moment says in `ListensTo` what it is told of, and only then is the world asked: no cell is
-watched, and no actor awaited, that no trigger asks about.
+watched, and no actor awaited, that no trigger asks about. An event that may be asked about what happened before its
+trigger was enabled has the world look out for that from the start, in `WatchFromStart`: the houses look in every tick,
+as for an awaited actor, but only for those that a `HouseDiscovered` names, and only until the player has seen each.
 
 A bridge falls part by part, and what happens at its other end is nothing to the tag. The engine's high bridges belong
 to the terrain, so nothing can bring one down, and a trigger that waits for it never springs; the lint warns of it. A
@@ -235,7 +240,8 @@ World:
 				ReachedBy: 01000012, 01000013
 ```
 
-- `Text` is the key of a text: the player's own, or one of ours where the original has none.
+- `Text` is the key of a text: the player's own, or one of ours where the original has none. The first game's maps
+  break a long text into lines that are texts of their own, and a goal then names them all.
 - A goal comes with the first of the triggers in `GivenBy` that springs, and without any at the start. One that is
   required must be there from the start, or the engine would know nothing by which to lose the mission.
 - It is reached with the first in `ReachedBy`, and without any with the win.
@@ -390,7 +396,8 @@ sends it.
 ### Postures
 
 What a unit does when nobody orders it about is its **posture** (`MissionPosture`, on every unit that moves). The map
-gives each placed unit one, and a script's `TakePosture` step sets it. Any other unit, also one that changes hands or
+gives each placed unit one, and a script's `TakePosture` step sets it. A posture that ours don't have is a step of its
+own, which the import names after both (`TakePostureHarvest`). Any other unit, also one that changes hands or
 leaves its team, takes up its house's: `Hunt` once a trigger sold the house's base, else `AreaGuard` for a house that
 guards its area, else `Guard`. In a team it takes `AreaGuard`, or `Guard` if the type ignores attacks, and whom the
 player orders about, or has told how to stand, takes `Guard`.
@@ -462,6 +469,10 @@ What the plan leaves unsaid or the original does otherwise:
 - The original also sells what draws power while its house is short of it (`PowerEmergency`), and sells by chance, where
   ours does so at the next look.
 - A team's own `tech-level` and an AI trigger's `skirmish` are read by nothing, and `mission_data.py` drops them.
+- The original's computer also builds aircraft, infantry and vehicles for no team, as many as the shares that
+  `aircraft-ratio`, `infantry-ratio` and `unit-ratio` leave to chance, and `ai-team-ratio` shares its teams out between
+  its AI triggers and the map's own (FinalAlert 2's tables). No source says what it builds then, nor what the shares
+  are before an action sets them. Ours build for their teams alone, and `mission_data.py` drops these actions.
 - In Red Alert's source the computer goes on thinking for a house that the player only commands. Ours leaves it alone,
   so that nothing takes its units out of the player's hands, and `mission_data.py` drops the habits that its `iq` would
   give it.
@@ -488,9 +499,12 @@ Namespace `OpenRA.Mods.YR.Missions`; the traits are in `OpenRA.Mods.YR.Traits`.
 - `MissionMoment`, a read-only structure: `Occurrence`, `Carrier` (the actor, or null for a cell), `Source` (who did it,
   or null), and what each of them was then: `SourceOwner`, `CarrierOwner`, `CarrierHP`, `CarrierMaxHP`. The tick's look
   is `Occurrence.None`.
-- `MissionEvent`: `ListensTo`, `IsCondition` (a variable check), `StartClock(state)`, `IsMet(trigger, in moment)`.
+- `MissionEvent`: `ListensTo`, `IsCondition` (a variable check), `StartClock(state)`, `WatchFromStart(trigger)` (once
+  for each trigger of the map as the game begins, not for one that its tag makes anew, so it keeps nothing of its own),
+  `IsMet(trigger, in moment)`.
 - `MissionAction`: `Run(trigger)`.
-- `MissionTrigger`: `Info`, `Tag`, `State`, `Mission` (the trait), `Enable()`, `Disable()`, `Destroy()`, `Run()`.
+- `MissionTrigger`: `Info`, `Tag`, `State`, `Mission` (the trait), `WatchFromStart()`, `Enable()`, `Disable()`,
+  `Destroy()`, `Run()`.
 - `MissionTag`: `Info`, its triggers, its carriers; `Attach(actor)`, `Detach(actor)`, `Force(trigger)`; `IsSpent` once
   it springs for the last time, and `IsOver` once that is through. The ID stands for the tag that was made last, so
   whoever watches a cell asks for the tag as something happens there.
@@ -505,9 +519,10 @@ Namespace `OpenRA.Mods.YR.Missions`; the traits are in `OpenRA.Mods.YR.Traits`.
 - `MissionSounds`: `Say(speech)`, `Play(sound)`, `PlayAt(sound, cell)`, `StopAt(cell)`. `SpeechQueue` is the order of
   the speeches apart from the world: `Add(speech)`, `Next()`.
 - `MissionHouses`: `Of(player)`, `BaseCenter(player)` (null without a base), `Enemy(player)` (null without one),
-  `IsPersons(player)` (whether the player has the house or commands it).
-- `MissionHouse`, what `Of` gives: `Player`, `Info`, `Superweapons`, and what the triggers change: `Produces`,
-  `MakesTeams`, `IsHunting`, `BaseCenter`, `PreferredTarget`.
+  `IsPersons(player)` (whether the player has the house or commands it), `AwaitDiscovery(player)` (look out from now on
+  for anything of the house's that the player sees), `IsDiscovered(player)`.
+- `MissionHouse`, what `Of` gives: `Player`, `Info`, `Superweapons`, `IsDiscovered`, and what the triggers change:
+  `Produces`, `MakesTeams`, `IsHunting`, `BaseCenter`, `PreferredTarget`.
 - `HouseSuperweapons`: `SetCharge(name, percent)`, `SetRecharge(name, ticks)`, `IsCharged(name, percent)`,
   `Fire(name, cell, source)`, by the original's names; only the chronosphere has a source. A time to recharge that is
   set for a weapon that the house hasn't got yet counts once it gets it, and a charge does not (D-191).
@@ -524,7 +539,8 @@ Namespace `OpenRA.Mods.YR.Missions`; the traits are in `OpenRA.Mods.YR.Traits`.
   `ShowChronosphere(position)`.
 - `MissionTeleports`, the teams' `Teleports`: `Send(unit, cell)`, `HoldsUp(team)` (whether a member has yet to jump).
 - `MissionActor`: `Tag`, `Carry(tag)`, `Team`, `CanJoin(team)`, `Join(team, type)`, `LeaveTeam()`, `GiveTo(house)` (as a
-  trigger does), `BeTaken(from, by)` (as an enemy does), `Destroy()`, `Vanish()`, `Salvos` (fired so far).
+  trigger does), `BeTaken(from, by)` (as an enemy does), `Destroy()`, `Vanish()`, `Salvos` (fired so far),
+  `IsSeenBy(player)` (in the world and in the player's sight).
 - `MissionPosture`: `Take(posture)`, `TakeDefault()`.
 - `ClickOrders`: `Give(actor, target)` gives the order that a player's click would, `Pick` only says which. Null where
   there is none, or where the actor can't make the target out.
@@ -855,6 +871,13 @@ How a mission's map, its rules, its players and its ground come from the player'
 | A member is ordered elsewhere, or its way is cut short | it counts as through with its part | test map |
 | A member rides in another as a step begins | it goes where that goes, and the step doesn't wait for it | test map |
 | A member is deployed as a step sends it on | it packs up first, also out of a deployment that has only begun | test map |
+| A trigger waits until the player has seen something of an ally's | it is met at once: the player shares the ally's sight, and sees its actors wherever they are | test map |
+| Something becomes a house's in the player's sight, as what the dominator takes does | the player has seen something of the house's, though nothing of what it had before | test map |
+| A soldier of a house sits in a transport in the player's sight | he isn't seen, though he seems to stand where he got in | test map |
+| A lamp of a house's stands in the player's sight | it isn't something of the house's: everyone sees a lamp from the start, and a map gives one to any house | test map |
+| A trigger that waits for a house is enabled after the player saw something of it that is gone since | it is met at once, as the houses looked out for that from the start | test map |
+| A cloning vat copies a soldier that its house trained | the copy isn't a soldier that the house trained | test map |
+| Radiation, a virus's gas or a trigger's blast hurts a carrier | it isn't somebody's fire, as the world fires them (D-122) | unit test; test map, for a blast |
 | No way leads a member to its part, or it is blocked for good on its way | it has no part; it is let off its part after 500 ticks | unit test, test map |
 | A carrier is to put its passengers down where none can get off, as on the water | it goes to the nearest place where one can, or keeps them if there is none | test map |
 | The player gives an order to a member of a team of theirs | it leaves the team, but for an order how to stand | test map |
@@ -900,13 +923,13 @@ How a mission's map, its rules, its players and its ground come from the player'
 ## Tests
 
 The logic that asks the engine for nothing (the order of events, what is remembered, repeats, clocks, the countdown, the
-goals, the choice of an AI trigger, a script's lines) has unit tests on made-up missions. Seven test maps with made-up
+goals, the choice of an AI trigger, a script's lines) has unit tests on made-up missions. Eight test maps with made-up
 data play the rest, each with breaks that its cases must catch: `mission-triggers`, `mission-teams`,
-`mission-later-triggers` and `mission-later-steps` (what only the later campaigns have of either), `mission-arrivals`
-(planes, transports that leave, tank bunkers and mind control), `mission-houses` and `mission-second-house` (one that
-the player commands). None has a case for `FlashTeam`, a line that calls what other cases check, nor for
-`AnnounceLose`, which ends one of the missions. What is only seen or heard is sprung there, and looked at in the
-missions. Each of those is played to a win and to a loss.
+`mission-later-triggers`, `mission-later-events` and `mission-later-steps` (what only the later campaigns have of
+triggers, events and steps), `mission-arrivals` (planes, transports that leave, tank bunkers and mind control),
+`mission-houses` and `mission-second-house` (one that the player commands). None has a case for `FlashTeam`, a line
+that calls what other cases check, nor for `AnnounceLose`, which ends one of the missions. What is only seen or heard
+is sprung there, and looked at in the missions. Each of those is played to a win and to a loss.
 
 ## Open questions
 

@@ -1,0 +1,10 @@
+# The chronosphere, then the missile silos.
+World:
+	MissionGoals:
+		Goals:
+			chronosphere:
+				Text: csf-mission-all11d
+				ReachedBy: 0B5E803C
+			silos:
+				Text: csf-mission-all11e1, csf-mission-all11e2
+				GivenBy: 0A0C951C

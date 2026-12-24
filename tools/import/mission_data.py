@@ -52,6 +52,13 @@ POSTURES = {
     **{word: word for word in ("area-guard", "guard", "harmless", "hunt", "sleep", "sticky")},
     **dict.fromkeys(("stop", "wait"), "sleep"),
 }
+# The postures that ours don't have, each of which a step of its own plays. The step is named after
+# `TakePosture` and the posture, and holds no posture.
+OWN_POSTURES = frozenset(("harvest",))
+# The actions that set how a computer house shares out what it makes: how many of its teams come from its AI
+# triggers, and how many of its aircraft, infantry and vehicles it builds for its teams rather than at random
+# (FinalAlert 2's tables). Ours build for their teams alone, so nothing reads the shares (mission-player.md).
+SHARES = frozenset(("ai-team-ratio", "aircraft-ratio", "infantry-ratio", "unit-ratio"))
 EDGES = ("North", "East", "South", "West")
 TABLES = ("houses", "variables", "waypoints", "triggers", "tags", "teams", "scripts", "ai-triggers")
 ANY_GROUP = -2
@@ -277,15 +284,19 @@ def _chains(tags: Things, triggers: Things, left_out: list[str]) -> dict[str, li
 def _select_actions(
     trigger: str, actions: Iterable[Thing], known: Mapping[str, Mapping[str, object]], left_out: list[str]
 ) -> list[Thing]:
-    """A trigger's actions without those that name something which isn't there. `known` holds, for each kind
-    of thing that an action may name, those there are. A type is known by its name, never by a number."""
+    """A trigger's actions without those that name something which isn't there, nor those that set a share
+    (`SHARES`). `known` holds, for each kind of thing that an action may name, those there are. A type is
+    known by its name, never by a number, and so is a particle system that the list names."""
     selected: list[Thing] = []
     for action in actions:
+        if action["action"] in SHARES:
+            left_out.append(f"trigger {trigger}, {action['action']}: nothing of ours reads the share")
+            continue
         lacks = [
             f"{kind} {value}"
             for kind, value in action.items()
             if (kind in known and str(value) not in known[kind])
-            or (kind == "type" and isinstance(value, int))
+            or (kind in ("type", "particles") and isinstance(value, int))
         ]
         if lacks:
             left_out.append(f"trigger {trigger}, {action['action']}: there is no {lacks[0]}")
@@ -504,7 +515,7 @@ class RulesWriter:
                 values = {
                     FIELDS.get(kind) or _joined(kind): Node(self._text(kind, value, holder), {})
                     for kind, value in thing.items()
-                    if kind != word and kind not in UNREAD
+                    if kind != word and kind not in UNREAD and (kind != "mission" or value in POSTURES)
                 }
                 nodes[str(number)] = Node(name, values)
             else:
@@ -513,12 +524,13 @@ class RulesWriter:
 
     def _class_of(self, word: str, thing: Thing, place: str) -> str:
         """The name of the class that plays an event, action or step, without what `word` adds to it. A
-        posture that ours don't have would take a class of its own."""
+        posture that ours don't have takes a class of its own, named after both; those of `OWN_POSTURES`
+        have one."""
         name = _joined(thing[word])
         posture = thing.get("mission", "guard")
         if posture in POSTURES:
             return name
-        if self._played is None:
+        if self._played is None and posture not in OWN_POSTURES:
             raise MissionDataError(f"{place}: units have no posture {posture}")
         return name + _joined(posture)
 
@@ -581,7 +593,8 @@ def _plain(kind: str, value: Any) -> str:
         return fluent_key(value)
     if kind == "rectangle":
         return map_bounds(*value)
-    in_lower_case = isinstance(value, bool) or kind == "animation" or FIELDS.get(kind) == "Type"
+    named = kind in ("animation", "particles") or FIELDS.get(kind) == "Type"
+    in_lower_case = isinstance(value, bool) or named
     return str(value).lower() if in_lower_case else str(value)
 
 

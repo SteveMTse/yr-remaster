@@ -36,6 +36,9 @@ RULES = """\
 0=TBOOM
 [VoxelAnims]
 0=TDebris
+[ParticleSystems]
+0=TSparks
+1=TSmoke
 [IQ]
 MaxIQLevels=5
 TProduction=5
@@ -353,6 +356,16 @@ def test_an_event_names_what_it_waits_for(line: str, events: list[t.Json]) -> No
         ),
         pytest.param(
             "43,0,0,0,0,0,0,D", {"action": "voxel-animation", "voxel": "TDebris", "waypoint": 3}, id="a-voxel"
+        ),
+        pytest.param(
+            "88,0,1,0,0,0,0,D",
+            {"action": "play-particles", "particles": "TSmoke", "waypoint": 3},
+            id="a-system",
+        ),
+        pytest.param(
+            "88,0,2,0,0,0,0,D",
+            {"action": "play-particles", "particles": 2, "waypoint": 3},
+            id="past-the-list",
         ),
         pytest.param(
             "106,9,TTANK,0,0,0,0,3",
@@ -681,7 +694,6 @@ NUMBERS = frozenset(
         "line",
         "local",
         "percent",
-        "particles",
         "seconds",
         "size",
         "sound-number",
@@ -933,6 +945,20 @@ def test_a_map_counts_in_the_rules_of_its_own_game(tmp_path: pathlib.Path, name:
 def _run(tmp_path: pathlib.Path, *arguments: str) -> int:
     extract = _extract(tmp_path / "extract")
     return t.main([*arguments, "--extract", str(extract), "--output", str(tmp_path / "missions")])
+
+
+@pytest.mark.parametrize(
+    ("name", "game"),
+    [
+        ("twomd.map", t.EXPANSION),
+        ("TWOMD.MAP", t.EXPANSION),
+        ("twomd", t.EXPANSION),
+        ("two.map", ""),
+        ("mdtwo.map", ""),
+    ],
+)
+def test_a_maps_name_ends_as_the_files_of_its_game_do(name: str, game: str) -> None:
+    assert t.game_of(name) == game
 
 
 def test_each_map_is_written_to_a_folder_of_its_own(tmp_path: pathlib.Path) -> None:

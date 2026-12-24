@@ -51,7 +51,8 @@ OUTPUT = REPO_ROOT / "generated" / "missions"
 Json: TypeAlias = "bool | int | float | str | list[Json] | dict[str, Json] | None"
 
 # Where a kind's numbers count from: the section of the rules that lists the things by position, to which a
-# map adds those of its own. The movies' list is in the art file.
+# map adds those of its own. The movies' list is in the art file. A particle system past its list's end stays
+# a number: the game knows more than the list names, in an order that no source gives (mission-particles.md).
 LISTS = {
     "aircraft": "AircraftTypes",
     "animation": "Animations",
@@ -59,6 +60,7 @@ LISTS = {
     "house": "Countries",
     "infantry": "InfantryTypes",
     "movie": "Movies",
+    "particles": "ParticleSystems",
     "superweapon": "SuperWeaponTypes",
     "unit": "VehicleTypes",
     "voxel": "VoxelAnims",
@@ -89,6 +91,7 @@ HIGHEST_SKILL = "maxiqlevels"  # and its one key that names no such thing, in lo
 NO_GROUP = -1  # the group of a team that is of its task force's, and of a task force that is of none
 LATER_SCRIPTS = 7  # how many the game's own list of scripts has gained since the maps were made (D-212)
 NEVER_BUILT = -1  # the technology level of what no house builds, which a type has without one
+EXPANSION = "md"  # what the names of the expansion's files, and of its maps, end in
 
 NUMBER = re.compile(r"-?[0-9]+")
 DECIMAL = re.compile(r"-?[0-9]+(\.[0-9]+)?")
@@ -205,6 +208,10 @@ class NumberedNames:
         if not 0 <= number < len(names):
             raise ValueError(f"no {kind} {number}")
         return names[number]
+
+    def count(self, kind: str) -> int:
+        """How many things of a kind in `LISTS` have a number."""
+        return len(self._names[kind])
 
     def is_described(self, name: str) -> bool:
         """Whether the map's own rules or the game's say anything of a type, and don't only list it."""
@@ -525,11 +532,13 @@ class MissionReader:
             return self._word(kind, _number(value))
         return {"cell": _cell_of, "enabled": _flag}.get(kind, _number)(value)
 
-    def _position(self, kind: str, number: int) -> str:
+    def _position(self, kind: str, number: int) -> str | int:
         """The name of the thing at a place in its list, noted as missing where it is a building that no rules
-        describe."""
+        describe. A particle system past the list's end stays its number."""
         if kind == "house" and number == EVERY_HOUSE:
             return ANYONE
+        if kind == "particles" and number >= self._names.count(kind):
+            return number
         name = self._names.name(kind, number)
         if kind == "building" and not self._names.is_described(name):
             self._missing.setdefault("buildings", set()).add(name)
@@ -745,10 +754,15 @@ def _switches(mission: IniFile, general: IniFile) -> IniFile:
     return parse_ini("".join(lines), general.source)
 
 
+def game_of(map_name: str) -> str:
+    """What the names of the files that a map was made for end in: EXPANSION, or nothing in the first game."""
+    return EXPANSION if map_name.lower().removesuffix(".map").endswith(EXPANSION) else ""
+
+
 def dump(path: pathlib.Path, extract: pathlib.Path, types: TriggerTypes) -> dict[str, Json]:
     """Read the mission map at `path`, with the rules, art and AI files in `extract` that it was made for."""
     name = path.stem.lower()
-    game = "md" if name.endswith("md") else ""
+    game = game_of(name)
     mission = read_ini(path)
     rules, art, general = (read_ini(extract / f"{file}{game}.ini") for file in ("rules", "art", "ai"))
     names = NumberedNames(rules, art, mission)

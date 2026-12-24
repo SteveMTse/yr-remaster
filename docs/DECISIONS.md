@@ -3402,6 +3402,61 @@ needs.
 Consequences: a goal's triggers have to be named in `mission.yaml` where the game shows the goal. A
 run takes longer, as a mission's own clocks run one after the other.
 
+## D-221 — A map of the first game's brings that game's rules with it (2026-12-21, M9)
+Context: the missions of M9 and M10 are maps of the first Red Alert 2, whose prices, strengths and
+levels they were made for, and whose units are the only ones that belong in them. Our rules are made
+of the expansion's, which changed some of those numbers and brought types, houses and mechanics of
+its own. The archives still hold the first game's rules, art, sounds and lists.
+Decision: `build_missions.py` lays the first game's rules over the expansion's, key by key, and the
+map's over both, wherever a map isn't one of the expansion's by its name. What comes of it is part
+of that map's own `rules.yaml`, which holds the difference from ours as before (D-197). Nobody
+builds a type that only the expansion lists. A key that the first game doesn't know stays as the
+expansion has it, since ours have the mechanics of the one alone: who resists mind control, what a
+garrison adds. The names, the briefing, the speeches and the tracks of such a map come from the
+first game's lists as well.
+Rejected: one file with the first game's rules, which each of its maps names before its own. A map's
+difference would then have to be taken from that file and not from ours, with a second way to undo
+what a template brings, to spare a few hundred generated lines that nobody reads. The first game's
+rules alone, since much that ours need isn't in them. The expansion's as they are, with only its
+types withheld: the missions would play with other prices and strengths than they were made for.
+Consequences: a map that places a unit of the expansion's keeps it, as PLAN asks; only building it
+is withheld. A change of our rules reaches these missions once they are built anew, as it does all.
+
+## D-222 — A particle system that a mission plays is an actor of its own (2026-12-21, M9)
+Context: a trigger of the first game's missions puts one of the game's particle systems at a waypoint,
+by its number in a list that the game makes, for smoke over a place or sparks from it. Ours had no
+particle systems; the import knew only the gas that a warhead spawns (D-126).
+Decision: the trigger dump names the system by its place in the rules' `[ParticleSystems]`, and a
+number past the list's end leaves the action out, since no source says which system the game counts
+there. `particle_systems.py` writes each system that behaves like smoke or sparks as an actor of its
+name, inheriting `^SmokeSystem` or `^SparkSystem`, with the numbers of the system and of its particle
+in ours, and an image of the smoke's frames. `PlayParticles` puts that actor at the waypoint, owned by
+nobody; its trait puts out particles that only the eye sees, from the local random, and the actor goes
+when its own time is over, counted in the simulation. Smoke that the wind moves, and keys that no
+source explains, are not shown: the lint names a mission that plays such a system.
+Rejected: upstream's `FloatingSpriteEmitter`, whose sprites neither slow down nor fade and whose actor
+stays; a layer of the world that plays every system by name, which the lint could only check against a
+list of its own; and effects shared by the simulation, as gas is, for what changes nothing in the game.
+Consequences: the expansion's systems are written, and the first game's missions play those
+(docs/design/mission-particles.md, open questions). A spark's light for one frame is not shown.
+
+## D-229 — A goal that the original never gives comes with the goal before it (2026-12-24, M9)
+Context: a mission's goal file names the triggers of the original that give each goal and that reach
+it. In one mission the only trigger that gives a goal starts asleep, and no trigger, team or script of
+any difficulty wakes it: the original never gives that goal, though a later trigger reaches it. Given
+by that trigger, the goal never comes, the goal book can't reach it, and the driver finds it
+unreachable, as it must: a chain that leads to a goal must not be broken.
+Decision: such a goal is given by the trigger that reaches the goal before it, so that the player
+has it from the moment it matters until the original's trigger reaches it. A comment in the goal file
+says why. The driver's test stays as strict as it was: a goal's trigger that nothing makes spring
+still fails a run to win.
+Rejected: giving the goal from the start, beside a goal that comes first in the mission's own order.
+Leaving it out: the original has its text and the trigger that reaches it, so it is one of the
+mission's goals. Exempting from the driver's test a goal whose trigger nothing wakes: that is the
+very break the test is there to find, and the next such goal would pass unseen.
+Consequences: the player sees one goal that the original's map would never have shown; its text and
+its end are the original's.
+
 ## D-250 — The iOS spike runs now, beside the last campaigns (2026-12-22, M12)
 Context: CLAUDE.md §3 and PLAN.md put the Mac first: M12, the iOS spike, was to start after M11, once
 the Mac version was complete. On 22 December M0 to M4, M7 and M11 were merged, M5, M6 and M8 were being

@@ -197,21 +197,46 @@ namespace OpenRA.Mods.YR.Missions
 		}
 	}
 
+	/// <summary>The trigger's house finished building or training one of a type.</summary>
+	public abstract class BuiltEvent : OwnHouseEvent
+	{
+		public override Occurrence ListensTo => Occurrence.Built;
+
+		protected abstract string BuiltType { get; }
+
+		protected override bool IsMetBy(Player house, MissionTriggers mission, in MissionMoment moment)
+		{
+			return moment.SourceOwner == house && moment.Source.Info.Name == BuiltType;
+		}
+	}
+
 	[Desc("The trigger's house finished a building of this type.")]
-	public sealed class BuildingBuiltEvent : OwnHouseEvent
+	public sealed class BuildingBuiltEvent : BuiltEvent
 	{
 		[FieldLoader.Require]
 		[MissionReference(MissionPart.Building)]
 		[Desc("The building's type.")]
 		public readonly string Type = null;
 
-		public override Occurrence ListensTo => Occurrence.Built;
-
-		protected override bool IsMetBy(Player house, MissionTriggers mission, in MissionMoment moment)
-		{
-			return moment.SourceOwner == house && moment.Source.Info.Name == Type;
-		}
+		protected override string BuiltType => Type;
 	}
+
+	[Desc("The trigger's house finished a unit of this type.")]
+	public class UnitBuiltEvent : BuiltEvent
+	{
+		[FieldLoader.Require]
+		[MissionReference(MissionPart.Unit)]
+		[Desc("The unit's type.")]
+		public readonly string Type = null;
+
+		protected override string BuiltType => Type;
+	}
+
+	[Desc("As UnitBuilt, for a soldier's type.")]
+	public sealed class InfantryTrainedEvent : UnitBuiltEvent { }
+
+	[Desc("As UnitBuilt, for an aircraft's type.")]
+	public sealed class AircraftBuiltEvent : UnitBuiltEvent { }
 
 	[Desc("This many of a type are in the world, or more, whoever has them.")]
 	public sealed class TypeExistsEvent : MissionEvent
@@ -252,6 +277,20 @@ namespace OpenRA.Mods.YR.Missions
 		public override bool IsMet(MissionTrigger trigger, in MissionMoment moment)
 		{
 			return true;
+		}
+	}
+
+	[Desc("The player has seen something of the house's on the map, at any time since the mission began.")]
+	public sealed class HouseDiscoveredEvent : OfHouseEvent
+	{
+		public override void WatchFromStart(MissionTrigger trigger)
+		{
+			trigger.Mission.Houses.AwaitDiscovery(Named(trigger));
+		}
+
+		public override bool IsMet(MissionTrigger trigger, in MissionMoment moment)
+		{
+			return trigger.Mission.Houses.IsDiscovered(Named(trigger));
 		}
 	}
 }

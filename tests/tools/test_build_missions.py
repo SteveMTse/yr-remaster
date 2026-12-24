@@ -24,15 +24,16 @@ from mission_map import Texts
 from mission_sounds import SoundLists
 from test_csf import _table
 from test_mission_map_to_rules import MAP, RULES
+from triggers_dump import EXPANSION
 
-MISSION = b.Mission(id="harvest", map="field.map", side="Allied")
-NAMES = "[FIELD.MAP]\nUIName=Name:Field\nBriefing=Brief:Field\n"
+MISSION = b.Mission(id="harvest", map="fieldmd.map", side="Allied")
+NAMES = "[FIELDMD.MAP]\nUIName=Name:Field\nBriefing=Brief:Field\n"
 
 
 def listed(*missions: tuple[str, str]) -> str:
     """A list of missions, each an id and a side."""
     rows = (f'[[mission]]\nid = "{id_}"\nmap = "{id_}.map"\nside = "{side}"\n' for id_, side in missions)
-    return "\n".join(['missions = "names.ini"', *rows])
+    return "\n".join(rows)
 
 
 def sources(names: str = NAMES, **strings: str) -> b.Sources:
@@ -41,11 +42,11 @@ def sources(names: str = NAMES, **strings: str) -> b.Sources:
     table = {key.replace("_", ":"): text for key, text in strings.items()}
     return b.Sources(
         book=unread,
+        strings=table,
         sounds=unread,
         speeches=unread,
         themes=unread,
         names=parse_ini(names, "names.ini"),
-        strings=table,
     )
 
 
@@ -56,9 +57,7 @@ def dump(*rectangles: list[int], action: str = "resize-view") -> dict[str, Any]:
 
 
 def test_the_list_keeps_its_order() -> None:
-    names, missions = b.load_list(listed(("second", "Yuri"), ("first", "Allied")))
-    assert names == "names.ini"
-    assert missions == [
+    assert b.load_list(listed(("second", "Yuri"), ("first", "Allied"))) == [
         b.Mission("second", "second.map", "Yuri"),
         b.Mission("first", "first.map", "Allied"),
     ]
@@ -79,9 +78,9 @@ def test_a_wrong_list_is_refused(missions: list[tuple[str, str]], message: str) 
 @pytest.mark.parametrize(
     "text",
     [
-        pytest.param("missions = ", id="no TOML"),
-        pytest.param('[[mission]]\nid = "one"\n', id="no names"),
-        pytest.param('missions = "names.ini"\n', id="no missions"),
+        pytest.param("mission = ", id="no TOML"),
+        pytest.param('[[mission]]\nid = "one"\n', id="no map"),
+        pytest.param("# none\n", id="no missions"),
         pytest.param(listed(("one", "Allied")).replace("side", "sied"), id="a wrong key"),
     ],
 )
@@ -92,7 +91,7 @@ def test_a_list_that_cant_be_read_is_refused(text: str) -> None:
 
 def test_every_mission_of_ours_has_its_own_part() -> None:
     """The mission's folder in git names its goals, without which the engine would end it at once."""
-    _, missions = b.load_list(b.LIST.read_text(encoding="utf-8"))
+    missions = b.load_list(b.LIST.read_text(encoding="utf-8"))
     assert missions
     for mission in missions:
         assert mission.map.endswith(".map")
@@ -100,7 +99,7 @@ def test_every_mission_of_ours_has_its_own_part() -> None:
 
 
 def test_the_menu_has_every_mission_in_the_lists_order() -> None:
-    _, missions = b.load_list(b.LIST.read_text(encoding="utf-8"))
+    missions = b.load_list(b.LIST.read_text(encoding="utf-8"))
     menu = (b.REPO_ROOT / "mods/yr/missions.yaml").read_text(encoding="utf-8").splitlines()
     assert [line.strip("\t:") for line in menu if line.startswith("\t")] == [
         mission.id for mission in missions
@@ -119,10 +118,10 @@ def test_a_missions_texts_are_one_line_each() -> None:
 
 
 def test_a_map_without_texts_is_refused() -> None:
-    with pytest.raises(b.BuildError, match=r"names\.ini has no field\.map"):
+    with pytest.raises(b.BuildError, match=r"names\.ini has no fieldmd\.map"):
         b.texts_of(MISSION, sources("[OTHER.MAP]\nUIName=Name:Field\n"))
     with pytest.raises(IniError, match="Briefing"):
-        b.texts_of(MISSION, sources("[FIELD.MAP]\nUIName=Name:Field\n", name_field="Harvest"))
+        b.texts_of(MISSION, sources("[FIELDMD.MAP]\nUIName=Name:Field\n", name_field="Harvest"))
     with pytest.raises(b.BuildError, match="the string table has no Brief:Field"):
         b.texts_of(MISSION, sources(name_field="Harvest"))
 
@@ -269,8 +268,11 @@ class Game:
         self.imported: list[str] = []
         self.lost = "\0"  # what of its frame the engine drops
         self.files: dict[str, str | bytes] = {
-            "field.map": MAP.replace("[Map]\n", "[Map]\nLocalSize=2,4,30,40\n") + OWN_RULES + added,
-            "names.ini": NAMES,
+            "fieldmd.map": MAP.replace("[Map]\n", "[Map]\nLocalSize=2,4,30,40\n") + OWN_RULES + added,
+            "missionmd.ini": NAMES,
+            "soundmd.ini": "[THorn]\nSounds=horn\n",
+            "evamd.ini": "[DialogList]\n",
+            "thememd.ini": THEMES,
         }
 
     def __call__(
@@ -304,21 +306,18 @@ def repo(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> pathlib.Pat
     """A checkout with a list of one mission, our part of it, and what the import of the rules extracted."""
     files = {
         "tools/import/ini_mapping.toml": MAPPING,
-        "tools/import/missions.toml": listed(("harvest", "Allied")).replace("harvest.map", "field.map"),
+        "tools/import/missions.toml": listed(("harvest", "Allied")).replace("harvest.map", "fieldmd.map"),
         "mods/yr/missions/harvest/mission.yaml": "World:\n",
         "generated/extract/rulesmd.ini": RULES + LAND + NUMBERS,
-        "generated/extract/rules.ini": RULES + LAND + NUMBERS,
-        "generated/extract/art.ini": "",
-        "generated/extract/ai.ini": "",
-        "generated/extract/soundmd.ini": "[THorn]\nSounds=horn\n",
-        "generated/extract/evamd.ini": "",
-        "generated/extract/thememd.ini": THEMES,
+        "generated/extract/artmd.ini": "",
+        "generated/extract/aimd.ini": "",
     }
     for name, text in files.items():
         path = tmp_path / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
-    table = _table([("Name:Field", [("Harvest", None)]), ("Brief:Field", [("Reap.", None)])])
+    labels = {"Name:Field": "Harvest", "Name:Meadow": "Meadow", "Brief:Field": "Reap."}
+    table = _table([(label, [(text, None)]) for label, text in labels.items()])
     (tmp_path / "generated/extract/ra2md.csf").write_bytes(table)
     monkeypatch.setattr(b, "REPO_ROOT", tmp_path)
     monkeypatch.setattr(b, "LIST", tmp_path / "tools/import/missions.toml")
@@ -352,6 +351,58 @@ def test_a_mission_is_made_whole_and_put_in_place(
     assert "harvest: trigger 01000003" in said, "what the triggers leave out"
 
 
+def test_a_mission_of_the_first_games_is_made_of_that_games_files(
+    repo: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The expansion's say everything otherwise, but for what the first game's say nothing of."""
+    game = Game()
+    field = (
+        str(game.files["fieldmd.map"]).replace(OWN_RULES, "").replace("[Basic]\n", "[Basic]\nTheme=TPolka\n")
+    )
+    game.files |= {
+        "field.map": field,
+        "mission.ini": NAMES.replace("FIELDMD", "FIELD").replace("Name:Field", "Name:Meadow"),
+        "sound.ini": "[THorn]\nSounds=oldhorn\n",
+        "eva.ini": "[DialogList]\n",
+        "theme.ini": "[Themes]\n1=TPolka\n[TPolka]\nSound=TPolka01\n",
+    }
+    listing = listed(("harvest", "Allied"), ("meadow", "Allied"))
+    listing = listing.replace("harvest.map", "fieldmd.map").replace("meadow.map", "field.map")
+    first = (LAND + NUMBERS).replace("Strength=50", "Strength=44").replace("Stray=3", "Stray=8")
+    for path, text in {
+        "tools/import/missions.toml": listing,
+        "mods/yr/missions/meadow/mission.yaml": "World:\n",
+        "generated/extract/rules.ini": RULES + first.replace("ROF=20\n", ""),
+        "generated/extract/art.ini": "",
+        "generated/extract/ai.ini": "",
+    }.items():
+        (repo / path).parent.mkdir(parents=True, exist_ok=True)
+        (repo / path).write_text(text, encoding="utf-8")
+
+    assert b.main([], run=game) == 0, capsys.readouterr().err
+    told = ("Files:", "HP:", "StartingMusic:", "StrayDistance:", "Title:")
+    made = {}
+    for mission in ("harvest", "meadow"):
+        place = repo / "mods/yr/maps/campaign" / mission
+        files = [
+            place / "rules.yaml",
+            place / "triggers.yaml",
+            repo / f"generated/missions/{mission}/frame.yaml",
+        ]
+        lines = [line.strip() for file in files for line in file.read_text(encoding="utf-8").splitlines()]
+        made[mission] = sorted(line for line in lines if line.startswith(told))
+    assert made == {
+        "harvest": ["Files: horn.wav", "HP: 70", "StrayDistance: 3c0", "Title: Harvest"],
+        "meadow": [
+            "Files: oldhorn.wav",
+            "HP: 44",
+            "StartingMusic: tpolka01",
+            "StrayDistance: 8c0",
+            "Title: Meadow",
+        ],
+    }
+
+
 def test_only_the_missions_that_are_named_are_made(repo: pathlib.Path) -> None:
     listing = repo / "tools/import/missions.toml"
     listing.write_text(
@@ -380,7 +431,7 @@ def test_a_mission_may_give_its_player_the_radar(
     repo: pathlib.Path, capsys: pytest.CaptureFixture[str], line: str, has_radar: bool
 ) -> None:
     game = Game()
-    game.files["field.map"] = str(game.files["field.map"]).replace(
+    game.files["fieldmd.map"] = str(game.files["fieldmd.map"]).replace(
         "[Basic]\n", f"[Basic]\n{line}HomeCell=99\n"
     )
     assert b.main([], run=game) == 0
@@ -408,7 +459,7 @@ def test_a_mission_may_begin_with_a_track(
     repo: pathlib.Path, capsys: pytest.CaptureFixture[str], line: str, music: list[str], told: list[str]
 ) -> None:
     game = Game()
-    game.files["field.map"] = str(game.files["field.map"]).replace("[Basic]\n", f"[Basic]\n{line}")
+    game.files["fieldmd.map"] = str(game.files["fieldmd.map"]).replace("[Basic]\n", f"[Basic]\n{line}")
     assert b.main([], run=game) == 0
     rules = (repo / "mods/yr/maps/campaign/harvest/rules.yaml").read_text(encoding="utf-8").splitlines()
     assert [line for line in rules if "Music" in line and "MusicPlaylist" not in line] == music
@@ -448,9 +499,9 @@ def test_the_announcer_is_of_the_missions_side(monkeypatch: pytest.MonkeyPatch) 
 @pytest.mark.usefixtures("repo")
 def test_the_book_of_rules_holds_our_own_keys_and_the_strings(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setitem(INDEX, "own", {"ttank": [["Health", "^Tank"]]})
-    book = b.read_sources("names.ini", [MISSION], "dotnet", Game()).book
+    book = b.read_sources([MISSION], "dotnet", Game())[EXPANSION].book
     assert book.own == {"ttank": (("Health", "^Tank"),)}
-    assert book.string_keys == {fluent_key("Name:Field"), fluent_key("Brief:Field")}
+    assert book.string_keys == {fluent_key(name) for name in ("Name:Field", "Name:Meadow", "Brief:Field")}
 
 
 def test_a_map_that_lost_a_part_of_its_frame_is_refused(
@@ -564,7 +615,7 @@ def test_only_a_mission_made_without_what_is_missing_drops_the_tags_of_what_it_l
 
 
 def test_a_list_with_a_mistake_makes_nothing(repo: pathlib.Path, capsys: pytest.CaptureFixture[str]) -> None:
-    (repo / "tools/import/missions.toml").write_text("missions = \n", encoding="utf-8")
+    (repo / "tools/import/missions.toml").write_text("mission = \n", encoding="utf-8")
     assert b.main([], run=Game()) == 1
     assert "error: the list of missions can't be read" in capsys.readouterr().err
 

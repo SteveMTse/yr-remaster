@@ -1,0 +1,6 @@
+# The Pentagon.
+World:
+	MissionGoals:
+		Goals:
+			pentagon:
+				Text: csf-mission-sov01a

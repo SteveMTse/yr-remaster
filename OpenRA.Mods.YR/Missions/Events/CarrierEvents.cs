@@ -91,15 +91,56 @@ namespace OpenRA.Mods.YR.Missions
 		}
 	}
 
-	[Desc("A carrier was damaged, by whatever it was, and has a quarter of its health left or less.")]
-	public sealed class QuarterHealthEvent : MissionEvent
+	/// <summary>A carrier was damaged in a way that counts, and has no more than a share of its health left.</summary>
+	public abstract class HealthShareEvent : MissionEvent
 	{
 		public override Occurrence ListensTo => Occurrence.Attacked;
 
-		public override bool IsMet(MissionTrigger trigger, in MissionMoment moment)
+		/// <summary>The carrier has one in this many of its health points left, or less.</summary>
+		protected abstract int OneIn { get; }
+
+		/// <summary>Whether the damage counts, by what did it.</summary>
+		protected virtual bool Counts(in MissionMoment moment)
 		{
-			return moment.CarrierHP <= moment.CarrierMaxHP / 4;
+			return true;
 		}
+
+		public sealed override bool IsMet(MissionTrigger trigger, in MissionMoment moment)
+		{
+			return moment.CarrierHP <= moment.CarrierMaxHP / OneIn && Counts(moment);
+		}
+	}
+
+	[Desc("A carrier was damaged, by whatever it was, and has a quarter of its health left or less.")]
+	public sealed class QuarterHealthEvent : HealthShareEvent
+	{
+		protected override int OneIn => 4;
+	}
+
+	/// <summary>
+	/// Somebody's fire damaged a carrier. The world's own damage, which a trigger's blast, radiation and a virus's gas do
+	/// (D-122), and the carrier's to itself, which burning and a script that sets its health do, are nobody's.
+	/// </summary>
+	public abstract class HealthInCombatEvent : HealthShareEvent
+	{
+		protected sealed override bool Counts(in MissionMoment moment)
+		{
+			var source = moment.Source;
+			return source != moment.Carrier && source != source.World.WorldActor;
+		}
+	}
+
+	[Desc("Somebody's fire damaged a carrier, a friend's too, and it has half of its health left or less. The world's own",
+		"damage doesn't count, nor the carrier's to itself.")]
+	public sealed class HalfHealthInCombatEvent : HealthInCombatEvent
+	{
+		protected override int OneIn => 2;
+	}
+
+	[Desc("As HalfHealthInCombat, with a quarter of its health left or less.")]
+	public sealed class QuarterHealthInCombatEvent : HealthInCombatEvent
+	{
+		protected override int OneIn => 4;
 	}
 
 	[Desc("A carrier is lost, however that came about: a sale counts, another side's taking it, and its going into a",

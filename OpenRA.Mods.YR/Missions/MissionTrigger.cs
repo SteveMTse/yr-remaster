@@ -91,6 +91,19 @@ namespace OpenRA.Mods.YR.Missions
 		public bool IsRunning { get; private set; }
 
 		/// <summary>
+		/// Called once for each trigger of the map as the game begins, whether or not it is enabled then; not for one that its
+		/// tag makes anew.
+		/// </summary>
+		public void WatchFromStart()
+		{
+			foreach (var e in conditions)
+				e.WatchFromStart(this);
+
+			foreach (var e in events)
+				e.WatchFromStart(this);
+		}
+
+		/// <summary>
 		/// Has the trigger look at its events from the next tick on, as everything that this one looks at happened before;
 		/// nothing if it is enabled already.
 		/// </summary>
