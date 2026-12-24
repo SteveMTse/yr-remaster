@@ -13,15 +13,14 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using OpenRA.Mods.Common.Installer;
-using FS = OpenRA.FileSystem.FileSystem;
 
 namespace OpenRA.Mods.YR.Installer
 {
 	/// <summary>
 	/// Copies files as <c>Copy</c> does, but gives each its name only once it is whole and the same as the game's file. The
 	/// game takes a file that is there for installed, so one that a power cut left half-written, or a bad read made
-	/// another, would never be copied again. Where the host has a way to
-	/// the player's folders, each file is downloaded before it is copied, as it may be only in the cloud (D-289).
+	/// another, would never be copied again. Where the host has a way to the player's folders, each file is downloaded
+	/// before it is copied, as it may be only in the cloud (D-289).
 	/// </summary>
 	public class CopyWholeSourceAction : ISourceAction
 	{
@@ -50,10 +49,8 @@ namespace OpenRA.Mods.YR.Installer
 
 				// The engine's copy would fail at a missing file with no word of which it is.
 				var written = Path.Combine(path, actionYaml.Value, node.Value.Value);
-				var source = FS.ResolveCaseInsensitivePath(written)
+				var source = FolderAccess.Fetch(folderAccess, written)
 					?? throw new FileNotFoundException($"The game's folder has no {node.Value.Value}.", written);
-
-				folderAccess?.Download(source);
 
 				// A folder of its own lets the file keep its name, which the installer shows while it copies.
 				var folder = target + ".partial";

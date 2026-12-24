@@ -9,6 +9,8 @@
  */
 #endregion
 
+using FS = OpenRA.FileSystem.FileSystem;
+
 namespace OpenRA.Mods.YR.Installer
 {
 	/// <summary>
@@ -25,7 +27,8 @@ namespace OpenRA.Mods.YR.Installer
 
 		/// <summary>
 		/// Waits until the contents of the file at <paramref name="path"/> are on the device, downloading them where they
-		/// are only in the cloud. Throws an <see cref="System.IO.IOException"/> when they can't be.
+		/// are only in the cloud, also for a file that the folder shows under another name until then. A path with no file
+		/// is no error. Throws an <see cref="System.IO.IOException"/> when the contents can't be downloaded.
 		/// </summary>
 		void Download(string path);
 	}
@@ -35,5 +38,20 @@ namespace OpenRA.Mods.YR.Installer
 	{
 		/// <summary>Set by the host before the game starts. Null where the installer's own folders can be read (D-241).</summary>
 		public static IFolderAccess Current { get; set; }
+
+		/// <summary>
+		/// The file at <paramref name="path"/>, by its name in any case, with its contents downloaded through
+		/// <paramref name="access"/> unless that is null; or null when the folder has no such file.
+		/// </summary>
+		public static string Fetch(IFolderAccess access, string path)
+		{
+			var found = FS.ResolveCaseInsensitivePath(path);
+			if (access == null)
+				return found;
+
+			// iCloud Drive may show a file that is only in the cloud under another name until it is downloaded.
+			access.Download(found ?? path);
+			return found ?? FS.ResolveCaseInsensitivePath(path);
+		}
 	}
 }

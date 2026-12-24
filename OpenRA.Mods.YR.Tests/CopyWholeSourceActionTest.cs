@@ -252,6 +252,38 @@ label-copying-filename-progress = Copying { $filename }, { $progress } %
 		}
 
 		[Test]
+		public void AFileThatTheFolderShowsUnderAnotherNameIsDownloadedByItsOwn()
+		{
+			// iCloud Drive may show a file that is only in the cloud as a hidden stand-in until it is downloaded.
+			var written = Path.Combine(release, "data", "original-first.dat");
+			File.WriteAllText(Path.Combine(release, "Data", ".ORIGINAL-FIRST.DAT.icloud"), "");
+			var filesApp = new FolderAccessStandIn
+			{
+				Downloading = path =>
+				{
+					if (path == written)
+						File.WriteAllText(Source("first.dat"), "downloaded");
+				}
+			};
+
+			Install(new CopyWholeSourceAction(filesApp), _ => { }, new List<string>(), "first.dat");
+			Assert.That(filesApp.Downloaded, Is.EqualTo(new[] { written }));
+			Assert.That(File.ReadAllText(Target("first.dat")), Is.EqualTo("downloaded"));
+		}
+
+		[Test]
+		public void AFileThatTheReleaseLacksIsNamedAfterTheHostLookedForIt()
+		{
+			var written = Path.Combine(release, "data", "original-first.dat");
+			var filesApp = new FolderAccessStandIn();
+			Assert.That(
+				() => Install(new CopyWholeSourceAction(filesApp), _ => { }, new List<string>(), "first.dat"),
+				Throws.TypeOf<FileNotFoundException>().With.Property(nameof(FileNotFoundException.FileName)).EqualTo(written));
+			Assert.That(filesApp.Downloaded, Is.EqualTo(new[] { written }));
+			Assert.That(Directory.Exists(content), Is.False);
+		}
+
+		[Test]
 		public void AnInstalledFileIsNotDownloaded()
 		{
 			File.WriteAllText(Source("first.dat"), "the game");

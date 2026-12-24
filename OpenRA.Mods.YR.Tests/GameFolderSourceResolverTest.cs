@@ -245,6 +245,25 @@ namespace OpenRA.Mods.YR.Tests
 		}
 
 		[Test]
+		public void AnIdFileThatTheFolderShowsUnderAnotherNameIsDownloadedByItsOwn()
+		{
+			// iCloud Drive may show a file that is only in the cloud as a hidden stand-in until it is downloaded.
+			var game = Folder("game", (".game.dat.icloud", ""));
+			var written = Path.Combine(game, "game.dat");
+			var player = new FolderAccessStandIn(game)
+			{
+				Downloading = path =>
+				{
+					if (path == written)
+						File.WriteAllText(path, "the game");
+				}
+			};
+
+			Assert.That(Find(Source("", ("game.dat", "the game")), player), Is.EqualTo(game));
+			Assert.That(player.Downloaded, Is.EqualTo(new[] { written }));
+		}
+
+		[Test]
 		public void AFolderWhoseIdFilesCannotBeDownloadedIsNoSource()
 		{
 			var game = Folder("game", ("game.dat", "the game"));

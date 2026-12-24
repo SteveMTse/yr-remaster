@@ -15,7 +15,6 @@ using System.IO;
 using System.Linq;
 using OpenRA.Mods.Common;
 using OpenRA.Mods.Common.Installer;
-using FS = OpenRA.FileSystem.FileSystem;
 
 namespace OpenRA.Mods.YR.Installer
 {
@@ -69,11 +68,7 @@ namespace OpenRA.Mods.YR.Installer
 				if (modSource.IDFiles != null)
 				{
 					foreach (var idFile in modSource.IDFiles.Nodes)
-					{
-						var path = FS.ResolveCaseInsensitivePath(Path.Combine(folder, idFile.Key));
-						if (path != null)
-							folderAccess.Download(path);
-					}
+						FolderAccess.Fetch(folderAccess, Path.Combine(folder, idFile.Key));
 				}
 
 				if (HoldsTheGame(folder, modSource))
