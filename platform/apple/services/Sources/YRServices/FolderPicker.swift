@@ -16,6 +16,9 @@ final class FolderPicker: NSObject, UIDocumentPickerDelegate {
 
 	private let answer: (FolderChoice) -> Void
 
+	/// The picker's sheet, while UIKit keeps it.
+	private weak var sheet: UIDocumentPickerViewController?
+
 	private init(answer: @escaping (FolderChoice) -> Void) {
 		self.answer = answer
 	}
@@ -38,6 +41,12 @@ final class FolderPicker: NSObject, UIDocumentPickerDelegate {
 
 	/// Shows the picker over the app's window, and calls `answer` once the player has chosen.
 	private static func show(answer: @escaping (FolderChoice) -> Void) {
+		// A sheet that UIKit closed, or never showed, without a word to its delegate would stand in the way of
+		// every later one, and keep its caller waiting for good.
+		if let earlier = shown, earlier.sheet?.presentingViewController == nil {
+			earlier.finish(.none(.cancelled))
+		}
+
 		guard shown == nil else {
 			answer(.none(.busy))
 			return
@@ -55,6 +64,7 @@ final class FolderPicker: NSObject, UIDocumentPickerDelegate {
 
 		let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.folder])
 		let delegate = FolderPicker(answer: answer)
+		delegate.sheet = picker
 		picker.delegate = delegate
 
 		// Only Cancel closes the picker without a choice: the delegate might not hear of a sheet that a swipe
@@ -80,7 +90,10 @@ final class FolderPicker: NSObject, UIDocumentPickerDelegate {
 	}
 
 	private func finish(_ choice: FolderChoice) {
-		Self.shown = nil
+		if Self.shown === self {
+			Self.shown = nil
+		}
+
 		answer(choice)
 	}
 }
