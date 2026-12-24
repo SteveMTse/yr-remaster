@@ -9,6 +9,9 @@
  */
 #endregion
 
+using System;
+using System.IO;
+using System.Linq;
 using FS = OpenRA.FileSystem.FileSystem;
 
 namespace OpenRA.Mods.YR.Installer
@@ -27,8 +30,9 @@ namespace OpenRA.Mods.YR.Installer
 
 		/// <summary>
 		/// Waits until the contents of the file at <paramref name="path"/> are on the device, downloading them where they
-		/// are only in the cloud, also for a file that the folder shows under another name until then. A path with no file
-		/// is no error. Throws an <see cref="System.IO.IOException"/> when the contents can't be downloaded.
+		/// are only in the cloud, also for a file that the folder shows as a hidden stand-in until then. A path with no file
+		/// is no error where only the file system answers for it, though a cloud's provider may answer with an error of its
+		/// own. Throws an <see cref="IOException"/> when the contents can't be downloaded.
 		/// </summary>
 		void Download(string path);
 	}
@@ -36,6 +40,9 @@ namespace OpenRA.Mods.YR.Installer
 	/// <summary>The host's <see cref="IFolderAccess"/>, for the content installer.</summary>
 	public static class FolderAccess
 	{
+		// The end of the name of iCloud Drive's hidden stand-in, ".<name>.icloud", for a file that is only in the cloud.
+		const string StandInEnd = ".icloud";
+
 		/// <summary>Set by the host before the game starts. Null where the installer's own folders can be read (D-241).</summary>
 		public static IFolderAccess Current { get; set; }
 
@@ -49,9 +56,24 @@ namespace OpenRA.Mods.YR.Installer
 			if (access == null)
 				return found;
 
-			// iCloud Drive may show a file that is only in the cloud under another name until it is downloaded.
-			access.Download(found ?? path);
+			access.Download(found ?? FileInTheCloud(path) ?? path);
 			return found ?? FS.ResolveCaseInsensitivePath(path);
+		}
+
+		// iCloud Drive may show a file that is only in the cloud as a hidden stand-in until it is downloaded, and downloads it
+		// by its own name, in the stand-in's case: on an iPhone's disk, which minds case, a name in another case is no file.
+		static string FileInTheCloud(string path)
+		{
+			var folder = FS.ResolveCaseInsensitivePath(Path.GetDirectoryName(path));
+			if (folder == null)
+				return null;
+
+			var standIn = "." + Path.GetFileName(path) + StandInEnd;
+			var name = Directory.EnumerateFiles(folder)
+				.Select(Path.GetFileName)
+				.FirstOrDefault(entry => entry.Equals(standIn, StringComparison.OrdinalIgnoreCase));
+
+			return name == null ? null : Path.Combine(folder, name[1..^StandInEnd.Length]);
 		}
 	}
 }

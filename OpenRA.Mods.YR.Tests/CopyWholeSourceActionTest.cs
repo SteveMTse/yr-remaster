@@ -252,23 +252,35 @@ label-copying-filename-progress = Copying { $filename }, { $progress } %
 		}
 
 		[Test]
-		public void AFileThatTheFolderShowsUnderAnotherNameIsDownloadedByItsOwn()
+		public void AFileThatTheFolderShowsAsAStandInIsDownloadedByItsOwnName()
 		{
-			// iCloud Drive may show a file that is only in the cloud as a hidden stand-in until it is downloaded.
-			var written = Path.Combine(release, "data", "original-first.dat");
+			// iCloud Drive may show a file that is only in the cloud as a hidden stand-in until it is downloaded, and knows
+			// the file by its own name only, in its own case.
 			File.WriteAllText(Path.Combine(release, "Data", ".ORIGINAL-FIRST.DAT.icloud"), "");
 			var filesApp = new FolderAccessStandIn
 			{
 				Downloading = path =>
 				{
-					if (path == written)
-						File.WriteAllText(Source("first.dat"), "downloaded");
+					if (Path.GetFileName(path) == "ORIGINAL-FIRST.DAT")
+						File.WriteAllText(path, "downloaded");
 				}
 			};
 
 			Install(new CopyWholeSourceAction(filesApp), _ => { }, new List<string>(), "first.dat");
-			Assert.That(filesApp.Downloaded, Is.EqualTo(new[] { written }));
+			Assert.That(filesApp.Downloaded.Select(Path.GetFileName), Is.EqualTo(new[] { "ORIGINAL-FIRST.DAT" }));
 			Assert.That(File.ReadAllText(Target("first.dat")), Is.EqualTo("downloaded"));
+		}
+
+		[Test]
+		public void TheHostGetsThePathWithoutTheDefinitionsDot()
+		{
+			// The game's definitions copy from ".", the folder itself.
+			File.WriteAllText(Source("first.dat"), "the game");
+			var filesApp = new FolderAccessStandIn();
+			var files = new MiniYaml(".", new[] { new MiniYamlNode(Target("first.dat"), "data/original-first.dat") });
+
+			new CopyWholeSourceAction(filesApp).RunActionOnSource(files, release, null, new List<string>(), _ => { });
+			Assert.That(filesApp.Downloaded, Is.EqualTo(new[] { Path.Combine(release, "data", "original-first.dat") }).IgnoreCase);
 		}
 
 		[Test]

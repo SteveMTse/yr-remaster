@@ -55,8 +55,9 @@ namespace OpenRA.Mods.YR.Installer
 						InstallFromSourceLogic.CopyingFilename, "filename", Path.GetFileName(target)));
 				}
 
-				// The engine's copy would fail at a missing file with no word of which it is.
-				var written = Path.Combine(path, actionYaml.Value, node.Value.Value);
+				// The engine's copy would fail at a missing file with no word of which it is. The host and the log get the path
+				// without the definition's "." and ".." in it.
+				var written = Path.GetFullPath(Path.Combine(path, actionYaml.Value, node.Value.Value));
 				var source = FolderAccess.Fetch(folderAccess, written)
 					?? throw new FileNotFoundException($"The game's folder has no {node.Value.Value}.", written);
 
