@@ -20,18 +20,22 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 	/// The strip of control groups that a finger uses for the keys 1 to 0 (docs/design/touch-input.md): a tap
 	/// selects a group, a double tap also shows it, and a hold makes the selection that group.
 	/// </summary>
-	public class ControlGroupStripLogic : ChromeLogic
+	public class ControlGroupStripLogic : ChromeLogic, INotifyRelayout
 	{
 		readonly World world;
 		readonly bool[] groupHasUnits;
+		readonly Widget groups;
+		readonly int spacing;
 
 		[ObjectCreator.UseCtor]
 		public ControlGroupStripLogic(Widget widget, World world, WorldRenderer worldRenderer, Dictionary<string, MiniYaml> logicArgs)
 		{
 			this.world = world;
-			var spacing = logicArgs.TryGetValue("Spacing", out var entry) ? FieldLoader.GetValue<int>("Spacing", entry.Value) : 4;
+			spacing = 4;
+			if (logicArgs.TryGetValue("Spacing", out var entry))
+				spacing = FieldLoader.GetValue<int>("Spacing", entry.Value);
 
-			var groups = widget.Get("GROUPS");
+			groups = widget.Get("GROUPS");
 			var template = groups.Get<ControlGroupButtonWidget>("GROUP_TEMPLATE");
 			groups.RemoveChild(template);
 
@@ -43,7 +47,6 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 				var group = i;
 				var label = labels[i];
 				var button = (ControlGroupButtonWidget)template.Clone();
-				button.Bounds.X = template.Bounds.X + group * (template.Bounds.Width + spacing);
 				button.GetText = () => label;
 				button.IsHighlighted = () => groupHasUnits[group];
 				button.OnClick = () => world.ControlGroups.SelectControlGroup(group);
@@ -57,13 +60,31 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 				groups.AddChild(button);
 			}
 
-			groups.Bounds.Width = template.Bounds.X + labels.Length * (template.Bounds.Width + spacing) - spacing;
+			PlaceButtons();
 
 			var shown = true;
 			groups.IsVisible = () => shown;
 			var fold = widget.Get<ButtonWidget>("FOLD");
 			fold.GetText = () => shown ? "<" : ">";
 			fold.OnClick = () => shown = !shown;
+		}
+
+		void INotifyRelayout.Relayout(WindowLayout before, WindowLayout after)
+		{
+			PlaceButtons();
+		}
+
+		// In a row from where the template stands, each as wide as the layout makes it.
+		void PlaceButtons()
+		{
+			var x = groups.Children.Count > 0 ? groups.Children[0].Bounds.X : 0;
+			foreach (var button in groups.Children)
+			{
+				button.Bounds.X = x;
+				x += button.Bounds.Width + spacing;
+			}
+
+			groups.Bounds.Width = x - spacing;
 		}
 
 		// Once a tick rather than in every frame's drawing, as the groups' query allocates.

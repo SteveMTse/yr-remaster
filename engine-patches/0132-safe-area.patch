@@ -1,0 +1,224 @@
+Lets a window keep the UI clear of what covers its screen (D-285).
+
+A phone's screen has edges that a camera's housing, rounded corners or a
+home indicator cover. A platform window now says which part of it is
+clear: IPlatformWindow.SafeArea, the whole window where nothing covers
+it, as an SDL 2 window always says. The world is still drawn to the
+window's edges, while the UI's root stands at the safe area's corner and
+WINDOW_WIDTH and WINDOW_HEIGHT are the safe area's size, so that every
+window that a mod lays out keeps clear of the covered edges. A widget
+that fills the window, such as the world's viewport, reaches its edges
+with the new SAFE_INSET_LEFT, SAFE_INSET_TOP, SAFE_INSET_RIGHT and
+SAFE_INSET_BOTTOM. A dropdown's mask covers the whole window; a
+dropdown's panel and a tooltip turn back at the safe area's edges, and a
+production palette shows the rows that fit above its bottom edge.
+Nothing changes where the safe area is the whole window.
+
+diff -ruN a/OpenRA.Game/Graphics/PlatformInterfaces.cs b/OpenRA.Game/Graphics/PlatformInterfaces.cs
+--- a/OpenRA.Game/Graphics/PlatformInterfaces.cs
++++ b/OpenRA.Game/Graphics/PlatformInterfaces.cs
+@@ -56,6 +56,14 @@
+ 		float NativeWindowScale { get; }
+ 		float EffectiveWindowScale { get; }
+ 		Size SurfaceSize { get; }
++
++		/// <summary>
++		/// The part of the window, in the units of <see cref="EffectiveWindowSize"/>, that the device leaves clear,
++		/// such as of a camera's housing or the screen's rounded corners: the UI lays its widgets out inside it,
++		/// and the world is drawn to the window's edges. The whole window where nothing covers it.
++		/// </summary>
++		Rectangle SafeArea { get; }
++
+ 		int DisplayCount { get; }
+ 		int CurrentDisplay { get; }
+ 		bool HasInputFocus { get; }
+diff -ruN a/OpenRA.Game/Renderer.cs b/OpenRA.Game/Renderer.cs
+--- a/OpenRA.Game/Renderer.cs
++++ b/OpenRA.Game/Renderer.cs
+@@ -436,6 +436,7 @@
+ 		}
+ 
+ 		public Size Resolution => Window.EffectiveWindowSize;
++		public Rectangle SafeArea => Window.SafeArea;
+ 		public Size NativeResolution => Window.NativeWindowSize;
+ 		public float WindowScale => Window.EffectiveWindowScale;
+ 		public float NativeWindowScale => Window.NativeWindowScale;
+diff -ruN a/OpenRA.Game/Widgets/Widget.cs b/OpenRA.Game/Widgets/Widget.cs
+--- a/OpenRA.Game/Widgets/Widget.cs
++++ b/OpenRA.Game/Widgets/Widget.cs
+@@ -24,7 +24,7 @@
+ 	{
+ 		public const int Timestep = 40;
+ 
+-		public static Widget Root = new ContainerWidget();
++		public static Widget Root = new RootWidget();
+ 
+ 		public static TickTime LastTickTime = new(() => Timestep, Game.RunTime);
+ 
+@@ -282,16 +282,16 @@
+ 			defaultCursor = ChromeMetrics.Get<string>("DefaultCursor");
+ 
+ 			// Parse the YAML equations to find the widget bounds
++			var safeArea = Game.Renderer.SafeArea;
+ 			var parentBounds = (Parent == null)
+-				? new WidgetBounds(0, 0, Game.Renderer.Resolution.Width, Game.Renderer.Resolution.Height)
++				? new WidgetBounds(0, 0, safeArea.Width, safeArea.Height)
+ 				: Parent.Bounds;
+ 
+ 			var substitutions = args.TryGetValue("substitutions", out var subs) ?
+ 				new Dictionary<string, int>((Dictionary<string, int>)subs) :
+ 				new Dictionary<string, int>();
+ 
+-			substitutions.Add("WINDOW_WIDTH", Game.Renderer.Resolution.Width);
+-			substitutions.Add("WINDOW_HEIGHT", Game.Renderer.Resolution.Height);
++			AddWindowSubstitutions(substitutions, safeArea, Game.Renderer.Resolution);
+ 			substitutions.Add("PARENT_WIDTH", parentBounds.Width);
+ 			substitutions.Add("PARENT_HEIGHT", parentBounds.Height);
+ 
+@@ -307,6 +307,23 @@
+ 			Bounds = new WidgetBounds(x, y, width, height);
+ 		}
+ 
++		/// <summary>
++		/// Adds the layout variables of a window of size <paramref name="window"/> with
++		/// <paramref name="safeArea"/>: WINDOW_WIDTH and WINDOW_HEIGHT, the safe area's size, in which the root
++		/// lays its windows out, and SAFE_INSET_LEFT, SAFE_INSET_TOP, SAFE_INSET_RIGHT and SAFE_INSET_BOTTOM, the
++		/// window's edges that the safe area leaves out, to which a widget that fills the window reaches.
++		/// </summary>
++		public static void AddWindowSubstitutions(
++			Dictionary<string, int> substitutions, Rectangle safeArea, Size window)
++		{
++			substitutions.Add("WINDOW_WIDTH", safeArea.Width);
++			substitutions.Add("WINDOW_HEIGHT", safeArea.Height);
++			substitutions.Add("SAFE_INSET_LEFT", safeArea.Left);
++			substitutions.Add("SAFE_INSET_TOP", safeArea.Top);
++			substitutions.Add("SAFE_INSET_RIGHT", window.Width - safeArea.Right);
++			substitutions.Add("SAFE_INSET_BOTTOM", window.Height - safeArea.Bottom);
++		}
++
+ 		public void PostInit(WidgetArgs args)
+ 		{
+ 			if (Logic.Length == 0)
+@@ -616,6 +633,12 @@
+ 		}
+ 
+ 		public Widget Get(string id) { return Get<Widget>(id); }
++	}
++
++	/// <summary>The parent of every window, which stands at the corner of the window's safe area.</summary>
++	sealed class RootWidget : ContainerWidget
++	{
++		public override int2 RenderOrigin => Game.Renderer?.SafeArea.Location ?? int2.Zero;
+ 	}
+ 
+ 	public class ContainerWidget : Widget
+diff -ruN a/OpenRA.Mods.Common/Widgets/DropDownButtonWidget.cs b/OpenRA.Mods.Common/Widgets/DropDownButtonWidget.cs
+--- a/OpenRA.Mods.Common/Widgets/DropDownButtonWidget.cs
++++ b/OpenRA.Mods.Common/Widgets/DropDownButtonWidget.cs
+@@ -111,18 +111,20 @@
+ 				throw new InvalidOperationException("Attempted to attach a panel to an open dropdown");
+ 			panel = p;
+ 
+-			// Mask to prevent any clicks from being sent to other widgets
++			panelRoot = PanelRoot == null ? Ui.Root : Ui.Root.Get(PanelRoot);
++
++			// Mask to prevent any clicks from being sent to other widgets, over the whole window
++			var maskOrigin = panelRoot.RenderOrigin;
++			var window = Game.Renderer.Resolution;
+ 			fullscreenMask = new MaskWidget
+ 			{
+-				Bounds = new WidgetBounds(0, 0, Game.Renderer.Resolution.Width, Game.Renderer.Resolution.Height)
++				Bounds = new WidgetBounds(-maskOrigin.X, -maskOrigin.Y, window.Width, window.Height)
+ 			};
+ 
+ 			fullscreenMask.OnMouseDown += mi => { Game.Sound.PlayNotification(ModRules, null, "Sounds", ClickSound, null); RemovePanel(); };
+ 			if (onCancel != null)
+ 				fullscreenMask.OnMouseDown += _ => onCancel();
+ 
+-			panelRoot = PanelRoot == null ? Ui.Root : Ui.Root.Get(PanelRoot);
+-
+ 			panelRoot.AddChild(fullscreenMask);
+ 
+ 			var oldBounds = panel.Bounds;
+@@ -133,7 +135,7 @@
+ 				panelX += (Bounds.Width - oldBounds.Width) / 2;
+ 
+ 			var panelY = RenderOrigin.Y + Bounds.Height - panelRoot.RenderOrigin.Y;
+-			if (panelY + oldBounds.Height > Game.Renderer.Resolution.Height)
++			if (panelRoot.RenderOrigin.Y + panelY + oldBounds.Height > Game.Renderer.SafeArea.Bottom)
+ 				panelY -= Bounds.Height + oldBounds.Height;
+ 
+ 			panel.Bounds = new WidgetBounds(
+diff -ruN a/OpenRA.Mods.Common/Widgets/Logic/Ingame/ClassicProductionLogic.cs b/OpenRA.Mods.Common/Widgets/Logic/Ingame/ClassicProductionLogic.cs
+--- a/OpenRA.Mods.Common/Widgets/Logic/Ingame/ClassicProductionLogic.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/Ingame/ClassicProductionLogic.cs
+@@ -166,7 +166,8 @@
+ 
+ 		static void SetMaximumVisibleRows(ProductionPaletteWidget productionPalette)
+ 		{
+-			var screenHeight = Game.Renderer.Resolution.Height;
++			// The UI is laid out in the window's safe area.
++			var screenHeight = Game.Renderer.SafeArea.Height;
+ 
+ 			// Get height of currently displayed icons
+ 			var containerWidget = Ui.Root.GetOrNull<ContainerWidget>("SIDEBAR_PRODUCTION");
+diff -ruN a/OpenRA.Mods.Common/Widgets/Logic/Settings/DisplaySettingsLogic.cs b/OpenRA.Mods.Common/Widgets/Logic/Settings/DisplaySettingsLogic.cs
+--- a/OpenRA.Mods.Common/Widgets/Logic/Settings/DisplaySettingsLogic.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/Settings/DisplaySettingsLogic.cs
+@@ -512,17 +512,18 @@
+ 			if (w.Id == "BADGES_CONTAINER" || w.Id == "SETTINGS_TAB_CONTAINER")
+ 				return;
+ 
++			var safeArea = Game.Renderer.SafeArea;
+ 			var parentBounds = w.Parent == null
+-				? new WidgetBounds(0, 0, Game.Renderer.Resolution.Width, Game.Renderer.Resolution.Height)
++				? new WidgetBounds(0, 0, safeArea.Width, safeArea.Height)
+ 				: w.Parent.Bounds;
+ 
+ 			var substitutions = new Dictionary<string, int>
+ 			{
+-				{ "WINDOW_WIDTH", Game.Renderer.Resolution.Width },
+-				{ "WINDOW_HEIGHT", Game.Renderer.Resolution.Height },
+ 				{ "PARENT_WIDTH", parentBounds.Width },
+ 				{ "PARENT_HEIGHT", parentBounds.Height }
+ 			};
++
++			Widget.AddWindowSubstitutions(substitutions, safeArea, Game.Renderer.Resolution);
+ 
+ 			var readOnlySubstitutions = new ReadOnlyDictionary<string, int>(substitutions);
+ 			var width = w.Width?.Evaluate(readOnlySubstitutions) ?? 0;
+diff -ruN a/OpenRA.Mods.Common/Widgets/TooltipContainerWidget.cs b/OpenRA.Mods.Common/Widgets/TooltipContainerWidget.cs
+--- a/OpenRA.Mods.Common/Widgets/TooltipContainerWidget.cs
++++ b/OpenRA.Mods.Common/Widgets/TooltipContainerWidget.cs
+@@ -96,12 +96,13 @@
+ 				var pos = Viewport.LastMousePos + scale * CursorOffset;
+ 				if (tooltip != null)
+ 				{
+-					// If the tooltip overlaps the right edge of the screen, move it left until it fits
+-					if (pos.X + tooltip.Bounds.Right > Game.Renderer.Resolution.Width)
+-						pos = pos.WithX(Game.Renderer.Resolution.Width - tooltip.Bounds.Right);
++					// If the tooltip overlaps the right edge of the safe area, move it left until it fits
++					var safeArea = Game.Renderer.SafeArea;
++					if (pos.X + tooltip.Bounds.Right > safeArea.Right)
++						pos = pos.WithX(safeArea.Right - tooltip.Bounds.Right);
+ 
+-					// If the tooltip overlaps the bottom edge of the screen, switch tooltip above cursor
+-					if (pos.Y + tooltip.Bounds.Bottom > Game.Renderer.Resolution.Height)
++					// If the tooltip overlaps the bottom edge of the safe area, switch tooltip above cursor
++					if (pos.Y + tooltip.Bounds.Bottom > safeArea.Bottom)
+ 						pos = pos.WithY(Viewport.LastMousePos.Y + scale * BottomEdgeYOffset - tooltip.Bounds.Height);
+ 				}
+ 
+diff -ruN a/OpenRA.Platforms.Default/Sdl2PlatformWindow.cs b/OpenRA.Platforms.Default/Sdl2PlatformWindow.cs
+--- a/OpenRA.Platforms.Default/Sdl2PlatformWindow.cs
++++ b/OpenRA.Platforms.Default/Sdl2PlatformWindow.cs
+@@ -93,6 +93,9 @@
+ 			}
+ 		}
+ 
++		// SDL 2 knows nothing that covers a window.
++		public Rectangle SafeArea => new(int2.Zero, EffectiveWindowSize);
++
+ 		public int CurrentDisplay => SDL.SDL_GetWindowDisplayIndex(window);
+ 
+ 		public int DisplayCount => SDL.SDL_GetNumVideoDisplays();

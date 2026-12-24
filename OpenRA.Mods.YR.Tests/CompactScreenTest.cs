@@ -35,15 +35,32 @@ namespace OpenRA.Mods.YR.Tests
 		[Test]
 		public void TheIPhonesCopyShowsOnACompactScreenOnly()
 		{
-			Assert.That(VisibleWith(w => new ShowOnCompactScreenLogic(w, Phone)), Is.True);
-			Assert.That(VisibleWith(w => new ShowOnCompactScreenLogic(w, Tablet)), Is.False);
+			Assert.That(VisibleWith(w => new ShowOnCompactScreenLogic(w, () => Phone)), Is.True);
+			Assert.That(VisibleWith(w => new ShowOnCompactScreenLogic(w, () => Tablet)), Is.False);
 		}
 
 		[Test]
 		public void WhatTheCopyReplacesHidesOnACompactScreen()
 		{
-			Assert.That(VisibleWith(w => new HideOnCompactScreenLogic(w, Phone)), Is.False);
-			Assert.That(VisibleWith(w => new HideOnCompactScreenLogic(w, Tablet)), Is.True);
+			Assert.That(VisibleWith(w => new HideOnCompactScreenLogic(w, () => Phone)), Is.False);
+			Assert.That(VisibleWith(w => new HideOnCompactScreenLogic(w, () => Tablet)), Is.True);
+		}
+
+		[Test]
+		public void TheCopiesFollowTheScreenAsAFoldablePhoneOpensAndCloses()
+		{
+			var height = Phone;
+			var copy = new ContainerWidget();
+			var replaced = new ContainerWidget();
+			using (new ShowOnCompactScreenLogic(copy, () => height))
+			using (new HideOnCompactScreenLogic(replaced, () => height))
+			{
+				Assert.That(copy.IsVisible() && !replaced.IsVisible(), Is.True, "closed");
+				height = Tablet;
+				Assert.That(!copy.IsVisible() && replaced.IsVisible(), Is.True, "open");
+				height = Phone;
+				Assert.That(copy.IsVisible() && !replaced.IsVisible(), Is.True, "closed again");
+			}
 		}
 
 		[Test]
@@ -51,7 +68,7 @@ namespace OpenRA.Mods.YR.Tests
 		{
 			// Nothing else hides these widgets, so their YAML sets no flag of its own.
 			var widget = new ContainerWidget { Visible = false };
-			using (new ShowOnCompactScreenLogic(widget, Phone))
+			using (new ShowOnCompactScreenLogic(widget, () => Phone))
 				Assert.That(widget.IsVisible(), Is.True);
 		}
 

@@ -22,18 +22,21 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 	/// the rail with the menu button and the tab to the sidebar's left edge, or to the screen's when it is closed. The
 	/// sidebar doesn't move: its power meter draws its bars where it was laid out. The widgets that the logic's
 	/// HideWhileOpen names, which reach under the open drawer, hide while it is open on a compact screen; the tooltip
-	/// container that its TooltipContainer names is emptied as it closes.
+	/// container that its TooltipContainer names is emptied as it closes. It follows the screen as a foldable iPhone
+	/// opens and closes (D-286).
 	/// </summary>
 	public sealed class SidebarDrawerLogic : ChromeLogic
 	{
 		readonly World world;
 		readonly SidebarDrawer drawer;
+		readonly Widget sidebar;
 		readonly Widget rail;
-		readonly int railClosedX;
-		readonly int railOpenX;
 		readonly string[] hiddenWhileOpen = Array.Empty<string>();
 		readonly string tooltipContainer;
 		bool lookedForHidden;
+
+		// How far the rail stands left of where it is laid out, the closed drawer's place.
+		int railMoved;
 
 		[ObjectCreator.UseCtor]
 		public SidebarDrawerLogic(Widget widget, World world, Dictionary<string, MiniYaml> logicArgs)
@@ -45,15 +48,13 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 			if (logicArgs.TryGetValue("TooltipContainer", out var container))
 				tooltipContainer = container.Value;
 
-			drawer = new SidebarDrawer(CompactScreen.IsCompact(Game.Renderer.Resolution.Height));
+			drawer = new SidebarDrawer(CompactScreen.IsCompact(CompactScreen.ScreenHeight()));
 
-			var sidebar = widget.Get("SIDEBAR");
+			sidebar = widget.Get("SIDEBAR");
 			sidebar.IsVisible = () => drawer.IsOpen;
 
 			rail = widget.Get("SIDEBAR_RAIL");
 			rail.IsVisible = () => drawer.IsCompact;
-			railClosedX = rail.Bounds.X;
-			railOpenX = railClosedX - sidebar.Bounds.Width;
 
 			// Its arrow points where the drawer goes.
 			var tab = rail.Get<ButtonWidget>("SIDEBAR_TAB");
@@ -78,7 +79,8 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 			}
 
 			var wasOpen = drawer.IsOpen;
-			drawer.Update(world.OrderGenerator as PlaceBuildingOrderGenerator);
+			drawer.Update(CompactScreen.IsCompact(CompactScreen.ScreenHeight()),
+				world.OrderGenerator as PlaceBuildingOrderGenerator);
 			FollowDrawer(wasOpen);
 		}
 
@@ -97,7 +99,10 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 
 		void FollowDrawer(bool wasOpen)
 		{
-			rail.Bounds.X = drawer.IsOpen ? railOpenX : railClosedX;
+			// The rail moves by as much as the sidebar is wide, from wherever the UI's layout put it (D-286).
+			var moved = drawer.IsOpen ? sidebar.Bounds.Width : 0;
+			rail.Bounds.X -= moved - railMoved;
+			railMoved = moved;
 
 			// A finger leaves the pointer where it lifted, and the engine looks again for what is under it only when
 			// it moves: the tooltip of the icon that started a placement would stay over the map until the next

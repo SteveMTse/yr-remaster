@@ -84,9 +84,8 @@ final class WindowPresenter: Presenter {
 
 	/// UIKit's safe area of the view's window, in points (`gameSafeAreaInsets`): what the Dynamic Island, the rounded
 	/// corners and the home indicator cover; a Mac's window has none. The window is laid out first, as UIKit works
-	/// the safe area out in a layout pass that may not have run yet: the engine asks once, as its window is made and
-	/// before any of its UI is laid out, and never lays its widgets out again, so an early zero would leave the whole
-	/// UI laid out for the full screen.
+	/// the safe area out in a layout pass that may not have run yet: the engine asks as its window is made, before
+	/// any of its UI is laid out, and then once a frame, as a foldable iPhone's screens have their own (D-286).
 	var safeAreaInsets: SafeAreaInsets {
 		#if os(macOS)
 		return .zero

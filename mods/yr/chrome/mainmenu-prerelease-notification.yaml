@@ -1,0 +1,61 @@
+# ra2's chrome/mainmenu-prerelease-notification.yaml as of 707d083d, laid out again by the compact rule of D-279: a
+# screen under 600 of the UI's units high takes the iPhone's notice, with a larger button (docs/design/adaptive-ui.md).
+# On a screen that isn't compact every widget stands where ra2 has it. The layout expressions count a comparison as 1
+# where it holds and 0 where it doesn't, so `a * (WINDOW_HEIGHT >= 600) + b * (WINDOW_HEIGHT < 600)` is a on a screen
+# that isn't compact and b on one that is. Its FollowWindowLogic lays the notice out again as a foldable iPhone opens
+# and closes before the main menu shows (D-286).
+Background@MAINMENU_PRERELEASE_NOTIFICATION:
+	Logic: PreReleaseWarningPrompt, FollowWindowLogic
+	X: (WINDOW_WIDTH - WIDTH) / 2
+	Y: (WINDOW_HEIGHT - HEIGHT) / 2
+	Width: 520
+	Height: 195 * (WINDOW_HEIGHT >= 600) + 214 * (WINDOW_HEIGHT < 600)
+	Children:
+		Label@PROMPT_TITLE:
+			Width: PARENT_WIDTH
+			Y: 20
+			Height: 25
+			Font: Bold
+			Align: Center
+			Text: label-mainmenu-prerelease-notification-prompt-title
+		Label@PROMPT_TEXT_A:
+			X: 15
+			Y: 50
+			Width: PARENT_WIDTH - 30
+			Height: 16
+			Align: Center
+			Text: label-mainmenu-prerelease-notification-prompt-text-a
+		Label@PROMPT_TEXT_B:
+			X: 15
+			Y: 68
+			Width: PARENT_WIDTH - 30
+			Height: 16
+			Align: Center
+			Text: label-mainmenu-prerelease-notification-prompt-text-b
+		Label@PROMPT_TEXT_C:
+			X: 15
+			Y: 104
+			Width: PARENT_WIDTH - 30
+			Height: 16
+			Align: Center
+			Text: label-mainmenu-prerelease-notification-prompt-text-c
+		Label@PROMPT_TEXT_D:
+			X: 15
+			Y: 122
+			Width: PARENT_WIDTH - 30
+			Height: 16
+			Align: Center
+			Text: label-mainmenu-prerelease-notification-prompt-text-d
+		Label@PROMPT_TEXT_E:
+			X: 15
+			Y: 140
+			Width: PARENT_WIDTH - 30
+			Height: 16
+			Align: Center
+		Button@CONTINUE_BUTTON:
+			X: PARENT_WIDTH - WIDTH - 20
+			Y: (PARENT_HEIGHT - 45) * (WINDOW_HEIGHT >= 600) + (PARENT_HEIGHT - 54) * (WINDOW_HEIGHT < 600)
+			Width: 120
+			Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+			Text: button-mainmenu-prerelease-notification-continue
+			Font: Bold

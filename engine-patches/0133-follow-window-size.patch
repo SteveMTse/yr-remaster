@@ -1,0 +1,188 @@
+Lets the game follow a change of its window's size on iOS (D-286).
+
+An iOS app's window takes the size of the screen that it is on, which a
+foldable phone changes as it opens and closes. The window now takes its
+new size in points, its drawable's in pixels and their ratio as SDL
+reports the change there, and once as it is made: SDL makes it at the
+display mode's size, which on an open foldable phone is its outer
+screen's, and SDL 2's layer on SDL 3 drops the window's first change of
+size, to the size of its own screen. The world's viewport takes the
+window's new size, keeping its zoom inside the new limits, whenever the
+window's size changes. The renderer already follows the drawable's size.
+A production palette takes again the rows that fit below its top, once a
+tick, as a mod may lay its UI out again for the new size, and a radar
+places the map again once its widget moves or changes its size, which it
+did only while its animation ran. Elsewhere the engine's window keeps
+its size, and nothing changes.
+
+diff -ruN a/OpenRA.Game/Graphics/Viewport.cs b/OpenRA.Game/Graphics/Viewport.cs
+--- a/OpenRA.Game/Graphics/Viewport.cs
++++ b/OpenRA.Game/Graphics/Viewport.cs
+@@ -64,6 +64,7 @@
+ 		bool allCellsDirty = true;
+ 
+ 		WorldViewport lastViewportDistance;
++		Size lastWindowSize;
+ 
+ 		float zoom = 1f;
+ 		bool unlockMinZoom;
+@@ -170,6 +171,8 @@
+ 		{
+ 			if (lastViewportDistance != graphicSettings.ViewportDistance)
+ 				UpdateViewportZooms();
++			else if (lastWindowSize != Game.Renderer.NativeResolution)
++				UpdateViewportZooms(false);
+ 		}
+ 
+ 		static float CalculateMinimumZoom(float minHeight, float maxHeight)
+@@ -205,6 +208,7 @@
+ 		void UpdateViewportZooms(bool resetCurrentZoom = true)
+ 		{
+ 			lastViewportDistance = graphicSettings.ViewportDistance;
++			lastWindowSize = Game.Renderer.NativeResolution;
+ 
+ 			var vd = graphicSettings.ViewportDistance;
+ 			if (viewportSizes.AllowNativeZoom && vd == WorldViewport.Native)
+diff -ruN a/OpenRA.Mods.Common/Widgets/Logic/Ingame/ClassicProductionLogic.cs b/OpenRA.Mods.Common/Widgets/Logic/Ingame/ClassicProductionLogic.cs
+--- a/OpenRA.Mods.Common/Widgets/Logic/Ingame/ClassicProductionLogic.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/Ingame/ClassicProductionLogic.cs
+@@ -20,6 +20,7 @@
+ 	{
+ 		readonly ProductionPaletteWidget palette;
+ 		readonly World world;
++		readonly ContainerWidget sidebarProduction;
+ 
+ 		void SetupProductionGroupButton(ProductionTypeButtonWidget button)
+ 		{
+@@ -128,6 +129,9 @@
+ 			var ticker = widget.Get<LogicTickerWidget>("PRODUCTION_TICKER");
+ 			ticker.OnTick = () =>
+ 			{
++				// The window can change its size, as a foldable phone's does as it opens and closes
++				SetMaximumVisibleRows();
++
+ 				if (palette.CurrentQueue == null || palette.DisplayedIconCount == 0)
+ 				{
+ 					// Select the first active tab
+@@ -161,27 +165,26 @@
+ 				scrollUp.IsDisabled = () => !palette.CanScrollUp;
+ 			}
+ 
+-			SetMaximumVisibleRows(palette);
++			sidebarProduction = Ui.Root.GetOrNull<ContainerWidget>("SIDEBAR_PRODUCTION");
++			SetMaximumVisibleRows();
+ 		}
+ 
+-		static void SetMaximumVisibleRows(ProductionPaletteWidget productionPalette)
++		void SetMaximumVisibleRows()
+ 		{
++			if (sidebarProduction == null)
++				return;
++
+ 			// The UI is laid out in the window's safe area.
+ 			var screenHeight = Game.Renderer.SafeArea.Height;
+ 
+ 			// Get height of currently displayed icons
+-			var containerWidget = Ui.Root.GetOrNull<ContainerWidget>("SIDEBAR_PRODUCTION");
++			var sidebarProductionHeight = sidebarProduction.Bounds.Y;
+ 
+-			if (containerWidget == null)
+-				return;
+-
+-			var sidebarProductionHeight = containerWidget.Bounds.Y;
+-
+ 			// Check if icon heights exceed y resolution
+ 			var maxItemsHeight = screenHeight - sidebarProductionHeight;
+ 
+-			var maxIconRowOffest = maxItemsHeight / productionPalette.IconSize.Y - 1;
+-			productionPalette.MaxIconRowOffset = Math.Min(maxIconRowOffest, productionPalette.MaximumRows);
++			var maxIconRowOffest = maxItemsHeight / palette.IconSize.Y - 1;
++			palette.MaxIconRowOffset = Math.Min(maxIconRowOffest, palette.MaximumRows);
+ 		}
+ 	}
+ }
+diff -ruN a/OpenRA.Mods.Common/Widgets/RadarWidget.cs b/OpenRA.Mods.Common/Widgets/RadarWidget.cs
+--- a/OpenRA.Mods.Common/Widgets/RadarWidget.cs
++++ b/OpenRA.Mods.Common/Widgets/RadarWidget.cs
+@@ -54,6 +54,7 @@
+ 		float previewScale = 0;
+ 		int2 previewOrigin = int2.Zero;
+ 		Rectangle mapRect = Rectangle.Empty;
++		Rectangle laidOutBounds;
+ 
+ 		Sheet radarSheet;
+ 		byte[] radarData;
+@@ -388,6 +389,18 @@
+ 
+ 		public override void Tick()
+ 		{
++			// Follow the widget's bounds, which a mod may lay out again after the animation, as for a resized window
++			var renderBounds = RenderBounds;
++			if (renderBounds != laidOutBounds)
++			{
++				if (renderBounds.Size != laidOutBounds.Size)
++					MapBoundsChanged();
++
++				laidOutBounds = renderBounds;
++				var origin = previewOrigin + renderBounds.Location;
++				mapRect = new Rectangle(origin.X, origin.Y, mapRect.Width, mapRect.Height);
++			}
++
+ 			// Enable/Disable the radar
+ 			var enabled = IsEnabled();
+ 			if (enabled != cachedEnabled)
+diff -ruN a/OpenRA.Platforms.Default/Sdl2PlatformWindow.cs b/OpenRA.Platforms.Default/Sdl2PlatformWindow.cs
+--- a/OpenRA.Platforms.Default/Sdl2PlatformWindow.cs
++++ b/OpenRA.Platforms.Default/Sdl2PlatformWindow.cs
+@@ -32,7 +32,7 @@
+ 		bool disposed;
+ 
+ 		readonly object syncObject = new();
+-		readonly Size windowSize;
++		Size windowSize;
+ 		Size surfaceSize;
+ 		float windowScale = 1f;
+ 		int2? lockedMousePosition;
+@@ -301,6 +301,11 @@
+ 					}
+ 				}
+ 
++				// An iOS app's window takes its scene's size as it is made, which isn't the display mode's on an open
++				// foldable phone, and SDL 2's layer on SDL 3 drops that first change of the window's size
++				if (OperatingSystem.IsIOS())
++					WindowSizeChanged();
++
+ 				Console.WriteLine($"Using window scale {windowScale:F2}");
+ 			}
+ 
+@@ -398,6 +403,30 @@
+ 
+ 		internal void WindowSizeChanged()
+ 		{
++			// An iOS app's window takes the size of the screen that it is on, which a foldable phone changes
++			// as it opens and closes
++			if (OperatingSystem.IsIOS())
++			{
++				SDL.SDL_GetWindowSize(Window, out var width, out var height);
++				var drawableSize = graphicsApi.GetDrawableSize(Window);
++				if (width <= 0 || drawableSize.Width <= 0)
++					return;
++
++				float oldScale;
++				lock (syncObject)
++				{
++					oldScale = windowScale;
++					windowSize = new Size(width, height);
++					surfaceSize = drawableSize;
++					windowScale = drawableSize.Width * 1f / width;
++				}
++
++				if (windowScale != oldScale)
++					OnWindowScaleChanged(oldScale, oldScale * scaleModifier, windowScale, windowScale * scaleModifier);
++
++				return;
++			}
++
+ 			// The ratio between pixels and points can change when moving between displays in OSX
+ 			// We need to recalculate our scale to account for the potential change in the actual rendered area
+ 			if (Platform.CurrentPlatform == PlatformType.OSX)

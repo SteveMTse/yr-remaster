@@ -34,9 +34,11 @@ namespace OpenRA.Platforms.Metal
 	///   (engine patch 0131);
 	/// - a key that gives a widget the focus, as the chat key does. Keys come from a hardware keyboard, with which iOS
 	///   shows no keyboard of its own, so this lets what is typed reach the field.
-	/// A press anywhere else lowers the keyboard, and so does that widget's losing the focus. The engine gives a text
-	/// field the focus by itself too, as the lobby's chat field takes it when the lobby opens, and a keyboard that came
-	/// up then would cover half of an iPhone's screen.
+	/// A press anywhere else lowers the keyboard, and so does that widget's losing the focus or ceasing to show.
+	/// The engine gives a text field the focus by itself too, as the lobby's chat field takes it when the lobby
+	/// opens, and a keyboard that came up then would cover half of an iPhone's screen. A field keeps the focus
+	/// while the layout hides it, as a compact screen hides the lobby's chat, so it raises the keyboard only while
+	/// it shows.
 	/// </summary>
 	sealed class OnScreenKeyboard : IInputHandler
 	{
@@ -55,10 +57,10 @@ namespace OpenRA.Platforms.Metal
 		/// <summary>The engine's handler of the frame's input, which every input is handed on to.</summary>
 		public IInputHandler Engine { get; set; }
 
-		/// <summary>Once a frame, after its input: lowers the keyboard if its widget has lost the focus.</summary>
+		/// <summary>Once a frame, after its input: lowers the keyboard if its widget lost the focus or hides.</summary>
 		public void Update()
 		{
-			if (raisedFor != null && keyboardFocus() != raisedFor)
+			if (raisedFor != null && (keyboardFocus() != raisedFor || !Shows(raisedFor)))
 				Lower();
 		}
 
@@ -69,7 +71,7 @@ namespace OpenRA.Platforms.Metal
 			var focusBefore = keyboardFocus();
 			Engine.OnKeyInput(input);
 			var focused = keyboardFocus();
-			if (focused != null && focused != focusBefore)
+			if (focused != null && focused != focusBefore && Shows(focused))
 				Raise(focused);
 		}
 
@@ -80,7 +82,7 @@ namespace OpenRA.Platforms.Metal
 			var focusBefore = keyboardFocus();
 			Engine.OnMouseInput(input);
 			var focused = keyboardFocus();
-			var onFocused = focused != null && focused.RenderBounds.Contains(input.Location);
+			var onFocused = focused != null && Shows(focused) && focused.RenderBounds.Contains(input.Location);
 			if (input.Event == MouseInputEvent.Down)
 			{
 				if (onFocused)
@@ -103,6 +105,16 @@ namespace OpenRA.Platforms.Metal
 		{
 			raisedFor = null;
 			textInput.Stop();
+		}
+
+		// A widget shows only while all of its parents do: the layout hides a container, not the field inside it.
+		static bool Shows(Widget widget)
+		{
+			for (var shown = widget; shown != null; shown = shown.Parent)
+				if (!shown.IsVisible())
+					return false;
+
+			return true;
 		}
 	}
 }

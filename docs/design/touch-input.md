@@ -120,19 +120,21 @@ mouse; and `SDL_RETURN_KEY_HIDES_IME` to 1, as an iPhone's keyboard has no key o
 ## The keyboard
 
 The engine gives a text field the keyboard's focus with no press too: the lobby's chat field takes it as the
-lobby opens. A keyboard that came up then would cover half of an iPhone's screen, so the keyboard follows
-touches and keys, not the focus alone. Every input of the frame, a finger's or a mouse's, passes
-`OnScreenKeyboard` on its way to the engine. After the engine has handled a press, the keyboard comes up if the
-press lies inside the widget that has the keyboard's focus, which a text field takes when pressed; SDL's text
-input is started with that widget's bounds, and SDL moves the view up to keep it clear of the keyboard. A
-release or a move raises it too if it gave the focus to a widget that it lies inside: a list that a finger drags
-holds a press on its items back and hands it to the item with the release, or with a move across the list
-(patch 0131), so a field in a list that scrolls takes the focus only then. So does a key that gives a widget the
-focus, as the chat key does: keys come from a hardware keyboard, with which iOS shows no keyboard of its own, and
-what it types reaches a field only while SDL takes text. Any other press lowers the keyboard, and so does the
-widget's losing the focus, which the keyboard checks once a frame. The engine's focus is never changed, so a
-field keeps it as on the Mac; but iOS gives text only while SDL takes it, so an iPad's hardware keyboard types
-into a field that took the focus by itself only once it has been tapped.
+lobby opens. A keyboard that came up then would cover half of an iPhone's screen, so the keyboard follows touches
+and keys, not the focus alone. Every input of the frame, a finger's or a mouse's, passes `OnScreenKeyboard` on
+its way to the engine. After the engine has handled a press, the keyboard comes up if the press lies inside the
+widget that has the keyboard's focus, which a text field takes when pressed; SDL's text input is started with
+that widget's bounds, and SDL moves the view up to keep it clear of the keyboard. A release or a move raises it
+too if it gave the focus to a widget that it lies inside: a list that a finger drags holds a press on its items
+back and hands it to the item with the release, or with a move across the list (patch 0131), so a field in a list
+that scrolls takes the focus only then. So does a key that gives a widget the focus, as the chat key does: keys
+come from a hardware keyboard, with which iOS shows no keyboard of its own, and what it types reaches a field
+only while SDL takes text. Any other press lowers the keyboard, and so does the widget's losing the focus, which
+the keyboard checks once a frame. A field that the layout hides with its parent keeps the focus, as a compact
+screen's lobby hides its chat: it raises nothing, and the keyboard goes down once its field no longer shows, as
+when a foldable iPhone closes over the lobby's chat (M13c2). The engine's focus is never changed, so a field
+keeps it as on the Mac; but iOS gives text only while SDL takes it, so an iPad's hardware keyboard types into a
+field that took the focus by itself only once it has been tapped.
 
 ## The hold and the ring
 
@@ -172,6 +174,9 @@ input of the action button as the cancel button's, so that a tap moves the view 
 It holds the pointer from the press, so the rest of a drag that leaves the minimap orders nothing in the
 world, though the view stops at the minimap's edge: the minimap moves it only for a point on its map. It takes
 nothing while the minimap is hidden. `RadarWidget` is sealed, so the widget wraps it rather than extends it.
+The observer's view, which takes the player's place at the end of every game, has one over its minimap too,
+which takes the taps on iOS only (`TouchScreenOnly`): the Mac's chrome has the same view, whose minimap keeps
+its own buttons there (M13c2).
 
 ## Lists
 

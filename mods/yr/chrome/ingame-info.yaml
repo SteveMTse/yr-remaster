@@ -1,0 +1,150 @@
+# common's chrome/ingame-info.yaml as of the engine's release-20250330, laid out again by the compact rule of D-279: a
+# screen under 600 of the UI's units high takes the iPhone's info window, right of the game menu and as high as the
+# screen less 20, whose objectives follow its height (docs/design/adaptive-ui.md). On a screen that isn't compact every
+# widget stands where common has it. The layout expressions count a comparison as 1 where it holds and 0 where it
+# doesn't, so `a * (WINDOW_HEIGHT >= 600) + b * (WINDOW_HEIGHT < 600)` is a on a screen that isn't compact and b on one
+# that is. On a compact screen under 700 wide, the closed screen of a foldable iPhone, four or five tabs are narrower,
+# where `- c * (WINDOW_WIDTH < 700)` takes c off (D-287).
+Container@GAME_INFO_PANEL:
+	X: (WINDOW_WIDTH - WIDTH) / 2 * (WINDOW_HEIGHT >= 600) + (WINDOW_WIDTH - WIDTH - 10) * (WINDOW_HEIGHT < 600)
+	Y: (WINDOW_HEIGHT - HEIGHT) / 2
+	Width: 580 * (WINDOW_HEIGHT >= 600) + (WINDOW_WIDTH - 190) * (WINDOW_HEIGHT < 600)
+	Height: 500 * (WINDOW_HEIGHT >= 600) + (WINDOW_HEIGHT - 20) * (WINDOW_HEIGHT < 600)
+	Logic: GameInfoLogic
+	Visible: False
+	Children:
+		Background@BACKGROUND:
+			Width: PARENT_WIDTH
+			Height: PARENT_HEIGHT
+		Label@TITLE:
+			Y: 21
+			Width: PARENT_WIDTH
+			Height: 25
+			Align: Center
+			Font: Bold
+		Container@TAB_CONTAINER_2:
+			X: (PARENT_WIDTH - WIDTH) / 2
+			Width: 280
+			Height: 25
+			Visible: False
+			Children:
+				Button@BUTTON1:
+					Y: 50
+					Width: 140
+					Height: 25
+					Font: Bold
+				Button@BUTTON2:
+					X: 140
+					Y: 50
+					Width: 140
+					Height: 25
+					Font: Bold
+		Container@TAB_CONTAINER_3:
+			X: (PARENT_WIDTH - WIDTH) / 2
+			Width: 360
+			Height: 25
+			Visible: False
+			Children:
+				Button@BUTTON1:
+					Y: 50
+					Width: 120
+					Height: 25
+					Font: Bold
+				Button@BUTTON2:
+					X: 120
+					Y: 50
+					Width: 120
+					Height: 25
+					Font: Bold
+				Button@BUTTON3:
+					X: 240
+					Y: 50
+					Width: 120
+					Height: 25
+					Font: Bold
+		Container@TAB_CONTAINER_4:
+			X: (PARENT_WIDTH - WIDTH) / 2
+			Width: 480 - 96 * (WINDOW_WIDTH < 700)
+			Height: 25
+			Visible: False
+			Children:
+				Button@BUTTON1:
+					Y: 50
+					Width: 120 - 24 * (WINDOW_WIDTH < 700)
+					Height: 25
+					Font: Bold
+				Button@BUTTON2:
+					X: 120 - 24 * (WINDOW_WIDTH < 700)
+					Y: 50
+					Width: 120 - 24 * (WINDOW_WIDTH < 700)
+					Height: 25
+					Font: Bold
+				Button@BUTTON3:
+					X: 240 - 48 * (WINDOW_WIDTH < 700)
+					Y: 50
+					Width: 120 - 24 * (WINDOW_WIDTH < 700)
+					Height: 25
+					Font: Bold
+				Button@BUTTON4:
+					X: 360 - 72 * (WINDOW_WIDTH < 700)
+					Y: 50
+					Width: 120 - 24 * (WINDOW_WIDTH < 700)
+					Height: 25
+					Font: Bold
+		Container@TAB_CONTAINER_5:
+			X: (PARENT_WIDTH - WIDTH) / 2
+			Width: 480 - 100 * (WINDOW_WIDTH < 700)
+			Height: 25
+			Visible: False
+			Children:
+				Button@BUTTON1:
+					Y: 50
+					Width: 96 - 20 * (WINDOW_WIDTH < 700)
+					Height: 25
+					Font: Bold
+				Button@BUTTON2:
+					X: 96 - 20 * (WINDOW_WIDTH < 700)
+					Y: 50
+					Width: 96 - 20 * (WINDOW_WIDTH < 700)
+					Height: 25
+					Font: Bold
+				Button@BUTTON3:
+					X: 192 - 40 * (WINDOW_WIDTH < 700)
+					Y: 50
+					Width: 96 - 20 * (WINDOW_WIDTH < 700)
+					Height: 25
+					Font: Bold
+				Button@BUTTON4:
+					X: 288 - 60 * (WINDOW_WIDTH < 700)
+					Y: 50
+					Width: 96 - 20 * (WINDOW_WIDTH < 700)
+					Height: 25
+					Font: Bold
+				Button@BUTTON5:
+					X: 384 - 80 * (WINDOW_WIDTH < 700)
+					Y: 50
+					Width: 96 - 20 * (WINDOW_WIDTH < 700)
+					Height: 25
+					Font: Bold
+		Container@STATS_PANEL:
+			Y: 65
+		Container@MAP_PANEL:
+			Y: 65
+			Width: PARENT_WIDTH
+			Height: PARENT_HEIGHT
+		Container@OBJECTIVES_PANEL:
+			Height: (PARENT_HEIGHT - 65) * (WINDOW_HEIGHT < 600)
+			Y: 65
+			Width: PARENT_WIDTH
+		Container@DEBUG_PANEL:
+			Y: 65
+			Width: PARENT_WIDTH
+			Height: PARENT_HEIGHT
+		Container@CHAT_PANEL:
+			Y: 65
+			Width: PARENT_WIDTH
+			Height: PARENT_HEIGHT
+		Container@LOBBY_OPTIONS_PANEL:
+			Y: 65
+			Width: PARENT_WIDTH
+			Height: PARENT_HEIGHT

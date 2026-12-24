@@ -3899,7 +3899,8 @@ Rejected: the world to the screen's edges with only the chrome inside, as many g
 spaces in the engine and draws under the island; substitutions such as `SAFE_LEFT` that every widget sees, an
 engine patch that leaves the world under the island as well.
 Consequences: the game loses the insets' width on each side of an iPhone and their height at the bottom; no
-engine patch; nothing changes on the Mac, whose insets are zero.
+engine patch; nothing changes on the Mac, whose insets are zero. *Superseded by D-285*, at Wenbo's word: the world
+fills the screen, and only the UI keeps inside the safe area.
 
 ## D-279 — A screen under 600 points high takes the compact layout, said in chrome YAML (2026-12-23, M13)
 Context: the iPhone's safe area, about 380 points high on the smallest of Wenbo's devices and the simulators, is
@@ -3969,3 +3970,136 @@ default display zoom. The settings panel's reset sets the engine's default, 100 
 brings 125 % back. The touch and lobby tests ask for 1: a device whose first start is one of them keeps that
 test's settings, and so 100 %, as the test can't remove a file from a device (D-281), and there the settings menu
 sets 125 %. M12's unit-order test asks for no scale and plays at the device's.
+
+## D-283 — The menus on a skirmish's path take compact layouts in yr's copies of their files (2026-12-24, M13)
+Context: the main menu, the first start's prompts, the lobby, its map chooser, the settings, the game menu and
+the game's info window are taller or wider than an iPhone's safe area, 750 by 381 points at the smallest, or
+stand partly off its left edge; Wenbo's iPhone showed the main menu and the lobby cut off. The observer's view,
+which takes the player's place at the end of every game, has statistics up to 760 points wide beside a radar
+250 wide, which they cover on any screen under about 1020 wide. D-279 lays the game screen out by the compact
+rule in yr's copies of whole chrome files.
+Decision: yr copies the twelve files that hold those windows and gives each widget that moves both layouts in its
+bounds, as D-279 does. On a compact screen the lobby, the map chooser and the settings fill the safe area; the
+prompts and the info window take its height less 20 points; the menus stand 20 points from its left edge. Buttons
+and tabs on that path are 44 points high where their window has the room. The lobby shows its map only with its
+options (`CompactLobbyMapLogic`), so that the players' rows, 661 points wide, take the screen's width, and hides
+its chat and title; the main menu hides the player profile, which covers its first button. The observer's view
+stands its radar, the view's selector and its timer in a column at the right, 200 points wide, and its tables and
+graphs take the width they need above the timer. On any screen a table or a graph that shows over the radar or the
+selector hides it (`HideWhileCoveredLogic`), as only one of them can show there. On iOS a tap on its minimap moves
+the view, as a tap on the player's does (`MinimapTouchWidget`).
+Rejected: a smaller UI scale for the menus, 0.64 to fit the lobby, which would leave 9-point text; an engine patch
+that merges a mod's chrome over common's, an engine change for a layout; a fourth lobby tab for the map, as the
+lobby's panel is LobbyLogic's private state; 44-point dropdowns in the lobby's rows, which keep a square as high
+as themselves for their arrow; the observer's statistics beside the radar on a phone, which would leave them 400
+points for tables up to 760 wide.
+Consequences: an engine update brings the twelve files' changes over by hand. The controls inside lists (the
+lobby's rows and options, the settings' rows, the map filters), the info window's tabs and the dialogs' buttons
+keep 25 points; the game menu's buttons 36 and the settings' tabs 31, inside the strides that their logics fix.
+The multiplayer chat has no place on an iPhone, nor the player profile; the windows off the path stay as they are.
+The observer's widest tables run past the right edge of a screen under 770 wide, by 15 points on an iPhone 750
+wide and by about 170 on a folded iPhone's outer screen; a replay's controls, off the path, don't fit the column.
+On the Mac a table no longer draws over the radar in a window under 1020 wide; nothing else changes there.
+
+
+## D-284 — On iOS the settings hide the input settings that the host forces, and undo their reset (2026-12-24, M13)
+Context: the iOS host gives the engine five input settings at every start, which the touch gestures need (no edge
+scrolling, the classic mouse style, the standard scroll, no alternate scroll button, no zoom key). The settings
+window and the first start's prompt offered them, and the input panel's reset set the engine's defaults, the
+modern style among them, under which a tap no longer orders units, until the next start.
+Decision: `ForcedInputSettingsLogic`, a second logic on the settings window and on the prompt, hides on iOS the
+widgets that its arguments name, lays the settings' lists out again, and, where its arguments name the settings
+themselves, gives them back the values they had when the window opened when it closes.
+Rejected: copies of the input panel and the prompt's rows without those settings, which the Mac needs; a watch on
+the settings in the world's tick, which would act outside the window that changes them.
+Consequences: on iOS the input panel keeps the scroll and zoom speeds and the mouse lock; its reset changes the
+forced settings only until the settings window closes.
+
+## D-285 — On iOS the world fills the screen, and the UI keeps inside its safe area (2026-12-24, M13)
+Context: D-278 drew all of the game inside UIKit's safe area, with black bands around it. Wenbo asked for the game
+to take the whole screen, and for the menus to move clear of the Dynamic Island or the notch. The engine lays the
+world's view and the UI out in one space, the window's, and its windows count from `WINDOW_WIDTH` and
+`WINDOW_HEIGHT`.
+Decision: engine patch 0132 gives a platform window a safe area, `IPlatformWindow.SafeArea`, all of the window on
+SDL 2. The UI's root stands at the safe area's corner, `WINDOW_WIDTH` and `WINDOW_HEIGHT` are its size, and
+`SAFE_INSET_LEFT`, `SAFE_INSET_TOP`, `SAFE_INSET_RIGHT` and `SAFE_INSET_BOTTOM` reach the window's edges from
+there; dropdowns, tooltips and the production palette's rows turn back at the safe area's edges. `TouchWindow`
+reports the whole window, gives UIKit's safe area, and hands fingers on where they are; the Metal layer draws the
+whole drawable. yr's copies of common's `ingame.yaml` and `ingame-fmvplayer.yaml` stretch the world's two
+controllers and the video's backdrop over the whole window, and its copies of `mainmenu.yaml` and
+`ingame-menu.yaml` the frame that the menus draw at the screen's edges.
+Rejected: D-278's bands, which Wenbo turned down; the safe area as the window, as D-278 has it, with a world larger
+than the window, which needs a second size for the world's buffer and view all through the renderer; the insets
+added by hand to every window of every chrome file, which would need the same substitutions and leave the windows
+that the engine lays out in code, its dropdowns and tooltips, under the island.
+Consequences: the world shows under the island, the corners and the home indicator, and takes fingers there; every
+window that a mod lays out keeps clear of them with no change to its file, and only a widget meant to fill the
+screen names the insets. ra2's power meter, whose bars have no parent, stands them from the root's corner. The
+compact rule of D-279 counts the safe area's height, as before. Nothing changes on the Mac, nor wherever nothing
+covers the screen.
+
+## D-286 — The game follows its window as a foldable iPhone opens and closes (2026-12-24, M13)
+Context: Wenbo asked for the game to run well on an iPhone Duo, which folds: closed, its outer screen is 678 by
+466 points with the camera at one side; open or half open, its inner screen is 951 by 669. SDL's window on iOS
+follows the screen it shows on, but the engine took its window's size once, as it started, and laid each window
+of the UI out once, as it opened: after a fold the world drew at the old size and the UI stood where the old
+screen had it.
+Decision: engine patch 0133 has SDL's iOS window take its new size, drawable size and scale as SDL reports a
+change, and once more as SDL makes it, since SDL 2's layer on SDL 3 drops a window's first change of size: an open
+Duo's window is made at the display mode's size, the outer screen's, and takes the inner screen's at once. The
+patch also has the viewport follow the renderer's size, ra2's production palette count its rows again once a tick,
+and the radar place the map again once its widget moves or changes its size: it did so only while its opening
+animation ran, and after a fold drew the map, and took its taps, where the old screen had it.
+yr's `FollowWindowLogic`, on the roots of the main menu, the game and the first notice, lays the UI out again
+once the window's size or safe area changes: `WidgetRelayout` evaluates each widget's layout for the old window
+and the new one and moves it by the difference, so what a logic set in code stays set, and logics that place
+widgets in code (`INotifyRelayout`) place them again after it. `RelayoutTemplatesLogic` does the same for the
+row templates that the lobby, its options and the map chooser take out of the UI's tree. The compact rule's
+logics read the screen at every frame, the drawer closes as the screen turns compact, and ra2's power meter
+stands its bars where the meter now stands: they stayed where it had stood, a fix that upstream would take.
+Rejected: loading every window again for the new screen, which loses what the player set in it (a typed chat
+line, a list's scroll, an open dropdown, the drawer's state) and needs every logic's state rebuilt; a layout for
+the larger screen only, which doesn't fit the outer one; a radar of yr's own, as the map's rectangle is the
+engine radar's private state, which only a copy of the whole widget could reach.
+Consequences: a fold in a menu or a game keeps the game running, with its UI laid out for the screen it now shows
+on. A logic that lays widgets out in code needs `INotifyRelayout`, or a template outside the tree
+`RelayoutTemplatesLogic`, to follow a fold; a window that has neither keeps the layout it opened with until it
+opens again. A logic that sets a widget's size outright, where the file's layout follows the window, sees it moved
+by the layout's change: yr's copies give such a widget a fixed size there, as the observer's statistics panel,
+whose width ObserverStatsLogic sets to its table's.
+
+
+## D-287 — A compact screen under 700 units wide closes the menus' columns up (2026-12-24, M13)
+Context: the closed screen of an iPhone Duo leaves a safe area of about 594 by 433 units. It is compact by
+D-279, but narrower than the phones the compact layouts were made for, the narrowest 750 units wide: the lobby's
+columns, the map chooser's filter row, the first start's prompts, the main menu's news, the info window's tabs
+and statistics, and the control groups' strip ran past their windows or into each other.
+Decision: a second rule, the narrow screen: one under 700 units wide, which is compact too in practice. yr's
+copies close their columns up by `- c * (WINDOW_WIDTH < 700)`, and cap a window's width at the screen's less 20
+(`a * (WINDOW_WIDTH >= b) + (WINDOW_WIDTH - 20) * (WINDOW_WIDTH < b)`, as the layouts have no minimum); yr takes
+a copy of common's `lobby-players.yaml` for its columns. On a narrow screen the control groups' strip stands at
+the top left and the support powers below it, clear of the rail's menu button. On any screen under 1100 wide,
+where common's game menu covers the info window's left edge, the menu stands at the left edge, 160 wide, and the
+compact info window reaches from it to the safe area's right edge less 10.
+Rejected: separate copies for narrow screens, which would double the copies; a smaller UI scale there, which
+would shrink the 44-point touch targets of D-279; lobby rows that scroll sideways, which the engine's lists
+don't do.
+Consequences: the windows on a skirmish's path fit the closed screen. The iPhone's and the iPad's layouts don't
+change, but for the compact info window's width; the game menu moves on any window under 1100 wide, a Mac's small
+window included, where it overlapped the info window. ra2's debug tab, a developer panel, keeps its layout,
+which phones cut off.
+
+## D-288 — On a touch screen the world's tooltip stays hidden (2026-12-24, M13)
+Context: the engine raises a tooltip for what lies under the pointer, after a short delay. A finger leaves the
+pointer where it lifted, so after every tap on the map the world's tooltip named what lay under the tap's spot,
+the shroud's included, over the map until the next touch elsewhere.
+Decision: yr's copy of common's `ingame.yaml` gives the tooltips' container `HideTooltipsOnTouchScreenLogic`,
+which on iOS keeps it hidden while it holds the world's tooltip. The tooltips of the widgets, the production
+palette's and the buttons', show as before.
+Rejected: hiding every tooltip on a touch screen, which loses what a tap on an icon tells, its cost and its time;
+moving the pointer off the screen as a finger lifts, which would also move the placement's preview and the map's
+hover marks that follow the pointer; a copy of common's `tooltips.yaml` with the world's tooltip hidden, 356
+lines for one.
+Consequences: a tap on the map shows no text at the tap's spot; a widget's tooltip stays where a tap left it
+until the next touch, as M13c1's drawer clears its own. On an iPad with a pointer the world's tooltip doesn't
+show either.

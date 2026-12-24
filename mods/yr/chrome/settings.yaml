@@ -1,0 +1,76 @@
+# common's chrome/settings.yaml as of the engine's release-20250330, laid out again by the compact rule of D-279: a
+# screen under 600 of the UI's units high takes the iPhone's settings, which fill the screen, with larger buttons
+# (docs/design/adaptive-ui.md). On a screen that isn't compact every widget stands where common has it. On iOS the input
+# settings that the host gives at each start hide (ForcedInputSettingsLogic). The layout expressions count a comparison
+# as 1 where it holds and 0 where it doesn't, so `a * (WINDOW_HEIGHT >= 600) + b * (WINDOW_HEIGHT < 600)` is a on a
+# screen that isn't compact and b on one that is.
+Background@SETTINGS_PANEL:
+	Logic: SettingsLogic, ForcedInputSettingsLogic
+		ForcedInputWidgets:
+			MOUSE_CONTROL_CONTAINER:
+			ZOOM_MODIFIER_CONTAINER:
+			MOUSE_CONTROL_DESC_CLASSIC:
+			MOUSE_CONTROL_DESC_MODERN:
+			EDGESCROLL_CHECKBOX_CONTAINER:
+			ALTERNATE_SCROLL_CHECKBOX_CONTAINER:
+			MOUSE_SCROLL_TYPE_CONTAINER:
+		ForcedInputSettings:
+			ViewportEdgeScroll:
+			UseClassicMouseStyle:
+			UseAlternateScrollButton:
+			MouseScroll:
+			ZoomModifier:
+		ButtonStride: 0, 35
+		Panels:
+			DISPLAY_PANEL: Display
+			AUDIO_PANEL: Audio
+			INPUT_PANEL: Input
+			HOTKEYS_PANEL: Hotkeys
+			ADVANCED_PANEL: Advanced
+	X: (WINDOW_WIDTH - WIDTH) / 2
+	Y: (WINDOW_HEIGHT -  HEIGHT) / 2
+	Width: 900 * (WINDOW_HEIGHT >= 600) + WINDOW_WIDTH * (WINDOW_HEIGHT < 600)
+	Height: 600 * (WINDOW_HEIGHT >= 600) + WINDOW_HEIGHT * (WINDOW_HEIGHT < 600)
+	Children:
+		Label@SETTINGS_LABEL_TITLE:
+			Y: 20
+			Width: PARENT_WIDTH
+			Height: 25
+			Text: button-settings-title
+			Align: Center
+			Font: Bold
+		Button@RESET_BUTTON:
+			X: 20 + 10 + WIDTH
+			Y: (PARENT_HEIGHT - 45) * (WINDOW_HEIGHT >= 600) + (PARENT_HEIGHT - 54) * (WINDOW_HEIGHT < 600)
+			Width: 160
+			Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+			Text: button-settings-panel-reset
+			Font: Bold
+		Button@BACK_BUTTON:
+			Key: escape
+			X: PARENT_WIDTH - 180
+			Y: (PARENT_HEIGHT - 45) * (WINDOW_HEIGHT >= 600) + (PARENT_HEIGHT - 54) * (WINDOW_HEIGHT < 600)
+			Width: 160
+			Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+			Text: button-back
+			Font: Bold
+		Container@SETTINGS_TAB_CONTAINER:
+			X: 20
+			Y: 50
+			Width: PARENT_WIDTH
+			Height: 25
+			Children:
+				Button@BUTTON_TEMPLATE:
+					Width: 160
+					Height: 25 * (WINDOW_HEIGHT >= 600) + 31 * (WINDOW_HEIGHT < 600)
+					Font: Bold
+		Container@PANEL_CONTAINER:
+			Width: PARENT_WIDTH
+			Height: PARENT_HEIGHT
+			Children:
+				Container@PANEL_TEMPLATE:
+					X: 190
+					Y: 50
+					Width: PARENT_WIDTH - 190 - 20
+					Height: PARENT_HEIGHT - 105 - 7 * (WINDOW_HEIGHT < 600)
+		TooltipContainer@SETTINGS_TOOLTIP_CONTAINER:

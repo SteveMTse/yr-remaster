@@ -1,0 +1,289 @@
+# common's chrome/mainmenu.yaml as of the engine's release-20250330, laid out again by the compact rule of D-279: a
+# screen under 600 of the UI's units high takes the iPhone's main menu, with larger buttons at the left edge, the news
+# at the bottom right, and no player profile, which covers the menu's first button there (docs/design/adaptive-ui.md).
+# On a screen under 670 wide, the closed screen of a foldable iPhone, the news is as wide as the room right of the
+# menu (D-287).
+# On a screen that isn't compact every widget stands where common has it. The layout expressions count a comparison as 1
+# where it holds and 0 where it doesn't, so `a * (WINDOW_HEIGHT >= 600) + b * (WINDOW_HEIGHT < 600)` is a on a screen
+# that isn't compact and b on one that is.
+# The frame stands at the window's edges, past the safe area that the menu keeps inside (D-285), and the menu's
+# FollowWindowLogic lays the UI out again as a foldable iPhone opens and closes (D-286).
+Container@MAINMENU:
+	Logic: MainMenuLogic, FollowWindowLogic
+	Children:
+		LogicKeyListener@GLOBAL_KEYHANDLER:
+			Logic: MusicHotkeyLogic, ScreenshotHotkeyLogic, MuteHotkeyLogic
+				StopMusicKey: StopMusic
+				PauseMusicKey: PauseMusic
+				PrevMusicKey: PrevMusic
+				NextMusicKey: NextMusic
+				TakeScreenshotKey: TakeScreenshot
+				MuteAudioKey: ToggleMute
+		Background@BORDER:
+			Background: mainmenu-border
+			X: 0 - SAFE_INSET_LEFT - 15
+			Y: 0 - SAFE_INSET_TOP - 15
+			Width: WINDOW_WIDTH + SAFE_INSET_LEFT + SAFE_INSET_RIGHT + 30
+			Height: WINDOW_HEIGHT + SAFE_INSET_TOP + SAFE_INSET_BOTTOM + 30
+		Image@LOGO:
+			X: WINDOW_WIDTH - 296
+			Y: 30
+			ImageCollection: logos
+			ImageName: logo
+		Label@VERSION_LABEL:
+			Logic: VersionLabelLogic
+			X: WINDOW_WIDTH - 296
+			Y: 296 - 20
+			Width: 296 - 20
+			Height: 25
+			Align: Center
+			Font: Regular
+			Shadow: true
+		Container@MENUS:
+			X: (13 + (WINDOW_WIDTH - 522) / 4 - WIDTH / 2) * (WINDOW_HEIGHT >= 600) + 20 * (WINDOW_HEIGHT < 600)
+			Y: WINDOW_HEIGHT / 2 - HEIGHT / 2
+			Width: 200
+			Height: 320 * (WINDOW_HEIGHT >= 600) + 350 * (WINDOW_HEIGHT < 600)
+			Children:
+				Background@MAIN_MENU:
+					Width: PARENT_WIDTH
+					Height: PARENT_HEIGHT
+					Children:
+						Label@MAINMENU_LABEL_TITLE:
+							X: 0
+							Y: 22 * (WINDOW_HEIGHT >= 600) + 12 * (WINDOW_HEIGHT < 600)
+							Width: 200
+							Height: 30
+							Text: label-openra
+							Align: Center
+							Font: Bold
+						Button@SINGLEPLAYER_BUTTON:
+							X: PARENT_WIDTH / 2 - WIDTH / 2
+							Y: 60 * (WINDOW_HEIGHT >= 600) + 50 * (WINDOW_HEIGHT < 600)
+							Width: 140
+							Height: 30 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Text: label-singleplayer-title
+							Font: Bold
+						Button@MULTIPLAYER_BUTTON:
+							X: PARENT_WIDTH / 2 - WIDTH / 2
+							Y: 100 * (WINDOW_HEIGHT >= 600) + 98 * (WINDOW_HEIGHT < 600)
+							Width: 140
+							Height: 30 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Text: label-multiplayer-title
+							Font: Bold
+						Button@SETTINGS_BUTTON:
+							X: PARENT_WIDTH / 2 - WIDTH / 2
+							Y: 140 * (WINDOW_HEIGHT >= 600) + 146 * (WINDOW_HEIGHT < 600)
+							Width: 140
+							Height: 30 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Text: button-settings-title
+							Font: Bold
+						Button@EXTRAS_BUTTON:
+							X: PARENT_WIDTH / 2 - WIDTH / 2
+							Y: 180 * (WINDOW_HEIGHT >= 600) + 194 * (WINDOW_HEIGHT < 600)
+							Width: 140
+							Height: 30 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Text: button-extras-title
+							Font: Bold
+						Button@CONTENT_BUTTON:
+							X: PARENT_WIDTH / 2 - WIDTH / 2
+							Y: 220 * (WINDOW_HEIGHT >= 600) + 242 * (WINDOW_HEIGHT < 600)
+							Width: 140
+							Height: 30 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Text: button-main-menu-content
+							Font: Bold
+						Button@QUIT_BUTTON:
+							X: PARENT_WIDTH / 2 - WIDTH / 2
+							Y: 260 * (WINDOW_HEIGHT >= 600) + 290 * (WINDOW_HEIGHT < 600)
+							Width: 140
+							Height: 30 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Text: button-quit
+							Font: Bold
+				Background@SINGLEPLAYER_MENU:
+					Width: PARENT_WIDTH
+					Height: PARENT_HEIGHT
+					Children:
+						Label@SINGLEPLAYER_MENU_TITLE:
+							X: 0
+							Y: 20 * (WINDOW_HEIGHT >= 600) + 12 * (WINDOW_HEIGHT < 600)
+							Width: 200
+							Height: 30
+							Text: label-singleplayer-title
+							Align: Center
+							Font: Bold
+						Button@SKIRMISH_BUTTON:
+							X: PARENT_WIDTH / 2 - WIDTH / 2
+							Y: 60 * (WINDOW_HEIGHT >= 600) + 50 * (WINDOW_HEIGHT < 600)
+							Width: 140
+							Height: 30 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Text: button-singleplayer-menu-skirmish
+							Font: Bold
+						Button@MISSIONS_BUTTON:
+							X: PARENT_WIDTH / 2 - WIDTH / 2
+							Y: 100 * (WINDOW_HEIGHT >= 600) + 98 * (WINDOW_HEIGHT < 600)
+							Width: 140
+							Height: 30 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Text: label-missions-title
+							Font: Bold
+						Button@LOAD_BUTTON:
+							X: PARENT_WIDTH / 2 - WIDTH / 2
+							Y: 140 * (WINDOW_HEIGHT >= 600) + 146 * (WINDOW_HEIGHT < 600)
+							Width: 140
+							Height: 30 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Text: button-singleplayer-menu-load
+							Font: Bold
+						Button@BACK_BUTTON:
+							X: PARENT_WIDTH / 2 - WIDTH / 2
+							Key: escape
+							Y: 260 * (WINDOW_HEIGHT >= 600) + 290 * (WINDOW_HEIGHT < 600)
+							Width: 140
+							Height: 30 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Text: button-back
+							Font: Bold
+				Background@EXTRAS_MENU:
+					Width: PARENT_WIDTH
+					Height: PARENT_HEIGHT
+					Children:
+						Label@EXTRAS_MENU_TITLE:
+							X: 0
+							Y: 20 * (WINDOW_HEIGHT >= 600) + 12 * (WINDOW_HEIGHT < 600)
+							Width: 200
+							Height: 30
+							Text: button-extras-title
+							Align: Center
+							Font: Bold
+						Button@REPLAYS_BUTTON:
+							X: PARENT_WIDTH / 2 - WIDTH / 2
+							Y: 60 * (WINDOW_HEIGHT >= 600) + 50 * (WINDOW_HEIGHT < 600)
+							Width: 140
+							Height: 30 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Text: button-extras-menu-replays
+							Font: Bold
+						Button@MUSIC_BUTTON:
+							X: PARENT_WIDTH / 2 - WIDTH / 2
+							Y: 100 * (WINDOW_HEIGHT >= 600) + 98 * (WINDOW_HEIGHT < 600)
+							Width: 140
+							Height: 30 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Text: label-music-title
+							Font: Bold
+						Button@MAP_EDITOR_BUTTON:
+							X: PARENT_WIDTH / 2 - WIDTH / 2
+							Y: 140 * (WINDOW_HEIGHT >= 600) + 146 * (WINDOW_HEIGHT < 600)
+							Width: 140
+							Height: 30 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Text: label-map-editor-title
+							Font: Bold
+						Button@ASSETBROWSER_BUTTON:
+							X: PARENT_WIDTH / 2 - WIDTH / 2
+							Y: 180 * (WINDOW_HEIGHT >= 600) + 194 * (WINDOW_HEIGHT < 600)
+							Width: 140
+							Height: 30 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Text: button-extras-menu-assetbrowser
+							Font: Bold
+						Button@CREDITS_BUTTON:
+							X: PARENT_WIDTH / 2 - WIDTH / 2
+							Y: 220 * (WINDOW_HEIGHT >= 600) + 242 * (WINDOW_HEIGHT < 600)
+							Width: 140
+							Height: 30 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Text: label-credits-title
+							Font: Bold
+						Button@BACK_BUTTON:
+							X: PARENT_WIDTH / 2 - WIDTH / 2
+							Key: escape
+							Y: 260 * (WINDOW_HEIGHT >= 600) + 290 * (WINDOW_HEIGHT < 600)
+							Width: 140
+							Height: 30 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Text: button-back
+							Font: Bold
+				Background@MAP_EDITOR_MENU:
+					Width: PARENT_WIDTH
+					Height: PARENT_HEIGHT
+					Children:
+						Label@MAP_EDITOR_MENU_TITLE:
+							X: 0
+							Y: 20 * (WINDOW_HEIGHT >= 600) + 12 * (WINDOW_HEIGHT < 600)
+							Width: 200
+							Height: 30
+							Text: label-map-editor-title
+							Align: Center
+							Font: Bold
+						Button@NEW_MAP_BUTTON:
+							X: PARENT_WIDTH / 2 - WIDTH / 2
+							Y: 60 * (WINDOW_HEIGHT >= 600) + 50 * (WINDOW_HEIGHT < 600)
+							Width: 140
+							Height: 30 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Text: button-map-editor-new-map
+							Font: Bold
+						Button@LOAD_MAP_BUTTON:
+							X: PARENT_WIDTH / 2 - WIDTH / 2
+							Y: 100 * (WINDOW_HEIGHT >= 600) + 98 * (WINDOW_HEIGHT < 600)
+							Width: 140
+							Height: 30 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Text: button-map-editor-load-map
+							Font: Bold
+						Button@BACK_BUTTON:
+							X: PARENT_WIDTH / 2 - WIDTH / 2
+							Key: escape
+							Y: 260 * (WINDOW_HEIGHT >= 600) + 290 * (WINDOW_HEIGHT < 600)
+							Width: 140
+							Height: 30 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Text: button-back
+							Font: Bold
+		Container@PERFORMANCE_INFO:
+			Logic: PerfDebugLogic
+			Children:
+				Label@PERF_TEXT:
+					X: 30
+					Y: WINDOW_HEIGHT - 70
+					Width: 170
+					Height: 40
+					Contrast: true
+				Background@GRAPH_BG:
+					ClickThrough: true
+					Background: dialog4
+					X: WINDOW_WIDTH - 240
+					Y: WINDOW_HEIGHT - 240
+					Width: 210
+					Height: 210
+					Children:
+						PerfGraph@GRAPH:
+							X: 5
+							Y: 5
+							Width: 200
+							Height: 200
+		Background@NEWS_BG:
+			X: (WINDOW_WIDTH - WIDTH) / 2 * (WINDOW_HEIGHT >= 600) + (WINDOW_WIDTH - WIDTH - 10) * (WINDOW_HEIGHT < 600)
+			Y: 35 * (WINDOW_HEIGHT >= 600) + (WINDOW_HEIGHT - HEIGHT - 10) * (WINDOW_HEIGHT < 600)
+			Width: 430 * (WINDOW_WIDTH >= 670) + (WINDOW_WIDTH - 240) * (WINDOW_WIDTH < 670)
+			Height: 55
+			Children:
+				DropDownButton@NEWS_BUTTON:
+					Background: newsbutton
+					X: 15
+					Y: 15
+					Width: PARENT_WIDTH - 30
+					Height: 25
+					Text: dropdownbutton-news-bg-button
+					Font: Bold
+		Container@UPDATE_NOTICE:
+			X: (WINDOW_WIDTH - WIDTH) / 2
+			Y: 95
+			Width: 128
+			Children:
+				Label@A:
+					Width: PARENT_WIDTH
+					Height: 25
+					Align: Center
+					Shadow: true
+					Text: label-update-notice-a
+				Label@B:
+					Y: 20
+					Width: PARENT_WIDTH
+					Height: 25
+					Align: Center
+					Shadow: true
+					Text: label-update-notice-b
+		Container@PLAYER_PROFILE_CONTAINER:
+			Logic: LoadLocalPlayerProfileLogic, HideOnCompactScreenLogic
+			X: 25
+			Y: 25
