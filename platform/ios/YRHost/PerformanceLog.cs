@@ -56,6 +56,7 @@ namespace OpenRA.Ios
 				var clock = Stopwatch.StartNew();
 				var frames = Volatile.Read(ref Game.RenderFrame);
 				var next = 1000L;
+				var footprintFailed = false;
 				while (true)
 				{
 					// To the next whole second of the clock, so that a late line doesn't delay those after it.
@@ -67,8 +68,13 @@ namespace OpenRA.Ios
 					var frame = Volatile.Read(ref Game.RenderFrame);
 					var tick = gameStarted ? Game.LocalTick : 0;
 					var result = Services.ReadDeviceLoad(out var load);
-					if (result != 0)
+
+					// A read that fails once fails each second after, so one line tells it.
+					if (result != 0 && !footprintFailed)
+					{
 						Console.WriteLine($"The performance log can't read the app's footprint: error {result}.");
+						footprintFailed = true;
+					}
 
 					var footprintMiB = load.Footprint >> 20;
 					var availableMiB = load.Available >> 20;
