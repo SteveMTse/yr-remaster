@@ -3775,16 +3775,19 @@ play it without the map.
 
 ## D-282 — The host asks for Wenbo's pick, a UI scale of 125 %, at an iPad's first start (2026-12-23, M13)
 Context: PLAN's step 2 scales the chrome from the screen's points, and the touch scheme left the UI scale to
-Wenbo's pick from screenshots. The engine allows a scale only where the screen, divided by it, stays at least
-1024 by 720 points (`MinEffectiveResolution`): 1 or 1.25 on a 13-inch iPad, 1 alone on the smaller iPads and the
-iPhones. Wenbo picked 1.25 for the iPad.
+Wenbo's pick from screenshots. The engine resets a scale above 1 that leaves the safe area, divided by it, under
+1024 by 720 points (`MinEffectiveResolution`): that leaves 1 or 1.25 on a 13-inch iPad, and 1 alone on the smaller
+iPads and the iPhones. Wenbo picked 1.25 for the iPad.
 Decision: the iOS host adds `Graphics.UIScale=1.25` to the engine's arguments when no settings are saved yet and
 the screen isn't compact (D-279's 600 points). The engine saves it with the first start's other settings, and the
-settings menu changes it from then on. Where 1.25 leaves the screen too small, the engine's load screen drops it
-to 1 before the first frame, as it does for a scale set by hand.
+settings menu changes it from then on. Where 1.25 leaves the safe area too small, the engine's load screen drops
+it to 1 before any of the UI is laid out, as it does for a scale set by hand; only the load screen's first frame
+is drawn at 1.25.
 Rejected: the argument at every start, which would undo the settings menu's change; the host computing which
 iPads allow it, which would repeat the engine's limit before the window knows its safe area; a new default in the
 engine's settings, an engine patch that every platform would take.
-Consequences: a 13-inch iPad's chrome starts at 125 %; the smaller iPads' and the iPhones' at 100 %. A device
-whose first start is a device test keeps that test's settings, and its scale of 1, as the test can't remove a
-file from a device (D-281): there the settings menu sets 125 %.
+Consequences: a 13-inch iPad's chrome starts at 125 %; the smaller iPads' and the iPhones' at 100 %, at iPadOS's
+default display zoom. The settings panel's reset sets the engine's default, 100 %; only deleting the settings
+brings 125 % back. The touch and lobby tests ask for 1: a device whose first start is one of them keeps that
+test's settings, and so 100 %, as the test can't remove a file from a device (D-281), and there the settings menu
+sets 125 %. M12's unit-order test asks for no scale and plays at the device's.

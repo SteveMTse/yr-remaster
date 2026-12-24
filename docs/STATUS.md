@@ -149,8 +149,8 @@ the rest. Its parts are PRs of their own, in this order:
         option emptied the game's whole container on a device (D-281). The iPad waits to be paired
         with this Mac
 - [ ] M13c, the adaptive UI: the iPhone's drawer, 44-point targets, the safe area, the iPad's
-      layout, and the UI scale that Wenbo picks from screenshots. Design note
-      `design/adaptive-ui.md` (D-278–D-280); two PRs:
+      layout, and the iPad's UI scale, 125 % at Wenbo's pick. Design note
+      `design/adaptive-ui.md` (D-278–D-282); two PRs:
   - [x] the design note: a letterbox inside the safe area, the compact rule (under 600 points
         high), yr's own copy of ra2's in-game chrome
   - [ ] M13c1, branch `m13c-adaptive-ui`, on main after #108:

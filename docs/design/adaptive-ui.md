@@ -134,16 +134,18 @@ are already as large. The last four keep ra2's size, known gaps for Wenbo's play
 ## The UI scale
 
 Wenbo picked it from screenshots of a skirmish's start (`touch-controls.md`). The engine resets any scale
-above 1 that leaves the screen, divided by it, smaller than 1024 by 720 points (`MinEffectiveResolution`, which
-the load screen checks), and its settings menu offers only the scales that stay above that size. So the 13-inch
-iPad takes 1 or 1.25 (1.5 would leave 917 points across), and the iPhone, under that size already at 1, takes 1
-only, which its command column needs too. Wenbo picked 1.25 for the iPad (D-282).
+above 1 that leaves the safe area, divided by it, smaller than 1024 by 720 points (`MinEffectiveResolution`,
+which the load screen checks), and its settings menu offers only the scales that stay above that size; it never
+resets a scale of 1. So the 13-inch iPad takes 1 or 1.25 (1.5 would leave 917 points across), and the iPhone,
+under that size already at 1, takes 1 only, which its command column needs too. Wenbo picked 1.25 for the iPad
+(D-282).
 
 The host asks for it at the first start only, before the engine has saved any settings, on a screen that isn't
 compact, so that the settings menu still changes it: a launch argument at every start would undo the menu's
-change. The engine keeps it where the screen allows it and drops it to 1 on the iPads smaller than 13 inches
-(an 11-inch one's 1210 by 834 points leave 968 across at 1.25), where its menu offers only 1 too. The device
-tests ask for 1, whatever the host asks for.
+change. The engine keeps it where the safe area allows it and drops it to 1 on the iPads smaller than 13 inches
+at iPadOS's default display zoom (an 11-inch one's 1210 by 834 points leave 968 across at 1.25), where its menu's
+scale is disabled. The touch and lobby tests ask for 1, whatever the host asks for; M12's unit-order test plays
+at the device's scale.
 
 ## The menus (M13c2)
 
