@@ -144,16 +144,34 @@ the rest. Its parts are PRs of their own, in this order:
         nine cases on both simulators, the lobby's two tests on the iPad's; every commit checked
   - [x] report (`reports/M13b.md`)
   - [x] PR #108, against main
-  - [ ] every gesture on Wenbo's iPhone and iPad: waits for him to connect them (the iPhone is
-        paired but wasn't connected, the iPad isn't paired with this Mac)
+  - [ ] every gesture on Wenbo's iPhone and iPad: the touch test's nine cases pass on his iPhone
+        (23 Dec, 21:58), after M13c1 fixed the device test, whose removal of the map emptied the
+        game's whole container on a device (D-281). The iPad waits to be paired with this Mac
 - [ ] M13c, the adaptive UI: the iPhone's drawer, 44-point targets, the safe area, the iPad's
       layout, and the UI scale that Wenbo picks from screenshots. Design note
-      `design/adaptive-ui.md` (D-278, D-279); two PRs:
+      `design/adaptive-ui.md` (D-278–D-280); two PRs:
   - [x] the design note: a letterbox inside the safe area, the compact rule (under 600 points
         high), yr's own copy of ra2's in-game chrome
-  - [ ] M13c1, branch `m13c-adaptive-ui`, on main after #108: the safe area; the iPhone's game
-        screen (the drawer, the command column, 44-point targets); Wenbo's pick of the UI scale
-  - [ ] M13c2: the menus on a skirmish's path on the iPhone; the forced mouse settings hidden
+  - [ ] M13c1, branch `m13c-adaptive-ui`, on main after #108:
+    - [x] the minimap's taps stop while a parent hides it
+    - [x] the safe area: the Metal layer's two calls, the touch window, the game view's
+          accessibility element
+    - [x] the iPhone's game screen: the drawer, the command column and stance row, 44-point
+          targets (D-280)
+    - [x] the touch test's placement case; the touch test's ten cases and M12's unit order pass
+          on the iPhone's and the iPad's simulators; the Mac keeps ra2's layout
+    - [x] the review's fixes: the safe area from the window, for SDL's keyboard; the closed
+          drawer's sidebar ticks on, for its sounds; a switch of placement closes the drawer; the
+          drawer takes its tooltip down as it closes
+    - [x] the second review approves
+    - [x] the device test removes no file from a device (D-281), found by M13b's first run on
+          Wenbo's iPhone; then M13c1's touch test, all ten cases, passes on his iPhone too
+    - [x] report (`reports/M13c1.md`)
+    - [ ] PR, against main
+    - [ ] Wenbo's pick of the iPad's UI scale, 100 % or 125 %, the two that the engine allows
+          there, from screenshots; the iPhone's stays 1, the only one it allows
+  - [ ] M13c2: the menus on a skirmish's path on the iPhone; the forced mouse settings hidden;
+        tooltips on a touch screen; the observer's chrome
 - [ ] M13d, game files installed from the Files app, checked by name and hash
 - [ ] M13e, a mid-game skirmish's frame rate and memory; Wenbo's full skirmish on his iPhone and
       iPad; report; PR
