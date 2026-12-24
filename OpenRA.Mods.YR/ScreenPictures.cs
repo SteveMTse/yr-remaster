@@ -15,7 +15,7 @@ using System.IO;
 namespace OpenRA.Mods.YR
 {
 	// Pictures of the screen, for the test tools. The engine encodes a picture on a worker thread, which takes seconds for
-	// a large window, and writes its file in one go when done.
+	// a large window, and then creates its file and fills it in one call.
 	public static class ScreenPictures
 	{
 		const int PollDelay = 250;
@@ -30,19 +30,20 @@ namespace OpenRA.Mods.YR
 			Game.Renderer.SaveScreenshot(path);
 		}
 
-		// Saves the frame as Save does, and calls `written` from the game's loop once the file is there.
-		public static void Save(string path, Action written)
+		// Saves the frame as Save does, and calls `appeared` from the game's loop once the file is there, which the call that
+		// made it fills milliseconds later.
+		public static void Save(string path, Action appeared)
 		{
 			Save(path);
-			WhenWritten(path, written);
+			WhenThere(path, appeared);
 		}
 
-		static void WhenWritten(string path, Action written)
+		static void WhenThere(string path, Action appeared)
 		{
 			if (File.Exists(path))
-				written();
+				appeared();
 			else
-				Game.RunAfterDelay(PollDelay, () => WhenWritten(path, written));
+				Game.RunAfterDelay(PollDelay, () => WhenThere(path, appeared));
 		}
 	}
 }

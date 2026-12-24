@@ -6,17 +6,17 @@ _Claude Code updates this file at the end of every session and every milestone._
 
 - **Milestone:** M11, the Mac version's last milestone. The first Red Alert 2's campaigns went into `main` on
   24 December: M9, the Allied one, as #111 to #116, and M10, the Soviet one, as #118. M11c, the cheats, is up for
-  merge; M11b, the app's first run with the real archives, comes last. Beside them the iOS port goes on in a
+  merge; M11b, the app's final check, comes last. Beside them the iOS port goes on in a
   session and worktree of its own.
 - **Merged into `main`:** everything up to #118 but #110 (24 December): M0 to M4, M5a to M5k, M6a to M6g, M7 to
   M10, M11a, M12 and M13a to M13c2. Before M9's six PRs went in, each of their commits passed CI's checks on its
   own, and so did their merge with `main`.
-- **Up for merge:** M11c, the cheats (#110), which waits for a look at its Cheats tab in the game, by Wenbo's OK
-  to click in the game's window.
+- **Up for merge:** M11c, the cheats (#110), approved by its last review; the game clicks through its Cheats tab by
+  itself in a drawn run (D-247).
 - **Played again after the true speeds:** on `main`, every mission of both campaigns of Yuri's Revenge is still won
   and lost on hard, now that units move at the original's speeds (task 112).
-- **Left for the Mac version:** M11b, the app's first run with the real archives, whose final check has Wenbo's
-  two skirmishes (D-227); and the look at M11c's Cheats tab.
+- **Left for the Mac version:** M11b, the app's final check, with Wenbo's two skirmishes (D-227), which run by
+  themselves at his word of 24 December.
 - **Scope (22 December):** each milestone stops at PLAN.md's acceptance criteria, and what a review finds beyond them
   is a known gap in its report. Wenbo: "High quality work is still expected. But don't overdo it."
 - **In parallel (D-087):** sessions work in worktrees of their own under the main checkout's git-ignored
@@ -51,7 +51,7 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M9 | RA2 Allied campaign | ✅ merged (#111–#116); every mission won and lost by its own triggers on every difficulty | [M9](reports/M9.md) |
 | M10 | RA2 Soviet campaign | ✅ merged (#118); every mission won and lost by its own triggers on every difficulty | [M10](reports/M10.md) |
 | M11 | macOS .app — Mac version complete | 🟡 M11a (#61) merged, built for real; M11b, the first run with the real archives, ends it with Wenbo's two skirmishes (D-227) | [M11a](reports/M11a.md) |
-| M11c | Cheats (D-246) | 🟡 in review: built, tested and reviewed; the Cheats tab's drawn check waits for Wenbo's OK to click in the game's window | [M11c](reports/M11c.md) |
+| M11c | Cheats (D-246) | 🟡 approved: built, tested and reviewed; the game clicks through the Cheats tab by itself in a drawn run (D-247) | [M11c](reports/M11c.md) |
 | M12 | iOS feasibility spike | ✅ merged (#105): passes on the iPad and iPhone simulators and on Wenbo's iPhone, the menu, a map, units ordered by touch; a Go for M13 | [M12](reports/M12.md) |
 | M13 | iOS full port | 🟡 M13a (#107), M13b (#108), M13c1 (#109) and M13c2 (#117) merged; the rest goes on in a session of its own | [M13a](reports/M13a.md), [M13b](reports/M13b.md), [M13c1](reports/M13c1.md), [M13c2](reports/M13c2.md) |
 | M14 | Cutscenes (stretch) | ⬜ | |

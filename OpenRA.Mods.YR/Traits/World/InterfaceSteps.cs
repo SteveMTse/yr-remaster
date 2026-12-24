@@ -56,7 +56,7 @@ namespace OpenRA.Mods.YR.Traits
 			"widget of that id that isn't on screen, \"disabled <widget id>\" a button on screen that can't be clicked.",
 			"\"wait <milliseconds>\" waits, and",
 			"\"picture <name>\" saves the last drawn frame to Captures/Interface/<name>.png in the support folder and waits",
-			"until the file is written. A picture right after a click shows the frame before it: wait in between.")]
+			"until the file appears. A picture right after a click shows the frame before it: wait in between.")]
 		public readonly string[] Steps = Array.Empty<string>();
 
 		// Parsed once, as the rules load.

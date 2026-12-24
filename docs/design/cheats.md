@@ -92,9 +92,10 @@ step that can't be taken stops the game with an error, which fails the run. The 
 clicks did, as `cheats` does, through a script that the mission's two maps share (`yr|scripts/cheats-test.lua`); the
 skirmish's script reads the player's cash. An error names the step that couldn't be taken. A `hidden` step requires
 a widget of its id to exist, so that a mistyped or renamed id fails, and a click refuses a dropdown, which opens as
-the mouse is pressed. A `picture` step waits until its file is written: each map's last verdict needs the world to go
-on after the last step, so the run can't end before its last picture. The steps need a window that is drawn, and
-stop the game without one: the engine draws no frame while the window is hidden, minimised or covered, nor without a
+the mouse is pressed. A `picture` step waits until its file appears, which the engine fills in the same call,
+milliseconds later: each map's last verdict needs the world to go on after the last step, and the runner looks for
+it once a second, so the run ends after its last picture is whole. The steps need a window that is drawn, and stop
+the game without one: the engine draws no frame while the window is hidden, minimised or covered, nor without a
 window, where the waits, on the clock, would also outlast the cases, timed in the world's ticks.
 
 **Rejected**
