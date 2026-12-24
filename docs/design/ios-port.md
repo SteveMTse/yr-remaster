@@ -372,18 +372,18 @@ minutes, sends the app to the background for ten, brings it back for one, then s
 there, as iOS ends a suspended app. The next start resumes the autosave, and a screen every ten seconds, named by
 the seconds since the launch, shows when the restore ends.
 
-The host's log stops while iOS suspends the app. Under `xcodebuild test-without-building` on the iPhone 17 Pro Max,
-iOS didn't suspend it: the log went on through the ten minutes without a frame. The paused game ticked on all the
-same, as its tick counts the orders of the game's server, which a pause doesn't stop (D-290). `device_summary.py`
-reports each stretch away: a gap in the log, or over five seconds without a frame in which the game ticked on at
-half its speed or more, which a game that hangs or loads doesn't. It gives the game's tick as the app left, as it
-came back and 30 seconds after the return, and leaves the stretch, the line before it and the first line back out
-of the frame rates. A stretch that the log ends in, as the app's end in the background ends it, has no return to
-report. The tick stands still after the return if the connection was lost, and plays on only for the few ticks
-whose orders the game already had. The game went on if the log goes on for those 30 seconds and the game played at
-least half its speed in them; `device-test.sh TEAM DEVICE LifecycleTests` fails otherwise (`--require-return`).
-Only a suspension puts the connection at risk, so under Xcode a pass shows the game going on after a time away, not
-after a suspension, and the summary marks such a stretch as not suspended.
+The host's log stops while iOS suspends the app. Under `xcodebuild test-without-building` on the iPhone 17 Pro Max
+and the iPad Pro 11-inch (M4), iOS didn't suspend it: the log went on through the ten minutes without a frame. The
+paused game ticked on all the same, as its tick counts the orders of the game's server, which a pause doesn't stop
+(D-290). `device_summary.py` reports each stretch away: a gap in the log, or over five seconds without a frame in
+which the game ticked on at half its speed or more, which a game that hangs or loads doesn't. It gives the game's
+tick as the app left, as it came back and 30 seconds after the return, and leaves the stretch, the line before it
+and the first line back out of the frame rates. A stretch that the log ends in, as the app's end in the background
+ends it, has no return to report. The tick stands still after the return if the connection was lost, and plays on
+only for the few ticks whose orders the game already had. The game went on if the log goes on for those 30 seconds
+and the game played at least half its speed in them; `device-test.sh TEAM DEVICE LifecycleTests` fails otherwise
+(`--require-return`). Only a suspension puts the connection at risk, so under Xcode a pass shows the game going on
+after a time away, not after a suspension, and the summary marks such a stretch as not suspended.
 
 M13e checked the suspension itself once, without Xcode: devicectl alone launched the game on the benchmark map,
 brought Settings to the front for ten minutes, brought the game back for one and ended it, with the player's

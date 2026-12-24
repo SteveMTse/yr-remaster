@@ -4232,10 +4232,10 @@ Context: `LifecycleTests` sends the game to the background for ten minutes, wher
 summary judged the game's loopback connection to its server (Technical Note TN2277) by the ticks after the gap
 that a suspension leaves in the host's log. On the iPhone 17 Pro Max, under `xcodebuild test-without-building`,
 iOS never suspended the app: the log went on through the ten minutes without a frame, while the paused game ticked
-on, and the summary failed a run whose test, save, return and restore had all passed. An answer on Apple's
-developer forums says that iOS relaxes its suspension for an app attached to Xcode ("Force background suspension",
-https://developer.apple.com/forums/thread/776754); that this covers an app under XCTest is a reading of the one
-run, not established.
+on, and the summary failed a run whose test, save, return and restore had all passed; nor did iOS suspend it later
+on the iPad Pro 11-inch (M4). An answer on Apple's developer forums says that iOS relaxes its suspension for an
+app attached to Xcode ("Force background suspension", https://developer.apple.com/forums/thread/776754); that this
+covers an app under XCTest is a reading of these two runs, not established.
 Decision: `device_summary.py` counts two kinds of stretch away: a gap in the log, as iOS suspended the app, and
 over five seconds without a frame in which the game ticked on at half its speed or more, which a game that hangs
 or loads doesn't, reported as not suspended. Both are judged from the first line back. Whether the connection
