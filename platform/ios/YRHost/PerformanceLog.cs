@@ -76,14 +76,15 @@ namespace OpenRA.Ios
 						$"{time},{tick},{frame - frames},{footprintMiB},{availableMiB},{load.ThermalState},{load.LowPower}"));
 					frames = frame;
 
-					// The clock runs on while iOS suspends the app: after a time away, the next line comes a second after
-					// this one, not one at once for each second missed.
+					// The clock runs on while iOS suspends the app: after a time away, the next line comes at the next whole
+					// second, not one at once for each second missed.
 					next = Math.Max(next + 1000, (time / 1000 + 1) * 1000);
 				}
 			}
-			catch (IOException e)
+			catch (Exception e)
 			{
-				Console.WriteLine($"The performance log stopped: {e.Message}");
+				// An exception on this thread would end the app, and the run that the log measures with it.
+				Console.WriteLine($"The performance log stopped: {e}");
 			}
 		}
 	}
