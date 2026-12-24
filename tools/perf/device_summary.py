@@ -34,9 +34,9 @@ LOWEST = (0, 0, 0, 0, 0, -1, 0)  # of each field; a thermal state that the app d
 FIRST_ROW = 1
 EXIT_OK = 0
 EXIT_DIDNT_GO_ON = 1
+EXIT_ERROR = 2
 # As platform/ios/device-test.sh names a run: the test, the device's model and the run's start.
 EXAMPLE_PREFIX = "Performance-iPhone17ProMax-20261224150000-"
-EXIT_ERROR = 2
 MS_PER_SECOND = 1000.0
 THERMAL_STATES = {-1: "unknown", 0: "nominal", 1: "fair", 2: "serious", 3: "critical"}
 HOT = 2  # serious and critical, where the app presents at most 30 frames a second

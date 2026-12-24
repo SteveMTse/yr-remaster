@@ -42,9 +42,9 @@ def write_engine_series(folder: pathlib.Path, series: str, value: float, last_ti
     (folder / f"{PREFIX}{series}.csv").write_text("tick,time [ms]\n" + rows, encoding="utf-8")
 
 
-def whole_game(**overrides: dict[int, str]) -> list[str]:
+def whole_game(lines: dict[int, str] | None = None) -> list[str]:
     """A steady game of 60 frames a second, with the given seconds' lines replaced."""
-    replaced = overrides.get("lines", {})
+    replaced = lines or {}
     return [replaced.get(second, device_line(second)) for second in range(1, GAME_SECONDS + 1)]
 
 
