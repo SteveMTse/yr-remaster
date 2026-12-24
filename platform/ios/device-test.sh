@@ -10,6 +10,16 @@
 #                   game's lua.log, and the script fails if one failed
 #   KeyboardTests   M13b's on-screen keyboard in the skirmish lobby
 #   ListTests       M13b's lists: a finger drags the lobby's faction list, and a tap chooses from it
+#   SkirmishTests   M13e's skirmish by touch on its test map (mods/yr/maps/test/touch-skirmish), put in and taken out,
+#                   its settings kept and its verdicts read, as for TouchTests (D-261)
+#   PerformanceTests
+#                   M13e's frame rate and memory on the renderers' benchmark map (mods/yr/maps/test/perf-skirmish),
+#                   put in and taken out as for TouchTests, played to its end at the app's own settings, which are
+#                   kept and put back (D-260). The run's logs go to build/perf/ios/, each named after the run, and
+#                   tools/perf/device_summary.py sums them up there; the script fails if the game didn't reach its end
+#   LifecycleTests  M13a's life cycle on the same map: ten minutes in the background, then the restore after iOS ends
+#                   the app. The run's log goes to build/perf/ios/ as for PerformanceTests, and the script fails if
+#                   the game stood still after the return. The game's autosave is kept aside and put back
 # The lobby's two play an iPhone's compact lobby as well as a larger screen's (D-283); their settings are kept aside
 # and put back as for TouchTests, and so is the skirmish lobby that the engine saves at each change in it, so that
 # they start from the engine's own lobby.
@@ -22,7 +32,8 @@
 #   TEAM    the ten-character ID of the team that signs the game, as provision.sh takes it
 #   DEVICE  the name or identifier of a connected iPhone or iPad, as `xcrun devicectl list devices` shows them,
 #           or of a simulator, as `xcrun simctl list devices available` shows them
-#   TEST    UnitOrderTests, the default, TouchTests, KeyboardTests or ListTests
+#   TEST    UnitOrderTests, the default, TouchTests, KeyboardTests, ListTests, SkirmishTests, PerformanceTests or
+#           LifecycleTests
 set -euo pipefail
 
 # The comment above, up to the first line that isn't one.
@@ -41,8 +52,15 @@ fi
 team=$1
 device=$2
 test=${3:-UnitOrderTests}
+# The test map that each test plays, and whether it plays in the skirmish lobby.
+map_name=
+lobby_test=false
 case $test in
-UnitOrderTests | TouchTests | KeyboardTests | ListTests) ;;
+UnitOrderTests) ;;
+TouchTests) map_name='touch' ;;
+SkirmishTests) map_name='touch-skirmish' ;;
+PerformanceTests | LifecycleTests) map_name='perf-skirmish' ;;
+KeyboardTests | ListTests) lobby_test=true ;;
 *)
 	usage >&2
 	exit 2
@@ -142,9 +160,14 @@ else
 	}
 fi
 
-# The touch test's map goes into the game's folder of maps in its Documents, which has one for each version.
+# A test map goes into the game's folder of maps in its Documents, which has one for each version.
 version=$(sed -n -E 's/^[[:space:]]+Version: (.+)$/\1/p' "$game/mods/yr/mod.yaml" | head -n 1)
-map=Documents/maps/yr/$version/touch
+map=Documents/maps/yr/$version/$map_name
+# The benchmark's run is named for its start, so that its logs are its own: the engine writes its series only at the
+# game's end, and a run that iOS ended early leaves none to mistake for an earlier run's. The name ends with the "-"
+# that the summary's tools expect.
+prefix=perf$(date +%Y%m%d%H%M%S)-
+perf=build/perf/ios
 settings=Documents/settings.yaml
 saved_settings=$project/settings.yaml
 # The engine opens the skirmish lobby as it last saved it (SkirmishLogic). To the engine an empty file is no lobby
@@ -152,8 +175,11 @@ saved_settings=$project/settings.yaml
 lobby=Documents/skirmish.yr.yaml
 saved_lobby=$project/skirmish.yr.yaml
 no_lobby=$project/no-lobby.yaml
+# The life-cycle test's game saves itself over the player's autosave (InterruptedGame).
+autosave=Documents/Saves/yr/$version/autosave.orasav
+saved_autosave=$project/autosave.orasav
 
-# Takes the touch test map out of the game's folder of maps. A device's files can't be removed (put_app_file):
+# Takes the test map out of the game's folder of maps. A device's files can't be removed (put_app_file):
 # there the map's map.yaml is emptied, and the engine passes over a map that doesn't load, so it shows nowhere.
 remove_test_map() {
 	if [[ $platform == simulator ]]; then
@@ -164,8 +190,41 @@ remove_test_map() {
 	fi
 }
 
+# Copies the benchmark's logs back and sums them up, passing the summary's options: the device's log, which the app
+# writes as the game goes, and the engine's render and tick times, which the engine writes at the game's end.
+read_benchmark() {
+	local series
+	mkdir -p "$perf"
+	for series in device render tick_time; do
+		get_app_file "Documents/Logs/$prefix$series.csv" "$perf/$prefix$series.csv" || rm -f "$perf/$prefix$series.csv"
+	done
+	if [[ ! -f $perf/${prefix}device.csv ]]; then
+		echo "The game left no device log for $prefix" >&2
+		return 1
+	fi
+	python3 tools/perf/device_summary.py "$prefix" --logs "$perf" "$@" >"$perf/${prefix}summary.txt" || {
+		cat "$perf/${prefix}summary.txt"
+		return 1
+	}
+	cat "$perf/${prefix}summary.txt"
+}
+
+# Reads the test map's verdicts from the game's lua.log.
+read_verdicts() {
+	if ! get_app_file Documents/Logs/lua.log "$project/lua.log"; then
+		echo "The game left no lua.log" >&2
+		return 1
+	fi
+	grep "^TEST $map_name " "$project/lua.log"
+	if grep -q "^TEST $map_name .*: FAIL" "$project/lua.log" ||
+		! grep -q "^TEST $map_name done" "$project/lua.log"; then
+		echo "The $map_name test map failed; see $project/lua.log" >&2
+		return 1
+	fi
+}
+
 # Puts the game's files back as they were before the test, each whether or not the one before could be, then reads
-# the touch test map's verdicts.
+# what the test map left: its verdicts, or the benchmark's logs.
 finish_test() {
 	local status=$?
 	set +e
@@ -176,7 +235,7 @@ finish_test() {
 	elif [[ $platform == simulator ]]; then
 		remove_app_file "$settings"
 	fi
-	if [[ $test != TouchTests ]]; then
+	if [[ $lobby_test == true ]]; then
 		if [[ -f $saved_lobby ]]; then
 			put_app_file "$lobby" "$saved_lobby" ||
 				echo "The game keeps the test's skirmish lobby; its own is in $saved_lobby" >&2
@@ -186,17 +245,29 @@ finish_test() {
 			put_app_file "$lobby" "$no_lobby" || echo "The game keeps the test's skirmish lobby" >&2
 		fi
 	fi
-	[[ $test == TouchTests ]] || exit "$status"
-	remove_test_map || echo "The touch test map is still in the game's folder of maps" >&2
-	if ! get_app_file Documents/Logs/lua.log "$project/lua.log"; then
-		echo "The game left no lua.log" >&2
-		exit 1
+	# Without an autosave of the player's to put back, a device keeps the test's: the Load menu lists it, and passes
+	# over it as its map is gone (GameSaveBrowserLogic). An empty file in its place would be a save that can't load.
+	if [[ $test == LifecycleTests ]]; then
+		if [[ -f $saved_autosave ]]; then
+			put_app_file "$autosave" "$saved_autosave" ||
+				echo "The game keeps the test's autosave; its own is in $saved_autosave" >&2
+		elif [[ $platform == simulator ]]; then
+			remove_app_file "$autosave"
+		fi
 	fi
-	grep "^TEST touch " "$project/lua.log"
-	if grep -q "^TEST touch .*: FAIL" "$project/lua.log" || ! grep -q "^TEST touch done" "$project/lua.log"; then
-		echo "The touch test map failed; see $project/lua.log" >&2
-		exit 1
-	fi
+	[[ -n $map_name ]] || exit "$status"
+	remove_test_map || echo "The $map_name test map is still in the game's folder of maps" >&2
+	case $test in
+	PerformanceTests)
+		read_benchmark || exit 1
+		if [[ ! -f $perf/${prefix}render.csv ]]; then
+			echo "The game didn't reach its end; what the device logged is in $perf" >&2
+			exit 1
+		fi
+		;;
+	LifecycleTests) read_benchmark --require-return || exit 1 ;;
+	*) read_verdicts || exit 1 ;;
+	esac
 	exit "$status"
 }
 
@@ -213,21 +284,26 @@ if [[ $test != UnitOrderTests ]]; then
 	if ! get_app_file "$settings" "$saved_settings"; then
 		rm -f "$saved_settings"
 	fi
-	if [[ $test != TouchTests ]] && ! get_app_file "$lobby" "$saved_lobby"; then
+	if [[ $lobby_test == true ]] && ! get_app_file "$lobby" "$saved_lobby"; then
 		rm -f "$saved_lobby"
+	fi
+	if [[ $test == LifecycleTests ]] && ! get_app_file "$autosave" "$saved_autosave"; then
+		rm -f "$saved_autosave"
 	fi
 	: >"$no_lobby"
 	trap finish_test EXIT
-	if [[ $test == TouchTests ]]; then
-		put_app_file "$map" mods/yr/maps/test/touch
+	if [[ -n $map_name ]]; then
+		put_app_file "$map" "mods/yr/maps/test/$map_name"
 	else
 		put_app_file "$lobby" "$no_lobby"
 	fi
 fi
 # The screens that a failed test kept show how far it came, so they are kept too.
 played=true
-run_xcodebuild test-without-building -xctestrun "$(find "$products" -maxdepth 1 -name '*.xctestrun' | head -n 1)" \
-	-only-testing "DeviceTests/$test" -resultBundlePath "$project/Results.xcresult" || played=false
+# xcodebuild hands the test runner each TEST_RUNNER_ variable without its prefix.
+TEST_RUNNER_YR_BENCHMARK_PREFIX=$prefix run_xcodebuild test-without-building \
+	-xctestrun "$(find "$products" -maxdepth 1 -name '*.xctestrun' | head -n 1)" -only-testing "DeviceTests/$test" \
+	-resultBundlePath "$project/Results.xcresult" || played=false
 [[ -d $project/Results.xcresult ]] || exit 1
 
 # A test that skips itself, as the lobby's do on a screen whose layout they don't know (D-287), keeps no screen.

@@ -297,9 +297,9 @@ both:
   plain C numbers (D-014). The host's log reads it once a second, on a thread of its own.
 - **`device-test.sh TEAM DEVICE PerformanceTests`** puts the map into the game's folder of maps, starts it with the
   benchmark on and the device's own UI scale, waits until the game has quit, and copies the series back into
-  `build/perf/<device>/`. `tools/perf/device_summary.py` prints each window's frames a second (median, 5th
-  percentile, lowest), the footprint's peak against the limit, the seconds spent hot or in Low Power Mode, and the
-  engine's render and tick times.
+  `build/perf/ios/`, each run under a name of its own. `tools/perf/device_summary.py` prints each window's frames a
+  second (median, 5th percentile, lowest), the footprint's peak against the limit, the seconds spent hot or in Low
+  Power Mode, and the engine's render and tick times.
 
 A test can't switch Low Power Mode, so the log records whether it was on; one run with it on, switched by Wenbo,
 shows the cap of 30 frames.
@@ -312,21 +312,42 @@ shows the cap of 30 frames.
 
 ### A skirmish by touch
 
-`touch-skirmish`, a test map, holds a short skirmish: the player's MCV and a purse, and a small enemy base with no AI
-on the same screen, with build times cut short. `SkirmishTests` plays it with fingers alone, as M13b's touch test
-plays its cases, through an iPhone's drawer and an iPad's sidebar:
+`touch-skirmish`, a test map, holds a short skirmish: the player's MCV and a purse, and an enemy's reactor on the
+same screen, with no AI and with build times cut short. `SkirmishTests` plays it with fingers alone, as M13b's touch
+test plays its cases, through an iPhone's drawer and an iPad's sidebar:
 
 1. two taps on the MCV select it and deploy it;
 2. the sidebar builds a power plant and barracks, and a tap places each;
-3. the infantry tab trains soldiers;
+3. a tap selects the barracks and a tap on open ground sets their rally point; the infantry tab trains five
+   soldiers, who gather there;
 4. the app goes to the background for half a minute and comes back, as when a call comes in;
-5. a double tap selects the soldiers, and a tap on the enemy's base sends them against it;
-6. the base falls and the game declares the victory.
+5. a box that a finger draws selects the soldiers, and a tap on the reactor sends them against it;
+6. the reactor falls and the game declares the victory.
 
 The map's script writes each step's verdict to `lua.log`, which `device-test.sh` reads back, as for the touch test.
+Every tap lands within the free part of the smallest screen, an iPhone's beside its drawer, and the checks allow for
+a building's footprint around the tapped cell. Played on the Mac by orders in place of taps, the steps pass, and
+the reactor falls 20 seconds after the order.
 
 *Rejected:* a skirmish against an AI. Its moves differ from game to game, so taps planned ahead miss, and beating it
 takes far longer than a test should.
+
+### The life cycle on the device
+
+M13a left three checks for the devices: whether the game's loopback connection survives a long time in the
+background, how long a restore takes, and an interruption. `LifecycleTests` plays the benchmark map for four
+minutes, sends the app to the background for ten, brings it back for one, then sends it away again and ends it
+there, as iOS ends a suspended app. The next start resumes the autosave, and a screen every ten seconds, named by
+the seconds since the launch, shows when the restore ends.
+
+The host's log stops while iOS suspends the app. `device_summary.py` reports each such stretch with the game's tick
+before it and 30 seconds after the return, and leaves that line out of the frame rates. The tick counts the orders
+of the game's server, so it stands still if the connection was lost, and `device-test.sh TEAM DEVICE
+LifecycleTests` fails then (`--require-return`). The test's autosave goes over the player's, so the script keeps
+that aside and puts it back.
+
+The interruption is the skirmish's fourth step. A test can't place a call, and to the app a call is what the home
+button is: it resigns active.
 
 ## Tests
 
@@ -340,4 +361,5 @@ takes far longer than a test should.
 | Re-signing | `resign.sh` on a copy of the device build, with the profile's renewal and the install left out. Then on Wenbo's iPhone: the app starts, its files still there |
 | The Files app | NUnit tests of the resolver with a stand-in for the host: the picker after the folders, a cancel, a folder that isn't the release, a host that fails, the ID files downloaded before they are read, also from a hidden stand-in by the name in its own case; of the action: each file downloaded before it is copied, also from a stand-in, and named meanwhile; both inside a folder that can't be listed. CI's Linux job runs them on a disk that minds case, as an iPhone's does and the Mac's doesn't; they ran so here on a disk image too. Swift tests of a download on the Mac. By hand on the iPhone's and the iPad's simulators: the game without its files, a cancel, an empty folder, and a copy of the game's folder in "On My iPhone" chosen, copied, and the main menu. On Wenbo's devices by hand, from iCloud Drive |
 | Frame rate and memory | Swift tests of `yrs_device_load` on the Mac; pytest for `device_summary.py`; `PerformanceTests` on Wenbo's iPhone and iPad |
-| A skirmish by touch | `SkirmishTests` on Wenbo's iPhone and iPad, judged by the map's verdicts |
+| A skirmish by touch | `SkirmishTests` on Wenbo's iPhone and iPad, judged by the map's verdicts; the steps played by orders on the Mac first |
+| Life cycle on the devices | pytest for the stretches away in `device_summary.py`; `LifecycleTests` on Wenbo's iPhone and iPad |

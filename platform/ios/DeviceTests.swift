@@ -336,6 +336,169 @@ final class ListTests: LobbyTestCase {
 	}
 }
 
+/// The frame rate and memory of a skirmish of four AIs on the device (D-260): the renderers' benchmark map,
+/// perf-skirmish, played to its end in the engine's benchmark mode at the device's own settings. The game quits at its
+/// end, after 12 minutes, and device-test.sh copies the logs back and sums them up with tools/perf/device_summary.py.
+@MainActor
+final class PerformanceTests: XCTestCase {
+	/// The game ends at tick 18000, at 25 ticks a second: on a device that keeps up, 12 minutes after the map has
+	/// loaded.
+	private static let longestRun: TimeInterval = 25 * 60
+
+	private let game = XCUIApplication()
+
+	func testSkirmishOfFourAIs() throws {
+		// device-test.sh names the run, so that its logs are its own: the engine writes its series only at the game's
+		// end.
+		let prefix = try XCTUnwrap(
+			ProcessInfo.processInfo.environment["YR_BENCHMARK_PREFIX"], "device-test.sh names the run")
+		let started = Date()
+		game.launchForTest(with: ["Launch.Map=perf-skirmish", "Launch.Benchmark=\(prefix)"])
+
+		// A screen in each window that the summary reads: the early game, the mid-game and the late game.
+		for (name, minutes) in [("early-game", 2.0), ("mid-game", 7.0), ("late-game", 11.0)] {
+			wait(max(0, started.addingTimeInterval(minutes * 60).timeIntervalSinceNow))
+			XCTAssertEqual(game.state, .runningForeground, "the game stopped before the \(name)")
+			keepScreen(named: name)
+		}
+
+		let left = started.addingTimeInterval(Self.longestRun).timeIntervalSinceNow
+		XCTAssertTrue(game.wait(for: .notRunning, timeout: left), "the game hadn't ended after 25 minutes")
+	}
+}
+
+/// M13a's life cycle on the device (docs/design/ios-port.md, "The app's life cycle"): a skirmish of four AIs,
+/// perf-skirmish, spends ten minutes in the background and goes on once the app is back, which the run's log shows by
+/// its ticks; then, sent to the background again and ended there, as iOS ends a suspended app, the game is resumed from
+/// its autosave at the next start, and a screen every ten seconds shows how long the restore of its minutes takes.
+@MainActor
+final class LifecycleTests: XCTestCase {
+	private static let timeAway: TimeInterval = 10 * 60
+
+	private let game = XCUIApplication()
+
+	func testLongTimeAwayAndRestore() throws {
+		// device-test.sh names the run, so that its log is its own.
+		let prefix = try XCTUnwrap(
+			ProcessInfo.processInfo.environment["YR_BENCHMARK_PREFIX"], "device-test.sh names the run")
+		game.launchForTest(with: ["Launch.Map=perf-skirmish", "Launch.Benchmark=\(prefix)"])
+		// The map loads in under a minute, and the AIs play for three.
+		wait(4 * 60)
+		keepScreen(named: "before-away")
+
+		XCUIDevice.shared.press(.home)
+		wait(Self.timeAway)
+		XCTAssertNotEqual(game.state, .notRunning, "iOS ended the app in the background")
+		game.activate()
+		wait(60)
+		keepScreen(named: "back")
+
+		// iOS ends a suspended app without telling it: the second time away ends with the app's end, once the
+		// autosave is written.
+		XCUIDevice.shared.press(.home)
+		wait(15)
+		game.terminate()
+
+		// The next start names no game of its own, so it resumes the autosave once the menu's map has loaded. The
+		// restore ends as the game opens on its in-game menu: the screens, named by the seconds since the launch,
+		// show when.
+		let launched = Date()
+		game.launchForTest(with: [])
+		while Date().timeIntervalSince(launched) < 4 * 60 {
+			wait(10)
+			keepScreen(named: "restore-\(Int(Date().timeIntervalSince(launched)))s")
+		}
+		XCTAssertEqual(game.state, .runningForeground, "the game stopped during the restore")
+	}
+}
+
+/// A short skirmish by touch alone (D-261): on the touch-skirmish test map the player deploys the MCV, builds a power
+/// plant and barracks from the sidebar, trains soldiers, leaves the app for half a minute and comes back, then sends
+/// the soldiers against the enemy's reactor until the game declares the victory. The map's script judges each step by
+/// what the game shows and writes its verdicts to lua.log, which device-test.sh reads; the test keeps the screens. Its
+/// points on the map are the script's cells, at 30 * (dx - dy) points across and 15 * (dx + dy) down from the centre.
+@MainActor
+final class SkirmishTests: XCTestCase {
+	private let game = XCUIApplication()
+
+	/// Where the game lays its UI out (gameArea), read once it has started.
+	private var area = CGRect.zero
+
+	/// Where the chrome puts what the test taps, in the game's area.
+	private var screen: GameScreen {
+		GameScreen(game: game, area: area)
+	}
+
+	func testSkirmishByTouch() {
+		game.launchForTest(with: ["Launch.Map=touch-skirmish"] + XCUIApplication.testLayout)
+		wait(20)
+		area = game.gameArea
+		keepScreen(named: "start")
+
+		// deploy: a tap selects the MCV, at the centre, and a tap on it once it is selected deploys it.
+		screen.map(0, 0).tap()
+		wait(1)
+		screen.map(0, 0).tap()
+		wait(6)
+		keepScreen(named: "deploy")
+
+		// power-plant and barracks: the sidebar's first and second buildings, each placed right of the yard.
+		build(column: 0, at: screen.map(180, 0), named: "power-plant")
+		build(column: 1, at: screen.map(90, 105), named: "barracks")
+
+		// soldiers: a tap selects the barracks and a tap on open ground sets their rally point; the infantry tab's
+		// first icon, tapped once for each soldier, trains them, and they gather at the rally point.
+		screen.map(90, 105).tap()
+		wait(1)
+		screen.map(210, 135).tap()
+		wait(1)
+		screen.openProduction()
+		screen.productionTab(.infantry).tap()
+		wait(1)
+		for _ in 1...5 {
+			screen.buildIcon(column: 0).tap()
+			wait(0.5)
+		}
+		screen.closeProduction()
+		wait(25)
+		keepScreen(named: "soldiers")
+
+		// The app leaves the screen for half a minute, as for a call, and the game goes on where it was once it is
+		// back.
+		XCUIDevice.shared.press(.home)
+		wait(30)
+		game.activate()
+		wait(5)
+		XCTAssertEqual(game.state, .runningForeground, "the game didn't come back from the background")
+		keepScreen(named: "returned")
+
+		// victory: one finger's box around the rally point selects the soldiers, and a tap on the enemy's reactor sends
+		// them against it. The box starts at its bottom right, on open ground.
+		screen.map(290, 175).press(forDuration: 0.1, thenDragTo: screen.map(130, 95))
+		wait(1)
+		screen.map(150, -105).tap()
+		wait(40)
+		keepScreen(named: "victory")
+		XCTAssertEqual(game.state, .runningForeground, "the game stopped")
+		// The engine writes its logs to disk every five seconds.
+		wait(6)
+	}
+
+	/// Builds the building in this column of the sidebar's first row and places it at the spot: a tap on its icon
+	/// starts it, in a few seconds on the test map, a tap once it is ready starts its placement, which closes an
+	/// iPhone's drawer, and a tap on the ground places it.
+	private func build(column: Int, at spot: XCUICoordinate, named name: String) {
+		screen.openProduction()
+		screen.buildIcon(column: column).tap()
+		wait(6)
+		screen.buildIcon(column: column).tap()
+		wait(1)
+		spot.tap()
+		wait(3)
+		keepScreen(named: name)
+	}
+}
+
 extension CGRect {
 	/// Whether a game area this size takes an iPhone's compact layout: one under 600 points high (D-279).
 	var isCompactGameArea: Bool {

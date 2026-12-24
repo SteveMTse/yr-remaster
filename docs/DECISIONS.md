@@ -3769,11 +3769,11 @@ recorded, and its cap shows in a run that Wenbo switches it on for.
 ## D-261 — An automated skirmish by touch stands in for Wenbo's own (2026-12-24, M13)
 Context: M13's acceptance is that Wenbo plays a full skirmish on his iPhone and iPad with no keyboard or mouse. On
 24 December he asked for tests to do it instead: "Can you automate these tests? I don't want to play myself".
-Decision: `touch-skirmish`, a test map, holds a short skirmish: the player's MCV and a purse, a small enemy base
+Decision: `touch-skirmish`, a test map, holds a short skirmish: the player's MCV and a purse, an enemy's reactor
 with no AI on the same screen, and short build times. `SkirmishTests` plays it by touch alone on both devices: it
-deploys the MCV, builds a power plant and barracks and places them, trains soldiers, sends the app to the
-background and back, then selects the soldiers and sends them against the base until the game declares the
-victory. The map's script writes each step's verdict to `lua.log`, as M13b's touch test does. With the frame rate
+deploys the MCV, builds a power plant and barracks and places them, sets the barracks' rally point and trains
+soldiers, sends the app to the background and back, then selects the soldiers with a box and sends them against
+the reactor until the game declares the victory. The map's script writes each step's verdict to `lua.log`, as M13b's touch test does. With the frame rate
 and memory of the four AIs' game (D-260), it stands for the full skirmish.
 Rejected: a skirmish against an AI, whose moves differ from game to game, so that taps planned ahead miss, and whose
 defeat takes far longer than a test should.
