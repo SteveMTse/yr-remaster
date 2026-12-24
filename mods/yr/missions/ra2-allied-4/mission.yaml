@@ -1,0 +1,10 @@
+# A base, then the psychic amplifier.
+World:
+	MissionGoals:
+		Goals:
+			base:
+				Text: csf-mission-all04a
+				ReachedBy: 0854A38C
+			amplifier:
+				Text: csf-mission-all04b
+				GivenBy: 0908E13C

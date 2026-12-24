@@ -1,0 +1,6 @@
+# The White House.
+World:
+	MissionGoals:
+		Goals:
+			capture:
+				Text: csf-mission-sov08a

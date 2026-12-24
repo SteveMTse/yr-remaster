@@ -33,10 +33,16 @@ Players:
 		Required: True
 		LockFaction: True
 		Faction: america
+		Allies: Lime
 		LockColor: True
 		Color: 4A7DFF
 		LockSpawn: True
 		LockTeam: True
+	PlayerReference@Lime:
+		Name: Lime
+		Faction: america
+		Allies: Tester
+		Color: A0D040
 	PlayerReference@Red:
 		Name: Red
 		Faction: russia

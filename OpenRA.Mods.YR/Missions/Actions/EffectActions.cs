@@ -13,12 +13,11 @@ using System.Linq;
 using OpenRA.Mods.Common.Effects;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.YR.Traits;
-using OpenRA.Primitives;
 using OpenRA.Traits;
 
 namespace OpenRA.Mods.YR.Missions
 {
-	[Desc("Plays one of the original's animations once at a waypoint.")]
+	[Desc("Plays one of the original's animations once at a waypoint, with the sound that it starts with.")]
 	public sealed class PlayAnimationAction : PlaceAction
 	{
 		/// <summary>The name of an animation's one sequence.</summary>
@@ -29,11 +28,18 @@ namespace OpenRA.Mods.YR.Missions
 		[Desc("The animation: an image of the mission's sequences.")]
 		public readonly string Animation = null;
 
+		[MissionReference(MissionPart.Sound)]
+		[Desc("The sound that the animation starts with, if it has one.")]
+		public readonly string Sound = null;
+
 		protected override void Act(CPos cell, MissionTriggers mission)
 		{
 			var world = mission.World;
 			world.AddFrameEndTask(w => w.Add(new SpriteEffect(
 				w.Map.CenterOfCell(cell), w, Animation, Sequence, mission.Info.AnimationPalette)));
+
+			if (Sound != null)
+				mission.Sounds.PlayOnceAt(Sound, cell);
 		}
 	}
 
@@ -72,6 +78,20 @@ namespace OpenRA.Mods.YR.Missions
 		}
 	}
 
+	[Desc("Puts one of the original's particle systems at a waypoint (docs/design/mission-particles.md).")]
+	public sealed class PlayParticlesAction : PlaceAction
+	{
+		[FieldLoader.Require]
+		[MissionReference(MissionPart.ParticleSystem)]
+		[Desc("The system: an actor whose rules make it one.")]
+		public readonly string Particles = null;
+
+		protected override void Act(CPos cell, MissionTriggers mission)
+		{
+			PutOwnerless(mission, Particles, cell);
+		}
+	}
+
 	[Desc("Puts a crate on a waypoint.")]
 	public sealed class CreateCrateAction : PlaceAction
 	{
@@ -82,12 +102,7 @@ namespace OpenRA.Mods.YR.Missions
 
 		protected override void Act(CPos cell, MissionTriggers mission)
 		{
-			var type = mission.Info.Crates[Crate];
-			mission.World.AddFrameEndTask(w => w.CreateActor(type, new TypeDictionary
-			{
-				new LocationInit(cell),
-				new OwnerInit(w.WorldActor.Owner)
-			}));
+			PutOwnerless(mission, mission.Info.Crates[Crate], cell);
 		}
 	}
 }

@@ -10,6 +10,7 @@
 #endregion
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using OpenRA.Mods.Common;
 using OpenRA.Mods.Common.Traits;
@@ -37,21 +38,42 @@ namespace OpenRA.Mods.YR.Missions
 			if (!leader.IsInWorld)
 				return null;
 
-			var baseCenter = kind == AttackTarget.BaseThreats ? team.Teams.Mission.Houses.BaseCenter(team.Owner) : null;
-			return team.Teams.World.ActorsWithTrait<MissionActor>()
-				.Where(a => a.Actor.IsInWorld && IsOfKind(a, kind, leader, baseCenter) && !IsLeftAlone(a.Actor, leader))
-				.OrderBy(a => (a.Actor.Location - leader.Location).LengthSquared)
-				.Select(a => a.Actor)
+			return OfKind(team.Teams.Mission.Houses, team.Owner, leader, kind)
+				.OrderBy(a => (a.Location - leader.Location).LengthSquared)
 				.FirstOrDefault(suits);
 		}
 
-		static bool IsOfKind(TraitPair<MissionActor> candidate, AttackTarget kind, Actor leader, CPos? baseCenter)
+		/// <summary>
+		/// The dearest thing of a kind that <paramref name="enemy"/> has and <paramref name="house"/> would go for; null if it
+		/// has none.
+		/// </summary>
+		public static Actor Dearest(MissionHouses houses, Player house, Player enemy, AttackTarget kind)
 		{
-			// Who passes itself off as a friend is taken for one.
-			var actor = candidate.Actor;
-			if (actor.AppearsFriendlyTo(leader))
-				return false;
+			return OfKind(houses, house, house.PlayerActor, kind).Where(a => a.Owner == enemy).MaxByOrDefault(Cost);
+		}
 
+		// What the actor is worth, or nothing if it can't be bought.
+		static int Cost(Actor actor)
+		{
+			return actor.Info.TraitInfoOrDefault<ValuedInfo>()?.Cost ?? 0;
+		}
+
+		// What a house goes for of a kind: all but what the one who looks for it, one of the house's own, takes for a friend
+		// or leaves alone.
+		static IEnumerable<Actor> OfKind(MissionHouses houses, Player house, Actor viewer, AttackTarget kind)
+		{
+			var baseCenter = kind == AttackTarget.BaseThreats ? houses.BaseCenter(house) : null;
+
+			// Who passes itself off as a friend is taken for one.
+			return viewer.World.ActorsWithTrait<MissionActor>()
+				.Where(a => a.Actor.IsInWorld && !a.Actor.AppearsFriendlyTo(viewer) && IsOfKind(a, kind, baseCenter)
+					&& !IsLeftAlone(a.Actor, viewer))
+				.Select(a => a.Actor);
+		}
+
+		static bool IsOfKind(TraitPair<MissionActor> candidate, AttackTarget kind, CPos? baseCenter)
+		{
+			var actor = candidate.Actor;
 			var isBuilding = candidate.Trait.Forces.HasFlag(MissionForces.Buildings);
 
 			// Those that are nobody's yet are there for soldiers and engineers to take. A tank's click leaves them alone.

@@ -371,6 +371,80 @@ def test_rate_other_than_a_positive_number_is_refused(rate: str) -> None:
     assert "Rate" in message
 
 
+@pytest.mark.parametrize(("percent", "alpha"), [("25", "0.75"), ("50", "0.5"), ("75", "0.25")])
+def test_translucency_draws_every_frame_as_see_through(percent: str, alpha: str) -> None:
+    """Translucency draws the animation so many percent see-through for as long as it lasts."""
+    assert drain(Translucency=percent) == {
+        "Filename": "drainanim.shp",
+        "Length": "*",
+        "Tick": "40",
+        "Alpha": alpha,
+    }
+
+
+def test_no_translucency_draws_the_animation_whole() -> None:
+    """A Translucency of 0 is the default, which names no alpha."""
+    assert drain(Translucency=0) == {"Filename": "drainanim.shp", "Length": "*", "Tick": "40"}
+
+
+@pytest.mark.parametrize("value", ["yes", "True", "1"])
+def test_translucent_fades_the_animation_out_in_steps(value: str) -> None:
+    """Translucent fades the animation out in quarters of its frames, which our sequences do."""
+    assert drain(Translucent=value) == {
+        "Filename": "drainanim.shp",
+        "Length": "*",
+        "Tick": "40",
+        "SteppedAlphaFade": "true",
+    }
+
+
+@pytest.mark.parametrize(
+    "loop",
+    [
+        pytest.param({"LoopCount": 2, "LoopEnd": 3}, id="counted"),
+        pytest.param({"LoopCount": -1, "LoopEnd": 3}, id="endless"),
+        pytest.param({"LoopCount": -1, "LoopStart": 2}, id="endless-from-a-later-frame"),
+        pytest.param({"LoopCount": -1}, id="endless-of-every-frame"),
+        pytest.param({"LoopCount": -1, "LoopStart": 0}, id="endless-from-the-first-frame"),
+    ],
+)
+def test_translucent_on_an_animation_that_doesn_t_play_its_frames_once_is_refused(
+    loop: dict[str, int],
+) -> None:
+    """The original's steps go with the file's frames; no source says how it fades a loop, even one that
+    plays the same frames as the animation that doesn't loop."""
+    assert refused(Translucent="yes", **loop) == (
+        "drain: DrainAnim: sets Translucent but doesn't play each of its frames once"
+    )
+
+
+def test_an_animation_that_loops_may_be_drawn_see_through() -> None:
+    """Translucency draws every frame alike, however often it is played."""
+    assert drain(Translucency=50, LoopCount=2, LoopEnd=3)["Alpha"] == "0.5"
+
+
+@pytest.mark.parametrize("value", ["no", "false", "0"])
+def test_translucent_no_draws_the_animation_whole(value: str) -> None:
+    """No is the default, which fades nothing."""
+    assert drain(Translucent=value) == {"Filename": "drainanim.shp", "Length": "*", "Tick": "40"}
+
+
+@pytest.mark.parametrize("fades", ["yes", "no"])
+def test_translucent_and_translucency_together_are_refused(fades: str) -> None:
+    """No source says which of the two counts."""
+    assert refused(Translucent=fades, Translucency=50) == (
+        "drain: DrainAnim: sets Translucent and Translucency, which aren't read together"
+    )
+
+
+@pytest.mark.parametrize("percent", ["10", "100", "-25", "half"])
+def test_a_translucency_the_game_doesnt_know_is_refused(percent: str) -> None:
+    """The game draws an animation 0, 25, 50 or 75 percent see-through, and no other."""
+    assert (
+        refused(Translucency=percent) == f"drain: DrainAnim: Translucency {percent}: expected 0, 25, 50 or 75"
+    )
+
+
 def test_a_spawned_particle_shows_its_own_image() -> None:
     """An effect with link=1 names the file of the particle's Image, not the animation's."""
     tree = imported(

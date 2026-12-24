@@ -100,12 +100,15 @@ namespace OpenRA.Mods.YR.UtilityCommands
 			houses = new MapPlayers(map.PlayerDefinitions).Players.Keys.ToHashSet();
 
 			ReadTiles(map, file, size);
+
+			// The ground's bridges come before whatever stands on them. A low bridge asks, as it comes into the world, whether
+			// each thing on it may stand there, which the world can only tell once it has loaded.
+			ReadOverlay(map, file, size);
 			foreach (var section in new[] { "Structures", "Units", "Infantry", "Aircraft" })
 				ReadActors(map, file, section, size);
 
 			ReadTerrainActors(map, file, size);
 			ReadWaypoints(map, file, size);
-			ReadOverlay(map, file, size);
 			Place(map, walls);
 			ReadLighting(map, file);
 			AddDecks(map);

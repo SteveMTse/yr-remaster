@@ -1,0 +1,90 @@
+# The triggers of this map, written as the importer writes a mission's (docs/design/mission-player.md). The script of
+# the map springs them all but the one that hears the countdown run out.
+World:
+	MissionTriggers:
+		Tags:
+			countdown:
+				Repeat: Always
+				Triggers:
+					timer-set:
+						Events:
+						Actions:
+							0: SetTimer
+								Seconds: 4
+					timer-extend:
+						Events:
+						Actions:
+							0: ExtendTimer
+								Seconds: 4
+					timer-start:
+						Events:
+						Actions:
+							0: StartTimer
+					timer-over:
+						Events:
+							0: MissionTimerExpired
+						Actions:
+			makes-allies:
+				Repeat: Always
+				Triggers:
+					makes-allies:
+						House: Red
+						Events:
+						Actions:
+							0: MakeAlly
+								House: Blue
+			turns-off:
+				Repeat: Always
+				Actors: TurnedOffCoil
+				Triggers:
+					turns-off:
+						Events:
+						Actions:
+							0: TurnOffBuilding
+					changes-hands:
+						Events:
+						Actions:
+							0: ChangeHouse
+								House: Amp
+			prefers-plants:
+				Repeat: Always
+				Triggers:
+					prefers-plants:
+						House: Zapper
+						Events:
+						Actions:
+							0: PreferTarget
+								Target: PowerPlants
+			prefers-defences:
+				Repeat: Always
+				Triggers:
+					prefers-defences:
+						House: Zapper
+						Events:
+						Actions:
+							0: PreferTarget
+								Target: BaseDefenses
+			charge:
+				Repeat: Always
+				Triggers:
+					charge:
+						House: Zapper
+						Events:
+						Actions:
+							0: SetSuperweaponCharge
+								Power: NukeSpecial
+								Percent: 100
+			recharge:
+				Repeat: Always
+				Triggers:
+					recharge:
+						House: Zapper
+						Events:
+						Actions:
+							0: SetSuperweaponRecharge
+								Power: NukeSpecial
+								Ticks: 100
+	MissionHouses:
+		Houses:
+			Zapper:
+				FiresSuperweapons: true

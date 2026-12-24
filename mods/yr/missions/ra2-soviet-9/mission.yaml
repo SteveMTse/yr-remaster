@@ -1,0 +1,6 @@
+# The president.
+World:
+	MissionGoals:
+		Goals:
+			president:
+				Text: csf-mission-sov09a

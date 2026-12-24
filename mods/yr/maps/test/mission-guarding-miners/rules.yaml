@@ -1,0 +1,73 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, yr|scripts/trigger-test.lua, yr|scripts/ore-drop-test.lua, mission-guarding-miners.lua
+	MissionData:
+		Briefing: Regression test for what a house that guards its area does with its miners. It writes its results to lua.log.
+	MissionGoals:
+		Goals:
+			Watch:
+				Text: mission-guarding-miners-goal
+	# The map has no teams, but the rules ask how far a team's member may stray.
+	MissionTeams:
+		StrayDistance: 0c512
+	# So that their units take the posture AreaGuard.
+	MissionHouses:
+		Houses:
+			Enslavers:
+				GuardsArea: true
+			Diggers:
+				GuardsArea: true
+
+# So that a run can be watched.
+Player:
+	Shroud:
+		ExploredMapCheckboxEnabled: True
+
+# The slave miner seeks no ore by itself: the case drives it where it is to go. It looks for enemies four cells around
+# itself, so that how far one draws it, a cell beyond that, is the map's and not the weapon's. It can be sold, as the
+# case sells it.
+smin:
+	SlaveMinerParent:
+		KickDelay: 0
+	AutoTarget:
+		ScanRadius: 4
+	Sellable:
+		RequiresCondition: !chronodisable
+
+# A slave looks for ore within ten cells of its miner, so that each field is the only one that it finds from where the
+# miner stands, and carries two bales, so that it brings its miner a load soon.
+slav:
+	Harvester:
+		SearchFromProcRadius: 10
+		SearchFromHarvesterRadius: 6
+	StoresResources:
+		Capacity: 2
+
+# The enemy that runs past the slave miner lives through all that the miner fires at it, and runs at a speed of the map's
+# own, not of the rules import's.
+engineer:
+	Health:
+		HP: 100000
+	Mobile:
+		Speed: 85
+
+# The miner searches for ore only when the case sends it, so that it stands idle where it is made first, and then within
+# twenty-four cells of itself, as it has never been to a refinery: far enough to find its field. A load is two bales,
+# which the refinery takes at once, so that each load raises its house's money once, and the miner brings two loads
+# within the time that a step of the case may take.
+harv:
+	Mobile:
+		Speed: 85
+	Harvester:
+		SearchOnCreation: false
+		SearchFromProcRadius: 24
+		SearchFromHarvesterRadius: 6
+		BaleLoadDelay: 4
+		BaleUnloadDelay: 4
+		BaleUnloadAmount: 2
+	StoresResources:
+		Capacity: 2
+
+# The refinery brings no miner of its own, so that only the case's earns its house money.
+narefn:
+	-FreeActor:

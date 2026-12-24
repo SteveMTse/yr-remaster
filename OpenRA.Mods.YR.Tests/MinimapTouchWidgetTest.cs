@@ -82,6 +82,23 @@ namespace OpenRA.Mods.YR.Tests
 		}
 
 		[Test]
+		public void ATouchScreenOnlyWidgetTakesNothingOffIOS()
+		{
+			var widget = new MinimapTouchWidget { TouchScreenOnly = true };
+			Assert.That(widget.EventBoundsContains(new int2(150, 100)), Is.False);
+			Assert.That(touch.EventBoundsContains(new int2(150, 100)), Is.True);
+		}
+
+		[Test]
+		public void ACopyTakesTapsWhereItsOriginalDoes()
+		{
+			var original = new MinimapTouchWidget { Minimap = "INGAME_RADAR", TouchScreenOnly = true };
+			var copy = (MinimapTouchWidget)original.Clone();
+			Assert.That(copy.Minimap, Is.EqualTo("INGAME_RADAR"));
+			Assert.That(copy.TouchScreenOnly, Is.True);
+		}
+
+		[Test]
 		public void ATapReachesTheMinimapAsTheCancelButton()
 		{
 			Assert.That(Give(MouseInputEvent.Down, MouseButton.Left, 150, 100), Is.True);

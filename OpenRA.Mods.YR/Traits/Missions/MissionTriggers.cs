@@ -14,7 +14,9 @@ using System.Collections.Generic;
 using System.Linq;
 using OpenRA.GameRules;
 using OpenRA.Graphics;
+using OpenRA.Mods.Cnc.Traits;
 using OpenRA.Mods.Common.Traits;
+using OpenRA.Mods.RA2.Traits.SupportPowers;
 using OpenRA.Mods.YR.Missions;
 using OpenRA.Primitives;
 using OpenRA.Traits;
@@ -61,6 +63,14 @@ namespace OpenRA.Mods.YR.Traits
 		[Desc("The damage types of the kill when a trigger destroys an actor.")]
 		public readonly BitSet<DamageType> DeathTypes = default;
 
+		[Desc("The condition that a building has without power, which a trigger gives one that it turns off.")]
+		public readonly string UnpoweredCondition = null;
+
+		[ActorReference(typeof(WeatherControlSupportPowerInfo))]
+		[Desc("The actor whose weather device brings the lightning of the storms and strikes that triggers start,",
+			"though nobody has the device.")]
+		public readonly string StormDevice = null;
+
 		[PaletteReference]
 		[Desc("The palette of the animations that triggers play.")]
 		public readonly string AnimationPalette = "effect";
@@ -76,6 +86,9 @@ namespace OpenRA.Mods.YR.Traits
 		/// <summary>The explosion's weapon, or null in a mission without one.</summary>
 		public WeaponInfo Explosion { get; private set; }
 
+		/// <summary>The storm device whose lightning triggers bring, or null in a mission without one.</summary>
+		public WeatherControlSupportPowerInfo StormPower { get; private set; }
+
 		public override object Create(ActorInitializer init) { return new MissionTriggers(init.Self, this); }
 
 		void IRulesetLoaded<ActorInfo>.RulesetLoaded(Ruleset rules, ActorInfo info)
@@ -85,6 +98,9 @@ namespace OpenRA.Mods.YR.Traits
 
 			if (ExplosionWeapon != null)
 				Explosion = rules.Weapons[ExplosionWeapon.ToLowerInvariant()];
+
+			if (StormDevice != null)
+				StormPower = rules.Actors[StormDevice.ToLowerInvariant()].TraitInfo<WeatherControlSupportPowerInfo>();
 		}
 
 		static object LoadTags(MiniYaml yaml)
@@ -109,9 +125,9 @@ namespace OpenRA.Mods.YR.Traits
 		public readonly World World;
 		public readonly MissionState State;
 		public readonly MissionCensus<Player> Census = new();
+		public readonly MissionDiscovery Discovery;
 
 		readonly Dictionary<string, Player> houses = new();
-		readonly List<MissionActor> undiscovered = new();
 		int notPlayedShown;
 
 		public MissionTriggers(Actor self, MissionTriggersInfo info)
@@ -121,6 +137,7 @@ namespace OpenRA.Mods.YR.Traits
 
 			var difficulty = World.LobbyInfo.GlobalSettings.OptionOrDefault(info.DifficultyOption, "");
 			State = new MissionState(info, difficulty, World.SharedRandom, this);
+			Discovery = new MissionDiscovery(this);
 		}
 
 		/// <summary>The house that a person plays.</summary>
@@ -163,6 +180,8 @@ namespace OpenRA.Mods.YR.Traits
 					placed[name].Trait<MissionActor>().Carry(tag);
 
 				WatchCells(tag);
+				foreach (var trigger in tag.Triggers)
+					trigger.WatchFromStart();
 			}
 		}
 
@@ -193,10 +212,30 @@ namespace OpenRA.Mods.YR.Traits
 			return Info.Waypoints[number];
 		}
 
-		/// <summary>Shows the player some of the map, or darkens it.</summary>
-		public void ChangeExplored(Action<Shroud> change)
+		/// <summary>The cells that a trigger shows or darkens around a waypoint's cell.</summary>
+		public PPos[] CellsAround(CPos cell)
 		{
-			Teams.Teleports.ChangeExplored(() => change(Human.Shroud));
+			return Shroud.ProjectedCellsInRange(World.Map, cell, Info.RevealRadius).ToArray();
+		}
+
+		/// <summary>Shows the player those cells of the map.</summary>
+		public void Show(PPos[] cells)
+		{
+			Teams.Teleports.ChangeExplored(() =>
+			{
+				Human.Shroud.ExploreProjectedCells(cells);
+				Discovery.Show(cells);
+			});
+		}
+
+		/// <summary>Darkens those cells of the map for the player, but for what they and their allies see now.</summary>
+		public void Darken(PPos[] cells)
+		{
+			Teams.Teleports.ChangeExplored(() =>
+			{
+				Human.Shroud.ResetExploration(cells);
+				Discovery.Darken(cells);
+			});
 		}
 
 		/// <summary>Tells the triggers that a house finished building or training something.</summary>
@@ -205,16 +244,13 @@ namespace OpenRA.Mods.YR.Traits
 			State.RaiseWithAll(new MissionMoment(Occurrence.Built, source: built, sourceOwner: built.Owner));
 		}
 
-		/// <summary>Looks out for the moment when the player first sees what carries a tag.</summary>
-		public void AwaitDiscovery(MissionActor carrier)
-		{
-			if (!undiscovered.Contains(carrier))
-				undiscovered.Add(carrier);
-		}
-
 		void INotifyOtherProduction.UnitProducedByOther(
 			Actor self, Actor producer, Actor produced, string productionType, TypeDictionary init)
 		{
+			// A cloning vat's copy comes of a soldier that the house trained, and is no other that it trained.
+			if (producer.Info.HasTraitInfo<ClonesProducedUnitsInfo>())
+				return;
+
 			ReportBuilt(produced);
 		}
 
@@ -226,9 +262,7 @@ namespace OpenRA.Mods.YR.Traits
 
 		void ITick.Tick(Actor self)
 		{
-			for (var i = undiscovered.Count - 1; i >= 0; i--)
-				if (undiscovered[i].TryDiscover(Human))
-					undiscovered.RemoveAt(i);
+			Discovery.Tick();
 
 			// The player can also give the mission up.
 			if (Human.WinState != WinState.Undefined)

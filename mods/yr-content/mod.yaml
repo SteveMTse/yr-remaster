@@ -93,7 +93,7 @@ ModContent:
 		ContentPackage@missions:
 			Title: modcontent-package-missions
 			Identifier: missions
-			TestFiles: ^SupportDir|Content/yr/mapsmd03.mix
+			TestFiles: ^SupportDir|Content/yr/maps01.mix, ^SupportDir|Content/yr/maps02.mix, ^SupportDir|Content/yr/mapsmd03.mix
 			Sources: origin
 	Sources:
 		yrcontent|installer/origin.yaml

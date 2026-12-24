@@ -1,0 +1,79 @@
+# The triggers of this map, written as the importer writes a mission's (docs/design/mission-player.md). The script of
+# the map springs them all, as none has an event. Each has a tag of its own, so that springing one leaves the others.
+World:
+	MissionTriggers:
+		Waypoints:
+			# Where each case's crate is put down.
+			1: 33,3
+			2: 107,-3
+			3: 147,-43
+			4: 73,-37
+			5: 113,-77
+			6: 67,37
+			# Where the speed case's twin tank stands as the crate is taken, five cells off, and where the helicopter
+			# that doesn't hover above the crate hovers, six cells off.
+			31: 147,-38
+			32: 147,-49
+		Tags:
+			armor-crate:
+				Triggers:
+					armor-crate:
+						Events:
+						Actions:
+							0: CreateCrate
+								Crate: Armor
+								Waypoint: 1
+			armor-blast:
+				Triggers:
+					armor-blast:
+						Events:
+						Actions:
+							0: Damage100
+								Waypoint: 1
+			firepower-crate:
+				Triggers:
+					firepower-crate:
+						Events:
+						Actions:
+							0: CreateCrate
+								Crate: Firepower
+								Waypoint: 2
+			speed-crate:
+				Triggers:
+					speed-crate:
+						Events:
+						Actions:
+							0: CreateCrate
+								Crate: Speed
+								Waypoint: 3
+			veteran-crate:
+				Triggers:
+					veteran-crate:
+						Events:
+						Actions:
+							0: CreateCrate
+								Crate: Veteran
+								Waypoint: 4
+			heals-base-crate:
+				Triggers:
+					heals-base-crate:
+						Events:
+						Actions:
+							0: CreateCrate
+								Crate: HealBase
+								Waypoint: 5
+			only-shows-crate:
+				Triggers:
+					only-shows-crate:
+						Events:
+						Actions:
+							0: CreateCrate
+								Crate: Invulnerability
+								Waypoint: 6
+			only-shows-blast:
+				Triggers:
+					only-shows-blast:
+						Events:
+						Actions:
+							0: Damage100
+								Waypoint: 6

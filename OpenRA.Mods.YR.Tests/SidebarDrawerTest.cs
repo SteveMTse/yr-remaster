@@ -47,8 +47,8 @@ namespace OpenRA.Mods.YR.Tests
 			Assert.That(drawer.IsOpen, Is.True);
 
 			drawer.Toggle();
-			drawer.Update(null);
-			drawer.Update(First);
+			drawer.Update(false, null);
+			drawer.Update(false, First);
 			Assert.That(drawer.IsOpen, Is.True);
 		}
 
@@ -56,10 +56,10 @@ namespace OpenRA.Mods.YR.Tests
 		public void TheStartOfAPlacementClosesTheDrawer()
 		{
 			var drawer = OpenDrawer();
-			drawer.Update(null);
+			drawer.Update(true, null);
 			Assert.That(drawer.IsOpen, Is.True);
 
-			drawer.Update(First);
+			drawer.Update(true, First);
 			Assert.That(drawer.IsOpen, Is.False);
 		}
 
@@ -67,10 +67,10 @@ namespace OpenRA.Mods.YR.Tests
 		public void ADrawerOpenedDuringAPlacementStaysOpen()
 		{
 			var drawer = OpenDrawer();
-			drawer.Update(First);
+			drawer.Update(true, First);
 			drawer.Toggle();
-			drawer.Update(First);
-			drawer.Update(First);
+			drawer.Update(true, First);
+			drawer.Update(true, First);
 			Assert.That(drawer.IsOpen, Is.True);
 		}
 
@@ -78,14 +78,14 @@ namespace OpenRA.Mods.YR.Tests
 		public void ThePlacementsEndLeavesTheDrawerAsItIs()
 		{
 			var drawer = OpenDrawer();
-			drawer.Update(First);
-			drawer.Update(null);
+			drawer.Update(true, First);
+			drawer.Update(true, null);
 			Assert.That(drawer.IsOpen, Is.False);
 
 			drawer.Toggle();
-			drawer.Update(First);
+			drawer.Update(true, First);
 			drawer.Toggle();
-			drawer.Update(null);
+			drawer.Update(true, null);
 			Assert.That(drawer.IsOpen, Is.True);
 		}
 
@@ -93,10 +93,10 @@ namespace OpenRA.Mods.YR.Tests
 		public void TheNextPlacementClosesTheDrawerAgain()
 		{
 			var drawer = OpenDrawer();
-			drawer.Update(First);
+			drawer.Update(true, First);
 			drawer.Toggle();
-			drawer.Update(null);
-			drawer.Update(First);
+			drawer.Update(true, null);
+			drawer.Update(true, First);
 			Assert.That(drawer.IsOpen, Is.False);
 		}
 
@@ -105,9 +105,9 @@ namespace OpenRA.Mods.YR.Tests
 		{
 			// A building picked up with the drawer closed, as when a hotkey starts the placement.
 			var drawer = new SidebarDrawer(true);
-			drawer.Update(First);
+			drawer.Update(true, First);
 			drawer.Toggle();
-			drawer.Update(First);
+			drawer.Update(true, First);
 			Assert.That(drawer.IsOpen, Is.True);
 		}
 
@@ -116,13 +116,53 @@ namespace OpenRA.Mods.YR.Tests
 		{
 			// The player opens the drawer during a placement and taps another structure that is ready.
 			var drawer = OpenDrawer();
-			drawer.Update(First);
+			drawer.Update(true, First);
 			drawer.Toggle();
-			drawer.Update(First);
+			drawer.Update(true, First);
 			Assert.That(drawer.IsOpen, Is.True);
 
-			drawer.Update(Second);
+			drawer.Update(true, Second);
 			Assert.That(drawer.IsOpen, Is.False);
+		}
+
+		[Test]
+		public void AScreenThatTurnsCompactStartsTheDrawerClosed()
+		{
+			// A foldable iPhone that closes onto its smaller screen.
+			var drawer = new SidebarDrawer(false);
+			drawer.Update(true, null);
+			Assert.That(drawer.IsCompact, Is.True);
+			Assert.That(drawer.IsOpen, Is.False);
+
+			drawer.Toggle();
+			Assert.That(drawer.IsOpen, Is.True);
+		}
+
+		[Test]
+		public void AScreenThatIsNoLongerCompactKeepsTheSidebarOpen()
+		{
+			// The same iPhone opening onto its larger screen while the drawer is closed.
+			var drawer = new SidebarDrawer(true);
+			drawer.Update(false, null);
+			Assert.That(drawer.IsCompact, Is.False);
+			Assert.That(drawer.IsOpen, Is.True);
+
+			drawer.Toggle();
+			drawer.Update(false, First);
+			Assert.That(drawer.IsOpen, Is.True);
+		}
+
+		[Test]
+		public void APlacementUnderwayAsTheScreenTurnsCompactIsNoNewPlacement()
+		{
+			var drawer = new SidebarDrawer(false);
+			drawer.Update(false, First);
+			drawer.Update(true, First);
+			Assert.That(drawer.IsOpen, Is.False);
+
+			drawer.Toggle();
+			drawer.Update(true, First);
+			Assert.That(drawer.IsOpen, Is.True);
 		}
 
 		static SidebarDrawer OpenDrawer()

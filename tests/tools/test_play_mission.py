@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pathlib
+import re
 import sys
 from typing import Any
 
@@ -249,9 +250,12 @@ def test_the_plan_tells_the_driver_what_each_trigger_waits_for() -> None:
     assert p.plan(DUMP, "wins", "medium", [goal(reached=("SETS",))], "harvest-play") == (
         "Plan = {\n"
         '\tMap = "harvest-play", End = "wins", Player = "Us",\n'
-        '\tWitness = "play.witness", Patience = 18000,\n'
+        '\tWitness = "play.witness", Shield = "play-shield", Patience = 18000,\n'
         '\tCommanded = { "Friends" },\n'
         '\tGuarded = { "LOST" },\n'
+        "\tGuardedTypes = {  },\n"
+        "\tUnharmed = {  },\n"
+        '\tFinal = { "WON", "LOST" },\n'
         "\tNever = {  }, Unreachable = {  },\n"
         "\tStages = {\n"
         '\t\t{ Ends = { "SETS" } },\n'
@@ -365,6 +369,51 @@ def test_the_driver_guards_only_what_must_not_be_destroyed_and_only_to_win() -> 
     assert "\tGuarded = {  },\n" in planned(dump, "loses")
 
 
+def test_the_driver_guards_the_buildings_whose_loss_loses_and_only_to_win() -> None:
+    """Those of a type that the trigger's house mustn't be left without, also where the loss comes by way of
+    another trigger; not where the building's loss only changes a variable."""
+    gone = {"event": "building-gone", "building": "PLANT"}
+    lost_plant = trigger({"action": "enable-trigger", "trigger": "LATE"}, events=(gone,))
+    late = trigger(LOSE, events=(SOON,), sleeps=True)
+    yard_gone = {"event": "building-gone", "building": "YARD"}
+    unmissed = trigger({"action": "set-local", "local": 3}, events=(yard_gone,))
+    dump = {
+        **DUMP,
+        "tags": {**DUMP["tags"], **tags("PLANT", "LATE", "YARD")},
+        "triggers": {**DUMP["triggers"], "PLANT": lost_plant, "LATE": late, "YARD": unmissed},
+    }
+    guarded = '{ Kind = "building-gone", House = "Us", Type = "plant", By = {  } }'
+    assert f"\tGuardedTypes = {{ {guarded} }},\n" in planned(dump)
+    assert "\tGuardedTypes = {  },\n" in planned(dump, "loses")
+
+
+def test_an_attack_has_to_do_no_harm_where_the_carriers_damage_loses_and_only_to_win() -> None:
+    """As a psychic's takeover does (D-228). Damage that loses by way of another trigger counts too, and
+    damage that only warns doesn't."""
+    attack = {"event": "attacked-by", "house": "Friends"}
+    hurt = trigger(LOSE, events=({"event": "first-damaged"},), linked="SEIZED")
+    halving = {"event": "half-health-in-combat"}
+    halved = trigger({"action": "set-local", "local": 2}, events=(halving,), linked="TAKEN")
+    halved_loses = trigger(LOSE, events=(variable("set", 2),))
+    dump = {
+        **DUMP,
+        "tags": {**DUMP["tags"], **tags("HURT", "HALVED", "HALVED_LOSES", "WARNED", "STRUCK")},
+        "triggers": {
+            **DUMP["triggers"],
+            "HURT": hurt,
+            "SEIZED": trigger(WIN, events=(attack,)),
+            "HALVED": halved,
+            "TAKEN": trigger(WIN, events=(attack,)),
+            "HALVED_LOSES": halved_loses,
+            "WARNED": trigger({"action": "show-text"}, events=({"event": "first-damaged"},), linked="SPARED"),
+            "SPARED": trigger(WIN, events=(attack,)),
+            "STRUCK": trigger(WIN, events=(attack,)),
+        },
+    }
+    assert '\tUnharmed = { "SEIZED", "TAKEN" },\n' in planned(dump)
+    assert "\tUnharmed = {  },\n" in planned(dump, "loses")
+
+
 def test_a_plan_names_no_trigger_that_the_mission_leaves_out() -> None:
     gone = {"event": "destroyed"}
     never = {**trigger(LOSE, events=(gone,)), "difficulties": []}
@@ -406,6 +455,23 @@ def test_a_run_has_its_difficulty_and_somebody_who_stays() -> None:
     assert "\t\tDefault: hard\n" in rules
     assert "\nplay.witness:\n" in rules
     assert "\t\tForce: Infantry, Buildings\n" in rules
+
+
+@pytest.mark.parametrize("entrant", ["spy", "e1", "engineer"])
+def test_a_unit_that_the_driver_sends_into_a_building_can_have_a_shield(entrant: str) -> None:
+    """Which nothing harms through, once the driver gives it: guards killed those that went before."""
+    rules = p.rules("easy")
+    assert (
+        f"\n{entrant}:\n\tExternalCondition@PLAYSHIELD:\n\t\tCondition: play-shield\n"
+        "\tDamageMultiplier@PLAYSHIELD:\n\t\tModifier: 0\n\t\tRequiresCondition: play-shield\n"
+    ) in rules
+
+
+def test_the_shield_is_for_the_types_that_the_driver_sends_into_buildings() -> None:
+    """The driver shields its units of these types: one that the rules left out would end a run in error."""
+    driver = (ROOT / "mods" / "yr" / "scripts" / "mission-driver.lua").read_text(encoding="utf-8")
+    sent = re.findall(r'^local (?:Scout|Spy|Captor)Type = "([a-z0-9]+)"$', driver, re.M)
+    assert sorted(sent) == sorted(p.ENTRANTS)
 
 
 @pytest.fixture

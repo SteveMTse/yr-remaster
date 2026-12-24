@@ -31,6 +31,7 @@ namespace OpenRA.Platforms.Null
 		public Size NativeWindowSize { get; }
 		public Size EffectiveWindowSize => NativeWindowSize;
 		public Size SurfaceSize => NativeWindowSize;
+		public Rectangle SafeArea => new(int2.Zero, NativeWindowSize);
 		public float NativeWindowScale => 1;
 		public float EffectiveWindowScale => 1;
 		public int DisplayCount => 1;

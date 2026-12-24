@@ -221,7 +221,11 @@ parser, and our tools stay dependency-free.
   `Aircraft.TurnSpeed` (D-134) are limited to `AircraftTypes`: jumpjet infantry and
   vehicles have an `Aircraft` trait too, but their flight speed and turn rate are INI keys
   of their own, and `Speed` and `ROT` are how they move on the ground, so how they fly
-  stays hand-written until those keys are mapped.
+  stays hand-written until those keys are mapped. A row may also name the actors of ours
+  it is for (`actors`): `Image` → `RenderVoxels.Image` is for the missions' cargo plane
+  alone, which the original draws as the type its section names; every other type keeps
+  the art that our sequences give it (docs/design/mission-pieces.md). The import and the
+  fidelity tools ask a row both in one place (`Row.is_for`).
 - **Weapons** (sections with a `Warhead` key): `ROF` → `ReloadDelay`, `Range` →
   `Range`, `Burst` → `Burst`, `Damage` → the `Damage` of the weapon's one damage warhead
   (`SpreadDamage` or `TargetDamage`), and the INI warhead's `Verses` → that

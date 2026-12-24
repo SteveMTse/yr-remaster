@@ -21,8 +21,8 @@ namespace OpenRA.Mods.YR.Missions
 
 		[FieldLoader.Require]
 		[MissionReference(MissionPart.Text)]
-		[Desc("The key of the goal's text.")]
-		public readonly string Text = null;
+		[Desc("The keys of the goal's text. The first game's maps break a long one into lines, each a text of its own.")]
+		public readonly string[] Text = Array.Empty<string>();
 
 		[Desc("Whether the mission can't be won without it.")]
 		public readonly bool IsRequired = true;

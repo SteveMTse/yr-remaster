@@ -29,6 +29,8 @@
      tells-hits-apart       a friend's hit, an enemy's, the one that leaves a quarter of the health, and a repair;
      judged-as-it-was       a hit counts as an enemy's by whose the target was then, and the tag goes on with its
                             carrier when that changes hands;
+     seized-as-attacked     a psychic who takes a car over has attacked it, as its foe and as his house, and has done
+                            it no harm;
      tells-ends-apart       a death by an enemy, one by its own house, a sale, and who vanishes without any;
      controlled             a car is lost once another house's controller takes it over, and not again as triggers give
                             it to a third house and back, which leaves it under control, nor as it goes back once that
@@ -53,7 +55,9 @@
      springs-once           a tag that springs once has sprung for good,
      springs-once-more      unless a team comes that is to carry it: then it does once more, also for who comes onto a
                             cell of the tag's;
-     goes-with-the-form     a vehicle that becomes a building isn't destroyed, and the building carries its tag;
+     goes-with-the-form     a vehicle that becomes a building isn't destroyed, the building carries its tag, and its
+                            house has finished it, as a construction yard comes of nothing else; so has the house of a
+                            slave miner that becomes a refinery, but not that of a refinery that becomes a miner again;
      one-after-the-other    a soldier who comes springs one trigger of a chain, and none that this one enables;
      acts-on-triggers       one that is taken out of the game can't be enabled, one that is disabled can be sprung, and
                             one that springs takes the other trigger of its tag with it;
@@ -66,7 +70,12 @@
      none-left              infantry and vehicles, ships, and buildings are gone one after the other, and no plane
                             counts;
      types                  a house's own building, how many there are of a type, and that the last one has gone;
-     built                  a building counts as built once its house has placed it, and not if a trigger puts it up;
+     built                  a building counts as built once its house has placed it or a script has had the house
+                            finish it, where there is room, if need be far off, two at once in two places, and not if a
+                            trigger puts it up;
+     taken                  a building takes up each of its cells, also one far from its centre, which no actor's
+                            centre is near, and a soldier his; the cell beside the building, and one off the map, are
+                            free, and so is the soldier's once he has gone;
      bridge-falls           a bridge over a cell falls, and not the one over another;
      crate                  a crate pays who takes it, and another gives them a unit;
      blast                  a blast hurts what is at its waypoint and nothing two cells away;
@@ -96,6 +105,7 @@
 -- luacheck: globals Struck Turncoat GivenTaxi GivenPlant RedsLab
 -- luacheck: read globals GateRunner Squatter Nighthawk SkyWalker Walker Prize Captor Vault Thief Nest Lodger
 -- luacheck: read globals FriendsShooter RedShooter RedMarksman BlueMarksman Slain Slayer Suicide Sold Vanished
+-- luacheck: read globals Seized Seizer
 -- luacheck: read globals GuardA GuardB GuardC PairA PairB Single Mover ChainRunner IdleBarracks OwnSoldier OwnPlant
 -- luacheck: read globals FirstSoldier SoldiersFirstFoe SecondSoldier SoldiersController FirstPlant PlantsFirstFoe
 -- luacheck: read globals SecondPlant PlantsCaptor HeldBunker BunkersHolder BunkersCaptor
@@ -105,7 +115,7 @@
 -- luacheck: read globals ForSale Shelter SleepersTarget PeacefulTarget Secured SecuredsCaptor
 -- luacheck: read globals Controlled Controller Decoy TakersPlant TakersTower TaxisController Rider Ride
 -- luacheck: read globals YardsCaptor TakenRider TakenCar TakenCarsController GivenRider GivenCar GivenRidersController
--- luacheck: read globals Raided RutWalker
+-- luacheck: read globals Raided RutWalker BuildersYard BlueMiner BlueRefinery
 -- luacheck: read globals Dominated RedsPuppet RedsPuppeteer DominantsPuppet DominantsPuppeteer
 
 Tester = Player.GetPlayer("Tester")
@@ -413,6 +423,19 @@ JudgedAsItWas = function()
 			Act = function() BlueMarksman.Attack(Turncoat, false, true) end,
 			Until = function() return Turncoat.Owner == Blue end,
 			Sprang = { ["turncoat-by-foe"] = 2 }
+		}
+	})
+end
+
+-- In the original the psychic takes it over with a shot that does no harm (D-228).
+Watch("seized-by-red", "seized-by-foe", "seized-hurt")
+SeizedAsAttacked = function()
+	PlaySteps("seized-as-attacked", {
+		{
+			After = "a psychic had taken it over",
+			Act = function() Seizer.Attack(Seized, true, true) end,
+			Until = function() return Seized.Owner == Red end,
+			Sprang = { ["seized-by-red"] = 1, ["seized-by-foe"] = 1, ["seized-hurt"] = 0 }
 		}
 	})
 end
@@ -802,19 +825,31 @@ SpringsOnceMore = function()
 	})
 end
 
-Watch("mover-gone")
+Watch("mover-gone", "blues-yard-built", "blues-refinery-built", "blues-miner-built")
 GoesWithTheForm = function()
 	PlaySteps("goes-with-the-form", {
 		{
 			After = "the vehicle had become a yard",
 			Act = function() Mover.Deploy() end,
 			Until = function() return #Blue.GetActorsByType("gacnst") == 1 end,
-			Sprang = { ["mover-gone"] = 0 }
+			Sprang = { ["mover-gone"] = 0, ["blues-yard-built"] = 1 }
 		},
 		{
 			After = "the yard was destroyed",
 			Act = function() Blue.GetActorsByType("gacnst")[1].Kill() end,
-			Sprang = { ["mover-gone"] = 1 }
+			Sprang = { ["mover-gone"] = 1, ["blues-yard-built"] = 1 }
+		},
+		{
+			After = "a slave miner had become a refinery",
+			Act = function() BlueMiner.Deploy() end,
+			Until = function() return not BlueMiner.IsInWorld and #Blue.GetActorsByType("yarefn") == 2 end,
+			Sprang = { ["blues-refinery-built"] = 1, ["blues-miner-built"] = 0 }
+		},
+		{
+			After = "the refinery that stood from the start had become a slave miner",
+			Act = function() BlueRefinery.Deploy() end,
+			Until = function() return not BlueRefinery.IsInWorld and #Blue.GetActorsByType("smin") == 1 end,
+			Sprang = { ["blues-refinery-built"] = 1, ["blues-miner-built"] = 0 }
 		}
 	})
 end
@@ -1075,6 +1110,10 @@ end
 Watch("plant-built", "barracks-built", "reds-plant-built")
 Built = function()
 	local site = CPos.New(38, -25)
+	local offTheEdge = CPos.New(20, -40)
+	local finished = { }
+	local function onFinished(building) finished[#finished + 1] = building end
+	local hasRoom, refusals
 	PlaySteps("built", {
 		{
 			After = "a trigger had put up a plant",
@@ -1097,6 +1136,80 @@ Built = function()
 			Act = function() Builder.PlaceBuilding("gapowr", site) end,
 			Until = function() return #Builder.GetActorsByType("gapowr") == 2 end,
 			Sprang = { ["plant-built"] = 1, ["barracks-built"] = 0, ["reds-plant-built"] = 0 }
+		},
+		{
+			After = "a script had the house finish one where its yard stands",
+			Act = function() hasRoom = Mission.Build("gapowr", Builder, BuildersYard.Location, onFinished) end,
+			Until = function() return #finished == 1 end,
+			Sprang = { ["plant-built"] = 2, ["barracks-built"] = 0, ["reds-plant-built"] = 0 },
+			Holds = function()
+				return hasRoom and finished[1].Owner == Builder and finished[1].Location ~= BuildersYard.Location
+			end
+		},
+		{
+			After = "it had the house finish two at once where the yard stands",
+			Act = function()
+				Mission.Build("gapowr", Builder, BuildersYard.Location, onFinished)
+				Mission.Build("gapowr", Builder, BuildersYard.Location, onFinished)
+			end,
+			Until = function() return #finished == 3 end,
+			Sprang = { ["plant-built"] = 4 },
+			Holds = function() return finished[2].Location ~= finished[3].Location end
+		},
+		{
+			After = "it had looked for room for another far off the map, and asked for a soldier, for nothing and for nobody's",
+			Act = function()
+				hasRoom = Mission.Build("gapowr", Builder, CPos.New(-500, -500), onFinished)
+				refusals = {
+					select(2, pcall(Mission.Build, "e1", Builder, site)),
+					select(2, pcall(Mission.Build, nil, Builder, site)),
+					select(2, pcall(Mission.Build, "gapowr", nil, site))
+				}
+			end,
+			Sprang = { ["plant-built"] = 4 },
+			Holds = function()
+				return not hasRoom and #finished == 3 and #Builder.GetActorsByType("gapowr") == 5
+					and tostring(refusals[1]):find("is no building", 1, true) ~= nil
+					and tostring(refusals[2]):find("nil is no building", 1, true) ~= nil
+					and tostring(refusals[3]):find("Nobody to finish", 1, true) ~= nil
+			end
+		},
+		{
+			After = "it had the house finish one off the edge of the map, on the nearest ground more than ten cells away",
+			Act = function() hasRoom = Mission.Build("gapowr", Builder, offTheEdge, onFinished) end,
+			Until = function() return #finished == 4 end,
+			Sprang = { ["plant-built"] = 5 },
+			Holds = function()
+				local away = finished[4].Location - offTheEdge
+				return hasRoom and away.X * away.X + away.Y * away.Y > 10 * 10
+			end
+		}
+	})
+end
+
+Taken = function()
+	local yard = BuildersYard.Location
+	local besideYard = yard + CVec.New(-1, -1)
+	local soldier
+	PlaySteps("taken", {
+		{
+			After = "the mission had begun",
+			Holds = function()
+				return Mission.IsTaken(yard) and Mission.IsTaken(yard + CVec.New(2, 2)) and not Mission.IsTaken(besideYard)
+					and not Mission.IsTaken(CPos.New(-500, -500))
+			end
+		},
+		{
+			After = "a soldier had come to the cell beside the yard",
+			Act = function()
+				soldier = Actor.Create("e1", true, { Owner = Player.GetPlayer("Neutral"), Location = besideYard })
+			end,
+			Holds = function() return Mission.IsTaken(besideYard) end
+		},
+		{
+			After = "he had gone",
+			Act = function() soldier.Destroy() end,
+			Holds = function() return not Mission.IsTaken(besideYard) end
 		}
 	})
 end
@@ -1548,12 +1661,12 @@ end
 WorldLoaded = function()
 	TestMap.Start("mission-triggers", {
 		"enters-cell", "stands-there-already", "flies-over", "drives-over", "selected", "crosses-lines",
-		"captor-enters", "captor-comes-first", "spy-enters", "occupant-enters", "tells-hits-apart",
-		"judged-as-it-was", "tells-ends-apart", "controlled", "given-as-taken", "taken-as-it-deploys",
+		"captor-enters", "captor-comes-first", "spy-enters", "occupant-enters", "tells-hits-apart", "judged-as-it-was",
+		"seized-as-attacked", "tells-ends-apart", "controlled", "given-as-taken", "taken-as-it-deploys",
 		"controlled-in-team", "captured-in-team", "taken-with-rider", "given-with-rider", "vanishes-on-the-way",
 		"dominated", "rides-away", "springs-for-all", "springs-once", "springs-once-more", "goes-with-the-form",
 		"one-after-the-other", "acts-on-triggers", "low-power", "credits", "factories", "losses", "none-left", "types",
-		"built", "bridge-falls", "crate", "blast", "gives-carriers", "destroys-carriers", "sells-carrier",
+		"built", "taken", "bridge-falls", "crate", "blast", "gives-carriers", "destroys-carriers", "sells-carrier",
 		"empties-carrier", "wakes-carriers", "discovery", "camera", "shows-all", "countdown", "clocks", "tech-level",
 		"difficulty", "variables", "waits-for-variable", "player-wins"
 	})
@@ -1561,12 +1674,13 @@ WorldLoaded = function()
 	Trigger.AfterDelay(1, function()
 		Utils.Do({
 			EntersCell, StandsThereAlready, FliesOver, DrivesOver, Selected, CrossesLines, CaptorEnters,
-			CaptorComesFirst, SpyEnters, OccupantEnters, TellsHitsApart, JudgedAsItWas, TellsEndsApart, IsControlled,
-			GivenAsTaken, TakenAsItDeploys, IsControlledInTeam, IsCapturedInTeam, IsTakenWithRider, IsGivenWithRider,
-			VanishesOnTheWay, IsDominated, RidesAway, SpringsForAll, SpringsOnce, SpringsOnceMore, GoesWithTheForm,
-			OneAfterTheOther, ActsOnTriggers, LowPower, Credits, Factories, Losses, NoneLeft, Types, Built, BridgeFalls,
-			Crate, Blast, GivesCarriers, DestroysCarriers, SellsCarrier, EmptiesCarrier, WakesCarriers, Discovery,
-			MovesCamera, ShowsAll, Countdown, Clocks, TechLevel, Difficulty, Variables, WaitsForVariable, PlayerWins
+			CaptorComesFirst, SpyEnters, OccupantEnters, TellsHitsApart, JudgedAsItWas, SeizedAsAttacked,
+			TellsEndsApart, IsControlled, GivenAsTaken, TakenAsItDeploys, IsControlledInTeam, IsCapturedInTeam,
+			IsTakenWithRider, IsGivenWithRider, VanishesOnTheWay, IsDominated, RidesAway, SpringsForAll, SpringsOnce,
+			SpringsOnceMore, GoesWithTheForm, OneAfterTheOther, ActsOnTriggers, LowPower, Credits, Factories, Losses,
+			NoneLeft, Types, Built, Taken, BridgeFalls, Crate, Blast, GivesCarriers, DestroysCarriers, SellsCarrier,
+			EmptiesCarrier, WakesCarriers, Discovery, MovesCamera, ShowsAll, Countdown, Clocks, TechLevel, Difficulty,
+			Variables, WaitsForVariable, PlayerWins
 		}, function(scene) scene() end)
 	end)
 end

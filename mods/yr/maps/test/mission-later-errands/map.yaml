@@ -1,0 +1,102 @@
+MapFormat: 11
+
+RequiresMod: yr
+
+Title: Test: Mission errands of the later campaigns
+
+Author: YR Remaster (upstream ra2's Blank map by Matthias Mailänder)
+
+Tileset: TEMPERATE
+
+MapSize: 130,146
+
+Bounds: 1,1,128,144
+
+Visibility: MissionSelector
+
+Categories: Test
+
+Players:
+	PlayerReference@Neutral:
+		Name: Neutral
+		OwnsWorld: True
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Creeps:
+		Name: Creeps
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Tester:
+		Name: Tester
+		AllowBots: False
+		Playable: True
+		Required: True
+		LockFaction: True
+		Faction: america
+		LockColor: True
+		Color: 4A7DFF
+		LockSpawn: True
+		LockTeam: True
+	PlayerReference@Gatherers:
+		Name: Gatherers
+		Faction: russia
+		Color: B04040
+	PlayerReference@Scouts:
+		Name: Scouts
+		Faction: america
+		Color: 40B0B0
+	PlayerReference@Walled:
+		Name: Walled
+		Faction: america
+		Color: 909090
+	PlayerReference@Talkers:
+		Name: Talkers
+		Faction: russia
+		Color: 8040A0
+	PlayerReference@Miners:
+		Name: Miners
+		Faction: russia
+		Color: C0A030
+	PlayerReference@Leaderless:
+		Name: Leaderless
+		Faction: russia
+		Color: 60A040
+	PlayerReference@Fliers:
+		Name: Fliers
+		Faction: america
+		Color: 4060C0
+	PlayerReference@Freed:
+		Name: Freed
+		Faction: yuri
+		Color: A06040
+	PlayerReference@Stranded:
+		Name: Stranded
+		Faction: russia
+		Color: 6080A0
+	PlayerReference@Enslavers:
+		Name: Enslavers
+		Faction: yuri
+		Color: A0A040
+
+Actors:
+	FirstGatherer: e1
+		Owner: Gatherers
+		Location: 50,22
+	SecondGatherer: e1
+		Owner: Gatherers
+		Location: 62,22
+	FirstLeaderless: e1
+		Owner: Leaderless
+		Location: 50,32
+	SecondLeaderless: e1
+		Owner: Leaderless
+		Location: 62,32
+	MinersRefinery: narefn
+		Owner: Miners
+		Location: 116,-63
+
+Rules: yr|rules/campaign.yaml, yr|rules/test-ore-drop.yaml, rules.yaml, triggers.yaml
+
+Weapons: yr|weapons/test-ore-drop.yaml
+
+FluentMessages: yr|fluent/campaign.ftl, mission.ftl

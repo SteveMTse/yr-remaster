@@ -1,0 +1,71 @@
+# common's chrome/ingame-info-lobby-options.yaml as of the engine's release-20250330, laid out again by the compact rule
+# of D-279: a screen under 600 of the UI's units high takes the iPhone's list of the game's options, which follows the
+# info window's height (docs/design/adaptive-ui.md). On a screen that isn't compact every widget stands where common has
+# it. The layout expressions count a comparison as 1 where it holds and 0 where it doesn't, so
+# `a * (WINDOW_HEIGHT >= 600) + b * (WINDOW_HEIGHT < 600)` is a on a screen that isn't compact and b on one that is.
+# Its list's spacing at the top and bottom is 10, the margin that LobbyOptionsLogic leaves above the options, so that
+# they stay where the logic put them when WidgetRelayout stacks the list's rows again for a new window (D-286).
+Container@LOBBY_OPTIONS_PANEL:
+	Height: PARENT_HEIGHT
+	Width: PARENT_WIDTH
+	Children:
+		ScrollPanel:
+			Logic: LobbyOptionsLogic
+			X: 20
+			Y: 20
+			Width: PARENT_WIDTH - 40
+			Height: 365 * (WINDOW_HEIGHT >= 600) + (PARENT_HEIGHT - 105) * (WINDOW_HEIGHT < 600)
+			TopBottomSpacing: 10
+			Children:
+				Container@LOBBY_OPTIONS:
+					Y: 10
+					Width: PARENT_WIDTH - 24
+					Children:
+						Container@CHECKBOX_ROW_TEMPLATE:
+							Width: PARENT_WIDTH
+							Height: 30
+							Children:
+								Checkbox@A:
+									X: 10
+									Width: PARENT_WIDTH / 2 - 20
+									Height: 20
+									Visible: False
+									TooltipContainer: TOOLTIP_CONTAINER
+								Checkbox@B:
+									X: PARENT_WIDTH / 2 + 10
+									Width: PARENT_WIDTH / 2 - 20
+									Height: 20
+									Visible: False
+									TooltipContainer: TOOLTIP_CONTAINER
+						Container@DROPDOWN_ROW_TEMPLATE:
+							Height: 60
+							Width: PARENT_WIDTH
+							Children:
+								LabelForInput@A_DESC:
+									X: 10
+									Width: PARENT_WIDTH / 2 - 20
+									Height: 20
+									Visible: False
+									For: A
+								DropDownButton@A:
+									X: 10
+									Y: 25
+									Width: PARENT_WIDTH / 2 - 20
+									Height: 25
+									Font: Regular
+									Visible: False
+									TooltipContainer: TOOLTIP_CONTAINER
+								LabelForInput@B_DESC:
+									X: PARENT_WIDTH / 2 + 10
+									Width: PARENT_WIDTH / 2 - 20
+									Height: 20
+									Visible: False
+									For: B
+								DropDownButton@B:
+									X: PARENT_WIDTH / 2 + 10
+									Y: 25
+									Width: PARENT_WIDTH / 2 - 20
+									Height: 25
+									Font: Regular
+									Visible: False
+									TooltipContainer: TOOLTIP_CONTAINER

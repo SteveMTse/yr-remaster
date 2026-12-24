@@ -9,7 +9,6 @@ import Testing
 	yrm_bind_framebuffer(nil, nil)
 	yrm_bind_window(nil)
 	yrm_present(nil)
-	yrm_set_window_insets(nil, 1, 2, 3, 4)
 	yrm_clear(nil, true, true)
 	yrm_set_depth_test(nil, true)
 	yrm_set_blend_mode(nil, Int32(YRM_BLEND_ALPHA))

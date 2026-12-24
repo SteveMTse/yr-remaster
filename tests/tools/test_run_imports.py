@@ -80,8 +80,10 @@ def test_placeholders_are_valid_and_never_overwrite(tmp_path: pathlib.Path) -> N
         imported / "audio" / "imported" / "voices.yaml",
         imported / "audio" / "imported" / "music.yaml",
         imported / "rules" / "imported" / "sounds.yaml",
+        imported / "rules" / "imported" / "particle-systems.yaml",
         imported / "weapons" / "imported" / "sounds.yaml",
         imported / "sequences" / "imported" / "civilians.yaml",
+        imported / "sequences" / "imported" / "particles.yaml",
         sequences,
         structures,
         imported / "sequences" / "imported" / "effects.yaml",
@@ -375,6 +377,7 @@ def test_the_steps_write_the_ground_before_what_stands_on_it() -> None:
         "sounds",
         "music",
         "sequences",
+        "particle systems",
         "ui art",
         "blank sequences",
     ]

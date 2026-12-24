@@ -37,6 +37,8 @@ alternatives didn't work.
 | `0122-gc-without-heap-compaction.patch` | Lets a game start on a runtime that can't compact the large object heap, such as Mono on iOS, where the collection after loading runs without the compaction | D-256 |
 | `0130-sdl-points-on-ios.patch` | Has the engine measure an SDL window in points on iOS as it does on macOS, so that the game is drawn at the screen's own density and input positions stay in points | D-270 |
 | `0131-drag-scroll-panels.patch` | Lets a host have a scroll panel's list scrolled by dragging its items, as on a touch screen, with a press held back from the items until it is clearly not such a drag | D-275 |
+| `0132-safe-area.patch` | Lets a window keep the UI inside a safe area, clear of what covers a phone's screen, while the world is drawn to its edges: the UI's root at the safe area's corner, `WINDOW_WIDTH` and `WINDOW_HEIGHT` its size, and `SAFE_INSET_*` to reach the window's edges | D-285 |
+| `0133-follow-window-size.patch` | Lets the game follow a change of its window's size on iOS, as a foldable phone opens and closes: SDL's window takes its new size, drawable size and scale, and once more as it is made, the viewport the renderer's size, the classic production palette counts its rows again, and the radar places the map again once its widget moves or changes its size | D-286 |
 
 `fetch-engine.sh` applies every `*.patch` here, in name order, right after it extracts
 the engine. It then writes their names and checksums to `engine/PATCHES`. When a patch

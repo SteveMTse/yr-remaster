@@ -162,6 +162,18 @@ namespace OpenRA.Mods.YR.Traits
 		/// <summary>Has two houses fight each other from now on.</summary>
 		public void MakeEnemies(Player one, Player other)
 		{
+			Turn(one, other, TurnAgainst);
+		}
+
+		/// <summary>Has two houses be allies from now on, each seeing what the other sees.</summary>
+		public void MakeAllies(Player one, Player other)
+		{
+			Turn(one, other, TurnTo);
+		}
+
+		/// <summary>Turns each of two houses to the other.</summary>
+		void Turn(Player one, Player other, Action<Player, Player> turn)
+		{
 			// What an actor sees or hides it does for its owner's allies, as they are when it comes and as they are when it goes.
 			var sights = world.ActorsWithTrait<AffectsShroud>()
 				.Where(s => s.Actor.IsInWorld && (s.Actor.Owner == one || s.Actor.Owner == other))
@@ -170,8 +182,8 @@ namespace OpenRA.Mods.YR.Traits
 			foreach (var sight in sights)
 				((INotifyRemovedFromWorld)sight.Trait).RemovedFromWorld(sight.Actor);
 
-			TurnAgainst(one, other);
-			TurnAgainst(other, one);
+			turn(one, other);
+			turn(other, one);
 
 			foreach (var sight in sights)
 				((INotifyAddedToWorld)sight.Trait).AddedToWorld(sight.Actor);
@@ -235,6 +247,12 @@ namespace OpenRA.Mods.YR.Traits
 		{
 			player.AlliedPlayersMask = player.AlliedPlayersMask.Except(other.PlayerMask);
 			player.EnemyPlayersMask = player.EnemyPlayersMask.Union(other.PlayerMask);
+		}
+
+		static void TurnTo(Player player, Player other)
+		{
+			player.AlliedPlayersMask = player.AlliedPlayersMask.Union(other.PlayerMask);
+			player.EnemyPlayersMask = player.EnemyPlayersMask.Except(other.PlayerMask);
 		}
 	}
 }

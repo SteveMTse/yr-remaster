@@ -1,0 +1,14 @@
+# A bolt takes this much from what it lands on, less from what stands near, and nothing from what stands farther than
+# 1c389 off, a few ticks after it lands: the first that lands beside a soldier hurts it, a whole storm takes a small
+# part of a plant's health, and the bolts of one case reach none of the others' actors. It spares the side of whoever
+# fires it, so only a bolt that nobody fires hurts both sides' soldiers.
+LightningStorm:
+	Warhead@2Dam: SpreadDamage
+		ValidRelationships: Neutral, Enemy
+		Delay: 3
+		Damage: 173
+		Range: 0, 1c389
+		Falloff: 100, 47
+		Versus:
+			None: 100
+			Wood: 100

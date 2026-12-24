@@ -81,7 +81,9 @@ FileSystem: ContentInstallerFileSystem
 		isoubn.mix
 		isoubnmd.mix
 		~thememd.mix
-		# Yuri's Revenge's missions, which make missions reads.
+		# The missions of both games, which make missions reads.
+		~maps01.mix
+		~maps02.mix
 		~mapsmd03.mix
 		expandmd01.mix
 		# Yuri's Revenge keeps its own sound bank, named as Red Alert 2's, in audiomd.mix. Mounted by its plain name
@@ -130,6 +132,7 @@ Rules:
 	ra2|rules/civilian-naval.yaml
 	yr|rules/defaults.yaml
 	yr|rules/misc.yaml
+	yr|rules/particles.yaml
 	yr|rules/world.yaml
 	yr|rules/player.yaml
 	yr|rules/ai.yaml
@@ -164,6 +167,7 @@ Rules:
 	yr|rules/imported/civilians.yaml
 	yr|rules/imported/values.yaml
 	yr|rules/imported/sounds.yaml
+	yr|rules/imported/particle-systems.yaml
 
 Sequences:
 	ra2|sequences/aircraft.yaml
@@ -196,6 +200,7 @@ Sequences:
 	yr|sequences/imported/infantry.yaml
 	yr|sequences/imported/structures.yaml
 	yr|sequences/imported/effects.yaml
+	yr|sequences/imported/particles.yaml
 
 ModelSequences:
 	ra2|sequences/voxels.yaml
@@ -214,36 +219,36 @@ ChromeLayout:
 	ts|chrome/assetbrowser.yaml
 	yr|chrome/ingame-player.yaml
 	yr|chrome/touch.yaml
-	common|chrome/mainmenu.yaml
-	common|chrome/mainmenu-prompts.yaml
-	ra2|chrome/mainmenu-prerelease-notification.yaml
+	yr|chrome/mainmenu.yaml
+	yr|chrome/mainmenu-prompts.yaml
+	yr|chrome/mainmenu-prerelease-notification.yaml
 	yr|chrome/ingame-infoobjectives.yaml
-	common|chrome/ingame-infostats.yaml
+	yr|chrome/ingame-infostats.yaml
 	common|chrome/musicplayer.yaml
 	common|chrome/tooltips.yaml
-	common|chrome/ingame.yaml
-	ra2|chrome/ingame-observer.yaml
+	yr|chrome/ingame.yaml
+	yr|chrome/ingame-observer.yaml
 	common|chrome/ingame-chat.yaml
 	common|chrome/ingame-transients.yaml
-	common|chrome/ingame-fmvplayer.yaml
-	common|chrome/ingame-menu.yaml
-	common|chrome/ingame-info.yaml
-	common|chrome/ingame-info-lobby-options.yaml
+	yr|chrome/ingame-fmvplayer.yaml
+	yr|chrome/ingame-menu.yaml
+	yr|chrome/ingame-info.yaml
+	yr|chrome/ingame-info-lobby-options.yaml
 	common|chrome/ingame-infoscripterror.yaml
 	common|chrome/ingame-infobriefing.yaml
 	yr|chrome/ingame-cheats.yaml
 	common|chrome/ingame-perf.yaml
 	common|chrome/ingame-infochat.yaml
-	common|chrome/settings.yaml
+	yr|chrome/settings.yaml
 	yr|chrome/settings-display.yaml
 	common|chrome/settings-audio.yaml
 	common|chrome/settings-input.yaml
 	common|chrome/settings-hotkeys.yaml
 	common|chrome/settings-advanced.yaml
 	common|chrome/credits.yaml
-	common|chrome/lobby.yaml
-	common|chrome/lobby-players.yaml
-	common|chrome/lobby-options.yaml
+	yr|chrome/lobby.yaml
+	yr|chrome/lobby-players.yaml
+	yr|chrome/lobby-options.yaml
 	common|chrome/lobby-music.yaml
 	common|chrome/lobby-mappreview.yaml
 	common|chrome/lobby-servers.yaml
@@ -252,7 +257,7 @@ ChromeLayout:
 	common|chrome/multiplayer-browserpanels.yaml
 	common|chrome/multiplayer-createserver.yaml
 	common|chrome/multiplayer-directconnect.yaml
-	common|chrome/map-chooser.yaml
+	yr|chrome/map-chooser.yaml
 	common|chrome/connection.yaml
 	common|chrome/replaybrowser.yaml
 	common|chrome/missionbrowser.yaml

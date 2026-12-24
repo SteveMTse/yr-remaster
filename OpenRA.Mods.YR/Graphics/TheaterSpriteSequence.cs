@@ -31,13 +31,42 @@ namespace OpenRA.Mods.YR.Graphics
 	}
 
 	[Desc("A sequence whose files differ by tileset, as TilesetSpecificSpriteSequence. For a theater of Yuri's Revenge that",
-		"TilesetFilenames doesn't name, the file is found by the original's own rule, from the name of the urban one's.")]
+		"TilesetFilenames doesn't name, the file is found by the original's own rule, from the name of the urban one's.",
+		"One that sets SteppedAlphaFade fades out as the original's translucent animations do.")]
 	public class TheaterSpriteSequence : TilesetSpecificSpriteSequence
 	{
 		const string Key = "TilesetFilenames";
 
+		// The original's translucent animations get a quarter more see-through with each quarter of their frames.
+		const int FadeSteps = 4;
+
+		// The importer can't give an Alpha for each frame instead, as it doesn't know how many frames a file has.
+		[Desc("Fade the sequence out in steps, as the original's translucent animations do: each frame is as see-through as",
+			"the quarter of the sequence that it begins in, opaque in the first and a quarter more see-through in each after it.",
+			"Cannot be used with Alpha, AlphaFade or Reverses.")]
+		protected static readonly SpriteSequenceField<bool> SteppedAlphaFade = new(nameof(SteppedAlphaFade), false);
+
+		readonly bool steppedAlphaFade;
+
 		public TheaterSpriteSequence(SpriteCache cache, ISpriteSequenceLoader loader, string image, string sequence, MiniYaml data, MiniYaml defaults)
-			: base(cache, loader, image, sequence, data, defaults) { }
+			: base(cache, loader, image, sequence, data, defaults)
+		{
+			steppedAlphaFade = LoadField(SteppedAlphaFade, data, defaults, out var location);
+			if (steppedAlphaFade && (alpha != null || alphaFade || reverses))
+				throw new YamlException(
+					$"{location}: {SteppedAlphaFade.Key} cannot be used with {Alpha.Key}, {AlphaFade.Key} or {Reverses.Key}.");
+		}
+
+		public override float GetAlpha(int frame)
+		{
+			return steppedAlphaFade ? SteppedAlpha(frame, length.Value) : base.GetAlpha(frame);
+		}
+
+		/// <summary>How opaque a frame of a stepped fade is drawn, of a sequence with <paramref name="length"/> frames.</summary>
+		public static float SteppedAlpha(int frame, int length)
+		{
+			return 1f - (float)(frame * FadeSteps / length) / FadeSteps;
+		}
 
 		protected override IEnumerable<ReservationInfo> ParseFilenames(ModData modData, string tileset, int[] frames, MiniYaml data, MiniYaml defaults)
 		{

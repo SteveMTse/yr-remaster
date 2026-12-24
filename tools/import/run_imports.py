@@ -38,6 +38,7 @@ import effect_sequences
 import extract_game_files
 import miniyaml
 import music_from_ini
+import particle_systems
 import rules_from_ini
 import sequences_from_art
 import sounds_from_ini
@@ -117,6 +118,7 @@ STEPS = (
     Step("sounds", sounds_from_ini.main),
     Step("music", music_from_ini.main),
     Step("sequences", sequences_from_art.main),
+    Step("particle systems", particle_systems.main),
     Step("ui art", ui_art.main),
     Step("blank sequences", _refuse_blank_sequences),
 )
@@ -161,8 +163,10 @@ def placeholder_outputs(repo_root: pathlib.Path) -> dict[pathlib.Path, bytes]:
         repo_root / "mods/yr/audio/imported/voices.yaml": PLACEHOLDER_HEADER,
         repo_root / "mods/yr/audio/imported/music.yaml": PLACEHOLDER_HEADER,
         repo_root / "mods/yr/rules/imported/sounds.yaml": PLACEHOLDER_HEADER,
+        repo_root / "mods/yr/rules/imported/particle-systems.yaml": PLACEHOLDER_HEADER,
         repo_root / "mods/yr/weapons/imported/sounds.yaml": PLACEHOLDER_HEADER,
         repo_root / "mods/yr/sequences/imported/civilians.yaml": PLACEHOLDER_HEADER,
+        repo_root / "mods/yr/sequences/imported/particles.yaml": PLACEHOLDER_HEADER,
         repo_root / "mods/yr/sequences/imported/infantry.yaml": miniyaml.render(
             sequences_from_art.placeholder_tree(listed), PLACEHOLDER_HEADER
         ),

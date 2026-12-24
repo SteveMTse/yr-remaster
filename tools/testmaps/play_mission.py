@@ -50,8 +50,12 @@ DIFFICULTIES = ("easy", "medium", "hard")
 COPY = "-play"
 MAKES_TEAM = ("create-team", "reinforce", "reinforce-at", "reinforce-by-chronosphere")
 DESTROYED = ("destroyed", "destroyed-by-anyone", "destroyed-not-infiltrated")
+DAMAGED = ("first-damaged", "half-health", "quarter-health")
+HARMED = (*DAMAGED, *(f"{kind}-in-combat" for kind in DAMAGED))
 SCRIPTS = "yr|scripts/test-map.lua, plan.lua, yr|scripts/mission-driver.lua"
 WITNESS = "play.witness"  # what keeps the player from losing everything
+SHIELD = "play-shield"  # what keeps guards from killing the units that the driver sends into a building
+ENTRANTS = ("spy", "e1", "engineer")  # those units: SpyType, ScoutType and CaptorType of mission-driver.lua
 DEFAULT_TIMEOUT = 1800.0
 PATIENCE = 18_000  # ticks, twelve minutes at the default speed: the least that the driver waits for a stage
 MARGIN = 1_800  # ticks that it waits beyond the longest clock of the triggers that it plays
@@ -253,9 +257,12 @@ def plan(dump: Thing, end: str, difficulty: str, goals: Sequence[Goal], name: st
     }
     return (
         f"Plan = {{\n\tMap = {_text(name)}, End = {_text(end)}, Player = {_text(player)},\n"
-        f"\tWitness = {_text(WITNESS)}, Patience = {patience(dump, needed)},\n"
+        f"\tWitness = {_text(WITNESS)}, Shield = {_text(SHIELD)}, Patience = {patience(dump, needed)},\n"
         f"\tCommanded = {_texts(commanded)},\n"
         f"\tGuarded = {_texts(guarded_by(dump, causes) if end == 'wins' else [])},\n"
+        f"\tGuardedTypes = {{ {', '.join(guarded_types(dump, causes) if end == 'wins' else [])} }},\n"
+        f"\tUnharmed = {_texts(unharmed(dump, chains, causes) if end == 'wins' else [])},\n"
+        f"\tFinal = {_texts(final(dump))},\n"
         f"\tNever = {_texts(never)}, Unreachable = {_texts(unreachable)},\n"
         f"\tStages = {{\n{_lines(map(_stage, way))}\t}},\n"
         f"\tTriggers = {{\n{_lines(_triggers(dump, needed, repeating, causes))}\t}}\n}}\n"
@@ -312,6 +319,42 @@ def guarded_by(dump: Thing, causes: Causes | None = None) -> list[str]:
     ]
 
 
+def guarded_types(dump: Thing, causes: Causes) -> list[str]:
+    """What the driver knows of each wait of a trigger that has the player lose as a house's last building of
+    a type is gone: it guards those buildings as it guards what carries the tag of one of `guarded_by`."""
+    houses = mission_data.houses_by_country(dump)
+    return [
+        _event(event, dump["triggers"][name]["house"], houses, causes)
+        for name in leading_to(dump, ending(dump, "loses"), causes)
+        for event in dump["triggers"][name]["events"]
+        if event["event"] == "building-gone"
+    ]
+
+
+def final(dump: Thing) -> list[str]:
+    """The triggers that end the mission by themselves, either way, in the mission's own order."""
+    ends = {*ending(dump, "wins"), *ending(dump, "loses")}
+    return [name for name in dump["triggers"] if name in ends]
+
+
+def unharmed(dump: Thing, chains: Mapping[str, Sequence[str]], causes: Causes | None = None) -> list[str]:
+    """The triggers that wait for a house's attack on what carries their tag, where another trigger of that
+    tag has the player lose as it is damaged: the attack has to do no harm, as a psychic's takeover does
+    (D-228)."""
+    triggers = dump["triggers"]
+    losing = set(leading_to(dump, ending(dump, "loses"), causes))
+    found: set[str] = set()
+    for chain in chains.values():
+        names = [name for name in chain if name in triggers]
+        if any(name in losing and _waits_for(triggers[name], HARMED) for name in names):
+            found.update(name for name in names if _waits_for(triggers[name], ("attacked-by",)))
+    return [name for name in triggers if name in found]
+
+
+def _waits_for(trigger: Thing, kinds: Collection[str]) -> bool:
+    return any(event["event"] in kinds for event in trigger["events"])
+
+
 def _event(event: Thing, country: str | None, houses: Mapping[str, str], causes: Causes) -> str:
     """What the driver knows of an event. One that names no house means the trigger's, and one that any house
     can bring about has none."""
@@ -342,13 +385,19 @@ def _text(text: object) -> str:
 
 
 def rules(difficulty: str) -> str:
-    """What a run changes of the mission: it has the driver and its difficulty, and a thing that counts among
-    the player's units and buildings, but that nobody sees and nothing can harm."""
+    """What a run changes of the mission: it has the driver and its difficulty, a thing that counts among the
+    player's units and buildings, but that nobody sees and nothing can harm, and a shield that the driver can
+    give the units that it sends into a building."""
     return (
         f"World:\n\tLuaScript:\n\t\tScripts: {SCRIPTS}\n"
         f"\tScriptLobbyDropdown@DIFFICULTY:\n\t\tDefault: {difficulty}\n\n"
         f"{WITNESS}:\n\tAlwaysVisible:\n\tImmobile:\n\t\tOccupiesSpace: false\n"
         "\tMissionActor:\n\t\tForce: Infantry, Buildings\n"
+        + "".join(
+            f"\n{entrant}:\n\tExternalCondition@PLAYSHIELD:\n\t\tCondition: {SHIELD}\n"
+            f"\tDamageMultiplier@PLAYSHIELD:\n\t\tModifier: 0\n\t\tRequiresCondition: {SHIELD}\n"
+            for entrant in ENTRANTS
+        )
     )
 
 
@@ -373,7 +422,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
-        _, missions = build_missions.load_list(build_missions.LIST.read_text(encoding="utf-8"))
+        missions = build_missions.load_list(build_missions.LIST.read_text(encoding="utf-8"))
     except build_missions.FAILURES as error:
         print(f"play_mission: {error}", file=sys.stderr)
         return run_test_map.EXIT_ERROR

@@ -58,7 +58,7 @@ def left_out_keys(
         if traits is None:
             continue
         for row in mapping.actor_rows:
-            if row.ini in section or row.trait not in traits or (row.lists and list_name not in row.lists):
+            if row.ini in section or row.trait not in traits or not row.is_for(list_name, actor_key):
                 continue
             if _sets(imported_actors.get(actor_key), row.trait, row.field):
                 continue

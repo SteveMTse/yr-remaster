@@ -1,0 +1,10 @@
+# A base on the islands, then the enemy's fleet.
+World:
+	MissionGoals:
+		Goals:
+			base:
+				Text: csf-mission-sov6a
+				ReachedBy: 0B1503BC
+			fleet:
+				Text: csf-mission-sov06g
+				GivenBy: 0B1503BC

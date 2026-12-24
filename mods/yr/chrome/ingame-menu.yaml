@@ -1,0 +1,55 @@
+# common's chrome/ingame-menu.yaml as of the engine's release-20250330, laid out again by the compact rule of D-279: a
+# screen under 600 of the UI's units high takes the iPhone's game menu, at the left edge, with larger buttons in
+# IngameMenuLogic's stride (docs/design/adaptive-ui.md). On a screen under 1100 wide, where common's menu would cover
+# the info window's left edge, the menu stands at the left edge and is 160 wide (D-287). On a wider screen that isn't
+# compact every widget stands where common has it. The layout expressions count a comparison as 1 where it holds and 0
+# where it doesn't, so `a * (WINDOW_HEIGHT >= 600) + b * (WINDOW_HEIGHT < 600)` is a on a screen that isn't compact and
+# b on one that is. The frame stands at the window's edges, past the safe area that the menu keeps inside (D-285).
+Container@INGAME_MENU:
+	Width: WINDOW_WIDTH
+	Height: WINDOW_HEIGHT
+	Logic: IngameMenuLogic
+		Buttons: RESUME, LOAD_GAME, SAVE_GAME, SETTINGS, MUSIC, SURRENDER, RESTART, BACK_TO_EDITOR, ABORT_MISSION, SAVE_MAP, PLAY_MAP, EXIT_EDITOR
+		ButtonStride: 0, 40
+	Children:
+		Background@BORDER:
+			X: 0 - SAFE_INSET_LEFT - 15
+			Y: 0 - SAFE_INSET_TOP - 15
+			Width: WINDOW_WIDTH + SAFE_INSET_LEFT + SAFE_INSET_RIGHT + 30
+			Height: WINDOW_HEIGHT + SAFE_INSET_TOP + SAFE_INSET_BOTTOM + 30
+			Background: mainmenu-border
+		Image@LOGO:
+			X: WINDOW_WIDTH - 296
+			Y: 30
+			ImageCollection: logos
+			ImageName: logo
+		Label@VERSION_LABEL:
+			Logic: VersionLabelLogic
+			X: WINDOW_WIDTH - 296
+			Y: 296 - 19
+			Width: 296 - 20
+			Height: 25
+			Align: Center
+			Font: Regular
+			Contrast: True
+		Container@PANEL_ROOT:
+		Background@MENU_BUTTONS:
+			X: (13 + (WINDOW_WIDTH - 522) / 4 - WIDTH / 2) * (WINDOW_WIDTH >= 1100) + 10 * (WINDOW_WIDTH < 1100)
+			Y: (WINDOW_HEIGHT - HEIGHT) / 2
+			Width: 200 - 40 * (WINDOW_WIDTH < 1100)
+			Height: 120
+			Children:
+				Label@LABEL_TITLE:
+					X: (PARENT_WIDTH - WIDTH) / 2
+					Y: 20
+					Width: PARENT_WIDTH
+					Height: 30
+					Text: label-menu-buttons-title
+					Align: Center
+					Font: Bold
+				Button@BUTTON_TEMPLATE:
+					X: (PARENT_WIDTH - WIDTH) / 2
+					Y: 60
+					Width: 140
+					Height: 30 * (WINDOW_HEIGHT >= 600) + 36 * (WINDOW_HEIGHT < 600)
+					Font: Bold
