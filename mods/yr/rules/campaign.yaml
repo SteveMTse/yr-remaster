@@ -24,8 +24,13 @@ Player:
 		Enabled: False
 		Locked: True
 		Visible: False
+	# A mission has no lobby to turn the cheats on, so they are on in every mission, as the engine's developer mode
+	# is for one player already; the sidebar's button and the game menu's tab show them (D-246).
 	DeveloperMode:
 		CheckboxVisible: False
+		CheckboxEnabled: True
+	# Only a mission is won by the cheats (D-246).
+	WinMissionCheat:
 	MissionTechLevels:
 	MissionCameoFlash:
 

@@ -54,3 +54,8 @@ Player:
 	ProvidesPrerequisite@russia:
 		Prerequisite: player.russia
 		Factions: russia
+	# The engine's developer mode is the game menu's Cheats tab, with god mode of ours (D-246).
+	DeveloperMode:
+		CheckboxLabel: checkbox-cheats.label
+		CheckboxDescription: checkbox-cheats.description
+	GodModeCheat:
