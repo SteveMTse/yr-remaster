@@ -73,6 +73,9 @@
      built                  a building counts as built once its house has placed it or a script has had the house
                             finish it, where there is room, if need be far off, two at once in two places, and not if a
                             trigger puts it up;
+     taken                  a building takes up each of its cells, also one far from its centre, which no actor's
+                            centre is near, and a soldier his; the cell beside the building, and one off the map, are
+                            free, and so is the soldier's once he has gone;
      bridge-falls           a bridge over a cell falls, and not the one over another;
      crate                  a crate pays who takes it, and another gives them a unit;
      blast                  a blast hurts what is at its waypoint and nothing two cells away;
@@ -1184,6 +1187,33 @@ Built = function()
 	})
 end
 
+Taken = function()
+	local yard = BuildersYard.Location
+	local besideYard = yard + CVec.New(-1, -1)
+	local soldier
+	PlaySteps("taken", {
+		{
+			After = "the mission had begun",
+			Holds = function()
+				return Mission.IsTaken(yard) and Mission.IsTaken(yard + CVec.New(2, 2)) and not Mission.IsTaken(besideYard)
+					and not Mission.IsTaken(CPos.New(-500, -500))
+			end
+		},
+		{
+			After = "a soldier had come to the cell beside the yard",
+			Act = function()
+				soldier = Actor.Create("e1", true, { Owner = Player.GetPlayer("Neutral"), Location = besideYard })
+			end,
+			Holds = function() return Mission.IsTaken(besideYard) end
+		},
+		{
+			After = "he had gone",
+			Act = function() soldier.Destroy() end,
+			Holds = function() return not Mission.IsTaken(besideYard) end
+		}
+	})
+end
+
 Watch("bridge-one-fell", "bridge-two-fell")
 BridgeFalls = function()
 	PlaySteps("bridge-falls", {
@@ -1636,7 +1666,7 @@ WorldLoaded = function()
 		"controlled-in-team", "captured-in-team", "taken-with-rider", "given-with-rider", "vanishes-on-the-way",
 		"dominated", "rides-away", "springs-for-all", "springs-once", "springs-once-more", "goes-with-the-form",
 		"one-after-the-other", "acts-on-triggers", "low-power", "credits", "factories", "losses", "none-left", "types",
-		"built", "bridge-falls", "crate", "blast", "gives-carriers", "destroys-carriers", "sells-carrier",
+		"built", "taken", "bridge-falls", "crate", "blast", "gives-carriers", "destroys-carriers", "sells-carrier",
 		"empties-carrier", "wakes-carriers", "discovery", "camera", "shows-all", "countdown", "clocks", "tech-level",
 		"difficulty", "variables", "waits-for-variable", "player-wins"
 	})
@@ -1648,7 +1678,7 @@ WorldLoaded = function()
 			TellsEndsApart, IsControlled, GivenAsTaken, TakenAsItDeploys, IsControlledInTeam, IsCapturedInTeam,
 			IsTakenWithRider, IsGivenWithRider, VanishesOnTheWay, IsDominated, RidesAway, SpringsForAll, SpringsOnce,
 			SpringsOnceMore, GoesWithTheForm, OneAfterTheOther, ActsOnTriggers, LowPower, Credits, Factories, Losses,
-			NoneLeft, Types, Built, BridgeFalls, Crate, Blast, GivesCarriers, DestroysCarriers, SellsCarrier,
+			NoneLeft, Types, Built, Taken, BridgeFalls, Crate, Blast, GivesCarriers, DestroysCarriers, SellsCarrier,
 			EmptiesCarrier, WakesCarriers, Discovery, MovesCamera, ShowsAll, Countdown, Clocks, TechLevel, Difficulty,
 			Variables, WaitsForVariable, PlayerWins
 		}, function(scene) scene() end)

@@ -205,7 +205,14 @@ the run's difficulty never gives is no stage, as the game counts only a goal tha
 `mods/yr/scripts/mission-driver.lua` reads that plan and looks once a second at what the stage still needs. Where a
 trigger sleeps or waits for a variable, others have to spring first. The rest the driver brings about itself: it lands
 tanks beside what has to go, sends a soldier to where one has to come or to see somebody, puts up the building that is
-waited for, and has a house finish one where a trigger waits to see it finish it. What has to go is what the mission
+waited for, and has a house finish one where a trigger waits to see it finish it. Into a building that one has to come
+into it sends a spy, a soldier who occupies it or an engineer who captures it, each time beginning with the next of
+these ways that the building takes. Each starts beside the building, where it sees it: the engine ends at once an order
+into what the unit's house has never seen. Where the driver puts a unit, nothing takes up the cell (`Mission.IsTaken`):
+a big building's edge cells lie far from its centre. Once guards have killed one on the way in, those that follow it
+into that trigger's buildings have a shield that the copy's rules give them, and the verdict counts such ways in: a
+person would first clear the guards away or sneak past them. Where the house's attack on something wins and its damage
+loses, a psychic of that house takes it over, a shot that does no harm (D-228). What has to go is what the mission
 counts, so a house's buildings include those that can be neither sold nor repaired. What its tanks can't destroy in time
 it kills, and the verdict counts how often. A variable of the campaign or the countdown it can't read: it waits for
 these once a trigger that changes them has sprung. A stage is over once one of its triggers has sprung. If nothing new
@@ -214,13 +221,15 @@ minutes, the driver goes on to the next stage, and the run fails in the end even
 
 To win it harms nothing of the player's, though triggers may wait for such a loss: that is for the enemy to bring about,
 as it is in a mission whose hero is taken and has to be freed. It also keeps enemies off whatever the player loses with,
-which is what carries the tag of a trigger that waits for its end.
+which is what carries the tag of a trigger that waits for its end, and each building of a type whose last one a house
+mustn't lose (`building-gone`), and kills one that hurts it from further away.
 
 So a run shows that the goals come one after the other and lead to the end, with the mission's own triggers, teams and
 houses at work and no crash or script error on the way. It says nothing of how hard the mission is, which only a person
-can judge. A copy of the map is played, with three rules of its own: the driver's scripts, the difficulty, and a thing
-that counts among the player's units and buildings, since their army, which nobody leads, may be gone before the end.
-The verdict says from when the player had nothing else, so that a loss that this thing kept off doesn't go unseen.
+can judge. A copy of the map is played, with rules of its own: the driver's scripts, the difficulty, a thing that counts
+among the player's units and buildings, since their army, which nobody leads, may be gone before the end, and the shield
+of the units that it sends into buildings. The verdict says from when the player had nothing else, so that a loss that
+this thing kept off doesn't go unseen, and which trigger ended the mission.
 
 ## Rejected
 

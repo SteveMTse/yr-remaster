@@ -94,6 +94,14 @@ namespace OpenRA.Mods.YR.Scripting
 			return Find(trigger)?.Tag.Info.Cells ?? Array.Empty<CPos>();
 		}
 
+		[Desc("Whether something takes up the cell: a unit on it, or a part of a building that stands on it. False off the map.",
+			"Unlike the actors in a circle around the cell, this also sees the cells of a building far from its centre.")]
+		public bool IsTaken(CPos cell)
+		{
+			// The actor map takes a cell off an isometric map for one on it, so the map is asked first.
+			return Context.World.Map.Contains(cell) && Context.World.ActorMap.AnyActorsAt(cell);
+		}
+
 		[Desc("Whether the mission's variable of this number is set.")]
 		public bool Local(int number)
 		{
