@@ -18,7 +18,7 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 	/// </summary>
 	public sealed class SidebarDrawer
 	{
-		bool wasPlacing;
+		object lastPlacement;
 
 		public SidebarDrawer(bool compact)
 		{
@@ -39,15 +39,16 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 		}
 
 		/// <summary>
-		/// Once a tick: whether the player is placing a structure now. Only a placement's start closes the drawer, so
-		/// that the player may open it again while placing, to pick another.
+		/// Once a tick: the structure's placement under way, which only its identity tells from another, or null. Only
+		/// a placement's start closes the drawer, so that the player may open it again while placing, to pick another
+		/// structure: whose placement, a new one, closes it again.
 		/// </summary>
-		public void Update(bool placingStructure)
+		public void Update(object placement)
 		{
-			if (IsCompact && placingStructure && !wasPlacing)
+			if (IsCompact && placement != null && placement != lastPlacement)
 				IsOpen = false;
 
-			wasPlacing = placingStructure;
+			lastPlacement = placement;
 		}
 	}
 }

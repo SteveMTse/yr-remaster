@@ -71,7 +71,7 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 				lookedForHidden = true;
 			}
 
-			drawer.Update(world.OrderGenerator is PlaceBuildingOrderGenerator);
+			drawer.Update(world.OrderGenerator as PlaceBuildingOrderGenerator);
 			PlaceRail();
 		}
 

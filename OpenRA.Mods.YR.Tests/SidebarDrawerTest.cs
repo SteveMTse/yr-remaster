@@ -17,6 +17,10 @@ namespace OpenRA.Mods.YR.Tests
 	[TestFixture]
 	public class SidebarDrawerTest
 	{
+		// Placements as the drawer sees them: the order generator in use, told apart by identity alone.
+		static readonly object First = new();
+		static readonly object Second = new();
+
 		[Test]
 		public void OnACompactScreenTheDrawerStartsClosed()
 		{
@@ -43,8 +47,8 @@ namespace OpenRA.Mods.YR.Tests
 			Assert.That(drawer.IsOpen, Is.True);
 
 			drawer.Toggle();
-			drawer.Update(false);
-			drawer.Update(true);
+			drawer.Update(null);
+			drawer.Update(First);
 			Assert.That(drawer.IsOpen, Is.True);
 		}
 
@@ -52,10 +56,10 @@ namespace OpenRA.Mods.YR.Tests
 		public void TheStartOfAPlacementClosesTheDrawer()
 		{
 			var drawer = OpenDrawer();
-			drawer.Update(false);
+			drawer.Update(null);
 			Assert.That(drawer.IsOpen, Is.True);
 
-			drawer.Update(true);
+			drawer.Update(First);
 			Assert.That(drawer.IsOpen, Is.False);
 		}
 
@@ -63,10 +67,10 @@ namespace OpenRA.Mods.YR.Tests
 		public void ADrawerOpenedDuringAPlacementStaysOpen()
 		{
 			var drawer = OpenDrawer();
-			drawer.Update(true);
+			drawer.Update(First);
 			drawer.Toggle();
-			drawer.Update(true);
-			drawer.Update(true);
+			drawer.Update(First);
+			drawer.Update(First);
 			Assert.That(drawer.IsOpen, Is.True);
 		}
 
@@ -74,14 +78,14 @@ namespace OpenRA.Mods.YR.Tests
 		public void ThePlacementsEndLeavesTheDrawerAsItIs()
 		{
 			var drawer = OpenDrawer();
-			drawer.Update(true);
-			drawer.Update(false);
+			drawer.Update(First);
+			drawer.Update(null);
 			Assert.That(drawer.IsOpen, Is.False);
 
 			drawer.Toggle();
-			drawer.Update(true);
+			drawer.Update(First);
 			drawer.Toggle();
-			drawer.Update(false);
+			drawer.Update(null);
 			Assert.That(drawer.IsOpen, Is.True);
 		}
 
@@ -89,10 +93,10 @@ namespace OpenRA.Mods.YR.Tests
 		public void TheNextPlacementClosesTheDrawerAgain()
 		{
 			var drawer = OpenDrawer();
-			drawer.Update(true);
+			drawer.Update(First);
 			drawer.Toggle();
-			drawer.Update(false);
-			drawer.Update(true);
+			drawer.Update(null);
+			drawer.Update(First);
 			Assert.That(drawer.IsOpen, Is.False);
 		}
 
@@ -101,10 +105,24 @@ namespace OpenRA.Mods.YR.Tests
 		{
 			// A building picked up with the drawer closed, as when a hotkey starts the placement.
 			var drawer = new SidebarDrawer(true);
-			drawer.Update(true);
+			drawer.Update(First);
 			drawer.Toggle();
-			drawer.Update(true);
+			drawer.Update(First);
 			Assert.That(drawer.IsOpen, Is.True);
+		}
+
+		[Test]
+		public void PickingAnotherStructureWhilePlacingClosesTheDrawerAgain()
+		{
+			// The player opens the drawer during a placement and taps another structure that is ready.
+			var drawer = OpenDrawer();
+			drawer.Update(First);
+			drawer.Toggle();
+			drawer.Update(First);
+			Assert.That(drawer.IsOpen, Is.True);
+
+			drawer.Update(Second);
+			Assert.That(drawer.IsOpen, Is.False);
 		}
 
 		static SidebarDrawer OpenDrawer()
