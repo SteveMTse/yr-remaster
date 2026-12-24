@@ -39,7 +39,7 @@ alternatives didn't work.
 | `0131-drag-scroll-panels.patch` | Lets a host have a scroll panel's list scrolled by dragging its items, as on a touch screen, with a press held back from the items until it is clearly not such a drag | D-275 |
 | `0132-safe-area.patch` | Lets a window keep the UI inside a safe area, clear of what covers a phone's screen, while the world is drawn to its edges: the UI's root at the safe area's corner, `WINDOW_WIDTH` and `WINDOW_HEIGHT` its size, and `SAFE_INSET_*` to reach the window's edges | D-285 |
 | `0133-follow-window-size.patch` | Lets the game follow a change of its window's size on iOS, as a foldable phone opens and closes: SDL's window takes its new size, drawable size and scale, and once more as it is made, the viewport the renderer's size, the classic production palette counts its rows again, and the radar places the map again once its widget moves or changes its size | D-286 |
-| `0134-resolve-paths-without-listing.patch` | Lets an app that may not list the directories above a folder, such as one on iOS, find a file in the folder without regard to case: a name that is there as written is taken without the listing of its directory | D-289 |
+| `0134-resolve-paths-without-listing.patch` | Lets an app that may not list the directories above a folder, such as one on iOS, find a file in the folder without regard to case: a path that is there as written is taken as it is, and any other is resolved below the deepest of its directories that is | D-289 |
 
 `fetch-engine.sh` applies every `*.patch` here, in name order, right after it extracts
 the engine. It then writes their names and checksums to `engine/PATCHES`. When a patch

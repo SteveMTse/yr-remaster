@@ -1,34 +1,57 @@
-Lets a path be resolved without case by an app that may not list the
+Lets a path be resolved without case by an app that may not read the
 directories above it, such as one on iOS (D-289).
 
 FileSystem.ResolveCaseInsensitivePath listed every directory of a path,
 from its root, to find each name in it without regard to case. An iOS
 app's sandbox lets it read only its own container and the folders that
 the player gives it, so the listing of the directories above such a
-folder fails, and no file in the folder could be found. A name that is
-there as written is now taken without the listing of its directory,
-which is also one listing less for each name of a path that is right.
-Names in another case are found as before, by the listing.
+folder fails, and no file in the folder could be found. A path that is
+there as written is now taken as it is, and any other is resolved below
+the deepest of its directories that is there as written, so that only
+the directories below it are listed: for a name in another case, the
+folder that the player gave and those in it. That is also a listing
+less for each name of a path that is right.
 
 diff -ruN a/OpenRA.Game/FileSystem/FileSystem.cs b/OpenRA.Game/FileSystem/FileSystem.cs
 --- a/OpenRA.Game/FileSystem/FileSystem.cs
 +++ b/OpenRA.Game/FileSystem/FileSystem.cs
-@@ -286,8 +286,17 @@
- 				if (name == ".")
- 					continue;
+@@ -275,25 +275,25 @@
  
-+				// A name that is there as written needs no listing of its directory, which a sandboxed app,
-+				// such as one on iOS, may not be allowed to read.
-+				var exact = Path.Combine(resolved, name);
-+				if (File.Exists(exact) || Directory.Exists(exact))
-+				{
-+					resolved = exact;
-+					continue;
-+				}
-+
- 				resolved = Directory.GetFileSystemEntries(resolved)
+ 		public static string ResolveCaseInsensitivePath(string path)
+ 		{
+-			var resolved = Path.GetPathRoot(path);
++			// A path that is there as written is taken as it is, and otherwise resolved below the deepest of its
++			// directories that is: a sandboxed app, such as one on iOS, may not be allowed to read the directories
++			// above a folder that it was given.
++			if (File.Exists(path) || Directory.Exists(path))
++				return path;
+ 
+-			if (resolved == null)
++			var directory = Path.GetDirectoryName(path);
++			if (string.IsNullOrEmpty(directory))
+ 				return null;
+ 
+-			foreach (var name in path[resolved.Length..].Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))
+-			{
+-				// Filter out paths of the form /foo/bar/./baz
+-				if (name == ".")
+-					continue;
++			var resolved = ResolveCaseInsensitivePath(directory);
++			var name = Path.GetFileName(path);
+ 
+-				resolved = Directory.GetFileSystemEntries(resolved)
 -					.FirstOrDefault(e => e.Equals(Path.Combine(resolved, name), StringComparison.InvariantCultureIgnoreCase));
-+					.FirstOrDefault(e => e.Equals(exact, StringComparison.InvariantCultureIgnoreCase));
++			// Filter out paths of the form /foo/bar/ and /foo/bar/.
++			if (resolved == null || name.Length == 0 || name == ".")
++				return resolved;
  
- 				if (resolved == null)
- 					return null;
+-				if (resolved == null)
+-					return null;
+-			}
+-
+-			return resolved;
++			return Directory.GetFileSystemEntries(resolved)
++				.FirstOrDefault(e => e.Equals(Path.Combine(resolved, name), StringComparison.InvariantCultureIgnoreCase));
+ 		}
+ 
+ 		public string GetPrefix(IReadOnlyPackage package)
