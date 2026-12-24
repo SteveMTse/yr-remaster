@@ -12,7 +12,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -56,10 +55,11 @@ namespace OpenRA.Ios
 				writer.WriteLine(Header);
 				var clock = Stopwatch.StartNew();
 				var frames = Volatile.Read(ref Game.RenderFrame);
-				for (var second = 1L; ; second++)
+				var next = 1000L;
+				while (true)
 				{
 					// To the next whole second of the clock, so that a late line doesn't delay those after it.
-					var wait = second * 1000 - clock.ElapsedMilliseconds;
+					var wait = next - clock.ElapsedMilliseconds;
 					if (wait > 0)
 						Thread.Sleep((int)wait);
 
@@ -70,10 +70,15 @@ namespace OpenRA.Ios
 					if (result != 0)
 						Console.WriteLine($"The performance log can't read the app's footprint: error {result}.");
 
-					writer.WriteLine(string.Join(",",
-						time, tick, frame - frames, load.Footprint >> 20, load.Available >> 20, load.ThermalState, load.LowPower)
-						.ToString(CultureInfo.InvariantCulture));
+					var footprintMiB = load.Footprint >> 20;
+					var availableMiB = load.Available >> 20;
+					writer.WriteLine(FormattableString.Invariant(
+						$"{time},{tick},{frame - frames},{footprintMiB},{availableMiB},{load.ThermalState},{load.LowPower}"));
 					frames = frame;
+
+					// The clock runs on while iOS suspends the app: after a time away, the next line comes a second after
+					// this one, not one at once for each second missed.
+					next = Math.Max(next + 1000, (time / 1000 + 1) * 1000);
 				}
 			}
 			catch (IOException e)
