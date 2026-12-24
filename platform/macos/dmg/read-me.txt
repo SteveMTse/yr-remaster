@@ -1,0 +1,15 @@
+YR Remaster, for your own Macs with Apple silicon and macOS 15 or later.
+
+1. Drag "YR Remaster" onto "Applications".
+2. Double-click "Install Game Files". It puts your game's files, the classic archives and, where
+   this disk image has it, the HD art, where the game looks for them. Do it once on each account
+   that plays. Where an account had other copies of them, it keeps those under a dated name and
+   says where; delete them once the game runs well.
+3. Open YR Remaster from Applications. With the HD art installed, switch to it in Settings,
+   Display, "Artwork".
+
+If this disk image came by AirDrop or a download, macOS may say that it can't check the app or the
+installer. Then open System Settings, Privacy & Security, and choose "Open Anyway".
+
+This disk image holds files from your own copy of the game. Keep it on your own devices, and never
+put it online.

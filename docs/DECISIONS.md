@@ -2732,6 +2732,33 @@ end without an error, and the pictures show how it looks. The installer's button
 rehearsal, with stand-ins for the archives, and not with his. Whatever he notes when he plays becomes an issue,
 as before.
 
+## D-249 — A disk image installs the game on his other Macs (2026-12-24, M11d)
+Context: on 24 December Wenbo asked that the Mac version "should be able to distributed and install on any mac
+though dmg". Asked who it was for, he chose his own Macs, and he chose that it carry the game's files, the
+classic archives and the HD art. The app is ad hoc signed, needs Apple silicon and macOS 15, and reads both
+from the content folder of the account that plays, which M11a's installer fills from a copy of the game.
+Decision: `platform/macos/make-dmg.sh` makes a compressed disk image of the app, a link to Applications, the
+account's `yr` and `yr-hd` content as `Game Files`, an `Install Game Files` script and a read-me
+(`design/mac-app.md`, "The disk image for his other Macs"). The script copies the game's files into the
+content folder of the account that opens it: a copy that differs is kept under a dated name, one that matches
+is left as it is, and nothing is touched while the game runs or another run is at work. The maker checks the
+app's signature before it copies it and the image's copy after, in a folder of its own beside the image's
+place, which also holds the stage with its copy of the game's files, so that those never sit in the system's
+temporary folder. It gives the image its name only once it has passed, so that no failed, stopped or cut-off run
+leaves an image there. The image is HFS+, not hdiutil's default APFS, whose features a read-only image has no use for;
+HFS+ is what the trial on his second MacBook passed with. Images are made on a Mac whose disk images work and
+are copied as files. Each holds files from his copy of the game, so none goes into git (the pre-commit hook
+refuses `*.dmg`) or online.
+Rejected: an image for any Mac, which would need the importers to run there on the player's own copy of the
+game, a Developer ID with notarization and an Intel build, and which the rules on game data forbid anyway;
+taking the quarantine flag away in the installer, which would go around Gatekeeper; a package installer,
+which asks for an administrator's password for what a copy does.
+Consequences: on a Mac that gets the image by AirDrop or a download, Gatekeeper asks once for "Open Anyway"
+in Privacy & Security, since the app isn't notarized. The image is made again after each change to the app
+or to the game's files. On the second MacBook's macOS, 27.3, hdiutil's `create`, `attach` and `detach` warn that
+they are deprecated in favour of `diskutil image`. They still make and check the image, so the maker keeps them
+until they stop, and lets their warnings through with the rest of hdiutil's messages.
+
 ## D-139 — A garrisoned building lets its soldiers in itself (2026-12-20, M5)
 Context: the original's soldiers walk into civilian buildings, which become theirs, fire from
 them in turn, and leave them neutral again. The engine boards passengers only into allied

@@ -179,6 +179,40 @@ nor the installer's buttons, which M11a's rehearsal clicked with stand-ins for t
 Its account shares this one's user and permissions, so a content folder that another account
 can't read would pass here; "Edge cases" says what the installer does then.
 
+## The disk image for his other Macs
+
+`platform/macos/make-dmg.sh APP CONTENT DMG` brings the game to Wenbo's other Macs with its files (D-249). The
+image holds the app, a link to `/Applications` to drag it onto, `Game Files` with the account's `yr` and `yr-hd`
+content, `Install Game Files.command` and `Read Me.txt`. It is compressed (`ULFO`), its volume is named after the
+app, and its file system is HFS+, not hdiutil's default APFS, whose features a read-only image has no use for.
+
+- **Signatures.** The .NET libraries in `MacOS/arm64/` keep their signatures in extended attributes, and a copy
+  that leaves those out makes the app "not signed at all". The script copies with `ditto`, checks the app's
+  signature before it starts, and attaches the new image read-only to check its copy too, and the installer's
+  mode.
+- **Only a checked image takes DMG's name.** The image is made and checked in a folder of the run's own beside
+  DMG, on the same volume, which the run names as it starts. The stage it is made from, a copy of the game's
+  files, is in that folder too, never in the system's temporary folder. The image moves to DMG's name by
+  `mv -n` once it has passed, which leaves alone an image that another run put there first. A run that fails or
+  is stopped by a signal removes its folder, after the command at hand has finished; one that a kill or a power
+  cut ends leaves only that folder, with the image still attached if it was being checked (hidden from the
+  Finder; `hdiutil info` lists it). Detaching is tried three times, then forced; if the volume stays attached,
+  the run says where and keeps its folder.
+- **Disk images.** `hdiutil` attaches the image to check it, so the script runs only on a Mac whose disk images
+  work. The finished image is an ordinary file to copy. On macOS 27, hdiutil warns that its verbs are deprecated
+  in favour of `diskutil image`; they still work, and the script keeps them (D-249).
+- **The installer** copies `Game Files/yr` and `yr-hd` into the content folder of the account that opens it,
+  through a copy beside the target that is renamed when whole. A copy that matches is left as it is, a Finder's
+  `.DS_Store` aside; one that differs is kept beside it under a dated name, which it prints, to delete once the
+  game runs well; and one that a run cut off is started afresh. A failed or interrupted copy leaves the earlier
+  one in place, also when a signal comes between its two renames. It changes nothing while that account's game
+  runs, while another run is at work, or when it is opened away from the image's `Game Files`. Its lock is a
+  link to the holding run's process id, made in one step; a lock whose run is gone, killed or with its process
+  id now another program's, is taken over.
+- **Gatekeeper.** The app is ad hoc signed and not notarized. Copied from an image that came by AirDrop or a
+  download, it carries the quarantine flag, and macOS opens it only after "Open Anyway" in Privacy & Security;
+  nothing in the image takes the flag away. That path is untried (M11d's known gaps).
+
 ## Alternatives rejected
 
 - **The Mod SDK's `packaging/macos/buildpackage.sh`,** which the plan names (D-242).
@@ -191,6 +225,8 @@ can't read would pass here; "Edge cases" says what the installer does then.
   stop the app.
 - **The original archives inside the app.** The importer and the development build need them
   in the content folder anyway.
+- **An image for any Mac, a package installer, or an installer that takes the quarantine flag away**
+  (D-249).
 
 ## Tests
 
@@ -208,6 +244,15 @@ can't read would pass here; "Edge cases" says what the installer does then.
   agree with the two classes, and the prompt with the engine's buttons.
 - `tests/tools/test_precommit_hook.py` covers that neither an app nor an archive of one is
   added or committed.
+- `tests/tools/test_make_dmg.py` runs the disk image's maker and installer through `/bin/bash`, with stand-ins
+  for `ditto`, `codesign`, `hdiutil`, `pgrep`, `mv` and `sleep`, so that CI runs them too. For the maker: the
+  image's contents and volume name, an account without the HD art, each refusal, each check and step of
+  `hdiutil` that fails, its messages, a volume busy for a moment, until forced, or for good, a signal, a kill,
+  after which the game's files are only beside the image, and an image that another run put at DMG first. For
+  the installer: each state the content folder can be in, a `.DS_Store`, a copy that fails or that a signal cuts
+  off, also between its two renames, the game running, a lock held by a running installer, one whose run is
+  gone, a stale lock that another run takes first or lets go of, and no `Game Files` beside it. The real tools
+  ran on the second MacBook ([M11d's report](../reports/M11d.md)).
 
 CI runs on Linux, which has neither the compiler for a Mac nor `codesign`. There
 `test_package_app.py` runs only its checks of the arguments and of `mod.config`,
