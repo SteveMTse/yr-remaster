@@ -5,7 +5,7 @@ import os
 
 /// What the app weighs on the device, for the host's performance log (D-260): its memory as iOS counts it, the
 /// memory left to it, how hot the device is and whether it saves energy. Every part may be read on any thread.
-struct DeviceLoad: Equatable {
+struct DeviceLoad {
 	/// The app's physical footprint in bytes, the number that iOS holds against the app's memory limit.
 	var footprint: UInt64
 
