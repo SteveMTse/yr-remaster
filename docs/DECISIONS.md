@@ -4226,3 +4226,26 @@ files and a copy of our own that find the files without the engine's helpers, wh
 Consequences: the content screens keep their 32-point buttons on an iPhone, for a screen seen once. The access
 to the chosen folder lasts until the next choice or the app's end. iCloud Drive's downloads can't be tried on
 the simulators, which have no account: Wenbo's devices try them.
+
+## D-290 — Under Xcode iOS doesn't suspend the app, so a suspension is checked without it (2026-12-24, M13)
+Context: `LifecycleTests` sends the game to the background for ten minutes, where iOS should suspend it, and the
+summary judged the game's loopback connection to its server (Technical Note TN2277) by the ticks after the gap
+that a suspension leaves in the host's log. On the iPhone 17 Pro Max, under `xcodebuild test-without-building`,
+iOS never suspended the app: the log went on through the ten minutes without a frame, while the paused game ticked
+on, and the summary failed a run whose test, save, return and restore had all passed. Apple's engineers say that
+iOS relaxes its suspension for an app that Xcode runs (Apple Developer Forums, "Force background suspension").
+Decision: `device_summary.py` counts two kinds of stretch away: a gap in the log, as iOS suspended the app, and
+over five seconds without a frame in which the game ticked on at half its speed or more, which a game that hangs
+or loads doesn't, reported as not suspended. Both are judged from the first line back. Whether the connection
+survives a real suspension was checked once without Xcode: devicectl alone launched the game on the benchmark map,
+brought Settings to the front for ten minutes and the game back for one. iOS suspended the game for the ten
+minutes, and after the return the game played on at its full speed.
+Rejected: waiting in the test for the state `runningBackgroundSuspended`, which never comes under Xcode;
+`devicectl device process suspend`, which stops the process without iOS's own suspension, the one that may take
+sockets back; a mode of `device-test.sh` that drives the game with devicectl in place of XCTest, a second way of
+running the game in the script for a check made once; a column for the app's state in the host's log, which would
+make the stretches exact, at the cost of the log's format, for what its frames and ticks already show.
+Consequences: `LifecycleTests` checks under Xcode what it can: the save as the app leaves, the game going on after
+ten minutes away, and the restore; its pass doesn't test the connection, and the summary says so by marking the
+stretch as not suspended. The connection's survival rests on one run on the iPhone, unlocked, as its Auto-Lock is
+off for the tests: a suspension with the screen locked wasn't tried.
