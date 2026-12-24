@@ -2683,6 +2683,14 @@ Consequences: god mode doesn't stop what kills without harm, such as a crush, a 
 dropped where it can't stand, nor a takeover. Promote selected isn't announced in the chat, as the engine's
 level-up isn't. The engine's chat commands and its drawings for developers stay as they were. A mission shows
 the sidebar's button and the Cheats tab whether or not the player wants them.
+Amended on 24 December 2026 (M11d), which reverses the Decision's sentence on a skirmish and the Rejected item on
+ticking the checkbox by default: every game has the cheats. Told that a skirmish needed the checkbox ticked first,
+Wenbo answered "Cheat should be avaliable in game as well". `player.yaml` ticks the checkbox, hides it as a mission
+did, and locks it: the engine's skirmish lobby brings back each unlocked option as the account's last lobby left it
+(`SkirmishLogic`), so a checkbox only ticked by default stayed unticked on an account that had played a skirmish
+without it, as his second MacBook's had. `campaign.yaml` inherits it. A game with more humans has the cheats too,
+and no game is played without them. `cheats-tab-skirmish` leaves the checkbox to the rules, so its drawn run checks
+them; a test map opens no lobby, so the lock alone keeps a saved one from unticking it.
 
 ## D-247 — Test maps click the game's interface for a drawn run (2026-12-24, M11c)
 Context: M11c's acceptance asks for a drawn run that shows the Cheats tab in a skirmish and in a mission. Its
