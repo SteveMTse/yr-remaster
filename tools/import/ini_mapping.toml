@@ -939,6 +939,40 @@ actor = "crate.unit"
 trait = "GiveUnitCrateAction"
 field = "Units"
 
+# How far the gift of a later mission's crate reaches: to all who stand within this many cells of it, whoever they
+# belong to (docs/design/mission-player.md).
+[[general]]
+section = "CrateRules"
+ini = "CrateRadius"
+actor = "crate.armor"
+trait = "GrantConditionAroundCrateAction"
+field = "Range"
+conversion = "cells"
+
+[[general]]
+section = "CrateRules"
+ini = "CrateRadius"
+actor = "crate.firepower"
+trait = "GrantConditionAroundCrateAction"
+field = "Range"
+conversion = "cells"
+
+[[general]]
+section = "CrateRules"
+ini = "CrateRadius"
+actor = "crate.speed"
+trait = "GrantConditionAroundCrateAction"
+field = "Range"
+conversion = "cells"
+
+[[general]]
+section = "CrateRules"
+ini = "CrateRadius"
+actor = "crate.veteran"
+trait = "LevelUpAroundCrateAction"
+field = "Range"
+conversion = "cells"
+
 # The blast with which a mission's trigger hurts what is at a waypoint (docs/design/mission-player.md).
 [[engine_weapon]]
 weapon = "MissionBlast"
