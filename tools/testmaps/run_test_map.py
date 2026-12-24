@@ -24,11 +24,17 @@ included, stays there: a run never changes the player's own settings.
 ``--headless`` plays the same game without a window, a picture or a sound, as fast as its ticks can be
 worked out: see ``headless.py``. Nothing is drawn, so a mistake in the code that draws stays hidden.
 
-The launcher needs ``dotnet`` on ``PATH``, as ``make`` does.
+``--app`` plays the map in a packaged app (``platform/macos/package-app.sh``) as a new account of the Mac
+would have it: from a home folder of its own under ``build/testmaps/app-home``, which holds the content and
+the map in the app's folder for the player's maps and nothing else, in an environment that names none of
+this account's tools, and from the root folder rather than this checkout.
+
+The launcher needs ``dotnet`` on ``PATH``, as ``make`` does; an app holds its own runtime.
 
 Exit codes: 0 when every run passed, 1 otherwise, and 2 without running anything when the launcher,
 ``dotnet`` or the headless platform is missing, the mod's manifest isn't one that ``headless.py`` can
-shorten the ticks in, no game content is installed, or a yr game was already running.
+shorten the ticks in, an app lacks its launcher or a folder for the player's maps, the map isn't one of the
+test maps, no game content is installed, or a yr game was already running.
 """
 
 from __future__ import annotations
@@ -59,6 +65,19 @@ HEADLESS_PLATFORM = REPO / "engine" / "bin" / "OpenRA.Platforms.Null.dll"
 # The player's own OpenRA folder: the tools read its content and settings, and never write to it.
 USER_SUPPORT = pathlib.Path.home() / "Library" / "Application Support" / "OpenRA"
 SUPPORT = REPO / "build" / "testmaps" / "support"
+APP_HOME = REPO / "build" / "testmaps" / "app-home"
+# The content that the app's own installer leaves for a new account (mods/yr-content/installer), and the HD
+# art, which the art tools make (tools/art) and no installer does.
+INSTALLED_CONTENT = ("yr",)
+HD_ART_CONTENT = "yr-hd"
+TEST_MAPS = MOD / "maps" / "test"
+# Where a packaged app keeps its parts, and where a home folder keeps the game's support folder.
+APP_LAUNCHER = pathlib.PurePosixPath("Contents/MacOS/Launcher")
+APP_MANIFEST = pathlib.PurePosixPath("Contents/Resources/mods/yr/mod.yaml")
+HOME_SUPPORT = pathlib.PurePosixPath("Library/Application Support/OpenRA")
+# The system's own tools, as a new account's programs find them.
+SYSTEM_PATH = "/usr/bin:/bin:/usr/sbin:/sbin"
+ROOT = pathlib.Path("/")
 CONTENT_NAME = "Content"
 SETTINGS_NAME = "settings.yaml"
 LOGS_NAME = "Logs"
@@ -73,13 +92,17 @@ LUA_LOG_NAME = "lua.log"
 LUA_LOG_SUFFIX = ".lua.log"
 OUTPUT_LOG_SUFFIX = ".out.log"
 EXCEPTION_GLOB = "exception-*.log"
-RUNNING_GAME_PATTERN = "OpenRA.dll Game.Mod=yr"
+# A game of this checkout's launcher, or of a packaged app; pgrep reads it as an extended regular expression.
+RUNNING_GAME_PATTERN = "OpenRA.dll Game.Mod=yr|Contents/MacOS/game-host"
 # Game prints this when the platform it was asked for fails to start, before it tries the next one.
 FALLBACK_LINE = "Renderer initialization failed"
 LUA_ERROR_PREFIX = "Fatal Lua Error: "
 STOP_POLL_SECONDS = 0.2
 MIN_RUNS = 1
 PARAGRAPH_BREAK = "\n\n"
+
+# The entry of a mod's MapFolders for the maps that the player keeps in the support folder.
+USER_MAPS_PATTERN = re.compile(r"^\s*~?\^SupportDir\|(\S+):\s*User\s*$", re.MULTILINE)
 
 # A verdict line is the only place where a case name, its outcome and the script's own detail
 # message meet; group 1 tells which map wrote it.
@@ -164,9 +187,27 @@ def launch_args(map_name: str, support: pathlib.Path, extra: Sequence[str] = ())
     return [*game_args(support), *extra, f"Launch.Map={map_name}"]
 
 
+def app_args(map_name: str) -> list[str]:
+    """The launcher arguments of a packaged app's run of map_name.
+
+    The app names its own mod and finds its support folder in the home folder, as for a new account. The
+    window keeps the game off the rest of the screen, as in game_args.
+    """
+    return ["Graphics.Mode=Windowed", "Game.ViewportEdgeScroll=False", f"Launch.Map={map_name}"]
+
+
 def extra_args(*, headless_run: bool) -> list[str]:
     """The launcher arguments that a run has beyond the usual ones."""
     return headless.game_args(HEADLESS_MOD) if headless_run else []
+
+
+@dataclass(frozen=True)
+class AppRun:
+    """A packaged app, and the home folder and content mods of the new account that it plays a map for."""
+
+    app: pathlib.Path
+    home: pathlib.Path
+    content: Sequence[str]
 
 
 def prepare_support_dir(support: pathlib.Path, user_support: pathlib.Path) -> None:
@@ -188,6 +229,55 @@ def prepare_support_dir(support: pathlib.Path, user_support: pathlib.Path) -> No
     settings = user_support / SETTINGS_NAME
     if settings.is_file():
         shutil.copyfile(settings, support / SETTINGS_NAME)
+
+
+def user_map_folder(manifest: str) -> pathlib.PurePosixPath:
+    """Where, under the support folder, the mod with the manifest `manifest` finds the player's maps."""
+    match = USER_MAPS_PATTERN.search(manifest)
+    if match is None:
+        raise ValueError("the mod's manifest names no folder for the player's maps")
+
+    return pathlib.PurePosixPath(match.group(1))
+
+
+def prepare_app_home(
+    home: pathlib.Path,
+    user_support: pathlib.Path,
+    map_folder: pathlib.Path,
+    user_maps: pathlib.PurePosixPath,
+    content_mods: Sequence[str],
+) -> pathlib.Path:
+    """Make `home` a fresh home folder, and return its support folder.
+
+    The support folder holds a link to the content of each of `content_mods` in `user_support`, and a copy of
+    `map_folder` among the player's maps. It starts from the engine's defaults: a new account has no settings,
+    and nobody answers its first questions, as a test map's game starts straight away.
+    """
+    sources = [user_support / CONTENT_NAME / mod for mod in content_mods]
+    if lack := next((source for source in sources if not source.is_dir()), None):
+        raise FileNotFoundError(f"no game content at {lack}")
+
+    # Removing a folder removes the links in it, and never what they lead to.
+    if home.exists():
+        shutil.rmtree(home)
+
+    support = home / HOME_SUPPORT
+    (support / CONTENT_NAME).mkdir(parents=True)
+    for source in sources:
+        (support / CONTENT_NAME / source.name).symlink_to(source, target_is_directory=True)
+
+    shutil.copytree(map_folder, support / user_maps / map_folder.name)
+    return support
+
+
+def app_environment(home: pathlib.Path) -> dict[str, str]:
+    """All of a packaged app's environment: a new account's home, and none of this account's tools."""
+    return {
+        "HOME": str(home),
+        "PATH": SYSTEM_PATH,
+        "TMPDIR": os.environ.get("TMPDIR", "/tmp"),  # noqa: S108 - the system's own default
+        "LANG": "en_US.UTF-8",
+    }
 
 
 def parse_lua_log(text: str, map_name: str) -> RunResult:
@@ -305,12 +395,28 @@ def start_game(
 
     `env` adds variables to the game's environment, which is otherwise this process's own.
     """
-    # Its own process group, so stop() reaches the dotnet process the launcher starts. The arguments
-    # are launcher arguments, never shell words, so none of them can run anything.
+    return _start(
+        [str(LAUNCHER), *arguments], output, cwd=REPO, env=None if env is None else {**os.environ, **env}
+    )
+
+
+def start_app(app: AppRun, arguments: Sequence[str], output: BinaryIO) -> subprocess.Popen[bytes]:
+    """Start the packaged app's game with `arguments` and return the launcher process.
+
+    The game plays for the new account whose home folder is `app.home`, and its output goes to `output`.
+    """
+    return _start([str(app.app / APP_LAUNCHER), *arguments], output, cwd=ROOT, env=app_environment(app.home))
+
+
+def _start(
+    command: Sequence[str], output: BinaryIO, *, cwd: pathlib.Path, env: Mapping[str, str] | None
+) -> subprocess.Popen[bytes]:
+    """Start `command` in its own process group, so that stop() reaches the game that a launcher starts."""
+    # The arguments are launcher arguments, never shell words, so none of them can run anything.
     return subprocess.Popen(  # noqa: S603
-        [str(LAUNCHER), *arguments],
-        cwd=REPO,
-        env=None if env is None else {**os.environ, **env},
+        command,
+        cwd=cwd,
+        env=env,
         stdout=output,
         stderr=subprocess.STDOUT,
         start_new_session=True,
@@ -383,8 +489,10 @@ def run_once(
     timeout: float,
     stamp: str,
     headless_run: bool = False,
+    app: AppRun | None = None,
 ) -> RunResult:
-    """One game launch of map_name in the support folder `support`; prints its TEST lines and verdict."""
+    """One game launch of map_name in the support folder `support`, by the packaged app `app` if one is given;
+    prints its TEST lines and verdict."""
     logs = support / LOGS_NAME
     lua_log = logs / LUA_LOG_NAME
     keep.mkdir(parents=True, exist_ok=True)
@@ -392,7 +500,10 @@ def run_once(
     launched_at = time.time()
 
     with output_log.open("wb") as output:
-        process = launch(map_name, output, support, extra_args(headless_run=headless_run))
+        if app is None:
+            process = launch(map_name, output, support, extra_args(headless_run=headless_run))
+        else:
+            process = start_app(app, app_args(map_name), output)
         try:
             result = wait_for_result(
                 process,
@@ -425,20 +536,28 @@ def run_once(
     return result
 
 
-def missing(*, headless_run: bool) -> str | None:
-    """What this Mac lacks for a run to start, or None when everything is there."""
-    if not LAUNCHER.exists():
+def missing(*, headless_run: bool, app: AppRun | None = None) -> str | None:
+    """What this Mac lacks for a run to start, by the launcher or by the packaged app `app`, or None when
+    everything is there."""
+    if app is not None:
+        if not (app.app / APP_LAUNCHER).is_file():
+            return f"no launcher in {app.app}"
+    elif not LAUNCHER.exists():
         return f"no launcher at {LAUNCHER}"
-
-    if not dotnet_on_path():
+    elif not dotnet_on_path():
         return "dotnet is not on PATH, and the launcher needs it"
 
     if headless_run and not HEADLESS_PLATFORM.exists():
         # The game would start all the same, in a window and at a speed that nobody can watch.
         return f"no headless platform at {HEADLESS_PLATFORM}; run make"
 
-    if not (USER_SUPPORT / CONTENT_NAME).is_dir():
-        return f"no game content at {USER_SUPPORT / CONTENT_NAME}"
+    content_mods = () if app is None else app.content
+    for content in [
+        USER_SUPPORT / CONTENT_NAME,
+        *(USER_SUPPORT / CONTENT_NAME / mod for mod in content_mods),
+    ]:
+        if not content.is_dir():
+            return f"no game content at {content}"
 
     return None
 
@@ -473,12 +592,36 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="play without a window, a picture or a sound, as fast as the game can be worked out",
     )
+    parser.add_argument(
+        "--app",
+        type=pathlib.Path,
+        metavar="APP",
+        help="play in this packaged app, such as '/Applications/YR Remaster.app', as a new account would",
+    )
+    parser.add_argument(
+        "--hd-art",
+        action="store_true",
+        help="with --app: give the new account the HD art too, which no installer gives it",
+    )
     parser.add_argument("--dry-run", action="store_true", help="print what would run and exit")
 
     args = parser.parse_args(argv)
 
     if args.runs < MIN_RUNS:
         parser.error(f"--runs must be at least {MIN_RUNS}, got {args.runs}")
+
+    if args.app is not None and args.headless:
+        parser.error("--app plays in a window: a packaged app has no headless platform")
+
+    if args.hd_art and args.app is None:
+        parser.error("--hd-art gives HD art to a packaged app's new account: it needs --app")
+
+    if args.app is not None:
+        content = (*INSTALLED_CONTENT, HD_ART_CONTENT) if args.hd_art else INSTALLED_CONTENT
+        app = AppRun(args.app, APP_HOME, content)
+        return run_in_app(
+            args.map, app, runs=args.runs, keep=args.keep, timeout=args.timeout, dry_run=args.dry_run
+        )
 
     if args.dry_run:
         extra = extra_args(headless_run=args.headless)
@@ -523,6 +666,47 @@ def main(argv: list[str] | None = None) -> int:
     print(f"{passed}/{args.runs} runs passed")
 
     return EXIT_PASSED if passed == args.runs else EXIT_FAILED
+
+
+def run_in_app(
+    map_name: str, app: AppRun, *, runs: int, keep: pathlib.Path, timeout: float, dry_run: bool
+) -> int:
+    """Play the test map map_name `runs` times in the packaged app of `app`; returns main's exit code."""
+    map_folder = TEST_MAPS / map_name
+    if dry_run:
+        print(" ".join([str(app.app / APP_LAUNCHER), *app_args(map_name)]))
+        print(f"home folder: {app.home}, with the content of {', '.join(app.content)}")
+        print(f"keep: {keep}")
+        return EXIT_PASSED
+
+    if lack := missing(headless_run=False, app=app):
+        print(f"run_test_map: {lack}", file=sys.stderr)
+        return EXIT_ERROR
+
+    if not map_folder.is_dir():
+        print(f"run_test_map: no test map {map_name} in {TEST_MAPS}", file=sys.stderr)
+        return EXIT_ERROR
+
+    try:
+        user_maps = user_map_folder((app.app / APP_MANIFEST).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        print(f"run_test_map: {app.app}: {error}", file=sys.stderr)
+        return EXIT_ERROR
+
+    if game_is_running():
+        print("a yr game is already running; close it first", file=sys.stderr)
+        return EXIT_ERROR
+
+    stamp = time.strftime("%Y%m%dT%H%M%S")
+    passed = 0
+    for run in range(1, runs + 1):
+        # Fresh for every run, as for a new account each time.
+        support = prepare_app_home(app.home, USER_SUPPORT, map_folder, user_maps, app.content)
+        result = run_once(map_name, run, support=support, keep=keep, timeout=timeout, stamp=stamp, app=app)
+        passed += result.passed
+
+    print(f"{passed}/{runs} runs passed")
+    return EXIT_PASSED if passed == runs else EXIT_FAILED
 
 
 def _signal_group(process: subprocess.Popen[bytes], sig: signal.Signals) -> None:

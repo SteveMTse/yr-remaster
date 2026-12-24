@@ -9,12 +9,13 @@ from __future__ import annotations
 import contextlib
 import os
 import pathlib
+import re
 import shutil
 import signal
 import subprocess
 import sys
 import time
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from typing import Any
 
 import pytest
@@ -1195,3 +1196,285 @@ def test_fell_back_finds_the_engines_line() -> None:
     """The perf tools rely on this line to tell a renderer that started from one the engine replaced."""
     assert rt.fell_back("Renderer initialization failed. Check graphics.log for details.\n") is True
     assert rt.fell_back("Loading mod: yr\n") is False
+
+
+# --- a packaged app -----------------------------------------------------------------
+
+
+MANIFEST = "MapFolders:\n\tra2|maps: System\n\t~yr|maps/test: System\n\t~^SupportDir|maps/yr/1.0: User\n"
+
+
+def app_player_folder(tmp_path: pathlib.Path) -> pathlib.Path:
+    """A stand-in for the player's OpenRA folder that holds the installer's content and the HD art too."""
+    folder = player_folder(tmp_path)
+    write_log(folder / rt.CONTENT_NAME / "yr" / "ra2md.mix", "installed\n")
+    write_log(folder / rt.CONTENT_NAME / rt.HD_ART_CONTENT / "art.png", "drawn\n")
+    return folder
+
+
+def app_in(tmp_path: pathlib.Path, *, launcher: bool = True, manifest: str | None = MANIFEST) -> pathlib.Path:
+    """Create a stand-in for a packaged app, with or without its launcher and its mod's manifest."""
+    app = tmp_path / "YR Remaster.app"
+    if launcher:
+        write_log(app / rt.APP_LAUNCHER, "#!/bin/sh\n")
+    if manifest is not None:
+        write_log(app / rt.APP_MANIFEST, manifest)
+    app.mkdir(exist_ok=True)
+    return app
+
+
+def test_app_args_leave_the_mod_and_the_support_folder_to_the_app() -> None:
+    """A new account's app finds both by itself: naming them would hide a mistake in how it does."""
+    args = rt.app_args(MAP)
+
+    assert args[-1] == f"Launch.Map={MAP}"
+    assert "Graphics.Mode=Windowed" in args
+    assert not [arg for arg in args if arg.startswith(("Game.Mod=", "Engine.SupportDir="))]
+
+
+def test_user_map_folder_reads_the_entry_for_the_players_maps() -> None:
+    assert rt.user_map_folder(MANIFEST) == pathlib.PurePosixPath("maps/yr/1.0")
+
+
+def test_user_map_folder_without_one() -> None:
+    with pytest.raises(ValueError, match="no folder for the player's maps"):
+        rt.user_map_folder("MapFolders:\n\tra2|maps: System\n")
+
+
+def test_prepare_app_home_holds_the_content_and_the_map_alone(tmp_path: pathlib.Path) -> None:
+    """A new account has no settings and only the content it was given: the player's other content and
+    settings are left out, though they are there to copy."""
+    player = app_player_folder(tmp_path)
+    map_folder = write_log(tmp_path / "maps" / MAP / "map.yaml", "Title: mine\n").parent
+    home = tmp_path / "home"
+
+    support = rt.prepare_app_home(home, player, map_folder, pathlib.PurePosixPath("maps/yr/1.0"), ("yr",))
+
+    assert support == home / rt.HOME_SUPPORT
+    assert [path.name for path in (support / rt.CONTENT_NAME).iterdir()] == ["yr"]
+    assert (support / rt.CONTENT_NAME / "yr").resolve() == (player / rt.CONTENT_NAME / "yr").resolve()
+    assert (support / "maps" / "yr" / "1.0" / MAP / "map.yaml").read_text(encoding="utf-8") == "Title: mine\n"
+    assert sorted(path.name for path in support.iterdir()) == [rt.CONTENT_NAME, "maps"]
+    assert [path.name for path in home.iterdir()] == ["Library"]
+
+
+def test_prepare_app_home_with_the_hd_art(tmp_path: pathlib.Path) -> None:
+    player = app_player_folder(tmp_path)
+    map_folder = write_log(tmp_path / "maps" / MAP / "map.yaml", "Title: mine\n").parent
+    content = ("yr", rt.HD_ART_CONTENT)
+
+    support = rt.prepare_app_home(
+        tmp_path / "home", player, map_folder, pathlib.PurePosixPath("maps"), content
+    )
+
+    assert sorted(path.name for path in (support / rt.CONTENT_NAME).iterdir()) == sorted(content)
+    assert (support / rt.CONTENT_NAME / rt.HD_ART_CONTENT / "art.png").read_text(
+        encoding="utf-8"
+    ) == "drawn\n"
+
+
+def test_prepare_app_home_starts_fresh_and_keeps_the_players_content(tmp_path: pathlib.Path) -> None:
+    player = app_player_folder(tmp_path)
+    map_folder = write_log(tmp_path / "maps" / MAP / "map.yaml", "Title: mine\n").parent
+    home = tmp_path / "home"
+    rt.prepare_app_home(home, player, map_folder, pathlib.PurePosixPath("maps/yr/1.0"), ("yr",))
+    write_log(home / "Library" / "Preferences" / "left.plist", "from the last run\n")
+
+    rt.prepare_app_home(home, player, map_folder, pathlib.PurePosixPath("maps/yr/1.0"), ("yr",))
+
+    assert not (home / "Library" / "Preferences").exists()
+    assert (player / rt.CONTENT_NAME / "yr" / "ra2md.mix").read_text(encoding="utf-8") == "installed\n"
+
+
+def test_prepare_app_home_without_content_leaves_everything_alone(tmp_path: pathlib.Path) -> None:
+    """The player has content, but none of the mod that the new account is to have."""
+    player = player_folder(tmp_path)
+    home = write_log(tmp_path / "home" / "kept", "from the last run\n").parent
+
+    with pytest.raises(FileNotFoundError, match="no game content"):
+        rt.prepare_app_home(
+            home, player, tmp_path / "maps" / MAP, pathlib.PurePosixPath("maps/yr/1.0"), ("yr",)
+        )
+
+    assert (home / "kept").is_file()
+
+
+def test_start_app_runs_the_apps_launcher_as_a_new_account(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Nothing of this account's environment reaches the app: neither its tools nor its own home."""
+    started: list[tuple[list[str], dict[str, object]]] = []
+
+    def fake_popen(argv: list[str], **kwargs: object) -> object:
+        started.append((argv, kwargs))
+        return object()
+
+    monkeypatch.setattr(subprocess, "Popen", fake_popen)
+    monkeypatch.setenv("YR_TEST_KEPT", "not for the app")
+    app = rt.AppRun(tmp_path / "YR Remaster.app", tmp_path / "home", rt.INSTALLED_CONTENT)
+    with pathlib.Path(os.devnull).open("wb") as output:
+        rt.start_app(app, ["Launch.Map=mymap"], output)
+
+    [(argv, kwargs)] = started
+    assert argv == [str(app.app / rt.APP_LAUNCHER), "Launch.Map=mymap"]
+    assert kwargs["cwd"] == rt.ROOT
+    assert kwargs["start_new_session"] is True
+    env = kwargs["env"]
+    assert isinstance(env, dict)
+    assert sorted(env) == ["HOME", "LANG", "PATH", "TMPDIR"]
+    assert env["HOME"] == str(app.home)
+    assert env["PATH"] == rt.SYSTEM_PATH
+
+
+def test_main_rejects_an_app_without_a_window(tmp_path: pathlib.Path) -> None:
+    with pytest.raises(SystemExit) as raised:
+        rt.main([MAP, "--app", str(app_in(tmp_path)), "--headless"])
+
+    assert raised.value.code == 2
+
+
+def test_main_rejects_hd_art_without_an_app() -> None:
+    with pytest.raises(SystemExit) as raised:
+        rt.main([MAP, "--hd-art"])
+
+    assert raised.value.code == 2
+
+
+def test_main_dry_run_of_an_app_launches_nothing(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    def boom(*_args: object, **_kwargs: object) -> object:
+        raise AssertionError("a dry run must not launch the game")
+
+    monkeypatch.setattr(rt, "run_once", boom)
+    monkeypatch.setattr(rt, "game_is_running", boom)
+    monkeypatch.setattr(rt, "prepare_app_home", boom)
+    app = app_in(tmp_path)
+
+    assert rt.main([MAP, "--app", str(app), "--dry-run"]) == 0
+
+    out = capsys.readouterr().out
+    assert " ".join([str(app / rt.APP_LAUNCHER), *rt.app_args(MAP)]) in out
+    assert f"home folder: {rt.APP_HOME}, with the content of yr\n" in out
+
+
+@pytest.mark.parametrize(
+    ("launcher", "manifest", "map_there", "error"),
+    [
+        (False, MANIFEST, True, "no launcher in"),
+        (True, MANIFEST, False, f"no test map {MAP}"),
+        (True, MANIFEST, None, "no game content"),
+        (True, "MapFolders:\n\tra2|maps: System\n", True, "no folder for the player's maps"),
+        (True, None, True, "mod.yaml"),
+    ],
+)
+def test_main_with_an_app_that_cant_play_the_map(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    *,
+    launcher: bool,
+    manifest: str | None,
+    map_there: bool | None,
+    error: str,
+) -> None:
+    """The run stops before preparing a home folder or launching anything. With `map_there` None, the map is
+    there and the player has no content of the mod that the app's installer installs."""
+
+    def boom(*_args: object, **_kwargs: object) -> object:
+        raise AssertionError("nothing may be prepared or launched")
+
+    test_maps = tmp_path / "test-maps"
+    if map_there is not False:
+        write_log(test_maps / MAP / "map.yaml", "Title: mine\n")
+    player = player_folder(tmp_path) if map_there is None else app_player_folder(tmp_path)
+    monkeypatch.setattr(rt, "TEST_MAPS", test_maps)
+    monkeypatch.setattr(rt, "USER_SUPPORT", player)
+    monkeypatch.setattr(rt, "game_is_running", lambda: False)
+    monkeypatch.setattr(rt, "prepare_app_home", boom)
+    monkeypatch.setattr(rt, "run_once", boom)
+
+    assert rt.main([MAP, "--app", str(app_in(tmp_path, launcher=launcher, manifest=manifest))]) == 2
+    assert error in capsys.readouterr().err
+
+
+def test_main_plays_each_run_of_an_app_from_a_fresh_home(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    test_maps = tmp_path / "test-maps"
+    map_folder = write_log(test_maps / MAP / "map.yaml", "Title: mine\n").parent
+    homes: list[tuple[pathlib.Path, pathlib.PurePosixPath, Sequence[str]]] = []
+    runs: list[tuple[int, rt.AppRun | None]] = []
+
+    def fake_prepare(
+        home: pathlib.Path,
+        _user: pathlib.Path,
+        folder: pathlib.Path,
+        user_maps: pathlib.PurePosixPath,
+        content: Sequence[str],
+    ) -> pathlib.Path:
+        assert folder == map_folder
+        homes.append((home, user_maps, content))
+        return home / rt.HOME_SUPPORT
+
+    def fake_run_once(map_name: str, run: int, **kwargs: Any) -> rt.RunResult:
+        assert map_name == MAP
+        assert kwargs["support"] == rt.APP_HOME / rt.HOME_SUPPORT
+        runs.append((run, kwargs["app"]))
+        return passing_result() if run == 1 else failing_result()
+
+    monkeypatch.setattr(rt, "TEST_MAPS", test_maps)
+    monkeypatch.setattr(rt, "USER_SUPPORT", app_player_folder(tmp_path))
+    monkeypatch.setattr(rt, "game_is_running", lambda: False)
+    monkeypatch.setattr(rt, "prepare_app_home", fake_prepare)
+    monkeypatch.setattr(rt, "run_once", fake_run_once)
+    app = app_in(tmp_path)
+
+    assert rt.main([MAP, "--app", str(app), "--runs", "2"]) == 1
+    assert rt.main([MAP, "--app", str(app), "--hd-art"]) == 0
+
+    installed = rt.INSTALLED_CONTENT
+    with_art = (*rt.INSTALLED_CONTENT, rt.HD_ART_CONTENT)
+    user_maps = pathlib.PurePosixPath("maps/yr/1.0")
+    assert homes == [(rt.APP_HOME, user_maps, installed)] * 2 + [(rt.APP_HOME, user_maps, with_art)]
+    assert runs == [
+        (1, rt.AppRun(app, rt.APP_HOME, installed)),
+        (2, rt.AppRun(app, rt.APP_HOME, installed)),
+        (1, rt.AppRun(app, rt.APP_HOME, with_art)),
+    ]
+    out = capsys.readouterr().out
+    assert "1/2 runs passed" in out
+    assert "1/1 runs passed" in out
+
+
+def test_main_with_an_app_while_a_game_is_running(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def boom(*_args: object, **_kwargs: object) -> object:
+        raise AssertionError("nothing may be prepared or launched beside a running game")
+
+    monkeypatch.setattr(
+        rt, "TEST_MAPS", write_log(tmp_path / "test-maps" / MAP / "map.yaml", "x\n").parents[1]
+    )
+    monkeypatch.setattr(rt, "USER_SUPPORT", app_player_folder(tmp_path))
+    monkeypatch.setattr(rt, "game_is_running", lambda: True)
+    monkeypatch.setattr(rt, "prepare_app_home", boom)
+
+    assert rt.main([MAP, "--app", str(app_in(tmp_path))]) == 2
+    assert "already running" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "dotnet bin/OpenRA.dll Game.Mod=yr Launch.Map=mymap",
+        "/Applications/YR Remaster.app/Contents/MacOS/game-host libhostfxr.dylib OpenRA.dll Game.Mod=yr",
+    ],
+)
+def test_running_game_pattern_finds_a_game_of_the_checkout_or_of_an_app(command: str) -> None:
+    """pgrep reads the pattern as an extended regular expression, which Python's agrees with for this one."""
+    assert re.search(rt.RUNNING_GAME_PATTERN, command)
