@@ -279,10 +279,16 @@ the devices and leave them unlocked, with Auto-Lock set to Never: the life-cycle
 minutes, and the script refuses a locked one.
 
 The script keeps aside what a test changes of the game's files (the settings, the skirmish lobby, the autosave and
-its mark) in `build/ios/device-test-kept/`, under each file's path in the game's container, and lets each copy go
-once it is back. No run empties that folder: a file that a run couldn't put back stays there, the only copy of the
-player's own, and the next run refuses to start until it has been copied back. On a device it tells a file that
-isn't there from a copy that failed by a listing of the game's Documents, read before the run.
+its mark) and lets each copy go once it is back. A game that a test plays saves itself whenever the app leaves the
+screen, for the test's own trip to the background or for a call, an alert or Control Center over the game, so every
+test that plays a map keeps the autosave and its mark. The copies go to
+`~/Library/Application Support/yr-remaster/device-test-kept/`, in a folder for each device, under each file's path in
+the game's container: outside any checkout, which removing a worktree would delete with its ignored files. No run
+empties that folder: a file that a run couldn't put back stays there, the only copy of the player's own, and the next
+run on that device refuses to start until it has been copied back. The copies are made in a `.partial` folder that
+becomes the kept one once all are made, so that a run cut short as it copies leaves nothing to mistake for the only
+copies. On a device the script tells a file that isn't there from a copy that failed by a listing of the game's
+Documents, read before the run.
 
 ### Frame rate and memory
 
@@ -338,8 +344,8 @@ sidebar; on a narrower screen, such as a closed iPhone Duo's, the test skips its
 building's footprint around the tapped cell. Played once on the Mac by orders in place of taps, a check of the map
 that isn't kept, the steps pass, and the reactor falls 20 seconds after the order.
 
-The fourth step makes the game save itself as the app leaves the screen, over the player's autosave, so the script
-keeps that and its mark aside, as for the life-cycle check.
+The fourth step makes the game save itself as the app leaves the screen, over the player's autosave, which the
+script keeps aside with its mark, as for every test that plays a map.
 
 *Rejected:* a skirmish against an AI. Its moves differ from game to game, so taps planned ahead miss, and beating it
 takes far longer than a test should.
@@ -358,10 +364,11 @@ the orders of the game's server, so it stands still if the connection was lost, 
 whose orders the game already had. The game went on if the log goes on for those 30 seconds and the game played at
 least half its speed in them; `device-test.sh TEAM DEVICE LifecycleTests` fails otherwise (`--require-return`).
 
-The map's script writes a line as the game starts, which it does again as the save loads. The next start names no
-map of its own, so the line is in its `lua.log` only if it resumed the game, and the script fails without it,
-naming the reason that `debug.log` gives. The test's autosave goes over the player's, so the script keeps that and
-its mark aside and puts them back.
+Once the save that a start resumes has loaded (`INotifyGameLoaded`), the game writes a line in that start's
+`debug.log` (`PendingResume`), with the game's tick and the milliseconds since the app's start: the restore's time.
+Every start writes `debug.log` anew, so the line is there only if that start resumed the game, and the script fails
+without it, naming the reason that `debug.log` gives. `lua.log` wouldn't do: the engine writes it anew only for a
+map with a script, which the menu isn't, so a start that didn't resume would leave the first start's in place.
 
 The interruption is the skirmish's fourth step. A test can't place a call, and to the app a call is what the home
 button is: it resigns active.
@@ -379,4 +386,4 @@ button is: it resigns active.
 | The Files app | NUnit tests of the resolver with a stand-in for the host: the picker after the folders, a cancel, a folder that isn't the release, a host that fails, the ID files downloaded before they are read, also from a hidden stand-in by the name in its own case; of the action: each file downloaded before it is copied, also from a stand-in, and named meanwhile; both inside a folder that can't be listed. CI's Linux job runs them on a disk that minds case, as an iPhone's does and the Mac's doesn't; they ran so here on a disk image too. Swift tests of a download on the Mac. By hand on the iPhone's and the iPad's simulators: the game without its files, a cancel, an empty folder, and a copy of the game's folder in "On My iPhone" chosen, copied, and the main menu. On Wenbo's devices by hand, from iCloud Drive |
 | Frame rate and memory | Swift tests of `yrs_read_device_load` on the Mac; pytest for `device_summary.py`; `PerformanceTests` on Wenbo's iPhone and iPad |
 | A skirmish by touch | `SkirmishTests` on Wenbo's iPhone and iPad, judged by the map's verdicts; the steps played once by orders on the Mac first |
-| Life cycle on the devices | pytest for the stretches away in `device_summary.py`; `LifecycleTests` on Wenbo's iPhone and iPad, judged by the return in the log and the restore in `lua.log` |
+| Life cycle on the devices | pytest for the stretches away in `device_summary.py`; `LifecycleTests` on Wenbo's iPhone and iPad, judged by the return in the log and the restore's line in `debug.log`; NUnit for `PendingResume` |
