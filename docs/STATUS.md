@@ -69,6 +69,20 @@ _Claude Code updates this file at the end of every session and every milestone._
 
 M3c's report outlines M4e to M4g, which D-087 builds beside M5 and M6.
 
+## M10 tasks
+
+Branch `m10-soviet-campaign`, begun on M9's tip `ff18e7f1`: the first game's Soviet campaign, whose missions M9's
+import builds beside its Allied ones ([report](reports/M10.md)). It began on 24 December, beside M9's pull requests.
+
+- [x] A worktree on M9's final tree, its engine and import cloned from M9's; built; a test map of M9's played
+- [x] Every mission played by the driver to a win and to a loss on easy, medium and hard, goal by goal: every game
+      passed, with no script error and no crash
+- [x] The objectives against the owner's strings, the first game's tech, the menu, the play-through notes (private
+      checks; those of the objectives and the tech fail on a planted mistake)
+- [x] The start of each mission as the game draws it, from a replay, because the screen was locked
+- [x] The feature inventory's rows that the campaigns settle
+- [x] The independent review; report
+
 ## M12 tasks
 
 Branch `m12-ios-spike`: the iOS feasibility spike, beside the campaigns (D-250). Design note
