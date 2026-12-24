@@ -227,5 +227,17 @@ label-copying-filename-progress = Copying { $filename }, { $progress } %
 			Assert.That(Installed(), Is.Empty);
 			Assert.That(extracted, Is.Empty);
 		}
+
+		[Test]
+		public void AReleaseInsideAFolderThatCannotBeListedIsCopied()
+		{
+			File.WriteAllText(Source("first.dat"), "the game");
+			Directory.CreateDirectory(content);
+
+			using (new UnlistableFolder(root))
+				Install(_ => { }, new List<string>(), "first.dat");
+
+			Assert.That(File.ReadAllText(Target("first.dat")), Is.EqualTo("the game"));
+		}
 	}
 }

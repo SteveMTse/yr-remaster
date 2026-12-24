@@ -1,0 +1,34 @@
+Lets a path be resolved without case by an app that may not list the
+directories above it, such as one on iOS (D-289).
+
+FileSystem.ResolveCaseInsensitivePath listed every directory of a path,
+from its root, to find each name in it without regard to case. An iOS
+app's sandbox lets it read only its own container and the folders that
+the player gives it, so the listing of the directories above such a
+folder fails, and no file in the folder could be found. A name that is
+there as written is now taken without the listing of its directory,
+which is also one listing less for each name of a path that is right.
+Names in another case are found as before, by the listing.
+
+diff -ruN a/OpenRA.Game/FileSystem/FileSystem.cs b/OpenRA.Game/FileSystem/FileSystem.cs
+--- a/OpenRA.Game/FileSystem/FileSystem.cs
++++ b/OpenRA.Game/FileSystem/FileSystem.cs
+@@ -286,8 +286,17 @@
+ 				if (name == ".")
+ 					continue;
+ 
++				// A name that is there as written needs no listing of its directory, which a sandboxed app,
++				// such as one on iOS, may not be allowed to read.
++				var exact = Path.Combine(resolved, name);
++				if (File.Exists(exact) || Directory.Exists(exact))
++				{
++					resolved = exact;
++					continue;
++				}
++
+ 				resolved = Directory.GetFileSystemEntries(resolved)
+-					.FirstOrDefault(e => e.Equals(Path.Combine(resolved, name), StringComparison.InvariantCultureIgnoreCase));
++					.FirstOrDefault(e => e.Equals(exact, StringComparison.InvariantCultureIgnoreCase));
+ 
+ 				if (resolved == null)
+ 					return null;

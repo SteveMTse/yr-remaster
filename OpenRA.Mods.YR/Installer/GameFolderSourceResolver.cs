@@ -46,8 +46,8 @@ namespace OpenRA.Mods.YR.Installer
 			if (variable != null)
 				folders = folders.Prepend(environment(variable) ?? "").ToArray();
 
-			// A relative path would depend on the folder the game was started in. The installer takes a path apart to ignore
-			// its case, which fails at an empty part or at "..", so the paths are normalized.
+			// A relative path would depend on the folder the game was started in. The others are normalized, as the
+			// installer's log shows them.
 			return folders
 				.Select(folder => folder == "~" || folder.StartsWith("~/", StringComparison.Ordinal) ? home + folder[1..] : folder)
 				.Where(Path.IsPathRooted)
