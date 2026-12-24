@@ -9,6 +9,7 @@
  */
 #endregion
 
+using System.Linq;
 using NUnit.Framework;
 using OpenRA.Mods.YR.Traits;
 using OpenRA.Traits;
@@ -20,10 +21,16 @@ namespace OpenRA.Mods.YR.Tests
 	[TestFixture]
 	public class InterfaceStepsTest
 	{
-		static void Load(string steps, string startTick = "1")
+		static InterfaceStepsInfo Loaded(string steps, string startTick = "1")
 		{
 			var info = TraitYaml.Load<InterfaceStepsInfo>(("Steps", steps), ("StartTick", startTick));
 			((IRulesetLoaded<ActorInfo>)info).RulesetLoaded(null, null);
+			return info;
+		}
+
+		static void Load(string steps, string startTick = "1")
+		{
+			Loaded(steps, startTick);
 		}
 
 		[Test]
@@ -48,9 +55,13 @@ namespace OpenRA.Mods.YR.Tests
 		}
 
 		[Test]
-		public void StepsFromTheRulesAreSplitAtCommas()
+		public void StepsFromTheRulesAreSplitAtCommasAndKeepTheirText()
 		{
-			Assert.DoesNotThrow(() => Load("click DEBUG_BUTTON, wait 0, picture tab-2, click RESUME"));
+			var steps = Loaded("click DEBUG_BUTTON, wait 0, picture tab-2, click RESUME").ParsedSteps;
+
+			var kinds = new[] { InterfaceStepKind.Click, InterfaceStepKind.Wait, InterfaceStepKind.Picture, InterfaceStepKind.Click };
+			Assert.That(steps.Select(s => s.Kind), Is.EqualTo(kinds));
+			Assert.That(steps.Select(s => s.Text), Is.EqualTo(new[] { "click DEBUG_BUTTON", "wait 0", "picture tab-2", "click RESUME" }));
 		}
 
 		[Test]
