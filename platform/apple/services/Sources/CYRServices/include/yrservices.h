@@ -2,10 +2,11 @@
 // platform/ios/YRHost, declares these functions with [DllImport("yrservices")] and calls no Apple API
 // itself (D-257).
 //
-// Every function but the two that wait, yrs_pick_folder and yrs_download, runs on the app's main thread,
-// which is the game's. None throws or aborts across this boundary. On macOS, where the package is built for
-// its tests, the background work's two functions and the audio session's do nothing, the last returning 0,
-// and yrs_pick_folder reports a cancel.
+// Every function runs on the app's main thread, which is the game's, but three: yrs_pick_folder and
+// yrs_download, which wait, and yrs_read_device_load, which any thread may call. None throws or aborts
+// across this boundary. On macOS, where the package is built for its tests, the background work's two
+// functions and the audio session's do nothing, the last returning 0; yrs_pick_folder reports a cancel; and
+// yrs_read_device_load reports no memory left, as macOS sets apps no limit.
 
 #ifndef YRSERVICES_H
 #define YRSERVICES_H
@@ -48,5 +49,23 @@ int32_t yrs_pick_folder(char *path, int32_t capacity);
 // `path` is NULL; -2 on the main thread, the game's, which a download would hold up; or else a code of the
 // error with which the provider refused, never 0.
 int32_t yrs_download(const char *path);
+
+// What the app weighs on the device, for the host's performance log (D-260).
+typedef struct yrs_device_load {
+	// The app's physical footprint in bytes: the memory that iOS holds against the app's limit.
+	uint64_t footprint;
+	// The bytes left to the app before iOS ends it; 0 on macOS, which sets apps no such limit.
+	uint64_t available;
+	// The device's thermal state: 0 nominal, 1 fair, 2 serious, 3 critical; -1 for a state that this
+	// build doesn't know.
+	int32_t thermal_state;
+	// 1 while Low Power Mode is on, else 0.
+	int32_t low_power;
+} yrs_device_load;
+
+// Reads what the app weighs on the device now into `load`; any thread may call it. Returns 0; -1 when
+// `load` is NULL; or else the Mach error with which the kernel refused the footprint, which is then 0,
+// the other fields filled all the same.
+int32_t yrs_read_device_load(yrs_device_load *load);
 
 #endif
