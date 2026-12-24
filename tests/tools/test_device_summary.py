@@ -414,9 +414,7 @@ def test_a_game_that_is_loading_is_not_away(tmp_path: pathlib.Path) -> None:
     [awake_run()[:400], [*away_run()[:120], "721000,3000,0,800,2000,0,0\n"]],
     ids=["kept-running", "suspended"],
 )
-def test_a_log_that_ends_in_the_background_has_no_stretch_away(
-    tmp_path: pathlib.Path, lines: list[str]
-) -> None:
+def test_a_log_that_ends_in_the_background_has_no_return(tmp_path: pathlib.Path, lines: list[str]) -> None:
     seconds = ds.read_device_log(write_device_log(tmp_path, lines))
 
     assert ds.time_away(seconds) == []
@@ -425,6 +423,25 @@ def test_a_log_that_ends_in_the_background_has_no_stretch_away(
 
 def frameless(time_ms: int, tick: int) -> str:
     return f"{time_ms},{tick},0,800,2000,0,0\n"
+
+
+@pytest.mark.parametrize(
+    "tail",
+    [
+        [frameless(second * 1000, 1500) for second in range(61, 161)],
+        [frameless(second * 1000, second * TICKS_PER_SECOND) for second in range(61, 64)],
+    ],
+    ids=["hang-to-the-end", "three-seconds"],
+)
+def test_a_log_that_ends_without_frames_but_not_in_the_background_keeps_their_frame_rates(
+    tmp_path: pathlib.Path, tail: list[str]
+) -> None:
+    seconds = ds.read_device_log(
+        write_device_log(tmp_path, [device_line(second) for second in range(1, 61)] + tail)
+    )
+
+    assert ds.time_away(seconds) == []
+    assert set(ds.frame_rates(seconds)[60:]) == {0.0}
 
 
 @pytest.mark.parametrize(("return_ms", "away"), [(6000, False), (6001, True)], ids=["5000-ms", "5001-ms"])

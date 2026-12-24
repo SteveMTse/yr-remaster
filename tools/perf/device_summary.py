@@ -49,7 +49,6 @@ AWAY_MS = 5000  # a line longer than this after the one before comes from an app
 # background that iOS kept running
 RETURN_SECONDS = 30  # the lines after a return in which the game should go on
 TICKS_PER_SECOND = 25  # the default game speed's
-MS_A_TICK = 1000 // TICKS_PER_SECOND
 # A game that goes on plays at least half its speed in the lines after a return. One whose connection to its
 # server was lost plays only the few ticks whose orders it already had, and an app that ends soon after leaves
 # too few lines.
@@ -172,8 +171,9 @@ def read_device_log(path: pathlib.Path) -> list[Second]:
 
 
 def _suspended_in(seconds: list[Second], before: int, end: int) -> bool | None:
-    """Whether the lines after ``before`` up to ``end``, frameless but for ``end``, were time away: True if
-    iOS suspended the app in them, False if it kept the app running, and None if they weren't.
+    """Whether the lines after ``before`` up to ``end`` were time away: True if iOS suspended the app in
+    them, False if it kept the app running, and None if they weren't. The lines drew no frame, but for
+    ``end`` where the app came back.
 
     The log stopped for over AWAY_MS if iOS suspended the app. Otherwise the app was away if the lines
     lasted over AWAY_MS while the game ticked on at half its speed or more: the tick, which counts the
@@ -187,7 +187,7 @@ def _suspended_in(seconds: list[Second], before: int, end: int) -> bool | None:
 
     duration_ms = seconds[end].time_ms - seconds[before].time_ms
     ticks = seconds[end].tick - seconds[before].tick
-    return False if duration_ms > AWAY_MS and 2 * ticks * MS_A_TICK >= duration_ms else None
+    return False if duration_ms > AWAY_MS and 2 * ticks * 1000 >= duration_ms * TICKS_PER_SECOND else None
 
 
 def _stretches_away(seconds: list[Second]) -> list[tuple[int, int | None, bool]]:
