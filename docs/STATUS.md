@@ -145,8 +145,9 @@ the rest. Its parts are PRs of their own, in this order:
   - [x] report (`reports/M13b.md`)
   - [x] PR #108, against main
   - [ ] every gesture on Wenbo's iPhone and iPad: the touch test's nine cases pass on his iPhone
-        (23 Dec, 21:58), after M13c1 fixed the device test, whose removal of the map emptied the
-        game's whole container on a device (D-281). The iPad waits to be paired with this Mac
+        (23 Dec, 21:58), after M13c1 fixed the device test, whose copies with devicectl's removal
+        option emptied the game's whole container on a device (D-281). The iPad waits to be paired
+        with this Mac
 - [ ] M13c, the adaptive UI: the iPhone's drawer, 44-point targets, the safe area, the iPad's
       layout, and the UI scale that Wenbo picks from screenshots. Design note
       `design/adaptive-ui.md` (D-278–D-280); two PRs:
@@ -159,13 +160,13 @@ the rest. Its parts are PRs of their own, in this order:
     - [x] the iPhone's game screen: the drawer, the command column and stance row, 44-point
           targets (D-280)
     - [x] the touch test's placement case; the touch test's ten cases and M12's unit order pass
-          on the iPhone's and the iPad's simulators; the Mac keeps ra2's layout
+          on the iPhone's and the iPad's simulators, with four flaws that their screens showed
+          fixed, the drawer's stale tooltip among them; the Mac keeps ra2's layout
     - [x] the review's fixes: the safe area from the window, for SDL's keyboard; the closed
-          drawer's sidebar ticks on, for its sounds; a switch of placement closes the drawer; the
-          drawer takes its tooltip down as it closes
+          drawer's sidebar ticks on, for its sounds; a switch of placement closes the drawer
     - [x] the second review approves
-    - [x] the device test removes no file from a device (D-281), found by M13b's first run on
-          Wenbo's iPhone; then M13c1's touch test, all ten cases, passes on his iPhone too
+    - [x] the device test removes no file from a device (D-281), found by M13b's first two runs
+          on Wenbo's iPhone; then M13c1's touch test, all ten cases, passes on his iPhone too
     - [x] report (`reports/M13c1.md`)
     - [ ] PR, against main
     - [ ] Wenbo's pick of the iPad's UI scale, 100 % or 125 %, the two that the engine allows

@@ -4,9 +4,10 @@
 #   UnitOrderTests  M12's unit order: a tap selects the player's MCV on a skirmish map and a tap on open ground
 #                   sends it there
 #   TouchTests      M13b's touch controls on the touch test map (mods/yr/maps/test/touch), which the script puts in
-#                   the app's folder of maps for the run and empties after it. The engine saves the settings that
-#                   the test's launch arguments change, so the app's settings are kept aside and put back after the
-#                   run. The map's verdicts come back from the game's lua.log, and the script fails if one failed
+#                   the app's folder of maps for the run and takes out after it (on a device, by emptying its
+#                   map.yaml). The engine saves the settings that the test's launch arguments change, so the app's
+#                   settings are kept aside and put back after the run. The map's verdicts come back from the
+#                   game's lua.log, and the script fails if one failed
 #   KeyboardTests   M13b's on-screen keyboard in the skirmish lobby
 #   ListTests       M13b's lists: a finger drags the lobby's faction list, and a tap chooses from it
 # The lobby's two need a screen that the lobby fits, such as an iPad's, and skip themselves on others; their

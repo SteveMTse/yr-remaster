@@ -3757,9 +3757,9 @@ hotkeys work on the iPhone only with the drawer open. It goes on ticking while h
 `TickWhileHiddenContainer`, since its ticks play the radar's and the cash counter's sounds.
 
 ## D-281 — On a device the touch test removes no file, and empties its map's map.yaml after it (2026-12-23, M13)
-Context: the first run of M13b's touch test on Wenbo's iPhone left the game with no files: twice its start
-showed the screen that asks for the content, and the game's data container was empty after the run. A probe on
-the phone showed why: `devicectl device copy to` with `--remove-existing-content`, which `device-test.sh` passed
+Context: the first two runs of M13b's touch test on Wenbo's iPhone left the game with no files: each started
+on the screen that asks for the content, and the game's data container was empty after it. A probe on the phone
+showed why: `devicectl device copy to` with `--remove-existing-content`, which `device-test.sh` passed
 to put the map in and to empty its folder after (D-276), empties the game's whole container wherever it is
 pointed, its game files, settings and saves with it. The simulators, whose container is a folder of this Mac's,
 never ran that path.
@@ -3770,5 +3770,5 @@ Rejected: leaving the map whole, which would show among Wenbo's missions; a laun
 deletes the map itself, which would put test code in the app that he plays.
 Consequences: on a device the map's folder stays with an empty `map.yaml`, which the engine logs once at each
 start as a map that failed to load. The game's files, settings and saves survive a run, as a run after the fix
-showed.
-
+showed. Each run leaves its replay, which every local game records: it shows in the replay browser, which can't
+play it without the map.
