@@ -4,7 +4,8 @@
 //
 // Every function but the two that wait, yrs_pick_folder and yrs_download, runs on the app's main thread,
 // which is the game's. None throws or aborts across this boundary. On macOS, where the package is built for
-// its tests, the functions that only an iOS app needs do nothing and report success.
+// its tests, the background work's two functions and the audio session's do nothing, the last returning 0,
+// and yrs_pick_folder reports a cancel.
 
 #ifndef YRSERVICES_H
 #define YRSERVICES_H
@@ -41,8 +42,10 @@ int32_t yrs_start_audio_session(void);
 int32_t yrs_pick_folder(char *path, int32_t capacity);
 
 // Waits until the contents of the file at `path` are on the device, downloading them where they are only
-// in iCloud Drive or another provider's cloud. Returns 0; -1 when `path` is NULL; or else a code of the
-// error with which the provider refused, or the file system for a path where nothing is, never 0.
+// in iCloud Drive or another provider's cloud, also for a file that the folder shows under another name
+// until then. A path with no file is no error: the caller finds the file missing. Returns 0; -1 when
+// `path` is NULL; -2 on the main thread, the game's, which a download would hold up; or else a code of the
+// error with which the provider refused, never 0.
 int32_t yrs_download(const char *path);
 
 #endif

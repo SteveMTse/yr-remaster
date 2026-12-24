@@ -32,22 +32,15 @@ enum Folders {
 	}
 
 	/// Waits until the contents of the file at `path` are on the device. A coordinated read has the file's
-	/// provider, such as iCloud Drive, download them first where they are only in its cloud. Throws the
-	/// provider's error when it can't, or Foundation's when no file is at `path`.
+	/// provider, such as iCloud Drive, download them first where they are only in its cloud, also for a file
+	/// that the folder shows under another name until then. A path with no file is no error: the caller
+	/// finds the file missing. Throws the provider's error when it can't download the file.
 	static func download(_ path: String) throws {
-		var coordination: NSError?
-		var reading: (any Error)?
 		let file = URL(fileURLWithPath: path)
-		NSFileCoordinator().coordinate(readingItemAt: file, options: [], error: &coordination) { file in
-			do {
-				_ = try file.checkResourceIsReachable()
-			} catch {
-				reading = error
-			}
-		}
-
-		if let error = coordination ?? reading {
-			throw error
+		var coordination: NSError?
+		NSFileCoordinator().coordinate(readingItemAt: file, options: [], error: &coordination) { _ in }
+		if let coordination {
+			throw coordination
 		}
 	}
 }

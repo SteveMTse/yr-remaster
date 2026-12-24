@@ -15,14 +15,20 @@ struct FoldersTests {
 	}
 
 	@Test
-	func refusesToDownloadWhereNoFileIs() {
+	func leavesAPathWithNoFileToTheCaller() {
 		let missing = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
-		#expect(yrs_download(missing) != 0)
+		#expect(yrs_download(missing) == 0)
+		#expect(!FileManager.default.fileExists(atPath: missing))
 	}
 
 	@Test
 	func refusesToDownloadNoPath() {
 		#expect(yrs_download(nil) == -1)
+	}
+
+	@Test @MainActor
+	func refusesToDownloadOnTheMainThreadThatItWouldHoldUp() {
+		#expect(yrs_download(FileManager.default.temporaryDirectory.path) == -2)
 	}
 
 	@Test(arguments: [0, 1])

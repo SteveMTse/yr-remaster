@@ -77,6 +77,10 @@ import Foundation
 		return -1
 	}
 
+	guard !Thread.isMainThread else {
+		return -2
+	}
+
 	do {
 		try Folders.download(String(cString: path))
 		return 0
