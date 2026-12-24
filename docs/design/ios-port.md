@@ -371,11 +371,16 @@ minutes, sends the app to the background for ten, brings it back for one, then s
 there, as iOS ends a suspended app. The next start resumes the autosave, and a screen every ten seconds, named by
 the seconds since the launch, shows when the restore ends.
 
-The host's log stops while iOS suspends the app. `device_summary.py` reports each such stretch with the game's tick
-before it and 30 seconds after the return, and leaves the line after it out of the frame rates. The tick counts
-the orders of the game's server, so it stands still if the connection was lost, and plays on only for the few ticks
-whose orders the game already had. The game went on if the log goes on for those 30 seconds and the game played at
-least half its speed in them; `device-test.sh TEAM DEVICE LifecycleTests` fails otherwise (`--require-return`).
+The host's log stops while iOS suspends the app. Under Xcode's tests iOS keeps the app running in the background
+instead, as it does an app that Xcode runs: on the iPhone 17 Pro Max the log went on through the ten minutes
+without a frame, while the paused game ticked on, as the tick counts the orders of the game's server, which a pause
+doesn't stop. `device_summary.py` reports each stretch away, a gap in the log or over five seconds without a frame
+in which the game ticked on at half its speed or more, which a game that hangs or loads doesn't, with the game's
+tick before it and 30 seconds after the return, and leaves the stretch and the first line back out of the frame
+rates. A stretch that the log ends in, as the app's end in the background ends it, has no return to report. The
+tick stands still after the return if the connection was lost, and plays on only for the few ticks whose orders the
+game already had. The game went on if the log goes on for those 30 seconds and the game played at least half its
+speed in them; `device-test.sh TEAM DEVICE LifecycleTests` fails otherwise (`--require-return`).
 
 As a start begins to resume the save, the game writes a line in that start's `debug.log` (`PendingResume`), and
 another once the save has loaded (`INotifyGameLoaded`), with the game's tick, the milliseconds since the engine's

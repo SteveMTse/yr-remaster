@@ -128,6 +128,13 @@ def test_a_line_that_ends_a_stretch_away_has_no_frame_rate() -> None:
     assert ds.frame_rates(seconds) == [60.0, None, 60.0]
 
 
+def test_each_line_of_a_stretch_that_ios_kept_running_has_no_frame_rate(tmp_path: pathlib.Path) -> None:
+    rates = ds.frame_rates(ds.read_device_log(write_device_log(tmp_path, awake_run())))
+
+    assert rates[119] == rates[721] == 60.0
+    assert set(rates[120:721]) == {None}
+
+
 # --- windows -------------------------------------------------------------------
 
 
@@ -251,6 +258,18 @@ def away_run(ticks_a_second: int = TICKS_PER_SECOND) -> list[str]:
     return before + after
 
 
+def awake_run(ticks_a_second: int = TICKS_PER_SECOND) -> list[str]:
+    """away_run's game in an app that iOS kept running: ten minutes without a frame as the game ticks on, then
+    one after the return at so many ticks a second."""
+    before = [device_line(second) for second in range(1, 121)]
+    away = [device_line(second, frames=0) for second in range(121, 721)]
+    after = [
+        f"{second * 1000},{18000 + (second - 720) * ticks_a_second},60,800,2000,0,0\n"
+        for second in range(721, 781)
+    ]
+    return before + away + after
+
+
 def away_twice() -> list[str]:
     """away_run, then ten minutes away again, after which the game stands still at tick 4500."""
     return away_run() + [f"{second * 1000},4500,60,800,2000,0,0\n" for second in range(1381, 1441)]
@@ -263,7 +282,16 @@ def stretches(tmp_path: pathlib.Path, lines: list[str]) -> list[ds.Away]:
 def test_finds_the_stretch_away_and_the_game_going_on(tmp_path: pathlib.Path) -> None:
     found = stretches(tmp_path, away_run())
 
-    assert found == [ds.Away(601, 3000, 30, 3775)]
+    assert found == [
+        ds.Away(
+            seconds=601,
+            tick=3000,
+            suspended=True,
+            tick_at_return=3025,
+            seconds_after_return=30,
+            tick_after_return=3775,
+        )
+    ]
     assert found[0].game_went_on
 
 
@@ -283,7 +311,16 @@ def test_a_game_at_half_its_speed_after_the_return_went_on(tmp_path: pathlib.Pat
 def test_a_log_that_ends_soon_after_the_return_shows_no_game_going_on(tmp_path: pathlib.Path) -> None:
     found = stretches(tmp_path, away_run()[:125])
 
-    assert found == [ds.Away(601, 3000, 4, 3125)]
+    assert found == [
+        ds.Away(
+            seconds=601,
+            tick=3000,
+            suspended=True,
+            tick_at_return=3025,
+            seconds_after_return=4,
+            tick_after_return=3125,
+        )
+    ]
     assert not found[0].game_went_on
 
 
@@ -315,6 +352,85 @@ def test_a_steady_log_has_no_stretch_away(tmp_path: pathlib.Path) -> None:
     assert ds.time_away(seconds) == []
 
 
+def test_finds_a_stretch_that_ios_kept_running_and_the_game_going_on(tmp_path: pathlib.Path) -> None:
+    found = stretches(tmp_path, awake_run())
+
+    assert found == [
+        ds.Away(
+            seconds=601,
+            tick=3000,
+            suspended=False,
+            tick_at_return=18025,
+            seconds_after_return=30,
+            tick_after_return=18775,
+        )
+    ]
+    assert found[0].game_went_on
+
+
+def test_a_game_that_stood_still_after_a_stretch_kept_running_didnt_go_on(tmp_path: pathlib.Path) -> None:
+    assert not stretches(tmp_path, awake_run(0))[0].game_went_on
+
+
+def test_a_suspension_starts_at_the_last_line_that_drew_frames(tmp_path: pathlib.Path) -> None:
+    saving = [device_line(second, frames=0) for second in (121, 122)]
+    after = [
+        f"{second * 1000},{3050 + (second - 722) * TICKS_PER_SECOND},60,800,2000,0,0\n"
+        for second in range(723, 783)
+    ]
+
+    found = stretches(tmp_path, away_run()[:120] + saving + after)
+
+    assert [(away.seconds, away.tick, away.suspended, away.tick_at_return) for away in found] == [
+        (603, 3000, True, 3075)
+    ]
+
+
+def test_a_game_that_hangs_is_not_away_and_keeps_its_frame_rates(tmp_path: pathlib.Path) -> None:
+    before = [device_line(second) for second in range(1, 61)]
+    hung = [f"{second * 1000},1500,0,800,2000,0,0\n" for second in range(61, 73)]
+    after = [
+        f"{second * 1000},{1500 + (second - 72) * TICKS_PER_SECOND},60,800,2000,0,0\n"
+        for second in range(73, 133)
+    ]
+    seconds = ds.read_device_log(write_device_log(tmp_path, before + hung + after))
+
+    assert ds.time_away(seconds) == []
+    assert set(ds.frame_rates(seconds)[60:72]) == {0.0}
+
+
+def test_a_game_that_is_loading_is_not_away(tmp_path: pathlib.Path) -> None:
+    menu = [f"{second * 1000},0,60,800,2000,0,0\n" for second in (1, 2)]
+    loading = [f"{second * 1000},0,0,800,2000,0,0\n" for second in range(3, 13)]
+    game = [
+        f"{second * 1000},{(second - 12) * TICKS_PER_SECOND},60,800,2000,0,0\n" for second in range(13, 73)
+    ]
+
+    assert stretches(tmp_path, menu + loading + game) == []
+
+
+@pytest.mark.parametrize(
+    "lines",
+    [awake_run()[:400], [*away_run()[:120], "721000,3000,0,800,2000,0,0\n"]],
+    ids=["kept-running", "suspended"],
+)
+def test_a_log_that_ends_in_the_background_has_no_stretch_away(
+    tmp_path: pathlib.Path, lines: list[str]
+) -> None:
+    assert stretches(tmp_path, lines) == []
+
+
+def test_a_window_leaves_out_a_stretch_that_ios_kept_running(tmp_path: pathlib.Path) -> None:
+    seconds = ds.read_device_log(write_device_log(tmp_path, awake_run()))
+    rates = ds.frame_rates(seconds)
+
+    early = ds.summarise_window("early game", ds.WINDOWS["early game"], seconds, rates, None)
+
+    assert early is not None
+    assert (early.seconds, early.fps_min) == (120, 60.0)
+    assert ds.summarise_window("mid-game", ds.WINDOWS["mid-game"], seconds, rates, None) is None
+
+
 @pytest.mark.parametrize(
     ("lines", "line"),
     [
@@ -324,8 +440,13 @@ def test_a_steady_log_has_no_stretch_away(tmp_path: pathlib.Path) -> None:
             "Away 601 s at tick 3000: the game reached only tick 3031 in the 30 s after the return.",
         ),
         (away_run()[:125], "Away 601 s at tick 3000: the log ends 4 s after the return."),
+        (
+            awake_run(),
+            "Away 601 s at tick 3000, not suspended: "
+            "the game went on to tick 18775 in the 30 s after the return.",
+        ),
     ],
-    ids=["went-on", "reached-only", "log-ends"],
+    ids=["went-on", "reached-only", "log-ends", "kept-running"],
 )
 def test_reports_each_stretch_away(tmp_path: pathlib.Path, lines: list[str], line: str) -> None:
     write_device_log(tmp_path, lines)
@@ -356,8 +477,15 @@ def test_main_reports_a_missing_run(tmp_path: pathlib.Path, capsys: pytest.Captu
 
 @pytest.mark.parametrize(
     ("lines", "code"),
-    [(away_run(), 0), (away_run(0), 1), (whole_game(), 1), (away_twice(), 1)],
-    ids=["went-on", "stood-still", "never-away", "one-of-two"],
+    [
+        (away_run(), 0),
+        (away_run(0), 1),
+        (whole_game(), 1),
+        (away_twice(), 1),
+        (awake_run(), 0),
+        (awake_run(0), 1),
+    ],
+    ids=["went-on", "stood-still", "never-away", "one-of-two", "kept-running", "kept-running-stood-still"],
 )
 def test_main_requires_the_game_to_go_on_after_each_return(
     tmp_path: pathlib.Path, lines: list[str], code: int, capsys: pytest.CaptureFixture[str]
