@@ -214,9 +214,9 @@ ChromeLayout:
 	ts|chrome/assetbrowser.yaml
 	yr|chrome/ingame-player.yaml
 	yr|chrome/touch.yaml
-	common|chrome/mainmenu.yaml
-	common|chrome/mainmenu-prompts.yaml
-	ra2|chrome/mainmenu-prerelease-notification.yaml
+	yr|chrome/mainmenu.yaml
+	yr|chrome/mainmenu-prompts.yaml
+	yr|chrome/mainmenu-prerelease-notification.yaml
 	yr|chrome/ingame-infoobjectives.yaml
 	common|chrome/ingame-infostats.yaml
 	common|chrome/musicplayer.yaml
