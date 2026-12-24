@@ -9,12 +9,13 @@ from __future__ import annotations
 import contextlib
 import os
 import pathlib
+import re
 import shutil
 import signal
 import subprocess
 import sys
 import time
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from typing import Any
 
 import pytest
@@ -374,28 +375,28 @@ def test_test_lines_keeps_order_and_drops_everything_else() -> None:
     ]
 
 
-# --- new_exception_logs -------------------------------------------------------------
+# --- written_since ------------------------------------------------------------------
 
 
-def test_new_exception_logs_filters_by_time_and_sorts(tmp_path: pathlib.Path) -> None:
+def test_written_since_filters_by_time_and_pattern_and_sorts(tmp_path: pathlib.Path) -> None:
     since = 1000.0
     before = write_log(tmp_path / "exception-a.log", "a\n", since - 5.0)
     equal = write_log(tmp_path / "exception-b.log", "b\n", since)
     after = write_log(tmp_path / "exception-c.log", "c\n", since + 5.0)
     write_log(tmp_path / "notes.txt", "n\n", since + 5.0)
 
-    found = rt.new_exception_logs(tmp_path, since)
+    found = rt.written_since(tmp_path, rt.EXCEPTION_GLOB, since)
 
     assert found == [equal, after]
     assert before not in found
 
 
-def test_new_exception_logs_skips_a_log_that_vanished(tmp_path: pathlib.Path) -> None:
+def test_written_since_skips_a_log_that_vanished(tmp_path: pathlib.Path) -> None:
     """A log the game deletes mid-scan must not crash the runner."""
     (tmp_path / "exception-gone.log").symlink_to(tmp_path / "missing")
     kept = write_log(tmp_path / "exception-kept.log", "k\n", 2000.0)
 
-    found = rt.new_exception_logs(tmp_path, 1000.0)
+    found = rt.written_since(tmp_path, rt.EXCEPTION_GLOB, 1000.0)
 
     assert found == [kept]
 
@@ -624,27 +625,68 @@ def test_wait_for_result_returns_at_a_lua_error(tmp_path: pathlib.Path) -> None:
     assert clock.sleeps == []
 
 
-# --- _group_alive -------------------------------------------------------------------
+def test_wait_for_result_returns_at_a_crash_while_the_launcher_waits(tmp_path: pathlib.Path) -> None:
+    """An app's launcher holds a crash prompt after its game crashes, so the exception log ends the wait."""
+    lua_log = write_log(tmp_path / "lua.log", "TEST mymap started\n", 1000.0)
+    write_log(tmp_path / "exception-1.log", "crashed\n", 1000.0)
+    clock = FakeClock()
+
+    result = wait(FakeProcess(), lua_log, 999.0, 60.0, clock)
+
+    assert result.done is False
+    assert clock.sleeps == []
 
 
-def test_group_alive_asks_the_group_once_the_launcher_has_exited(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The game the launcher started can outlive it, so a run is over only once the whole group is gone."""
+def test_wait_for_result_passes_over_an_earlier_runs_crash(tmp_path: pathlib.Path) -> None:
+    lua_log = write_log(tmp_path / "lua.log", "TEST mymap started\n", 1000.0)
+    write_log(tmp_path / "exception-0.log", "crashed\n", 900.0)
+    clock = FakeClock()
+
+    wait(FakeProcess(), lua_log, 999.0, 3.0, clock)
+
+    assert sum(clock.sleeps) > 3.0
+
+
+# --- _still_running, _group_alive --------------------------------------------------
+
+GAME_GROUP = 4242
+
+
+def test_still_running_asks_every_group_once_the_launcher_has_exited(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The game the launcher started can outlive it, so a run is over only once all its groups are gone."""
     process: subprocess.Popen[bytes] = subprocess.Popen([sys.executable, "-c", "pass"])
     process.wait()
     signals: list[tuple[int, int]] = []
 
-    def answer(pgid: int, sig: int) -> None:
+    def only_the_game_left(pgid: int, sig: int) -> None:
         signals.append((pgid, sig))
+        if pgid != GAME_GROUP:
+            raise ProcessLookupError(3, "No such process")
 
-    monkeypatch.setattr(os, "killpg", answer)
-    assert rt._group_alive(process) is True
+    monkeypatch.setattr(os, "killpg", only_the_game_left)
+    assert rt._still_running(process, [process.pid, GAME_GROUP]) is True
+    assert signals == [(process.pid, 0), (GAME_GROUP, 0)]
 
     def gone(*_: object) -> None:
         raise ProcessLookupError(3, "No such process")
 
     monkeypatch.setattr(os, "killpg", gone)
-    assert rt._group_alive(process) is False
-    assert signals == [(process.pid, 0)]
+    assert rt._still_running(process, [process.pid, GAME_GROUP]) is False
+
+
+def test_still_running_while_the_launcher_runs(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A launcher that hasn't exited is enough, whatever its groups answer."""
+    process = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+    try:
+
+        def gone(*_: object) -> None:
+            raise ProcessLookupError(3, "No such process")
+
+        monkeypatch.setattr(os, "killpg", gone)
+        assert rt._still_running(process, [process.pid]) is True
+    finally:
+        process.kill()
+        process.wait()
 
 
 def test_group_alive_counts_unreaped_processes_as_gone(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -657,7 +699,45 @@ def test_group_alive_counts_unreaped_processes_as_gone(monkeypatch: pytest.Monke
 
     monkeypatch.setattr(os, "killpg", eperm)
 
-    assert rt._group_alive(process) is False
+    assert rt._group_alive(process.pid) is False
+
+
+# --- game_groups, process_groups ---------------------------------------------------
+
+
+def test_game_groups_start_with_the_launchers_own_then_the_others_in_its_session(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An app's launcher starts the game as a task in a group of its own, which stays in the launcher's
+    session, and so may what the game starts."""
+    listed = [(100, 100), (101, 101), (102, 101), (103, 103), (200, 200), (300, 300), (400, 400)]
+    sessions = {100: 100, 101: 100, 102: 100, 103: 100, 200: 200, 400: 400}
+
+    def getsid(pid: int) -> int:
+        if pid == 400:
+            raise PermissionError(1, "Operation not permitted")
+        if pid not in sessions:
+            raise ProcessLookupError(3, "No such process")
+        return sessions[pid]
+
+    monkeypatch.setattr(os, "getsid", getsid)
+    monkeypatch.setattr(rt, "process_groups", lambda: listed)
+    assert rt.game_groups(100) == [100, 101, 103]
+
+    # Once the launcher has gone, its session still holds the game.
+    monkeypatch.setattr(rt, "process_groups", lambda: listed[1:])
+    assert rt.game_groups(100) == [100, 101, 103]
+
+
+def test_process_groups_lists_this_process_with_its_group() -> None:
+    assert (os.getpid(), os.getpgrp()) in rt.process_groups()
+
+
+def test_process_groups_needs_ps(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(shutil, "which", lambda _: None)
+
+    with pytest.raises(RuntimeError, match="needs ps"):
+        rt.process_groups()
 
 
 # --- stop ---------------------------------------------------------------------------
@@ -702,18 +782,18 @@ def test_stop_escalates_to_sigkill(monkeypatch: pytest.MonkeyPatch) -> None:
             proc.wait(timeout=10)
 
 
-def record_group_signals(monkeypatch: pytest.MonkeyPatch) -> list[int]:
-    """Record the signals sent to process groups, which still go out.
+def record_group_signals(monkeypatch: pytest.MonkeyPatch) -> list[tuple[int, int]]:
+    """Record each signal sent to a process group, with the group, as the signals still go out.
 
     A test can then tell a SIGTERM that worked from a SIGKILL after the grace period.
     """
-    sent: list[int] = []
+    sent: list[tuple[int, int]] = []
     real_killpg = os.killpg
 
     def recording_killpg(pgid: int, sig: int) -> None:
         # Signal 0 only asks whether the group is alive.
         if sig != 0:
-            sent.append(sig)
+            sent.append((pgid, sig))
         real_killpg(pgid, sig)
 
     monkeypatch.setattr(os, "killpg", recording_killpg)
@@ -743,6 +823,34 @@ def game_left_by_its_launcher(*, ignores_sigterm: bool) -> Iterator[tuple[subpro
                 os.kill(game, signal.SIGKILL)
 
 
+@contextlib.contextmanager
+def game_in_a_group_of_its_own() -> Iterator[tuple[subprocess.Popen[bytes], int]]:
+    """A launcher in a session of its own that waits on a game it started in a process group of its own, as an
+    app's launcher does; yields it and the game's pid."""
+    starter = (
+        "import subprocess; "
+        "game = subprocess.Popen(['sleep', '30'], process_group=0, stdout=subprocess.DEVNULL); "
+        "print(game.pid, flush=True); "
+        "game.wait()"
+    )
+    launcher = subprocess.Popen(
+        [sys.executable, "-c", starter], stdout=subprocess.PIPE, start_new_session=True
+    )
+    game = 0
+    try:
+        assert launcher.stdout is not None
+        game = int(launcher.stdout.readline())
+        yield launcher, game
+    finally:
+        if launcher.stdout is not None:
+            launcher.stdout.close()
+        for pid in (game, launcher.pid):
+            if pid:
+                with contextlib.suppress(ProcessLookupError):
+                    os.kill(pid, signal.SIGKILL)
+        launcher.wait(timeout=10)
+
+
 def wait_until_gone(pid: int) -> None:
     """Fail unless process `pid` is gone within five seconds."""
     deadline = time.monotonic() + 5.0
@@ -764,7 +872,58 @@ def test_stop_kills_a_game_that_outlives_its_launcher(monkeypatch: pytest.Monkey
     with game_left_by_its_launcher(ignores_sigterm=False) as (launcher, game):
         rt.stop(launcher)
 
-        assert sent == [signal.SIGTERM]
+        assert [sig for _, sig in sent] == [signal.SIGTERM]
+        wait_until_gone(game)
+
+
+@pytest.mark.skipif(not hasattr(os, "setsid"), reason="needs process groups")
+def test_stop_kills_a_game_that_its_launcher_started_in_a_group_of_its_own(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An app's launcher starts the game in a group of its own: both are stopped, the launcher's first, as the
+    engine's Mac launcher shows a crash prompt when its game ends before it does."""
+    sent = record_group_signals(monkeypatch)
+    monkeypatch.setattr(rt, "STOP_GRACE_SECONDS", 0.5)
+    with game_in_a_group_of_its_own() as (launcher, game):
+        rt.stop(launcher)
+
+        assert sent == [(launcher.pid, signal.SIGTERM), (game, signal.SIGTERM)]
+        assert launcher.returncode is not None
+        wait_until_gone(game)
+
+
+@pytest.mark.skipif(not hasattr(os, "setsid"), reason="needs process groups")
+def test_stop_signals_the_launcher_before_it_lists_its_session(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A launcher still running when its session is listed could start a game that the listing misses."""
+    sent = record_group_signals(monkeypatch)
+    monkeypatch.setattr(rt, "STOP_GRACE_SECONDS", 0.5)
+    sent_when_listed: list[list[tuple[int, int]]] = []
+    real_process_groups = rt.process_groups
+
+    def recording_process_groups() -> list[tuple[int, int]]:
+        sent_when_listed.append(list(sent))
+        return real_process_groups()
+
+    monkeypatch.setattr(rt, "process_groups", recording_process_groups)
+    with game_in_a_group_of_its_own() as (launcher, game):
+        rt.stop(launcher)
+
+        assert sent_when_listed == [[(launcher.pid, signal.SIGTERM)]]
+        wait_until_gone(game)
+
+
+@pytest.mark.skipif(not hasattr(os, "setsid"), reason="needs process groups")
+def test_stop_kills_a_game_in_a_group_of_its_own_whose_launcher_died(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The game stays in its launcher's session, where it is found once nothing leads to it."""
+    sent = record_group_signals(monkeypatch)
+    monkeypatch.setattr(rt, "STOP_GRACE_SECONDS", 0.5)
+    with game_in_a_group_of_its_own() as (launcher, game):
+        launcher.kill()
+        launcher.wait(timeout=10)
+
+        rt.stop(launcher)
+
+        assert (game, signal.SIGTERM) in sent
         wait_until_gone(game)
 
 
@@ -778,7 +937,7 @@ def test_stop_kills_a_game_that_ignores_sigterm_after_its_launcher_exited(
     with game_left_by_its_launcher(ignores_sigterm=True) as (launcher, game):
         rt.stop(launcher)
 
-        assert sent == [signal.SIGTERM, signal.SIGKILL]
+        assert [sig for _, sig in sent] == [signal.SIGTERM, signal.SIGKILL]
         wait_until_gone(game)
 
 
@@ -800,6 +959,36 @@ sleep 30
 CRASHING_LAUNCHER = """\
 echo "the game died"
 exit 3
+"""
+
+PICTURING_LAUNCHER = f"""\
+sleep 0.2
+mkdir -p "$FAKE_TESTMAP_LOGS/../{rt.PICTURES}"
+echo "drawn" > "$FAKE_TESTMAP_LOGS/../{rt.PICTURES}/tab.png"
+{PASSING_LAUNCHER}"""
+
+# A packaged app's launcher: it starts its game as a task in a group of its own, as the engine's Mac launcher
+# does. Then it writes what the game would, in its new account's home: a picture, and the verdicts last.
+APP_LAUNCHER_SCRIPT = """\
+import os
+import pathlib
+import subprocess
+import sys
+import time
+
+time.sleep(0.2)
+print("launched with", " ".join(sys.argv[1:]))
+print("home", os.environ["HOME"], "path", os.environ["PATH"], "folder", os.getcwd())
+game = subprocess.Popen(["sleep", "30"], process_group=0)
+print("game", game.pid, flush=True)
+support = pathlib.Path(os.environ["HOME"], {support!r})
+pictures = support / {pictures!r}
+pictures.mkdir(parents=True, exist_ok=True)
+(pictures / "tab.png").write_text("drawn\\n")
+logs = support / {logs!r}
+logs.mkdir(parents=True, exist_ok=True)
+(logs / "lua.log").write_text("TEST mymap started\\nTEST mymap move: PASS (ok)\\nTEST mymap done\\n")
+game.wait()
 """
 
 
@@ -852,6 +1041,62 @@ def test_run_once_keeps_the_logs_of_a_passing_run(
     for line in ("TEST mymap started", "TEST mymap move: PASS (ok)", "TEST mymap done"):
         assert line in out
     assert out.count("kept ") == 2
+
+
+def test_run_once_keeps_the_pictures_of_this_run(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The next run removes its support folder, and the pictures with it."""
+    earlier = write_log(tmp_path / "support" / rt.PICTURES / "earlier.png", "old\n", time.time() - 100.0)
+
+    result = run_with_fake_launcher(tmp_path, monkeypatch, PICTURING_LAUNCHER)
+
+    prefix = rt.run_prefix(MAP, STAMP, 1)
+    assert result.passed is True
+    assert (tmp_path / "kept" / f"{prefix}-tab.png").read_text(encoding="utf-8") == "drawn\n"
+    assert not (tmp_path / "kept" / f"{prefix}-{earlier.name}").exists()
+
+
+def stand_in_app(tmp_path: pathlib.Path) -> pathlib.Path:
+    """A packaged app whose launcher runs APP_LAUNCHER_SCRIPT."""
+    bundle = app_in(tmp_path)
+    script = tmp_path / "launcher.py"
+    script.write_text(
+        APP_LAUNCHER_SCRIPT.format(
+            support=str(rt.HOME_SUPPORT), pictures=str(rt.PICTURES), logs=rt.LOGS_NAME
+        ),
+        encoding="utf-8",
+    )
+    launcher = bundle / rt.APP_LAUNCHER
+    launcher.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{script}" "$@"\n', encoding="utf-8")
+    return bundle
+
+
+@pytest.mark.skipif(not hasattr(os, "setsid"), reason="needs process groups")
+def test_run_once_plays_an_app_as_a_new_account_and_stops_its_game(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The app's launcher gets the app's arguments, a new account's environment and the root folder, the
+    run keeps the game's picture, and the game that the launcher started in a group of its own ends with the
+    run."""
+    monkeypatch.setattr(rt, "POLL_SECONDS", 0.05)
+    home = tmp_path / "home"
+    app = rt.AppRun(stand_in_app(tmp_path), home, rt.INSTALLED_CONTENT)
+
+    result = rt.run_once(
+        MAP, 1, support=home / rt.HOME_SUPPORT, keep=tmp_path / "kept", timeout=30.0, stamp=STAMP, app=app
+    )
+
+    assert result.passed is True
+    prefix = rt.run_prefix(MAP, STAMP, 1)
+    assert (tmp_path / "kept" / f"{prefix}-tab.png").read_text(encoding="utf-8") == "drawn\n"
+    output = (tmp_path / "kept" / f"{prefix}{rt.OUTPUT_LOG_SUFFIX}").read_text(encoding="utf-8")
+    assert f"launched with {' '.join(rt.app_args(MAP))}" in output
+    assert f"home {home} path {rt.SYSTEM_PATH} folder {rt.FILESYSTEM_ROOT}" in output
+    game = re.search(r"^game (\d+)$", output, re.MULTILINE)
+    assert game is not None
+    wait_until_gone(int(game[1]))
+    assert "run 1: PASS" in capsys.readouterr().out
 
 
 def test_run_once_hands_the_headless_arguments_to_the_game(
@@ -1195,3 +1440,312 @@ def test_fell_back_finds_the_engines_line() -> None:
     """The perf tools rely on this line to tell a renderer that started from one the engine replaced."""
     assert rt.fell_back("Renderer initialization failed. Check graphics.log for details.\n") is True
     assert rt.fell_back("Loading mod: yr\n") is False
+
+
+# --- a packaged app -----------------------------------------------------------------
+
+
+MANIFEST = "MapFolders:\n\tra2|maps: System\n\t~yr|maps/test: System\n\t~^SupportDir|maps/yr/1.0: User\n"
+
+
+def app_player_folder(tmp_path: pathlib.Path) -> pathlib.Path:
+    """A stand-in for the player's OpenRA folder that holds the installer's content and the HD art too."""
+    folder = player_folder(tmp_path)
+    write_log(folder / rt.CONTENT_NAME / "yr" / "ra2md.mix", "installed\n")
+    write_log(folder / rt.CONTENT_NAME / rt.HD_ART_CONTENT / "art.png", "drawn\n")
+    return folder
+
+
+def app_in(
+    tmp_path: pathlib.Path, *, launcher: bool | None = True, manifest: str | None = MANIFEST
+) -> pathlib.Path:
+    """Create a stand-in for a packaged app, with or without its mod's manifest, and with a launcher that
+    runs, none (`launcher` False) or one that doesn't run (None)."""
+    app = tmp_path / "YR Remaster.app"
+    if launcher is not False:
+        write_log(app / rt.APP_LAUNCHER, "#!/bin/sh\n")
+        if launcher:
+            (app / rt.APP_LAUNCHER).chmod(0o755)
+    if manifest is not None:
+        write_log(app / rt.APP_MANIFEST, manifest)
+    app.mkdir(exist_ok=True)
+    return app
+
+
+def test_app_args_leave_the_mod_and_the_support_folder_to_the_app() -> None:
+    """A new account's app finds both by itself: naming them would hide a mistake in how it does."""
+    args = rt.app_args(MAP)
+
+    assert args[-1] == f"Launch.Map={MAP}"
+    assert "Graphics.Mode=Windowed" in args
+    assert not [arg for arg in args if arg.startswith(("Game.Mod=", "Engine.SupportDir="))]
+
+
+def test_user_map_folder_reads_the_entry_for_the_players_maps() -> None:
+    assert rt.user_map_folder(MANIFEST) == pathlib.PurePosixPath("maps/yr/1.0")
+
+
+def test_user_map_folder_without_one() -> None:
+    with pytest.raises(ValueError, match="no folder for the player's maps"):
+        rt.user_map_folder("MapFolders:\n\tra2|maps: System\n")
+
+
+def test_prepare_app_home_holds_the_content_and_the_map_alone(tmp_path: pathlib.Path) -> None:
+    """A new account has no settings and only the content it was given: the player's other content and
+    settings are left out, though they are there to copy."""
+    player = app_player_folder(tmp_path)
+    map_folder = write_log(tmp_path / "maps" / MAP / "map.yaml", "Title: mine\n").parent
+    home = tmp_path / "home"
+
+    support = rt.prepare_app_home(home, player, map_folder, pathlib.PurePosixPath("maps/yr/1.0"), ("yr",))
+
+    assert support == home / rt.HOME_SUPPORT
+    assert [path.name for path in (support / rt.CONTENT_NAME).iterdir()] == ["yr"]
+    assert (support / rt.CONTENT_NAME / "yr").resolve() == (player / rt.CONTENT_NAME / "yr").resolve()
+    assert (support / "maps" / "yr" / "1.0" / MAP / "map.yaml").read_text(encoding="utf-8") == "Title: mine\n"
+    assert sorted(path.name for path in support.iterdir()) == [rt.CONTENT_NAME, "maps"]
+    assert [path.name for path in home.iterdir()] == ["Library"]
+
+
+def test_prepare_app_home_with_the_hd_art(tmp_path: pathlib.Path) -> None:
+    player = app_player_folder(tmp_path)
+    map_folder = write_log(tmp_path / "maps" / MAP / "map.yaml", "Title: mine\n").parent
+    content = ("yr", rt.HD_ART_CONTENT)
+
+    support = rt.prepare_app_home(
+        tmp_path / "home", player, map_folder, pathlib.PurePosixPath("maps"), content
+    )
+
+    assert sorted(path.name for path in (support / rt.CONTENT_NAME).iterdir()) == sorted(content)
+    assert (support / rt.CONTENT_NAME / rt.HD_ART_CONTENT / "art.png").read_text(
+        encoding="utf-8"
+    ) == "drawn\n"
+
+
+def test_prepare_app_home_starts_fresh_and_keeps_the_players_content(tmp_path: pathlib.Path) -> None:
+    player = app_player_folder(tmp_path)
+    map_folder = write_log(tmp_path / "maps" / MAP / "map.yaml", "Title: mine\n").parent
+    home = tmp_path / "home"
+    rt.prepare_app_home(home, player, map_folder, pathlib.PurePosixPath("maps/yr/1.0"), ("yr",))
+    write_log(home / "Library" / "Preferences" / "left.plist", "from the last run\n")
+
+    rt.prepare_app_home(home, player, map_folder, pathlib.PurePosixPath("maps/yr/1.0"), ("yr",))
+
+    assert not (home / "Library" / "Preferences").exists()
+    assert (player / rt.CONTENT_NAME / "yr" / "ra2md.mix").read_text(encoding="utf-8") == "installed\n"
+
+
+def test_prepare_app_home_without_content_leaves_everything_alone(tmp_path: pathlib.Path) -> None:
+    """The player has content, but none of the mod that the new account is to have."""
+    player = player_folder(tmp_path)
+    home = write_log(tmp_path / "home" / "kept", "from the last run\n").parent
+
+    with pytest.raises(FileNotFoundError, match="no game content"):
+        rt.prepare_app_home(
+            home, player, tmp_path / "maps" / MAP, pathlib.PurePosixPath("maps/yr/1.0"), ("yr",)
+        )
+
+    assert (home / "kept").is_file()
+
+
+def test_start_app_runs_the_apps_launcher_as_a_new_account(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Nothing of this account's environment reaches the app: neither its tools nor its own home."""
+    started: list[tuple[list[str], dict[str, object]]] = []
+
+    def fake_popen(argv: list[str], **kwargs: object) -> object:
+        started.append((argv, kwargs))
+        return object()
+
+    monkeypatch.setattr(subprocess, "Popen", fake_popen)
+    monkeypatch.setenv("YR_TEST_KEPT", "not for the app")
+    app = rt.AppRun(tmp_path / "YR Remaster.app", tmp_path / "home", rt.INSTALLED_CONTENT)
+    with pathlib.Path(os.devnull).open("wb") as output:
+        rt.start_app(app, ["Launch.Map=mymap"], output)
+
+    [(argv, kwargs)] = started
+    assert argv == [str(app.bundle / rt.APP_LAUNCHER), "Launch.Map=mymap"]
+    assert kwargs["cwd"] == rt.FILESYSTEM_ROOT
+    assert kwargs["start_new_session"] is True
+    env = kwargs["env"]
+    assert isinstance(env, dict)
+    assert sorted(env) == ["HOME", "PATH", "TMPDIR"]
+    assert env["HOME"] == str(app.home)
+    assert env["PATH"] == rt.SYSTEM_PATH
+
+
+def test_main_rejects_an_app_without_a_window(tmp_path: pathlib.Path) -> None:
+    with pytest.raises(SystemExit) as raised:
+        rt.main([MAP, "--app", str(app_in(tmp_path)), "--headless"])
+
+    assert raised.value.code == 2
+
+
+def test_main_rejects_hd_art_without_an_app() -> None:
+    with pytest.raises(SystemExit) as raised:
+        rt.main([MAP, "--hd-art"])
+
+    assert raised.value.code == 2
+
+
+def test_main_dry_run_of_an_app_launches_nothing(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    def boom(*_args: object, **_kwargs: object) -> object:
+        raise AssertionError("a dry run must not launch the game")
+
+    monkeypatch.setattr(rt, "run_once", boom)
+    monkeypatch.setattr(rt, "game_is_running", boom)
+    monkeypatch.setattr(rt, "prepare_app_home", boom)
+    app = app_in(tmp_path)
+
+    assert rt.main([MAP, "--app", str(app), "--dry-run"]) == 0
+
+    out = capsys.readouterr().out
+    assert " ".join([str(app / rt.APP_LAUNCHER), *rt.app_args(MAP)]) in out
+    assert f"home folder: {rt.APP_HOME}, with the content of yr\n" in out
+
+
+@pytest.mark.parametrize(
+    ("launcher", "manifest", "map_there", "error"),
+    [
+        (False, MANIFEST, True, "no launcher that runs in"),
+        (None, MANIFEST, True, "no launcher that runs in"),
+        (True, MANIFEST, False, f"no test map {MAP}"),
+        (True, MANIFEST, None, "no game content"),
+        (True, "MapFolders:\n\tra2|maps: System\n", True, "no folder for the player's maps"),
+        (True, None, True, "mod.yaml"),
+    ],
+)
+def test_main_with_an_app_that_cant_play_the_map(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    *,
+    launcher: bool | None,
+    manifest: str | None,
+    map_there: bool | None,
+    error: str,
+) -> None:
+    """The run stops before preparing a home folder or launching anything. With `map_there` None, the map is
+    there and the player has no content of the mod that the app's installer installs."""
+
+    def boom(*_args: object, **_kwargs: object) -> object:
+        raise AssertionError("nothing may be prepared or launched")
+
+    test_maps = tmp_path / "test-maps"
+    if map_there is not False:
+        write_log(test_maps / MAP / "map.yaml", "Title: mine\n")
+    player = player_folder(tmp_path) if map_there is None else app_player_folder(tmp_path)
+    monkeypatch.setattr(rt, "TEST_MAPS", test_maps)
+    monkeypatch.setattr(rt, "USER_SUPPORT", player)
+    monkeypatch.setattr(rt, "game_is_running", lambda: False)
+    monkeypatch.setattr(rt, "prepare_app_home", boom)
+    monkeypatch.setattr(rt, "run_once", boom)
+
+    assert rt.main([MAP, "--app", str(app_in(tmp_path, launcher=launcher, manifest=manifest))]) == 2
+    assert error in capsys.readouterr().err
+
+
+def test_main_plays_each_run_of_an_app_from_a_fresh_home(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    test_maps = tmp_path / "test-maps"
+    map_folder = write_log(test_maps / MAP / "map.yaml", "Title: mine\n").parent
+    homes: list[tuple[pathlib.Path, pathlib.PurePosixPath, Sequence[str]]] = []
+    runs: list[tuple[int, rt.AppRun | None]] = []
+
+    def fake_prepare(
+        home: pathlib.Path,
+        _user: pathlib.Path,
+        folder: pathlib.Path,
+        user_maps: pathlib.PurePosixPath,
+        content: Sequence[str],
+    ) -> pathlib.Path:
+        assert folder == map_folder
+        homes.append((home, user_maps, content))
+        return home / rt.HOME_SUPPORT
+
+    def fake_run_once(map_name: str, run: int, **kwargs: Any) -> rt.RunResult:
+        assert map_name == MAP
+        assert kwargs["support"] == rt.APP_HOME / rt.HOME_SUPPORT
+        runs.append((run, kwargs["app"]))
+        return passing_result() if run == 1 else failing_result()
+
+    monkeypatch.setattr(rt, "TEST_MAPS", test_maps)
+    monkeypatch.setattr(rt, "USER_SUPPORT", app_player_folder(tmp_path))
+    monkeypatch.setattr(rt, "game_is_running", lambda: False)
+    monkeypatch.setattr(rt, "prepare_app_home", fake_prepare)
+    monkeypatch.setattr(rt, "run_once", fake_run_once)
+    # An app holds its own runtime.
+    monkeypatch.setattr(rt, "dotnet_on_path", lambda: False)
+    app = app_in(tmp_path)
+
+    assert rt.main([MAP, "--app", str(app), "--runs", "2"]) == 1
+    # The app starts from the root folder, where a relative path would lead nowhere.
+    monkeypatch.chdir(tmp_path)
+    assert rt.main([MAP, "--app", app.name, "--hd-art"]) == 0
+
+    installed = rt.INSTALLED_CONTENT
+    with_art = (*rt.INSTALLED_CONTENT, rt.HD_ART_CONTENT)
+    user_maps = pathlib.PurePosixPath("maps/yr/1.0")
+    assert homes == [(rt.APP_HOME, user_maps, installed)] * 2 + [(rt.APP_HOME, user_maps, with_art)]
+    bundle = app.resolve()
+    assert runs == [
+        (1, rt.AppRun(bundle, rt.APP_HOME, installed)),
+        (2, rt.AppRun(bundle, rt.APP_HOME, installed)),
+        (1, rt.AppRun(bundle, rt.APP_HOME, with_art)),
+    ]
+    out = capsys.readouterr().out
+    assert "1/2 runs passed" in out
+    assert "1/1 runs passed" in out
+
+
+def test_main_with_an_app_while_a_game_is_running(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def boom(*_args: object, **_kwargs: object) -> object:
+        raise AssertionError("nothing may be prepared or launched beside a running game")
+
+    monkeypatch.setattr(
+        rt, "TEST_MAPS", write_log(tmp_path / "test-maps" / MAP / "map.yaml", "x\n").parents[1]
+    )
+    monkeypatch.setattr(rt, "USER_SUPPORT", app_player_folder(tmp_path))
+    monkeypatch.setattr(rt, "game_is_running", lambda: True)
+    monkeypatch.setattr(rt, "prepare_app_home", boom)
+
+    assert rt.main([MAP, "--app", str(app_in(tmp_path))]) == 2
+    assert "already running" in capsys.readouterr().err
+
+
+# A game of the app, as its start-game.sh starts it.
+APP_GAME = (
+    "/Applications/YR Remaster.app/Contents/MacOS/game-host"
+    " /Applications/YR Remaster.app/Contents/MacOS/arm64/libhostfxr.dylib"
+    " /Applications/YR Remaster.app/Contents/MacOS/arm64/OpenRA.dll Game.Platform=Metal"
+    ' Engine.LaunchPath="/Applications/YR Remaster.app/Contents/MacOS/Launcher"'
+    " Engine.EngineDir=../../Resources Game.Mod=yr /Applications/YR Remaster.app/Contents/MacOS/Launcher"
+    " Launch.Map=mymap"
+)
+
+
+@pytest.mark.parametrize("command", ["dotnet bin/OpenRA.dll Game.Mod=yr Launch.Map=mymap", APP_GAME])
+def test_running_game_pattern_finds_a_game_of_the_checkout_or_of_an_app(command: str) -> None:
+    """pgrep reads the pattern as an extended regular expression, which Python's agrees with for this one."""
+    assert re.search(rt.RUNNING_GAME_PATTERN, command)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "python3 tools/testmaps/run_test_map.py mymap --app /Applications/YR Remaster.app",
+        "/Applications/YR Remaster.app/Contents/MacOS/Launcher Graphics.Mode=Windowed Launch.Map=mymap",
+    ],
+)
+def test_running_game_pattern_passes_over_the_runner_and_the_apps_launcher(command: str) -> None:
+    assert not re.search(rt.RUNNING_GAME_PATTERN, command)

@@ -24,11 +24,18 @@ included, stays there: a run never changes the player's own settings.
 ``--headless`` plays the same game without a window, a picture or a sound, as fast as its ticks can be
 worked out: see ``headless.py``. Nothing is drawn, so a mistake in the code that draws stays hidden.
 
-The launcher needs ``dotnet`` on ``PATH``, as ``make`` does.
+``--app`` plays the map in a packaged app (``platform/macos/package-app.sh``) as a new account of the Mac
+would have it: from a home folder of its own under ``build/testmaps/app-home``, which holds the content and
+the map in the app's folder for the player's maps and nothing else, in an environment that names none of
+this account's tools, and from the root folder rather than this checkout. The pictures that a map's
+``InterfaceSteps`` take are kept with the logs.
+
+The launcher needs ``dotnet`` on ``PATH``, as ``make`` does; an app holds its own runtime.
 
 Exit codes: 0 when every run passed, 1 otherwise, and 2 without running anything when the launcher,
 ``dotnet`` or the headless platform is missing, the mod's manifest isn't one that ``headless.py`` can
-shorten the ticks in, no game content is installed, or a yr game was already running.
+shorten the ticks in, an app lacks a launcher that runs or a folder for the player's maps, the map isn't one
+of the test maps (``--app``), no game content is installed, or a yr game was already running.
 """
 
 from __future__ import annotations
@@ -56,9 +63,26 @@ LAUNCHER = REPO / "launch-game.sh"
 MOD = REPO / "mods" / "yr"
 HEADLESS_MOD = REPO / "build" / "testmaps" / "headless" / MOD.name
 HEADLESS_PLATFORM = REPO / "engine" / "bin" / "OpenRA.Platforms.Null.dll"
+# Where a home folder keeps the game's support folder.
+HOME_SUPPORT = pathlib.PurePosixPath("Library/Application Support/OpenRA")
 # The player's own OpenRA folder: the tools read its content and settings, and never write to it.
-USER_SUPPORT = pathlib.Path.home() / "Library" / "Application Support" / "OpenRA"
+USER_SUPPORT = pathlib.Path.home() / HOME_SUPPORT
 SUPPORT = REPO / "build" / "testmaps" / "support"
+APP_HOME = REPO / "build" / "testmaps" / "app-home"
+# The content that the app's own installer leaves for a new account (mods/yr-content/installer), and the HD
+# art, which the art tools make (tools/art) and no installer does.
+INSTALLED_CONTENT = (MOD.name,)
+HD_ART_CONTENT = f"{MOD.name}-hd"
+TEST_MAPS = MOD / "maps" / "test"
+# Where a packaged app keeps its parts.
+APP_LAUNCHER = pathlib.PurePosixPath("Contents/MacOS/Launcher")
+APP_MANIFEST = pathlib.PurePosixPath("Contents/Resources/mods") / MOD.name / "mod.yaml"
+# The system's own tools, as a new account's programs find them.
+SYSTEM_PATH = "/usr/bin:/bin:/usr/sbin:/sbin"
+# Where the Finder starts an app. Only the launcher starts there: it starts the game in the app's own folder.
+FILESYSTEM_ROOT = pathlib.Path("/")
+# Where InterfaceSteps saves its pictures, under the support folder, which the next run removes.
+PICTURES = pathlib.PurePosixPath("Captures/Interface")
 CONTENT_NAME = "Content"
 SETTINGS_NAME = "settings.yaml"
 LOGS_NAME = "Logs"
@@ -73,13 +97,18 @@ LUA_LOG_NAME = "lua.log"
 LUA_LOG_SUFFIX = ".lua.log"
 OUTPUT_LOG_SUFFIX = ".out.log"
 EXCEPTION_GLOB = "exception-*.log"
-RUNNING_GAME_PATTERN = "OpenRA.dll Game.Mod=yr"
+PICTURE_GLOB = "*.png"
+# A game of this checkout's launcher, or of a packaged app; pgrep reads it as an extended regular expression.
+RUNNING_GAME_PATTERN = "OpenRA.dll Game.Mod=yr|Contents/MacOS/game-host"
 # Game prints this when the platform it was asked for fails to start, before it tries the next one.
 FALLBACK_LINE = "Renderer initialization failed"
 LUA_ERROR_PREFIX = "Fatal Lua Error: "
 STOP_POLL_SECONDS = 0.2
 MIN_RUNS = 1
 PARAGRAPH_BREAK = "\n\n"
+
+# The entry of a mod's MapFolders for the maps that the player keeps in the support folder.
+USER_MAPS_PATTERN = re.compile(r"^\s*~?\^SupportDir\|(\S+):\s*User\s*$", re.MULTILINE)
 
 # A verdict line is the only place where a case name, its outcome and the script's own detail
 # message meet; group 1 tells which map wrote it.
@@ -164,9 +193,27 @@ def launch_args(map_name: str, support: pathlib.Path, extra: Sequence[str] = ())
     return [*game_args(support), *extra, f"Launch.Map={map_name}"]
 
 
+def app_args(map_name: str) -> list[str]:
+    """The launcher arguments of a packaged app's run of map_name.
+
+    The app names its own mod and finds its support folder in the home folder, as for a new account. The
+    window keeps the game off the rest of the screen, as in game_args.
+    """
+    return ["Graphics.Mode=Windowed", "Game.ViewportEdgeScroll=False", f"Launch.Map={map_name}"]
+
+
 def extra_args(*, headless_run: bool) -> list[str]:
     """The launcher arguments that a run has beyond the usual ones."""
     return headless.game_args(HEADLESS_MOD) if headless_run else []
+
+
+@dataclass(frozen=True)
+class AppRun:
+    """A packaged app, and the home folder and content mods of the new account that it plays a map for."""
+
+    bundle: pathlib.Path
+    home: pathlib.Path
+    content: Sequence[str]
 
 
 def prepare_support_dir(support: pathlib.Path, user_support: pathlib.Path) -> None:
@@ -175,19 +222,66 @@ def prepare_support_dir(support: pathlib.Path, user_support: pathlib.Path) -> No
     if not content.is_dir():
         raise FileNotFoundError(f"no game content at {content}")
 
-    # Unlinked first, so that removing the folder cannot reach the player's content through the link.
-    link = support / CONTENT_NAME
-    if link.is_symlink():
-        link.unlink()
-
+    # Removing a folder removes the links in it, and never what they lead to.
     if support.exists():
         shutil.rmtree(support)
 
     support.mkdir(parents=True)
-    link.symlink_to(content, target_is_directory=True)
+    (support / CONTENT_NAME).symlink_to(content, target_is_directory=True)
     settings = user_support / SETTINGS_NAME
     if settings.is_file():
         shutil.copyfile(settings, support / SETTINGS_NAME)
+
+
+def user_map_folder(manifest: str) -> pathlib.PurePosixPath:
+    """Where, under the support folder, the mod with the manifest `manifest` finds the player's maps."""
+    match = USER_MAPS_PATTERN.search(manifest)
+    if match is None:
+        raise ValueError("the mod's manifest names no folder for the player's maps")
+
+    return pathlib.PurePosixPath(match.group(1))
+
+
+def prepare_app_home(
+    home: pathlib.Path,
+    user_support: pathlib.Path,
+    map_folder: pathlib.Path,
+    user_maps: pathlib.PurePosixPath,
+    content_mods: Sequence[str],
+) -> pathlib.Path:
+    """Make `home` a fresh home folder, and return its support folder.
+
+    The support folder holds a link to the content of each of `content_mods` in `user_support`, and a copy of
+    `map_folder` among the player's maps. It starts from the engine's defaults: a new account has no settings,
+    and nobody answers its first questions, as a test map's game starts straight away.
+    """
+    sources = [user_support / CONTENT_NAME / mod for mod in content_mods]
+    if lack := next((source for source in sources if not source.is_dir()), None):
+        raise FileNotFoundError(f"no game content at {lack}")
+
+    # As in prepare_support_dir, removing the folder leaves the content its links lead to.
+    if home.exists():
+        shutil.rmtree(home)
+
+    support = home / HOME_SUPPORT
+    (support / CONTENT_NAME).mkdir(parents=True)
+    for source in sources:
+        (support / CONTENT_NAME / source.name).symlink_to(source, target_is_directory=True)
+
+    shutil.copytree(map_folder, support / user_maps / map_folder.name)
+    return support
+
+
+def app_environment(home: pathlib.Path) -> dict[str, str]:
+    """All of a packaged app's environment: a new account's home, and none of this account's tools.
+
+    Like the Finder, it names no language, which macOS's frameworks take from the account's settings.
+    """
+    return {
+        "HOME": str(home),
+        "PATH": SYSTEM_PATH,
+        "TMPDIR": os.environ.get("TMPDIR", "/tmp"),  # noqa: S108 - the system's own default
+    }
 
 
 def parse_lua_log(text: str, map_name: str) -> RunResult:
@@ -226,10 +320,10 @@ def test_lines(text: str, map_name: str) -> list[str]:
     return [line for line in text.splitlines() if line.startswith((prefix, LUA_ERROR_PREFIX))]
 
 
-def new_exception_logs(log_dir: pathlib.Path, since: float) -> list[pathlib.Path]:
-    """The exception logs written at or after `since`, by name."""
+def written_since(folder: pathlib.Path, pattern: str, since: float) -> list[pathlib.Path]:
+    """The files in `folder` that match `pattern` and were written at or after `since`, by name."""
     found: list[pathlib.Path] = []
-    for path in log_dir.glob(EXCEPTION_GLOB):
+    for path in folder.glob(pattern):
         try:
             mtime = path.stat().st_mtime
         except OSError:
@@ -248,14 +342,15 @@ def run_prefix(map_name: str, stamp: str, run: int) -> str:
 
 def keep_logs(
     lua_log: pathlib.Path | None,
-    exceptions: list[pathlib.Path],
+    others: list[pathlib.Path],
     keep_dir: pathlib.Path,
     *,
     map_name: str,
     stamp: str,
     run: int,
 ) -> list[pathlib.Path]:
-    """Copy this run's logs into keep_dir under names that say which run they came from.
+    """Copy this run's logs and `others`, its exception logs and pictures, into keep_dir under names that say
+    which run they came from.
 
     lua_log is None when the run never wrote one, so that an earlier run's log isn't kept as this
     run's.
@@ -269,7 +364,7 @@ def keep_logs(
         shutil.copy2(lua_log, target)
         copies.append(target)
 
-    for path in exceptions:
+    for path in others:
         target = keep_dir / f"{prefix}-{path.name}"
         shutil.copy2(path, target)
         copies.append(target)
@@ -305,12 +400,29 @@ def start_game(
 
     `env` adds variables to the game's environment, which is otherwise this process's own.
     """
-    # Its own process group, so stop() reaches the dotnet process the launcher starts. The arguments
-    # are launcher arguments, never shell words, so none of them can run anything.
+    return _start(
+        [str(LAUNCHER), *arguments], output, cwd=REPO, env=None if env is None else {**os.environ, **env}
+    )
+
+
+def start_app(app: AppRun, arguments: Sequence[str], output: BinaryIO) -> subprocess.Popen[bytes]:
+    """Start the packaged app's game with `arguments` and return the launcher process.
+
+    The game plays for the new account whose home folder is `app.home`, and its output goes to `output`.
+    """
+    launcher = app.bundle / APP_LAUNCHER
+    return _start([str(launcher), *arguments], output, cwd=FILESYSTEM_ROOT, env=app_environment(app.home))
+
+
+def _start(
+    command: Sequence[str], output: BinaryIO, *, cwd: pathlib.Path, env: Mapping[str, str] | None
+) -> subprocess.Popen[bytes]:
+    """Start `command` in a session and process group of its own, by which stop() finds the game it starts."""
+    # The arguments are launcher arguments, never shell words, so none of them can run anything.
     return subprocess.Popen(  # noqa: S603
-        [str(LAUNCHER), *arguments],
-        cwd=REPO,
-        env=None if env is None else {**os.environ, **env},
+        command,
+        cwd=cwd,
+        env=env,
         stdout=output,
         stderr=subprocess.STDOUT,
         start_new_session=True,
@@ -325,19 +437,50 @@ def launch(
 
 
 def stop(process: subprocess.Popen[bytes]) -> None:
-    """Terminate the game's process group, killing it if it ignores SIGTERM."""
-    # The whole group, even when the launcher already exited: the game it started may outlive it.
-    _signal_group(process, signal.SIGTERM)
+    """Terminate the game's process groups, killing what ignores SIGTERM; see game_groups."""
+    # The launcher's first, which then starts nothing that the listing below would miss. Its pid stays the
+    # session's id while anything in the session lives, so the listing finds only what the launcher started.
+    _signal_groups([process.pid], signal.SIGTERM)
+    groups = game_groups(process.pid)
+    _signal_groups(groups[1:], signal.SIGTERM)
 
     deadline = time.monotonic() + STOP_GRACE_SECONDS
-    while _group_alive(process) and time.monotonic() < deadline:
+    while _still_running(process, groups) and time.monotonic() < deadline:
         time.sleep(STOP_POLL_SECONDS)
 
-    if _group_alive(process):
-        _signal_group(process, signal.SIGKILL)
+    _signal_groups([group for group in groups if _group_alive(group)], signal.SIGKILL)
 
     # Reap the launcher whatever happened above so that no zombie is left behind.
     process.wait()
+
+
+def game_groups(launcher: int) -> list[int]:
+    """The process groups to stop a game in: the launcher's own first, then the others in its session.
+
+    The launcher leads a session of its own (see _start), which holds what it starts even once it has exited.
+    An app's launcher starts the game as a task, in a group of its own, and shows a crash prompt when the game
+    ends before it does.
+    """
+    groups = [launcher]
+    for pid, group in process_groups():
+        # A process may have ended since the listing, and another account's may not be asked.
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            if group not in groups and os.getsid(pid) == launcher:
+                groups.append(group)
+    return groups
+
+
+def process_groups() -> list[tuple[int, int]]:
+    """Each running process's pid and process group."""
+    ps = shutil.which("ps")
+    if ps is None:
+        raise RuntimeError("run_test_map needs ps to find the game a launcher started")
+
+    # Fixed arguments and no shell: nothing here comes from the command line.
+    listing = subprocess.run(  # noqa: S603
+        [ps, "-A", "-o", "pid=,pgid="], capture_output=True, text=True, check=True
+    ).stdout
+    return [(int(pid), int(group)) for pid, group in (line.split() for line in listing.splitlines())]
 
 
 def wait_for_result(
@@ -351,7 +494,9 @@ def wait_for_result(
     now: Callable[[], float] = time.monotonic,
     sleep: Callable[[float], None] = time.sleep,
 ) -> RunResult:
-    """Poll the game until its script is done or hits a Lua error, the game exits, or the timeout passes.
+    """Poll the game until its script is done or hits a Lua error, the game exits or crashes, or time is up.
+
+    A crash shows in its exception log: an app's launcher holds a prompt after its game crashes, and runs on.
 
     `headless_output` is what a headless game prints. The engine replaces a platform that fails by one with a
     window, so a game that hasn't named the headless one by the time its script starts is given up.
@@ -367,8 +512,17 @@ def wait_for_result(
             result = replace(result, drawn=fell_back(said) or not headless.draws_nothing(said))
 
         # A Lua error pauses the world but leaves the game running, so a run that already failed
-        # would otherwise sit here until its whole timeout ran out.
-        if result.done or result.drawn or result.lua_errors or exited or now() - started_at > timeout:
+        # would otherwise sit here until its whole timeout ran out. So would a crash in an app, whose
+        # launcher holds a crash prompt rather than exit.
+        crashed = bool(written_since(lua_log.parent, EXCEPTION_GLOB, launched_at))
+        if (
+            result.done
+            or result.drawn
+            or result.lua_errors
+            or exited
+            or crashed
+            or now() - started_at > timeout
+        ):
             return result
 
         sleep(POLL_SECONDS)
@@ -383,8 +537,12 @@ def run_once(
     timeout: float,
     stamp: str,
     headless_run: bool = False,
+    app: AppRun | None = None,
 ) -> RunResult:
-    """One game launch of map_name in the support folder `support`; prints its TEST lines and verdict."""
+    """Play map_name once, and print its TEST lines and verdict.
+
+    The game runs in the support folder `support`, by the packaged app `app` if one is given.
+    """
     logs = support / LOGS_NAME
     lua_log = logs / LUA_LOG_NAME
     keep.mkdir(parents=True, exist_ok=True)
@@ -392,7 +550,10 @@ def run_once(
     launched_at = time.time()
 
     with output_log.open("wb") as output:
-        process = launch(map_name, output, support, extra_args(headless_run=headless_run))
+        if app is None:
+            process = launch(map_name, output, support, extra_args(headless_run=headless_run))
+        else:
+            process = start_app(app, app_args(map_name), output)
         try:
             result = wait_for_result(
                 process,
@@ -408,8 +569,11 @@ def run_once(
             stop(process)
 
     text = _read_log(lua_log, launched_at)
-    exceptions = new_exception_logs(logs, launched_at)
-    copies = keep_logs(lua_log if text else None, exceptions, keep, map_name=map_name, stamp=stamp, run=run)
+    others = [
+        *written_since(logs, EXCEPTION_GLOB, launched_at),
+        *written_since(support / PICTURES, PICTURE_GLOB, launched_at),
+    ]
+    copies = keep_logs(lua_log if text else None, others, keep, map_name=map_name, stamp=stamp, run=run)
 
     for line in test_lines(text, map_name):
         print(line)
@@ -425,20 +589,31 @@ def run_once(
     return result
 
 
-def missing(*, headless_run: bool) -> str | None:
-    """What this Mac lacks for a run to start, or None when everything is there."""
-    if not LAUNCHER.exists():
-        return f"no launcher at {LAUNCHER}"
+def missing(*, headless_run: bool, app: AppRun | None = None) -> str | None:
+    """What this Mac lacks for a run to start, or None when everything is there.
 
-    if not dotnet_on_path():
+    The run is the launcher's, or the packaged app `app`'s if one is given.
+    """
+    if app is not None:
+        launcher = app.bundle / APP_LAUNCHER
+        if not launcher.is_file() or not os.access(launcher, os.X_OK):
+            return f"no launcher that runs in {app.bundle}"
+    elif not LAUNCHER.exists():
+        return f"no launcher at {LAUNCHER}"
+    elif not dotnet_on_path():
         return "dotnet is not on PATH, and the launcher needs it"
 
     if headless_run and not HEADLESS_PLATFORM.exists():
         # The game would start all the same, in a window and at a speed that nobody can watch.
         return f"no headless platform at {HEADLESS_PLATFORM}; run make"
 
-    if not (USER_SUPPORT / CONTENT_NAME).is_dir():
-        return f"no game content at {USER_SUPPORT / CONTENT_NAME}"
+    content_mods = () if app is None else app.content
+    for content in [
+        USER_SUPPORT / CONTENT_NAME,
+        *(USER_SUPPORT / CONTENT_NAME / mod for mod in content_mods),
+    ]:
+        if not content.is_dir():
+            return f"no game content at {content}"
 
     return None
 
@@ -473,12 +648,37 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="play without a window, a picture or a sound, as fast as the game can be worked out",
     )
+    parser.add_argument(
+        "--app",
+        type=pathlib.Path,
+        metavar="APP",
+        help="play in this packaged app, such as '/Applications/YR Remaster.app', as a new account would",
+    )
+    parser.add_argument(
+        "--hd-art",
+        action="store_true",
+        help="with --app: give the new account the HD art too, which no installer gives it",
+    )
     parser.add_argument("--dry-run", action="store_true", help="print what would run and exit")
 
     args = parser.parse_args(argv)
 
     if args.runs < MIN_RUNS:
         parser.error(f"--runs must be at least {MIN_RUNS}, got {args.runs}")
+
+    if args.app is not None and args.headless:
+        parser.error("--app plays in a window: a packaged app has no headless platform")
+
+    if args.hd_art and args.app is None:
+        parser.error("--hd-art gives HD art to a packaged app's new account: it needs --app")
+
+    if args.app is not None:
+        content = (*INSTALLED_CONTENT, HD_ART_CONTENT) if args.hd_art else INSTALLED_CONTENT
+        # Absolute, as the app starts from the root folder rather than from here.
+        app = AppRun(args.app.resolve(), APP_HOME, content)
+        return run_in_app(
+            args.map, app, runs=args.runs, keep=args.keep, timeout=args.timeout, dry_run=args.dry_run
+        )
 
     if args.dry_run:
         extra = extra_args(headless_run=args.headless)
@@ -487,12 +687,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"keep: {args.keep}")
         return EXIT_PASSED
 
-    if lack := missing(headless_run=args.headless):
-        print(f"run_test_map: {lack}", file=sys.stderr)
-        return EXIT_ERROR
-
-    if game_is_running():
-        print("a yr game is already running; close it first", file=sys.stderr)
+    if refused(headless_run=args.headless):
         return EXIT_ERROR
 
     if args.headless:
@@ -502,43 +697,92 @@ def main(argv: list[str] | None = None) -> int:
             print(f"run_test_map: {error}", file=sys.stderr)
             return EXIT_ERROR
 
-    stamp = time.strftime("%Y%m%dT%H%M%S")
-    results = []
-    for run in range(1, args.runs + 1):
-        # Fresh for every run, so that no run starts from what an earlier one wrote.
+    def one(run: int, stamp: str) -> RunResult:
         prepare_support_dir(SUPPORT, USER_SUPPORT)
-        results.append(
-            run_once(
-                args.map,
-                run,
-                support=SUPPORT,
-                keep=args.keep,
-                timeout=args.timeout,
-                stamp=stamp,
-                headless_run=args.headless,
-            )
+        return run_once(
+            args.map,
+            run,
+            support=SUPPORT,
+            keep=args.keep,
+            timeout=args.timeout,
+            stamp=stamp,
+            headless_run=args.headless,
         )
 
-    passed = sum(1 for result in results if result.passed)
-    print(f"{passed}/{args.runs} runs passed")
-
-    return EXIT_PASSED if passed == args.runs else EXIT_FAILED
+    return play(args.runs, one)
 
 
-def _signal_group(process: subprocess.Popen[bytes], sig: signal.Signals) -> None:
-    """Send `sig` to the game's whole process group."""
-    # The group may have exited since it was last checked; see _group_alive for PermissionError.
-    with contextlib.suppress(ProcessLookupError, PermissionError):
-        os.killpg(process.pid, sig)
-
-
-def _group_alive(process: subprocess.Popen[bytes]) -> bool:
-    """True while the launcher or anything else in its process group still runs."""
-    if process.poll() is None:
+def refused(*, headless_run: bool, app: AppRun | None = None) -> bool:
+    """Whether no run may start, as this Mac lacks something or a yr game is already running; prints why."""
+    if lack := missing(headless_run=headless_run, app=app):
+        print(f"run_test_map: {lack}", file=sys.stderr)
         return True
 
+    if game_is_running():
+        print("a yr game is already running; close it first", file=sys.stderr)
+        return True
+
+    return False
+
+
+def play(runs: int, one: Callable[[int, str], RunResult]) -> int:
+    """Play `runs` runs, each by one(run, stamp), and print how many passed; returns main's exit code."""
+    stamp = time.strftime("%Y%m%dT%H%M%S")
+    # Each run prepares its folder afresh, so that no run starts from what an earlier one wrote.
+    passed = sum(1 for run in range(1, runs + 1) if one(run, stamp).passed)
+    print(f"{passed}/{runs} runs passed")
+    return EXIT_PASSED if passed == runs else EXIT_FAILED
+
+
+def run_in_app(
+    map_name: str, app: AppRun, *, runs: int, keep: pathlib.Path, timeout: float, dry_run: bool
+) -> int:
+    """Play the test map map_name `runs` times in the packaged app of `app`; returns main's exit code."""
+    map_folder = TEST_MAPS / map_name
+    if dry_run:
+        print(" ".join([str(app.bundle / APP_LAUNCHER), *app_args(map_name)]))
+        print(f"home folder: {app.home}, with the content of {', '.join(app.content)}")
+        print(f"keep: {keep}")
+        return EXIT_PASSED
+
+    if refused(headless_run=False, app=app):
+        return EXIT_ERROR
+
+    if not map_folder.is_dir():
+        print(f"run_test_map: no test map {map_name} in {TEST_MAPS}", file=sys.stderr)
+        return EXIT_ERROR
+
     try:
-        os.killpg(process.pid, 0)
+        user_maps = user_map_folder((app.bundle / APP_MANIFEST).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        print(f"run_test_map: {app.bundle}: {error}", file=sys.stderr)
+        return EXIT_ERROR
+
+    def one(run: int, stamp: str) -> RunResult:
+        support = prepare_app_home(app.home, USER_SUPPORT, map_folder, user_maps, app.content)
+        return run_once(map_name, run, support=support, keep=keep, timeout=timeout, stamp=stamp, app=app)
+
+    return play(runs, one)
+
+
+def _signal_groups(groups: Sequence[int], sig: signal.Signals) -> None:
+    """Send `sig` to each of the game's process groups, in their order."""
+    for group in groups:
+        # The group may have exited since it was last checked; see _group_alive for PermissionError.
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            os.killpg(group, sig)
+
+
+def _still_running(process: subprocess.Popen[bytes], groups: Sequence[int]) -> bool:
+    """True while the launcher, or anything in the game's process groups, still runs."""
+    # Polling first reaps a launcher that has exited: until then, Linux still counts it in its group.
+    return process.poll() is None or any(_group_alive(group) for group in groups)
+
+
+def _group_alive(group: int) -> bool:
+    """True while anything in process group `group` still runs."""
+    try:
+        os.killpg(group, 0)
     except ProcessLookupError:
         return False
     except PermissionError:

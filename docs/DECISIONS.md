@@ -2705,6 +2705,25 @@ nor without a window, where the steps' waits, on the clock, would also outlast c
 picture step waits until its file appears, which the engine fills in the same call, milliseconds before a run can
 end.
 
+## D-248 — The app's final check runs by itself (2026-12-24, M11b)
+Context: D-227 moved Wenbo's two skirmishes, and the issues from his notes, to M11's final check, beside his
+trial of the app in a second Mac account. On 24 December he asked for both to run without him: "Can you automate
+these tests? I don't want to play myself", and then "can you automate the M11 yourself".
+Decision: the app in `/Applications` plays test maps by itself through `run_test_map.py --app`, as a new account
+would: from a fresh home folder that holds the map and only the content that the app's installer installs, with
+no settings and none of this account's tools, from the root folder (`design/mac-app.md`, "Playing test maps in
+the app"). His copy of the game passes the installer's check, and the files it would copy are the ones that this
+account's content holds, so the content is the installer's own. Four AIs play `four-sides` to its end and
+`skirmish` for twenty minutes with the HD art, and the Cheats tab's maps click through the tab. The games take
+their own pictures (D-247), which go to Wenbo, not into git.
+Rejected: a real second account, which needs an administrator's password and a change to the system's users;
+clicking through the game from outside it, which needs his grant for each app and his screen while it runs;
+keeping the play-test for him, which he declined.
+Consequences: nobody judges whether the game feels like Yuri's Revenge: the AI games show that it plays to the
+end without an error, and the pictures show how it looks. The installer's buttons were clicked in M11a's
+rehearsal, with stand-ins for the archives, and not with his. Whatever he notes when he plays becomes an issue,
+as before.
+
 ## D-139 — A garrisoned building lets its soldiers in itself (2026-12-20, M5)
 Context: the original's soldiers walk into civilian buildings, which become theirs, fire from
 them in turn, and leave them neutral again. The engine boards passengers only into allied
@@ -3586,6 +3605,7 @@ the finished app are all in one place.
 Rejected: keeping M5 open until he plays, which leaves a finished milestone marked as in progress for
 weeks; dropping the play-test, which only he can judge.
 Consequences: what his notes find is fixed in M11 or later, not in M5's branches, which are merged.
+*Superseded by D-248*, at his word: the skirmishes and the trial run by themselves.
 
 ## D-228 — A psychic's takeover is an attack that does no harm (2026-12-23, M9)
 Context: in the original a psychic takes a unit over with a shot. A mission can be won as a house of
