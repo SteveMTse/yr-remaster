@@ -314,14 +314,15 @@ Container@PLAYER_WIDGETS:
 							ImageCollection: stance-icons
 							ImageName: hold-fire
 		# On a compact screen the sidebar is a drawer (docs/design/adaptive-ui.md): it shows while open, and the rail
-		# at its left edge, with the game's menu and the drawer's tab, moves with it.
+		# at its left edge, with the game's menu and the drawer's tab, moves with it. Closed, the sidebar ticks on,
+		# for the radar's and the cash counter's sounds.
 		Container@SIDEBAR_DRAWER:
 			Logic: SidebarDrawerLogic
 				HideWhileOpen: CONTROL_GROUP_STRIP
 			Width: WINDOW_WIDTH
 			Height: WINDOW_HEIGHT
 			Children:
-				Container@SIDEBAR:
+				TickWhileHiddenContainer@SIDEBAR:
 					X: WINDOW_WIDTH - WIDTH
 					Width: 234 * (WINDOW_HEIGHT >= 600) + 468 * (WINDOW_HEIGHT < 600)
 					Height: WINDOW_HEIGHT
