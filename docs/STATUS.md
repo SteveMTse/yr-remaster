@@ -10,7 +10,7 @@ _Claude Code updates this file at the end of every session and every milestone._
 - **Merged into `main`:** everything up to #118, and #110 (24 December): M0 to M4, M5a to M5k, M6a to M6g, M7
   to M10, M11a to M11c, M12 and M13a to M13c2. Before M9's six PRs went in, each of their commits passed CI's
   checks on its own, and so did their merge with `main`.
-- **Up for merge:** M13d, the game's files from the Files app (#119), after M11b.
+- **Up for merge:** M13d, the game's files from the Files app (#119).
 - **Played again after the true speeds:** on `main`, every mission of both campaigns of Yuri's Revenge is still won
   and lost on hard, now that units move at the original's speeds (task 112).
 - **Left for the Mac version:** nothing. What Wenbo notes when he plays becomes an issue (D-248); the known gaps
