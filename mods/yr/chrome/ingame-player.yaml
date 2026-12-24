@@ -3,6 +3,8 @@
 # (docs/design/adaptive-ui.md). On a screen that isn't compact every widget stands where ra2 has it. The layout
 # expressions count a comparison as 1 where it holds and 0 where it doesn't, so
 # `a * (WINDOW_HEIGHT >= 600) + b * (WINDOW_HEIGHT < 600)` is a on a screen that isn't compact and b on one that is.
+# On a compact screen under 700 wide, the closed screen of a foldable iPhone, the support powers and their timers
+# stand below touch.yaml's strip of control groups, where `+ c * (WINDOW_WIDTH < 700)` adds c (D-287).
 Container@PLAYER_WIDGETS:
 	Logic: LoadIngameChatLogic
 	Children:
@@ -20,7 +22,7 @@ Container@PLAYER_WIDGETS:
 		Container@SUPPORT_POWERS:
 			Logic: SupportPowerBinLogic
 			X: 10 * (WINDOW_HEIGHT >= 600) + 54 * (WINDOW_HEIGHT < 600)
-			Y: 10
+			Y: 10 + 54 * (WINDOW_WIDTH < 700)
 			Children:
 				SupportPowers@SUPPORT_PALETTE:
 					IconSize: 60, 48
@@ -43,7 +45,7 @@ Container@PLAYER_WIDGETS:
 							ImageName: background-supportoverlay
 		SupportPowerTimer@SUPPORT_POWER_TIMER:
 			X: 80 * (WINDOW_HEIGHT >= 600) + 124 * (WINDOW_HEIGHT < 600)
-			Y: 10
+			Y: 10 + 54 * (WINDOW_WIDTH < 700)
 			Order: Descending
 		Image@COMMAND_BAR_BACKGROUND:
 			Logic: AddFactionSuffixLogic, HideOnCompactScreenLogic
