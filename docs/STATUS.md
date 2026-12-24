@@ -4,17 +4,19 @@ _Claude Code updates this file at the end of every session and every milestone._
 
 ## Current
 
-- **Milestone:** M9, the Allied campaign of the first Red Alert 2, is finished and up for merge as six stacked PRs,
-  `m9a-first-game-maps` to `m9f-particle-systems` ([report](reports/M9.md)); M10 comes next. Beside it the iOS port
-  goes on in a session and worktree of its own.
-- **Merged into `main`:** everything up to #103 (22 December): M0 to M4, M5a to M5j, M6a to M6f, M7, M8 and M11a.
-  The nine PRs of 22 December were first merged together in a scratch worktree, where CI's checks and every
-  self-checking test map passed.
-- **Up for merge:** M6g, a high bridge's pieces among copies of themselves (task 128, D-168), and the low
-  bridges lifted above the ground, whole in HD (task 129, D-169).
+- **Milestone:** M10, the Soviet campaign of the first Red Alert 2, is finished and up for merge as
+  `m10-soviet-campaign` ([report](reports/M10.md)). M9, its Allied campaign, went into `main` on 24 December as
+  #111 to #116. M11b, the Mac version's last part, comes next. Beside them the iOS port goes on in a session and
+  worktree of its own.
+- **Merged into `main`:** everything up to #117 but #110 (24 December): M0 to M4, M5a to M5k, M6a to M6g, M7 to
+  M9, M11a, M12 and M13a to M13c2. Before M9's six PRs went in, each of their commits passed CI's checks on its
+  own, and so did their merge with `main`.
+- **Up for merge:** M10, and M11c, the cheats (#110), which waits for a look at its Cheats tab in the game, by
+  Wenbo's OK to click in the game's window.
 - **Played again after the true speeds:** on `main`, every mission of both campaigns of Yuri's Revenge is still won
   and lost on hard, now that units move at the original's speeds (task 112).
-- **Left for the Mac version:** M10; the rest of M11, whose final check has Wenbo's two skirmishes (D-227).
+- **Left for the Mac version:** M11b, the app's first run with the real archives, whose final check has Wenbo's
+  two skirmishes (D-227); and the look at M11c's Cheats tab.
 - **Scope (22 December):** each milestone stops at PLAN.md's acceptance criteria, and what a review finds beyond them
   is a known gap in its report. Wenbo: "High quality work is still expected. But don't overdo it."
 - **In parallel (D-087):** sessions work in worktrees of their own under the main checkout's git-ignored
@@ -46,12 +48,12 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M6 | HD art | ✅ merged: M6a (#54–#56), M6b (#65, #66), M6c (#96), M6d (#99), M6e (#102), M6f (#103) and M6g (#104, main 2af86791), in the two styles you picked (D-162) | [M6a](reports/M6a.md), [M6b](reports/M6b.md) |
 | M7 | Campaign framework + YR Allied | ✅ merged (#69–#83) | [M7](reports/M7.md) |
 | M8 | YR Soviet campaign | ✅ merged (#84–#88, #90, #92, #94) | [M8](reports/M8.md) |
-| M9 | RA2 Allied campaign | 🟢 up for merge: `m9a` to `m9f`, six stacked PRs; every mission won and lost by its own triggers on every difficulty | [M9](reports/M9.md) |
-| M10 | RA2 Soviet campaign | ⬜ | |
-| M11 | macOS .app — Mac version complete | 🟡 M11a (#61) merged, built for real; the rest waits for the campaigns and M6's art | [M11a](reports/M11a.md) |
+| M9 | RA2 Allied campaign | ✅ merged (#111–#116); every mission won and lost by its own triggers on every difficulty | [M9](reports/M9.md) |
+| M10 | RA2 Soviet campaign | 🟢 up for merge: `m10-soviet-campaign`; every mission won and lost by its own triggers on every difficulty | [M10](reports/M10.md) |
+| M11 | macOS .app — Mac version complete | 🟡 M11a (#61) merged, built for real; M11b, the first run with the real archives, ends it with Wenbo's two skirmishes (D-227) | [M11a](reports/M11a.md) |
 | M11c | Cheats (D-246) | 🟡 in review: built, tested and reviewed; the Cheats tab's drawn check waits for Wenbo's OK to click in the game's window | [M11c](reports/M11c.md) |
-| M12 | iOS feasibility spike | 🟡 up for merge (#105): passes on the iPad and iPhone simulators and on Wenbo's iPhone, the menu, a map, units ordered by touch; a Go for M13 | [M12](reports/M12.md) |
-| M13 | iOS full port | ⬜ | |
+| M12 | iOS feasibility spike | ✅ merged (#105): passes on the iPad and iPhone simulators and on Wenbo's iPhone, the menu, a map, units ordered by touch; a Go for M13 | [M12](reports/M12.md) |
+| M13 | iOS full port | 🟡 M13a (#107), M13b (#108), M13c1 (#109) and M13c2 (#117) merged; the rest goes on in a session of its own | [M13a](reports/M13a.md), [M13b](reports/M13b.md), [M13c1](reports/M13c1.md), [M13c2](reports/M13c2.md) |
 | M14 | Cutscenes (stretch) | ⬜ | |
 
 ## Current milestone tasks (M4d)
@@ -69,6 +71,20 @@ _Claude Code updates this file at the end of every session and every milestone._
 - [x] Screenshots; the independent reviews and their fixes; report; PR
 
 M3c's report outlines M4e to M4g, which D-087 builds beside M5 and M6.
+
+## M10 tasks
+
+Branch `m10-soviet-campaign`, begun on M9's tip `ff18e7f1`: the first game's Soviet campaign, whose missions M9's
+import builds beside its Allied ones ([report](reports/M10.md)). It began on 24 December, beside M9's pull requests.
+
+- [x] A worktree on M9's final tree, its engine and import cloned from M9's; built; a test map of M9's played
+- [x] Every mission played by the driver to a win and to a loss on easy, medium and hard, goal by goal: every game
+      passed, with no script error and no crash
+- [x] The objectives against the owner's strings, the first game's tech, the menu, the play-through notes (private
+      checks; those of the objectives and the tech fail on a planted mistake)
+- [x] The start of each mission as the game draws it, from a replay, because the screen was locked
+- [x] The feature inventory's rows that the campaigns settle
+- [x] The independent review; report
 
 ## M12 tasks
 
