@@ -25,6 +25,58 @@ crate.unit:
 	GiveUnitCrateAction:
 		Units: mtnk
 
+# The crates of the later campaigns (docs/design/mission-player.md). How far a gift reaches comes from the original's
+# rules through the import; what a gift does to whom gets it is upstream's, as for the crates of a skirmish.
+crate.armor:
+	Inherits: ^Crate
+	RenderSprites:
+		Image: crate
+	GrantConditionAroundCrateAction:
+		Condition: crate-damage
+		Range: 2c0
+		Sequence: armor
+
+crate.firepower:
+	Inherits: ^Crate
+	RenderSprites:
+		Image: crate
+	GrantConditionAroundCrateAction:
+		Condition: crate-firepower
+		Range: 2c0
+		Sequence: fpower
+
+crate.speed:
+	Inherits: ^Crate
+	RenderSprites:
+		Image: crate
+	GrantConditionAroundCrateAction:
+		Condition: crate-speed
+		Range: 2c0
+		Sequence: speed
+
+crate.veteran:
+	Inherits: ^Crate
+	RenderSprites:
+		Image: crate
+	LevelUpAroundCrateAction:
+		Levels: 1
+		Range: 2c0
+		Sequence: levelup
+
+crate.healbase:
+	Inherits: ^Crate
+	RenderSprites:
+		Image: crate
+	HealActorsCrateAction:
+		Sequence: heal
+
+crate.invulnerability:
+	Inherits: ^Crate
+	RenderSprites:
+		Image: crate
+	CrateAction:
+		Sequence: armor
+
 # What a spy who enters a Yuri tech centre gives its player, as upstream's proxies do for the other sides' tech centres.
 yuri.tech.infiltrated:
 	AlwaysVisible:

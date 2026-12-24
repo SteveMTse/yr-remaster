@@ -282,6 +282,16 @@ them already, from the pathfinder to the shroud, to do so anew.
 **An explosion's weapon.** The original names it by its number in a list that its engine makes as it reads the rules,
 and that no file holds. The importer drops the number, and `MissionExplosion` is seen and heard and hurts nobody.
 
+**Crates.** `CreateCrate` puts down the actor that `MissionTriggers: Crates:` names for the original's kind of crate.
+The crates that make units better give it to all who stand around them on the ground as one is taken, whoever they
+belong to, as the original's do, where the engine's give only to the taker's house: `GrantConditionAroundCrateAction`
+gives for good a condition of `^CrateStatModifiers`, by which a unit takes less harm, does more or goes faster, and
+`LevelUpAroundCrateAction` gives a rank. How far they reach comes from the original's rules (`CrateRadius`); what a
+gift does is upstream's, as in a skirmish, for the original's numbers for it aren't imported. Its taker gets it once,
+even where a soldier's place in its cell leaves it outside of a small reach, and a unit in the air above gets nothing.
+The crate that heals is the engine's: all that the taker's house has is whole again, wherever it is. The one that
+should make units invulnerable only shows its animation, as in the original, where it does nothing more.
+
 **Who may do what.** An action that changes the world runs the same on every machine. One that only the player notices
 (a sound, the camera, a flash) may look at the local player, and then may not touch the world or `SharedRandom`.
 
@@ -1054,6 +1064,9 @@ How a mission's map, its rules, its players and its ground come from the player'
 | A trigger destroys a lamp | it is gone, with its light, and what waits for its end springs | test map |
 | A waypoint lies outside the map | its units arrive on the nearest cell inside | test map |
 | The unit of a crate fits on no cell around it | the crate gives nothing, and is gone, as the engine's own | — |
+| Another house's unit stands beside a crate as it is taken | it gets what the crate gives, as the taker does | test map |
+| A helicopter hovers above a crate as it is taken | it gets nothing | test map |
+| A building stands beside a crate that gives a rank | it stands as it stood | test map |
 | Time is added to a countdown that ran out | it stands with that time until a trigger starts it, and then runs out once more | unit test, test map |
 | A house prefers a kind of thing that its enemy has none of | its superweapons aim at the enemy's dearest building | test map |
 | A building that a trigger turned off changes hands | it stays off, as an actor keeps its conditions when it changes hands | test map |

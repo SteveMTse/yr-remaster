@@ -69,6 +69,12 @@ World:
 		Crates:
 			Money: crate.money
 			Unit: crate.unit
+			Armor: crate.armor
+			Firepower: crate.firepower
+			Speed: crate.speed
+			Veteran: crate.veteran
+			HealBase: crate.healbase
+			Invulnerability: crate.invulnerability
 	MissionTeams:
 		Plane: pdplane
 	MissionHouses:
