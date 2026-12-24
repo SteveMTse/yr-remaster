@@ -4256,9 +4256,16 @@ off for the tests: a suspension with the screen locked wasn't tried.
 Context: after M13c's adaptive screens Wenbo asked for menus and a battlefield that fit a phone the way recent
 phone games do, on iOS and iPadOS. The layout is his to judge (CLAUDE.md §2), so the Design canvas "YR remaster:
 phone and iPad layout options" drew three in-game options and two main menus on the iPhone, the iPad and the open
-and closed iPhone Duo, with placeholders for the game's art. Decision: he picked in-game option A, the minimap in a
-corner and the build bar along the bottom edge, and main menu 2, a list at the left with the chosen mode's preview
-at the right. M13f builds both. Rejected: option B, the minimap and build cards in a column at the right, closest
-to the original's sidebar; option C, the battlefield alone with a build panel on demand; main menu 1, a Continue
-card and a card for each mode. Consequences: M13c's drawer from the right edge and its command column give way to
-the bottom bar on phones and the iPad; the menus' screens follow menu 2's list and preview.
+and closed iPhone Duo, with placeholders for the game's art.
+Decision: he picked in-game option A, the minimap in a corner and the build bar along the bottom edge, and main
+menu 2, a list at the left with the chosen mode's preview at the right. Asked then about two things that the
+canvas left out, he picked the unit commands in a column at the right edge, under the game's menu button, with the
+four most used and a button that opens the rest, and placing a building by dragging its outline and confirming
+with a check mark or cancelling with an X, in place of tap-to-place. M13f builds all four
+(`design/ios-layouts.md`).
+Rejected: option B, the minimap and build cards in a column at the right, closest to the original's sidebar;
+option C, the battlefield alone with a build panel on demand; main menu 1, a Continue card and a card for each
+mode; the commands in a row above the build bar while units are selected, or in the long-press ring alone; keeping
+tap-to-place.
+Consequences: M13c's drawer from the right edge and its command column give way to the bottom bar on phones and
+the iPad; the menus' screens follow menu 2's list and preview.
