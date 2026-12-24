@@ -168,9 +168,9 @@ the rest. Its parts are PRs of their own, in this order:
     - [x] the device test removes no file from a device (D-281), found by M13b's first two runs
           on Wenbo's iPhone; then M13c1's touch test, all ten cases, passes on his iPhone too
     - [x] report (`reports/M13c1.md`)
-    - [ ] PR, against main
-    - [ ] Wenbo's pick of the iPad's UI scale, 100 % or 125 %, the two that the engine allows
-          there, from screenshots; the iPhone's stays 1, the only one it allows
+    - [x] PR #109, against main
+    - [x] Wenbo's pick of the iPad's UI scale: 125 % (23 Dec), which the host asks for at the
+          first start (D-282); the smaller iPads and the iPhones stay at 100 %
   - [ ] M13c2: the menus on a skirmish's path on the iPhone; the forced mouse settings hidden;
         tooltips on a touch screen; the observer's chrome
 - [ ] M13d, game files installed from the Files app, checked by name and hash
