@@ -1,0 +1,15 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, cheats-tab-skirmish.lua
+	MissionData:
+		Briefing: Drawn regression test for the game menu's Cheats tab in a skirmish. Runs by itself in a window, writes its results to lua.log and its pictures to Captures/Interface.
+	# Opens the Cheats tab, which has no win mission outside a mission and greys out promote while nothing is selected,
+	# gives cash and goes back to the game.
+	InterfaceSteps:
+		StartTick: 25
+		Steps: click DEBUG_BUTTON, wait 1500, hidden WIN_MISSION, disabled PROMOTE_SELECTED, picture skirmish-cheats-tab, click GIVE_CASH, wait 500, click RESUME
+
+Player:
+	# As if the lobby's Cheats checkbox were ticked: a skirmish starts without the cheats.
+	DeveloperMode:
+		CheckboxEnabled: True
