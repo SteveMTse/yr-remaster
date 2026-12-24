@@ -44,8 +44,4 @@ WorldLoaded = function()
 	end
 
 	ShowNext(1)
-
-	-- A save of the map runs this again as it loads: the iOS app's life-cycle test (platform/ios/device-test.sh)
-	-- finds the line in the log of the start that resumed the game.
-	print("perf-skirmish started")
 end

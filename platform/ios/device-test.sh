@@ -11,9 +11,7 @@
 #   KeyboardTests   M13b's on-screen keyboard in the skirmish lobby
 #   ListTests       M13b's lists: a finger drags the lobby's faction list, and a tap chooses from it
 #   SkirmishTests   M13e's skirmish by touch on its test map (mods/yr/maps/test/touch-skirmish), put in and taken out,
-#                   its settings kept and its verdicts read, as for TouchTests (D-261). Its half minute in the
-#                   background makes the game save itself, so the game's autosave and its mark to be resumed are
-#                   kept aside and put back too
+#                   its settings kept and its verdicts read, as for TouchTests (D-261)
 #   PerformanceTests
 #                   M13e's frame rate and memory on the renderers' benchmark map (mods/yr/maps/test/perf-skirmish),
 #                   put in and taken out as for TouchTests, played to its end at the app's own settings, which are
@@ -22,8 +20,11 @@
 #                   script fails if the game didn't reach its end
 #   LifecycleTests  M13a's life cycle on the same map: ten minutes in the background, then the restore after iOS ends
 #                   the app. The run's log goes to build/perf/ios/ as for PerformanceTests, and the script fails if
-#                   the game stood still after the return or wasn't resumed at the next start. The autosave is kept
-#                   aside and put back as for SkirmishTests
+#                   the game stood still after the return, or if the next start's debug.log lacks the line that the
+#                   game writes once it has resumed the save, which also gives the restore's time
+# A game that a test plays saves itself whenever the app leaves the screen, as for a call, an alert or Control
+# Center, over the player's autosave, so each test that plays a map keeps the autosave and its mark to be resumed
+# aside, with its settings, and puts them back.
 # The lobby's two play an iPhone's compact lobby as well as a larger screen's (D-283); their settings are kept aside
 # and put back as for TouchTests, and so is the skirmish lobby that the engine saves at each change in it, so that
 # they start from the engine's own lobby.
@@ -32,10 +33,11 @@
 # is; on a device Xcode makes its profile on the first run, which needs this Mac unlocked. A device must be
 # unlocked, with Auto-Lock set to Never, as the life-cycle test leaves it alone for ten minutes: the script refuses
 # a locked one. The screens that the test keeps go to build/screens/ios-device-test/TEST/, each as NAME.png.
-# The game's files that a test changes are kept aside in build/ios/device-test-kept/, each under its path in the
-# game's container, until it is back in its place. No run empties that folder: a file that a run couldn't put back
-# stays there, the only copy of the game's own, and the next run refuses to start until it has been copied back
-# (xcrun devicectl device copy to) and the folder removed.
+# The game's files that a test changes are kept aside in ~/Library/Application Support/yr-remaster/device-test-kept/,
+# in a folder for each device, outside any checkout, each under its path in the game's container, until it is back in
+# its place. No run empties that folder: a file that a run couldn't put back stays there, the only copy of the game's
+# own, and the next run on that device refuses to start until it has been copied back (xcrun devicectl device copy
+# to) and the folder removed. The copies are made in a .partial folder that becomes the kept one once all are made.
 #
 # Usage: platform/ios/device-test.sh TEAM DEVICE [TEST]
 #   TEAM    the ten-character ID of the team that signs the game, as provision.sh takes it
@@ -61,23 +63,14 @@ fi
 team=$1
 device=$2
 test=${3:-UnitOrderTests}
-# The test map that each test plays, whether it plays in the skirmish lobby, and whether the app leaves the screen
-# during a game, which then saves itself (InterruptedGame).
+# The test map that each test plays, and whether it plays in the skirmish lobby.
 map_name=
 lobby_test=false
-saves_game=false
 case $test in
 UnitOrderTests) ;;
 TouchTests) map_name='touch' ;;
-SkirmishTests)
-	map_name='touch-skirmish'
-	saves_game=true
-	;;
-PerformanceTests) map_name='perf-skirmish' ;;
-LifecycleTests)
-	map_name='perf-skirmish'
-	saves_game=true
-	;;
+SkirmishTests) map_name='touch-skirmish' ;;
+PerformanceTests | LifecycleTests) map_name='perf-skirmish' ;;
 KeyboardTests | ListTests) lobby_test=true ;;
 *)
 	usage >&2
@@ -152,7 +145,7 @@ if [[ $platform == simulator ]]; then
 	fi
 	put_app_file() {
 		local container
-		container=$(app_container)
+		container=$(app_container) || return 1
 		rm -rf "${container:?}/$1"
 		mkdir -p "$(dirname "$container/$1")"
 		cp -cR "$2" "$container/$1"
@@ -162,7 +155,7 @@ if [[ $platform == simulator ]]; then
 	}
 	remove_app_file() {
 		local container
-		container=$(app_container)
+		container=$(app_container) || return 1
 		rm -rf "${container:?}/$1"
 	}
 else
@@ -225,28 +218,34 @@ else
 fi
 prefix=${test%Tests}-${model//[^[:alnum:]]/}-$(date +%Y%m%d%H%M%S)-
 perf=build/perf/ios
-kept=build/ios/device-test-kept
+kept="$HOME/Library/Application Support/yr-remaster/device-test-kept/$platform-${device//[^[:alnum:]]/}"
 settings=Documents/settings.yaml
 # The engine opens the skirmish lobby as it last saved it (SkirmishLogic). To the engine an empty file is no lobby
 # saved, and it stands in for a missing one on a device, whose files can only be copied over.
 lobby=Documents/skirmish.yr.yaml
-no_lobby=$project/no-lobby.yaml
+empty=$project/empty
 # A game saves itself as the app leaves the screen, over the player's autosave, and marks the save to be resumed
-# until the app comes back. Without an autosave of the player's to put back, a device keeps the test's: the Load
-# menu lists it and passes over it, as its map is gone (GameSaveBrowserLogic). An empty file in its place would be
-# a save that can't load. A mark that a test which failed in the background leaves on a device stays until the
-# app's next start, which resumes the autosave then in place.
+# until the app comes back (InterruptedGame). Without an autosave of the player's to put back, a device keeps the
+# test's: the Load menu lists it and passes over it, as its map is gone (GameSaveBrowserLogic). An empty file in its
+# place would be a save that can't load. A mark that a test which failed in the background leaves on a device stays
+# until the app's next start, which resumes the autosave then in place.
 autosave=Documents/Saves/yr/$version/autosave.orasav
 autosave_mark=Documents/Saves/yr/$version/autosave.resume
 kept_files=("$settings")
 [[ $lobby_test == false ]] || kept_files+=("$lobby")
-[[ $saves_game == false ]] || kept_files+=("$autosave" "$autosave_mark")
-if [[ -d $kept ]]; then
-	echo "An earlier run couldn't put back these files of the game's, whose only copies are in $kept:" >&2
+[[ -z $map_name ]] || kept_files+=("$autosave" "$autosave_mark")
+# A .partial folder is one that a run left as it stopped before it had changed any of the game's files.
+if [[ -d $kept.partial ]]; then
+	echo "Removing $kept.partial, left by a run that stopped before it changed any of the game's files"
+	rm -rf "$kept.partial"
+fi
+if [[ -n $(find "$kept" -type f 2>/dev/null) ]]; then
+	echo "An earlier run couldn't put back these files of the game's on $device, whose only copies are in $kept:" >&2
 	(cd "$kept" && find . -type f | sed 's|^\./|  |') >&2
-	echo "Copy each back to its path in the game's container, then remove $kept." >&2
+	echo "Copy each back to its path in the game's container on $device, then remove $kept." >&2
 	exit 1
 fi
+rm -rf "$kept"
 
 # Takes the test map out of the game's folder of maps. A device's files can't be removed (put_app_file):
 # there the map's map.yaml is emptied, and the engine passes over a map that doesn't load, so it shows nowhere.
@@ -278,29 +277,30 @@ read_benchmark() {
 	cat "$perf/${prefix}summary.txt"
 }
 
-# Whether the life-cycle test's next start resumed the game: the map's script runs again as its save is loaded, and
-# writes its first line in the lua.log of that start, which names no map of its own.
+# Whether the life-cycle test's next start resumed the game, and when: once the save that it resumed has loaded, the
+# game writes a line in the debug.log of that start, which every start writes anew (PendingResume).
 read_restore() {
-	if get_app_file Documents/Logs/lua.log "$project/lua.log" &&
-		grep -q "^perf-skirmish started" "$project/lua.log"; then
-		echo "The next start resumed the game."
+	local line
+	if get_app_file Documents/Logs/debug.log "$project/debug.log" &&
+		line=$(grep -m 1 "^The interrupted game's save .* is resumed" "$project/debug.log"); then
+		echo "The next start resumed the game ${line##* is resumed }"
 		return
 	fi
 	echo "The next start didn't resume the game" >&2
-	if get_app_file Documents/Logs/debug.log "$project/debug.log"; then
-		grep "The interrupted game's" "$project/debug.log" >&2 || echo "Its debug.log is in $project" >&2
+	if [[ -f $project/debug.log ]]; then
+		grep "^The interrupted game's" "$project/debug.log" >&2 || echo "Its debug.log is in $project" >&2
 	fi
 	return 1
 }
 
-# Keeps a file of the game's aside, if it has one. Nothing of the game's has changed yet, so a copy that fails
-# leaves nothing to put back.
+# Keeps a file of the game's aside in the .partial folder, if it has one. Nothing of the game's has changed yet, so
+# a copy that fails leaves nothing to put back.
 keep_aside() {
 	if app_file_exists "$1"; then
-		mkdir -p "$(dirname "$kept/$1")"
-		if ! get_app_file "$1" "$kept/$1"; then
+		mkdir -p "$(dirname "$kept.partial/$1")"
+		if ! get_app_file "$1" "$kept.partial/$1"; then
 			echo "The game's $1 can't be kept aside" >&2
-			rm -rf "$kept"
+			rm -rf "$kept.partial"
 			exit 1
 		fi
 	fi
@@ -313,12 +313,12 @@ put_back() {
 		if put_app_file "$1" "$kept/$1"; then
 			rm "$kept/$1"
 		else
-			echo "The game keeps the test's $1; its own is in $kept/$1" >&2
+			echo "The game on $device keeps the test's $1; its own is in $kept/$1" >&2
 		fi
 	elif [[ $platform == simulator ]]; then
 		remove_app_file "$1"
 	elif [[ -n ${2:-} ]]; then
-		put_app_file "$1" "$2" || echo "The game keeps the test's $1" >&2
+		put_app_file "$1" "$2" || echo "The game on $device keeps the test's $1" >&2
 	fi
 }
 
@@ -343,7 +343,7 @@ finish_test() {
 	set +e
 	for file in "${kept_files[@]}"; do
 		if [[ $file == "$lobby" ]]; then
-			put_back "$file" "$no_lobby"
+			put_back "$file" "$empty"
 		else
 			put_back "$file"
 		fi
@@ -390,15 +390,19 @@ cp -Rc "$game" "$products/Release-$sdk/DeviceTestsHost.app"
 skipped=false
 if [[ $test != UnitOrderTests ]]; then
 	list_documents
+	mkdir -p "$kept.partial"
 	for file in "${kept_files[@]}"; do
 		keep_aside "$file"
 	done
-	: >"$no_lobby"
+	mv "$kept.partial" "$kept"
+	: >"$empty"
 	trap finish_test EXIT
 	if [[ -n $map_name ]]; then
 		put_app_file "$map" "mods/yr/maps/test/$map_name"
+		# A start that never loads the map would leave an earlier run's lua.log, and its verdicts, in place.
+		put_app_file Documents/Logs/lua.log "$empty"
 	else
-		put_app_file "$lobby" "$no_lobby"
+		put_app_file "$lobby" "$empty"
 	fi
 fi
 # The screens that a failed test kept show how far it came, so they are kept too.
