@@ -100,7 +100,9 @@ run_xcodebuild() {
 
 # The files of the game's data container, by their paths in it. On a simulator the container is a folder of
 # this Mac's, which moves when the test installs the game again, so it is looked up at each use; on a device
-# devicectl copies to and from it and removes nothing, so a folder is emptied instead.
+# devicectl copies to and from it, over the files that are there. It removes nothing: its option that removes
+# files (--remove-existing-content) empties the whole container wherever it is pointed, the game's files and
+# saves with it.
 if [[ $platform == simulator ]]; then
 	xcrun simctl bootstatus "$simulator" -b >/dev/null
 	xcrun simctl install "$simulator" "$game"
@@ -132,14 +134,10 @@ else
 			--domain-identifier "$bundle_id" "${@:2}"
 	}
 	put_app_file() {
-		copy_app_file to --source "$2" --destination "$1" --remove-existing-content true
+		copy_app_file to --source "$2" --destination "$1"
 	}
 	get_app_file() {
 		copy_app_file from --source "$1" --destination "$2" >/dev/null 2>&1
-	}
-	remove_app_file() {
-		mkdir -p "$project/empty"
-		put_app_file "$1" "$project/empty"
 	}
 fi
 
@@ -153,6 +151,17 @@ saved_settings=$project/settings.yaml
 lobby=Documents/skirmish.yr.yaml
 saved_lobby=$project/skirmish.yr.yaml
 no_lobby=$project/no-lobby.yaml
+
+# Takes the touch test map out of the game's folder of maps. A device's files can't be removed (put_app_file):
+# there the map's map.yaml is emptied, and the engine passes over a map that doesn't load, so it shows nowhere.
+remove_test_map() {
+	if [[ $platform == simulator ]]; then
+		remove_app_file "$map"
+	else
+		: >"$project/empty-map.yaml"
+		put_app_file "$map/map.yaml" "$project/empty-map.yaml"
+	fi
+}
 
 # Puts the game's files back as they were before the test, each whether or not the one before could be, then reads
 # the touch test map's verdicts.
@@ -177,7 +186,7 @@ finish_test() {
 		fi
 	fi
 	[[ $test == TouchTests ]] || exit "$status"
-	remove_app_file "$map" || echo "The touch test map is still in the game's folder of maps" >&2
+	remove_test_map || echo "The touch test map is still in the game's folder of maps" >&2
 	if ! get_app_file Documents/Logs/lua.log "$project/lua.log"; then
 		echo "The game left no lua.log" >&2
 		exit 1

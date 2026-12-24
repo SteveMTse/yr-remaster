@@ -3685,7 +3685,8 @@ Wenbo plays; leaving the map, which would show among his missions; the private X
 synthesize any touch, which could also play the two-finger drag, but which a new Xcode may change.
 Consequences: on a device an empty folder of maps stays, which the engine skips at each start with one
 line in `debug.log`. The two-finger drag, which XCUITest's public API can't make, is tested by NUnit, by
-the simulator's two fingers by hand, and by Wenbo on his devices.
+the simulator's two fingers by hand, and by Wenbo on his devices. (D-281 corrects the device's part: what
+empties a folder there empties the whole container.)
 
 ## D-277 — The touch window reads its fingers from an SDL event watch, and the keyboard follows touches (2026-12-23, M13)
 Context: the review of M13b found that a finger's lift could be lost. The touch window took the fingers out of
@@ -3754,3 +3755,20 @@ Consequences: the open drawer leaves about 190 points of the map beside the comm
 iPhone; it closes by itself as a placement starts. A hidden sidebar takes no keys, so a keyboard's production
 hotkeys work on the iPhone only with the drawer open. It goes on ticking while hidden, as a
 `TickWhileHiddenContainer`, since its ticks play the radar's and the cash counter's sounds.
+
+## D-281 — On a device the touch test removes no file, and empties its map's map.yaml after it (2026-12-23, M13)
+Context: the first run of M13b's touch test on Wenbo's iPhone left the game with no files: twice its start
+showed the screen that asks for the content, and the game's data container was empty after the run. A probe on
+the phone showed why: `devicectl device copy to` with `--remove-existing-content`, which `device-test.sh` passed
+to put the map in and to empty its folder after (D-276), empties the game's whole container wherever it is
+pointed, its game files, settings and saves with it. The simulators, whose container is a folder of this Mac's,
+never ran that path.
+Decision: on a device `device-test.sh` copies over what is there and removes nothing: a copy of the map's
+folder replaces its files in place, as a probe showed. After the run it empties the map's `map.yaml`, and the
+engine, which passes over a map that doesn't load, shows it nowhere; the next run copies the map in again.
+Rejected: leaving the map whole, which would show among Wenbo's missions; a launch argument with which the game
+deletes the map itself, which would put test code in the app that he plays.
+Consequences: on a device the map's folder stays with an empty `map.yaml`, which the engine logs once at each
+start as a map that failed to load. The game's files, settings and saves survive a run, as a run after the fix
+showed.
+
