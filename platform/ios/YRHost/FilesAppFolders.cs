@@ -34,7 +34,7 @@ namespace OpenRA.Ios
 				return Encoding.UTF8.GetString(path, 0, Array.IndexOf(path, (byte)0));
 
 			if (result != Cancelled)
-				Log.Write("install", $"The Files app's folder picker can't be shown: error {result}.");
+				Log.Write("install", $"The Files app's folder picker gave no folder: error {result}.");
 
 			return null;
 		}

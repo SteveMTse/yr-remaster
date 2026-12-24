@@ -89,6 +89,20 @@ namespace OpenRA.Mods.YR.Tests
 			return new GameFolderSourceResolver(player).FindSourcePath(source);
 		}
 
+		// A host whose native library lacks the picker, as an older build's would.
+		sealed class HostWithoutAPicker : IFolderAccess
+		{
+			public string AskForFolder()
+			{
+				throw new EntryPointNotFoundException("Unable to find an entry point named 'yrs_pick_folder'.");
+			}
+
+			public void Download(string path)
+			{
+				throw new AssertionException("Downloaded with no folder chosen.");
+			}
+		}
+
 		[Test]
 		public void TheVariablesFolderComesBeforeTheOthers()
 		{
@@ -236,6 +250,21 @@ namespace OpenRA.Mods.YR.Tests
 			var game = Folder("game", ("game.dat", "the game"));
 			var player = new FolderAccessStandIn(game) { Downloading = _ => throw new IOException("The network is down.") };
 			Assert.That(Find(Source("", ("game.dat", "the game")), player), Is.Null);
+		}
+
+		[Test]
+		public void AnyFailureOfTheHostsGivesNoFolder()
+		{
+			// The installer's task, which nobody watches, would leave its progress bar running for good.
+			var source = Source("", ("game.dat", "the game"));
+			Assert.That(Find(source, new HostWithoutAPicker()), Is.Null);
+
+			var player = new FolderAccessStandIn(Folder("game", ("game.dat", "the game")))
+			{
+				Downloading = _ => throw new InvalidOperationException("The provider is gone.")
+			};
+
+			Assert.That(Find(source, player), Is.Null);
 		}
 
 		[Test]

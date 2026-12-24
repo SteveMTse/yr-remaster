@@ -23,7 +23,8 @@ namespace OpenRA.Mods.YR.Installer
 	/// Finds the player's copy of the game in a folder, where no registry tells where it was installed. Below a source's
 	/// <c>Type: GameFolder</c>, <c>Variable</c> names an environment variable that may hold the folder, and <c>Folders</c>
 	/// lists the folders to try after it. In both, <c>~</c> stands for the player's home folder. Where none holds the
-	/// game and the host has a way to them, the player is asked for the folder (D-289).
+	/// game and the host has a way to them, the player is asked for the folder (D-289): once for each such source, as the
+	/// engine asks a mod's sources in turn.
 	/// </summary>
 	public class GameFolderSourceResolver : ISourceResolver
 	{
@@ -56,12 +57,15 @@ namespace OpenRA.Mods.YR.Installer
 		// the cloud, since the check reads them whole.
 		string AskForFolder(ModContent.ModSource modSource)
 		{
-			var folder = folderAccess?.AskForFolder();
-			if (folder == null)
+			if (folderAccess == null)
 				return null;
 
 			try
 			{
+				var folder = folderAccess.AskForFolder();
+				if (folder == null)
+					return null;
+
 				if (modSource.IDFiles != null)
 				{
 					foreach (var idFile in modSource.IDFiles.Nodes)
@@ -71,14 +75,19 @@ namespace OpenRA.Mods.YR.Installer
 							folderAccess.Download(path);
 					}
 				}
-			}
-			catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
-			{
-				Log.Write("install", $"The game's files in {folder} can't be read: {e.Message}");
+
+				if (HoldsTheGame(folder, modSource))
+					return folder;
+
+				Log.Write("install", $"{folder} doesn't hold {modSource.Title}.");
 				return null;
 			}
-
-			return HoldsTheGame(folder, modSource) ? folder : null;
+			catch (Exception e)
+			{
+				// Whatever the host throws ends here, a native library's missing function among it (see FindSourcePath).
+				Log.Write("install", $"The player's folder can't be asked for or read: {e}");
+				return null;
+			}
 		}
 
 		public Availability GetAvailability()
