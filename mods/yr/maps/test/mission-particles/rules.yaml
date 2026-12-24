@@ -1,0 +1,47 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, yr|scripts/trigger-test.lua, mission-particles.lua
+	MissionData:
+		Briefing: Regression test for the particle systems that a mission plays. Runs by itself and writes its results to lua.log.
+	# The mission's traits need these, though no team comes here.
+	MissionTeams:
+		StrayDistance: 2c0
+		ArrivalRange: 3
+	MissionGoals:
+		Goals:
+			Watch:
+				Text: mission-particles-goal
+
+# Systems of the map's own, whose numbers the cases count on; the game's come from the import.
+test-smoke:
+	Inherits: ^SmokeSystem
+	SmokeSystem:
+		SpawnInterval: 5
+		SpawnRadius: 256
+		Limit: 4
+		Lifetime: 60
+		Image: viruspuff
+		ParticleLifetime: 30
+		RiseSpeed: 40
+		Slowing: 50
+		Translucency: 50
+
+test-smoke-forever:
+	Inherits: test-smoke
+	SmokeSystem:
+		Lifetime: -1
+
+test-sparks:
+	Inherits: ^SparkSystem
+	SparkSystem:
+		SpawnTicks: 30
+		Chance: 100
+		Limit: 40
+		CellSpeedX: 40
+		CellSpeedY: 40
+		UpSpeed: 60
+		UpSpeedRange: 20
+		Gravity: 8
+		Colors: FFFF00, FF0000
+		ColorSpeed: 100
+		SparkLifetime: 40

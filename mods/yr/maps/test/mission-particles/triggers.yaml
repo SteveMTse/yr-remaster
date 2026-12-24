@@ -1,0 +1,52 @@
+# The triggers of this map, written as the importer writes a mission's (docs/design/mission-particles.md). The script of
+# the map springs each of them.
+World:
+	MissionTriggers:
+		Waypoints:
+			1: 40,10
+			2: 60,-10
+			3: 80,-30
+			4: 100,-50
+			5: 128,-96
+		Tags:
+			smoke-lasts-its-lifetime:
+				Triggers:
+					smoke-lasts-its-lifetime:
+						Events:
+						Actions:
+							0: PlayParticles
+								Particles: test-smoke
+								Waypoint: 1
+			sparks-go-when-thrown:
+				Triggers:
+					sparks-go-when-thrown:
+						Events:
+						Actions:
+							0: PlayParticles
+								Particles: test-sparks
+								Waypoint: 2
+			smoke-stays-for-ever:
+				Triggers:
+					smoke-stays-for-ever:
+						Events:
+						Actions:
+							0: PlayParticles
+								Particles: test-smoke-forever
+								Waypoint: 3
+			two-at-one-place:
+				Repeat: Always
+				Triggers:
+					two-at-one-place:
+						Events:
+						Actions:
+							0: PlayParticles
+								Particles: test-smoke
+								Waypoint: 4
+			under-the-fog:
+				Triggers:
+					under-the-fog:
+						Events:
+						Actions:
+							0: PlayParticles
+								Particles: test-smoke
+								Waypoint: 5
