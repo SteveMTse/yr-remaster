@@ -11,6 +11,7 @@
 
 using System.Collections.Generic;
 using OpenRA.Mods.Common.Activities;
+using OpenRA.Mods.Common.Pathfinder;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.YR.Traits;
 using OpenRA.Traits;
@@ -144,6 +145,59 @@ namespace OpenRA.Mods.YR.Missions
 			var way = here - center;
 			var safe = team.Teams.Info.SafeDistance;
 			return way.Length > safe ? center + way * safe / way.Length : here;
+		}
+	}
+
+	[Desc("The members gather where their leader stood as the step began. The leader isn't sent anywhere.")]
+	public sealed class FollowFriendliesStep : TravelStep
+	{
+		Actor leader;
+
+		public override void Begin(MissionTeam team)
+		{
+			leader = TeamOrders.LeaderOf(team);
+			base.Begin(team);
+		}
+
+		protected override CPos? DestinationOf(MissionTeam team)
+		{
+			return leader.Location;
+		}
+
+		protected override bool HasToMove(MissionTeam team, Actor member)
+		{
+			return member != leader && base.HasToMove(team, member);
+		}
+
+		protected override void Act(MissionTeam team, Actor member)
+		{
+			if (member != leader)
+				base.Act(team, member);
+		}
+	}
+
+	[Desc("The members go one way, drawn at random as the step begins, as far as their leader can drive straight on.",
+		"If the leader can't drive, as an aircraft can't, none of them goes anywhere.")]
+	public sealed class ScoutStep : TravelStep
+	{
+		protected override CPos? DestinationOf(MissionTeam team)
+		{
+			var leader = TeamOrders.LeaderOf(team);
+			var way = CVec.Directions[team.State.Random.Next(CVec.Directions.Length)];
+			var locomotor = leader.TraitOrDefault<Mobile>()?.Locomotor;
+			var start = leader.Location;
+			var goal = start;
+			while (locomotor != null && CanStep(leader, locomotor, goal, goal + way))
+				goal += way;
+
+			return goal != start ? goal : null;
+		}
+
+		// As the pathfinder would: onto the map, up no cliff, and past nothing but what can be made to move aside.
+		static bool CanStep(Actor leader, Locomotor locomotor, CPos from, CPos to)
+		{
+			var cost = locomotor.MovementCostToEnterCell(leader, from, to, BlockedByActor.Immovable, leader);
+			return cost != PathGraph.MovementCostForUnreachableCell;
 		}
 	}
 

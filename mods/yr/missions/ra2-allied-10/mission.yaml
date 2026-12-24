@@ -1,0 +1,9 @@
+# The laboratory, and all who attack it.
+World:
+	MissionGoals:
+		Goals:
+			laboratory:
+				Text: csf-mission-all10d1, csf-mission-all10d2
+			enemies:
+				Text: csf-mission-all10e
+				GivenBy: 03D7C6B0

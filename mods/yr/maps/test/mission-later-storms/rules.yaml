@@ -1,0 +1,39 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, yr|scripts/trigger-test.lua, mission-later-storms.lua
+	MissionData:
+		Briefing: Regression test for the storms of the later campaigns. Runs by itself and writes its results to lua.log.
+	# Nobody here makes teams, but every mission names how near its teams must come.
+	MissionTeams:
+		StrayDistance: 2c0
+	MissionGoals:
+		Goals:
+			Watch:
+				Text: mission-later-storms-goal
+
+# The storm's numbers that the cases count on: how long it lasts, how often the place itself is struck, and how often
+# and where the other bolts land, all in a square to one side, too far for any to reach what stands at the place
+# itself. The square lies farther along x than along y, so offsets taken the wrong way round would land elsewhere.
+# Nobody has the device on this map, and none stands on it.
+gaweat:
+	WeatherControlSupportPower@LightningStorm:
+		Duration: 143
+		HitDelay: 19
+		ScatterDelay: 7
+		ScatterCount: 3
+		OffsetsX: 6011, 7021
+		OffsetsY: 1667, 2677
+
+# A plant outlasts every storm by far.
+napowr:
+	Health:
+		HP: 90011
+	Armor:
+		Type: Wood
+
+# A soldier is hurt by the first bolt that lands beside it.
+engineer:
+	Health:
+		HP: 437
+	Armor:
+		Type: None

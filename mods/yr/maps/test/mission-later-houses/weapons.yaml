@@ -1,0 +1,21 @@
+# Fires so often that two soldiers who are enemies and stand within its reach hurt each other within any second.
+QuickRifle:
+	ReloadDelay: 10
+	Range: 3c0
+	TargetActorCenter: true
+	ValidTargets: Ground
+	Projectile: InstantHit
+	Warhead@1Dam: TargetDamage
+		Damage: 10
+		ValidTargets: Infantry
+
+# The coils' bolt. It reloads more slowly than a coil charges, so its reload spaces a coil's strikes.
+TestBolt:
+	ReloadDelay: 20
+	Range: 4c0
+	TargetActorCenter: true
+	ValidTargets: Ground
+	Projectile: InstantHit
+	Warhead@1Dam: TargetDamage
+		Damage: 10
+		ValidTargets: Vehicle

@@ -1,0 +1,118 @@
+MapFormat: 11
+
+RequiresMod: yr
+
+Title: Test: Houses and time in the later campaigns
+
+Author: YR Remaster (upstream ra2's Blank map by Matthias Mailänder)
+
+Tileset: TEMPERATE
+
+MapSize: 130,146
+
+Bounds: 1,1,128,144
+
+Visibility: MissionSelector
+
+Categories: Test
+
+Players:
+	PlayerReference@Neutral:
+		Name: Neutral
+		OwnsWorld: True
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Creeps:
+		Name: Creeps
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Tester:
+		Name: Tester
+		AllowBots: False
+		Playable: True
+		Required: True
+		LockFaction: True
+		Faction: america
+		LockColor: True
+		Color: 4A7DFF
+		LockSpawn: True
+		LockTeam: True
+	PlayerReference@Red:
+		Name: Red
+		Faction: russia
+		Color: C03030
+		Enemies: Blue
+	PlayerReference@Blue:
+		Name: Blue
+		Faction: america
+		Color: 3050C0
+		Enemies: Red
+	PlayerReference@Volt:
+		Name: Volt
+		Faction: russia
+		Color: A0A020
+		Enemies: Prey
+	PlayerReference@Prey:
+		Name: Prey
+		Faction: america
+		Color: 30A0A0
+		Enemies: Volt, Amp
+	PlayerReference@Amp:
+		Name: Amp
+		Faction: russia
+		Color: C08020
+		Enemies: Prey
+	PlayerReference@Zapper:
+		Name: Zapper
+		Faction: russia
+		Color: 702020
+		Enemies: Struck
+	PlayerReference@Struck:
+		Name: Struck
+		Faction: america
+		Color: 3080A0
+		Enemies: Zapper
+
+Actors:
+	RedRifle: e1
+		Owner: Red
+		Location: 40,0
+	BlueRifle: e1
+		Owner: Blue
+		Location: 42,0
+	RedHall: gapowr
+		Owner: Red
+		Location: 30,16
+	BlueHall: gapowr
+		Owner: Blue
+		Location: 56,-16
+	TurnedOffCoil: tesla
+		Owner: Volt
+		Location: 80,-40
+	PreyOfTurnedOff: amcv
+		Owner: Prey
+		Location: 82,-40
+	OtherCoil: tesla
+		Owner: Volt
+		Location: 90,-50
+	PreyOfOther: amcv
+		Owner: Prey
+		Location: 92,-50
+	Silo: namisl
+		Owner: Zapper
+		Location: 70,30
+	CheapPlant: gapowr
+		Owner: Struck
+		Location: 100,0
+	DearPlant: napowr
+		Owner: Struck
+		Location: 110,-10
+	DearWorks: naweap
+		Owner: Struck
+		Location: 120,-20
+
+Rules: yr|rules/campaign.yaml, rules.yaml, triggers.yaml
+
+Weapons: yr|maps/test/mission-houses/weapons.yaml, weapons.yaml
+
+FluentMessages: yr|fluent/campaign.ftl, mission.ftl

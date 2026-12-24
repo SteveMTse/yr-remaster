@@ -61,11 +61,6 @@ OnTheWayCell = CPos.New(70, -12)
 OccupiesCell = CPos.New(90, -12)
 OnGuardCell = CPos.New(30, -12)
 
--- True once the actor is dead or has lost health.
-Hurt = function(actor)
-	return actor.IsDead or actor.Health < actor.MaxHealth
-end
-
 -- True while a marker stands within a cell of the cell: a soldier fell there to the brute's death type.
 MarkedNear = function(cell)
 	local markers = Map.ActorsInCircle(Map.CenterOfCell(cell), WDist.FromCells(1), function(actor)
@@ -78,7 +73,7 @@ end
 -- Calls onHurt once the target is dead or has lost health, looking once a second; fails the case with the failure if
 -- it hasn't by PunchTimeout.
 WhenHurt = function(case, target, onHurt, failure)
-	TestMap.WaitFor(case, function() return Hurt(target) end, PunchTimeout, onHurt, failure)
+	TestMap.WaitFor(case, function() return TestMap.IsHurt(target) end, PunchTimeout, onHurt, failure)
 end
 
 -- The soldier stands four cells off, beyond the fists' reach, so the brute must walk up to it; how it died shows in
@@ -141,10 +136,10 @@ RunRefusesArmor = function(onDone)
 		brute.Attack(tank)
 		Trigger.AfterDelay(IdleDelay, function()
 			local stayed = brute.Location == RefusesArmorCell
-			local passed = stayed and not Hurt(tank)
+			local passed = stayed and not TestMap.IsHurt(tank)
 			TestMap.Report(case, passed, "told to attack a tank that neither blow harms, the brute "
 				.. (stayed and "stayed where it was" or "walked up to it") .. ", and the tank "
-				.. (Hurt(tank) and "was hurt" or "is whole"))
+				.. (TestMap.IsHurt(tank) and "was hurt" or "is whole"))
 			if passed then
 				onDone()
 			end
@@ -163,7 +158,7 @@ RunSeeksEnemies = function(onDone)
 
 	WhenHurt(case, near, function()
 		Trigger.AfterDelay(IdleDelay, function()
-			if Hurt(far) or brute.IsDead or (brute.Location - far.Location).Length < 10 then
+			if TestMap.IsHurt(far) or brute.IsDead or (brute.Location - far.Location).Length < 10 then
 				TestMap.Report(case, false, "the brute went for the soldier ten cells off")
 				return
 			end
@@ -184,7 +179,7 @@ RunPunchesBuilding = function(onDone)
 	local brute = Actor.Create("brute", true, { Owner = Tester, Location = PunchesBuildingCell })
 
 	Trigger.AfterDelay(SettleDelay + IdleDelay, function()
-		if Hurt(PunchedPlant) or brute.Location ~= PunchesBuildingCell then
+		if TestMap.IsHurt(PunchedPlant) or brute.Location ~= PunchesBuildingCell then
 			TestMap.Report(case, false, "with no order, the brute went for the power plant")
 			return
 		end
@@ -256,7 +251,7 @@ RunIdlesAboardFortress = function(onDone)
 
 		WhenHurt(case, beside[2], function()
 			Trigger.AfterDelay(IdleDelay, function()
-				local passed = not Hurt(beside[1])
+				local passed = not TestMap.IsHurt(beside[1])
 				TestMap.Report(case, passed, "the soldier beside the initiate's fortress was hurt, the one "
 					.. "beside the brute's " .. (passed and "wasn't" or "too"))
 				if passed then

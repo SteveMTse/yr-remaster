@@ -52,6 +52,12 @@ namespace OpenRA.Mods.YR.Traits
 		// Whose the census has it as, or null before it is counted and once it no longer is.
 		Player countedFor;
 
+		// Made once a trigger asks whether the player has discovered the actor.
+		ActorPlace place;
+
+		// Of the condition that a trigger gave the building when it turned it off, which it keeps for good.
+		int unpoweredToken = Actor.InvalidConditionToken;
+
 		public MissionActor(ActorInitializer init, MissionActorInfo info)
 		{
 			self = init.Self;
@@ -75,6 +81,12 @@ namespace OpenRA.Mods.YR.Traits
 		/// <summary>What the actor counts as.</summary>
 		public MissionForces Forces { get; }
 
+		/// <summary>Whose the actor is.</summary>
+		public Player Owner => self.Owner;
+
+		/// <summary>Where the actor stands for the engine's shroud, for what the player discovers.</summary>
+		public ActorPlace Place => place ??= new ActorPlace(self);
+
 		/// <summary>Whether the computer may repair it, if it is a building of a house that the computer plays.</summary>
 		public bool MayBeRepaired { get; }
 
@@ -95,6 +107,16 @@ namespace OpenRA.Mods.YR.Traits
 			? Enumerable.Empty<MissionActor>()
 			: cargo.Passengers.Select(p => p.TraitOrDefault<MissionActor>()).Where(p => p != null);
 
+		/// <summary>
+		/// Has the building stand without power from now on, however much its owner has, by giving it the condition that a
+		/// building has without power. A unit, or a building that was turned off before, is left as it is.
+		/// </summary>
+		public void TurnOff(string unpoweredCondition)
+		{
+			if (Forces.HasFlag(MissionForces.Buildings) && unpoweredToken == Actor.InvalidConditionToken)
+				unpoweredToken = self.GrantCondition(unpoweredCondition);
+		}
+
 		/// <summary>Gives the actor a tag in place of the one it carried, or none if <paramref name="tag"/> is null.</summary>
 		public void Carry(MissionTag tag)
 		{
@@ -105,7 +127,7 @@ namespace OpenRA.Mods.YR.Traits
 
 			tag.Attach(self);
 			if (Hears(Occurrence.Discovered))
-				mission.AwaitDiscovery(this);
+				mission.Discovery.Await(this);
 		}
 
 		/// <summary>Whether a team may take the actor.</summary>
@@ -217,15 +239,15 @@ namespace OpenRA.Mods.YR.Traits
 		}
 
 		/// <summary>
-		/// Raises the actor's discovery once <paramref name="player"/> sees it, and returns whether there is nothing left to
-		/// look out for.
+		/// Raises the actor's discovery once <paramref name="player"/> sees it where <paramref name="record"/> has the map
+		/// explored, and returns whether there is nothing left to look out for.
 		/// </summary>
-		public bool TryDiscover(Player player)
+		public bool TryDiscover(Player player, ExplorationRecord record)
 		{
 			if (self.Disposed)
 				return true;
 
-			if (!self.IsInWorld || !self.CanBeViewedByPlayer(player))
+			if (!Place.IsSeenBy(player, record))
 				return false;
 
 			Raise(Occurrence.Discovered, null, player);
@@ -264,7 +286,13 @@ namespace OpenRA.Mods.YR.Traits
 				holder = master;
 
 			if (isTaken)
+			{
+				// The controller's shot hit it while it was still its first owner's, and did it no harm (D-228).
+				if (Hears(Occurrence.Controlled))
+					mission.State.Raise(Tag, MomentOf(Occurrence.Controlled, master, master.Owner, oldOwner));
+
 				BeTaken(oldOwner, master);
+			}
 
 			// One stays in a team that goes over to the new house as a whole.
 			var left = Team != null && Team.Owner != newOwner ? Team : null;
@@ -363,6 +391,10 @@ namespace OpenRA.Mods.YR.Traits
 
 		void INotifyTransform.AfterTransform(Actor toActor)
 		{
+			// A building that a unit deploys into is one that its house finished: a construction yard comes of nothing else.
+			if (toActor.Info.HasTraitInfo<BuildingInfo>())
+				mission?.ReportBuilt(toActor);
+
 			var successor = toActor.TraitOrDefault<MissionActor>();
 			if (successor == null)
 				return;

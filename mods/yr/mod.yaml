@@ -81,7 +81,9 @@ FileSystem: ContentInstallerFileSystem
 		isoubn.mix
 		isoubnmd.mix
 		~thememd.mix
-		# Yuri's Revenge's missions, which make missions reads.
+		# The missions of both games, which make missions reads.
+		~maps01.mix
+		~maps02.mix
 		~mapsmd03.mix
 		expandmd01.mix
 		# Yuri's Revenge keeps its own sound bank, named as Red Alert 2's, in audiomd.mix. Mounted by its plain name
@@ -130,6 +132,7 @@ Rules:
 	ra2|rules/civilian-naval.yaml
 	yr|rules/defaults.yaml
 	yr|rules/misc.yaml
+	yr|rules/particles.yaml
 	yr|rules/world.yaml
 	yr|rules/player.yaml
 	yr|rules/ai.yaml
@@ -164,6 +167,7 @@ Rules:
 	yr|rules/imported/civilians.yaml
 	yr|rules/imported/values.yaml
 	yr|rules/imported/sounds.yaml
+	yr|rules/imported/particle-systems.yaml
 
 Sequences:
 	ra2|sequences/aircraft.yaml
@@ -196,6 +200,7 @@ Sequences:
 	yr|sequences/imported/infantry.yaml
 	yr|sequences/imported/structures.yaml
 	yr|sequences/imported/effects.yaml
+	yr|sequences/imported/particles.yaml
 
 ModelSequences:
 	ra2|sequences/voxels.yaml

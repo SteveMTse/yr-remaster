@@ -408,8 +408,10 @@ World:
 				Script: stays
 				Waypoint: 32
 				Tag: far
+			# Who comes where the map has gone dark for the player is an ally's, whom the engine never hides from
+			# them, so that only the record of what they explored by their own means tells whether they discover him.
 			behind:
-				House: Blue
+				House: Lime
 				Members: e2
 				Script: stays
 				Waypoint: 35
@@ -421,13 +423,13 @@ World:
 				Waypoint: 36
 				Tag: ahead
 			deserted:
-				House: Blue
+				House: Lime
 				Members: e2
 				Script: stays
 				Waypoint: 37
 				Tag: deserted
 			left:
-				House: Blue
+				House: Lime
 				Members: e2
 				Script: stays
 				Waypoint: 38

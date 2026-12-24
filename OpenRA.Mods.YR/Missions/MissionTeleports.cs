@@ -141,6 +141,7 @@ namespace OpenRA.Mods.YR.Missions
 				return;
 
 			// Whoever lands may crush somebody, and a script that is told so may send others at once.
+			var hasJumped = false;
 			var hasLeftLight = false;
 			foreach (var jumper in jumpers.ToArray())
 			{
@@ -153,8 +154,14 @@ namespace OpenRA.Mods.YR.Missions
 					continue;
 
 				SendOut(jumper);
+				hasJumped |= jumper.HasJumped;
 				hasLeftLight |= jumper.HasLeftLight(teams.Mission.Human);
 			}
+
+			// The engine's sights look anew as soon as their units have jumped, and so does the record of what the player
+			// explores, so that what the units' own ticks change after this counts from where they landed.
+			if (hasJumped)
+				teams.Mission.Discovery.LookNow();
 
 			if (hasLeftLight)
 				foreach (var change in explorations)

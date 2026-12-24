@@ -166,6 +166,14 @@ Actors:
 		Location: 169,-52
 		MissionUnit:
 			Posture: Sleep
+	Seized: taxi
+		Owner: Blue
+		Location: 186,-48
+	Seizer: yuri
+		Owner: Red
+		Location: 189,-48
+		MissionUnit:
+			Posture: Sleep
 	Slain: e2
 		Owner: Blue
 		Location: 178,-56
@@ -511,6 +519,13 @@ Actors:
 	Chosen: amcv
 		Owner: Ally
 		Location: 125,8
+	BlueMiner: smin
+		Owner: Blue
+		Location: 58,2
+		Facing: 384
+	BlueRefinery: yarefn
+		Owner: Blue
+		Location: 66,2
 
 Rules: yr|rules/campaign.yaml, yr|rules/test-no-crews.yaml, rules.yaml, triggers.yaml
 

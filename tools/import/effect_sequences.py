@@ -15,8 +15,9 @@ from typing import Final
 
 import miniyaml
 import particles
+from conversions import ini_bool
 from ini import IniFile, IniSection
-from particles import AnimationKey, GasFrames, ParticleError
+from particles import AnimationKey, ParticleError, ParticleFrames
 
 # An effect's link of the chain: the animation itself, rather than a particle it spawns.
 ANIMATION: Final = 0
@@ -32,6 +33,9 @@ ENDLESS: Final = "-1"
 ONCE: Final = "1"
 # An animation's Rate shows each of its frames for FULL_RATE // Rate of the game's frames (ModEnc's Rate).
 FULL_RATE: Final = 900
+# The alpha of an animation that Translucency draws so many percent see-through, for each value the
+# game knows.
+TRANSLUCENCY_ALPHAS: Final = {"0": None, "25": "0.75", "50": "0.5", "75": "0.25"}
 
 
 class EffectSequenceError(ValueError):
@@ -59,7 +63,7 @@ def import_effects(art: IniFile, rules: IniFile, effects: tuple[Effect, ...]) ->
                 fields = _animation_fields(art, animation)
             else:
                 section = particles.particle_section(art, rules, animation, effect.link)
-                fields = _particle_fields(particles.gas_frames(section))
+                fields = particle_fields(particles.gas_frames(section))
         except ParticleError as error:
             raise EffectSequenceError(f"{effect.image}: {error}") from error
         tree[effect.image] = miniyaml.Node(None, {SEQUENCE: _sequence_node(fields)})
@@ -91,14 +95,42 @@ def _animation_fields(art: IniFile, animation: str) -> dict[str, str]:
     name = value.text.strip() if value is not None else ""
     if not name:
         name = section.name
-    return {"Filename": f"{name.lower()}.shp", **_frames(section), "Tick": str(frame_milliseconds(section))}
+    frames = _frames(section)
+    return {
+        "Filename": f"{name.lower()}.shp",
+        **frames,
+        "Tick": str(frame_milliseconds(section)),
+        **_see_through(section),
+    }
+
+
+def _see_through(section: IniSection) -> dict[str, str]:
+    """How see-through the animation is drawn. `Translucent` fades it out in steps of a quarter over its
+    frames, which our sequences do for a stepped alpha fade; `Translucency` draws it so many percent
+    see-through for as long as it lasts (ModEnc's Translucent and Translucency)."""
+    fades = section.get("Translucent")
+    percent = section.get("Translucency")
+    if fades is not None and percent is not None:
+        raise ParticleError(f"{section.name}: sets Translucent and Translucency, which aren't read together")
+    if fades is not None and ini_bool(fades.text):
+        # The original's steps go with the frames of the file, which an animation that doesn't loop plays once
+        # in order; no source says how it fades a loop, even one of every frame.
+        if _loop_count(section) != ONCE:
+            raise ParticleError(f"{section.name}: sets Translucent but doesn't play each of its frames once")
+        return {"SteppedAlphaFade": "true"}
+    if percent is None:
+        return {}
+    text = percent.text.strip()
+    if text not in TRANSLUCENCY_ALPHAS:
+        raise ParticleError(f"{section.name}: Translucency {text}: expected 0, 25, 50 or 75")
+    alpha = TRANSLUCENCY_ALPHAS[text]
+    return {"Alpha": alpha} if alpha is not None else {}
 
 
 def _frames(section: IniSection) -> dict[str, str]:
     """The frames an animation's sequence plays: its loop's, from `LoopStart` up to `LoopEnd`, if it loops
     for as long as it lasts; those up to `LoopEnd` so many times if it counts its loops; else every frame."""
-    value = section.get("LoopCount")
-    count = value.text.strip() if value is not None else ONCE
+    count = _loop_count(section)
     if count not in (ENDLESS, ONCE):
         return _counted_frames(section)
     if count == ONCE:
@@ -115,6 +147,12 @@ def _frames(section: IniSection) -> dict[str, str]:
     if end <= start:
         raise ParticleError(f"{section.name}: LoopEnd {end} doesn't come after LoopStart {start}")
     return frames | {"Length": str(end - start)}
+
+
+def _loop_count(section: IniSection) -> str:
+    """How often the animation loops, as its section writes it: `ENDLESS`, `ONCE`, the default, or a count."""
+    value = section.get("LoopCount")
+    return value.text.strip() if value is not None else ONCE
 
 
 def _counted_frames(section: IniSection) -> dict[str, str]:
@@ -144,8 +182,8 @@ def frame_milliseconds(section: IniSection) -> int:
     return FULL_RATE // rate * TICK_MILLISECONDS
 
 
-def _particle_fields(frames: GasFrames) -> dict[str, str]:
-    """The sequence fields of the gas particle's frames."""
+def particle_fields(frames: ParticleFrames) -> dict[str, str]:
+    """The sequence fields of a particle's frames."""
     return {
         "Filename": f"{frames.image.lower()}.shp",
         "Start": str(frames.start_frame),

@@ -31,7 +31,7 @@ from csf_to_fluent import fluent_key
 from ini import IniError, read_ini
 from miniyaml import MiniYamlError, Node, Tree, render
 from mission_rules import MissionRulesError, played_house
-from mission_sounds import SIDES, SoundLists, music_keys, sound_nodes, speech_nodes
+from mission_sounds import SIDES, SoundLists, animation_sounds, music_keys, sound_nodes, speech_nodes
 from output_paths import OutputPathError, check_output_path, write_atomically
 from triggers_dump import ANYONE, TYPES, load_types
 
@@ -52,6 +52,13 @@ POSTURES = {
     **{word: word for word in ("area-guard", "guard", "harmless", "hunt", "sleep", "sticky")},
     **dict.fromkeys(("stop", "wait"), "sleep"),
 }
+# The postures that ours don't have, each of which a step of its own plays. The step is named after
+# `TakePosture` and the posture, and holds no posture.
+OWN_POSTURES = frozenset(("harvest",))
+# The actions that set how a computer house shares out what it makes: how many of its teams come from its AI
+# triggers, and how many of its aircraft, infantry and vehicles it builds for its teams rather than at random
+# (FinalAlert 2's tables). Ours build for their teams alone, so nothing reads the shares (mission-player.md).
+SHARES = frozenset(("ai-team-ratio", "aircraft-ratio", "infantry-ratio", "unit-ratio"))
 EDGES = ("North", "East", "South", "West")
 TABLES = ("houses", "variables", "waypoints", "triggers", "tags", "teams", "scripts", "ai-triggers")
 ANY_GROUP = -2
@@ -143,6 +150,7 @@ def convert(dump: Thing, lists: SoundLists, played: frozenset[str] | None = None
         for table in TABLES:
             if not isinstance(dump[table], dict):
                 raise MissionDataError(f"the dump's {table} are no table")
+        dump = _planning_described(dump, left_out)
         parts = select_parts(dump, lists, left_out)
         return MissionRules(RulesWriter(dump, parts, played).tree(), left_out)
     except KeyError as error:
@@ -152,9 +160,28 @@ def convert(dump: Thing, lists: SoundLists, played: frozenset[str] | None = None
 # What plays -----------------------------------------------------------------------
 
 
+def _planning_described(dump: Thing, left_out: list[str]) -> Thing:
+    """The dump, the houses of which plan no building that no rules describe, as the dump lists them. The
+    original would put one up with no rules at all, which nothing of ours can copy (mission-pieces.md)."""
+    undescribed = set(dump["missing"].get("buildings", []))
+    houses = {}
+    for name, house in dump["houses"].items():
+        base = []
+        for number, node in enumerate(house["base"]):
+            if node[0] in undescribed:
+                left_out.append(f"house {name}, planned building {number}: no rules describe {node[0]}")
+            else:
+                base.append(node)
+        houses[name] = {**house, "base": base}
+    return {**dump, "houses": houses}
+
+
 def select_parts(dump: Thing, lists: SoundLists, left_out: list[str]) -> Parts:
     """The parts of a mission that play; what can't is noted in `left_out`."""
     triggers, tags = select_triggers(dump, left_out)
+    triggers = {
+        name: _with_start_sounds(name, trigger, lists, left_out) for name, trigger in triggers.items()
+    }
     teams = {name: team for name, team in dump["teams"].items() if team["members"]}
     music = music_keys(_named(triggers, "theme"), lists.themes)
     known = {
@@ -185,14 +212,39 @@ def select_parts(dump: Thing, lists: SoundLists, left_out: list[str]) -> Parts:
     )
     teams = {name: team for name, team in teams.items() if name in made}
     followed = followed_scripts(teams, dump["scripts"])
+    listed = Listed.of(lists)
     scripts: Things = {
-        name: {**script, "steps": _select_steps(name, script["steps"], dump["waypoints"], left_out)}
+        name: {**script, "steps": _select_steps(name, script["steps"], dump["waypoints"], listed, left_out)}
         for name, script in dump["scripts"].items()
         if name in followed
     }
-    sounds = sound_nodes(_named(triggers, "sound"), lists.sounds)
-    speeches = speech_nodes(_named(triggers, "speech"), lists.speeches, lists.side)
+    sounds = sound_nodes([*_named(triggers, "sound"), *_named_in_steps(scripts, "sound")], lists.sounds)
+    speeches = speech_nodes(
+        [*_named(triggers, "speech"), *_named_in_steps(scripts, "speech")], lists.speeches, lists.side
+    )
     return Parts(triggers, tags, teams, scripts, ai_triggers, sounds, speeches, music)
+
+
+def _with_start_sounds(name: str, trigger: Thing, lists: SoundLists, left_out: list[str]) -> Thing:
+    """The trigger, each animation of which plays the sound that it starts with in the original."""
+    return {
+        **trigger,
+        "actions": [_with_start_sound(name, action, lists, left_out) for action in trigger["actions"]],
+    }
+
+
+def _with_start_sound(trigger: str, action: Thing, lists: SoundLists, left_out: list[str]) -> Thing:
+    """The action, with the sound that its animation starts with, if it plays one (mission-pieces.md). Where
+    the original picks one of several, or there is no such sound, the animation plays without it."""
+    sounds = animation_sounds(lists.art, str(action["animation"])) if "animation" in action else []
+    if len(sounds) == 1 and sound_nodes(sounds, lists.sounds):
+        return {**action, "sound": sounds[0]}
+    where = f"trigger {trigger}, {action['action']}"
+    if len(sounds) > 1:
+        left_out.append(f"{where}: its animation starts with one of {len(sounds)} sounds")
+    elif sounds:
+        left_out.append(f"{where}: there is no sound {sounds[0]}, which its animation starts with")
+    return action
 
 
 def followed_scripts(teams: Things, scripts: Things) -> set[str]:
@@ -209,6 +261,11 @@ def followed_scripts(teams: Things, scripts: Things) -> set[str]:
 def _named(triggers: Things, kind: str) -> list[str]:
     """The things of some kind that the actions of these triggers name."""
     return [action[kind] for trigger in triggers.values() for action in trigger["actions"] if kind in action]
+
+
+def _named_in_steps(scripts: Things, kind: str) -> list[str]:
+    """The things of some kind that the steps of these scripts name."""
+    return [step[kind] for script in scripts.values() for step in script["steps"] if kind in step]
 
 
 def select_triggers(dump: Thing, left_out: list[str]) -> tuple[Things, dict[str, list[str]]]:
@@ -277,15 +334,19 @@ def _chains(tags: Things, triggers: Things, left_out: list[str]) -> dict[str, li
 def _select_actions(
     trigger: str, actions: Iterable[Thing], known: Mapping[str, Mapping[str, object]], left_out: list[str]
 ) -> list[Thing]:
-    """A trigger's actions without those that name something which isn't there. `known` holds, for each kind
-    of thing that an action may name, those there are. A type is known by its name, never by a number."""
+    """A trigger's actions without those that name something which isn't there, nor those that set a share
+    (`SHARES`). `known` holds, for each kind of thing that an action may name, those there are. A type is
+    known by its name, never by a number, and so is a particle system that the list names."""
     selected: list[Thing] = []
     for action in actions:
+        if action["action"] in SHARES:
+            left_out.append(f"trigger {trigger}, {action['action']}: nothing of ours reads the share")
+            continue
         lacks = [
             f"{kind} {value}"
             for kind, value in action.items()
             if (kind in known and str(value) not in known[kind])
-            or (kind == "type" and isinstance(value, int))
+            or (kind in ("type", "particles") and isinstance(value, int))
         ]
         if lacks:
             left_out.append(f"trigger {trigger}, {action['action']}: there is no {lacks[0]}")
@@ -324,18 +385,71 @@ def _is_on(ai_trigger: Thing) -> bool:
 
 
 def _select_steps(
-    script: str, steps: Iterable[Thing], waypoints: Mapping[str, object], left_out: list[str]
+    script: str,
+    steps: Iterable[Thing],
+    waypoints: Mapping[str, object],
+    listed: Listed,
+    left_out: list[str],
 ) -> list[Thing]:
     """A script's steps. One to a waypoint that isn't there goes on to the next line instead, so that those
-    after it keep the numbers that other steps know them by."""
+    after it keep the numbers that other steps know them by. A step that plays a sound or a speech by its
+    number in the original's list plays it by its name, and one whose number counts to nothing that can play
+    goes on to the next line as well."""
     selected: list[Thing] = []
     for line, step in enumerate(steps, start=1):
-        if "waypoint" in step and str(step["waypoint"]) not in waypoints:
-            left_out.append(f"script {script}, line {line}: there is no waypoint {step['waypoint']}")
+        reason = _lack(step, waypoints, listed)
+        if reason:
+            left_out.append(f"script {script}, line {line}: there is no {reason}")
             selected.append({"step": "jump-to-line", "line": line + 1})
-        else:
-            selected.append(step)
+            continue
+        selected.append(_as_name(step, listed))
     return selected
+
+
+NUMBERED = {"sound-number": "sound", "speech-number": "speech"}  # a step's key for a number -> for the name
+
+
+@dataclass(frozen=True)
+class Listed:
+    """The original's lists that a step's number counts through, from 0, by the kind of what they hold."""
+
+    names: Mapping[str, Sequence[str]]
+    playable: Mapping[str, Container[str]]  # the names in each that our mission can play
+
+    @classmethod
+    def of(cls, lists: SoundLists) -> Listed:
+        names = {
+            "sound": lists.sounds.type_list("SoundList"),
+            "speech": lists.speeches.type_list("DialogList"),
+        }
+        playable = {
+            "sound": sound_nodes(names["sound"], lists.sounds),
+            "speech": speech_nodes(names["speech"], lists.speeches, lists.side),
+        }
+        return cls(names, playable)
+
+
+def _lack(step: Thing, waypoints: Mapping[str, object], listed: Listed) -> str | None:
+    """Why a step can't be played: `"waypoint 7"`, `"sound 5"`, `"speech TGone"`, or None."""
+    if "waypoint" in step and str(step["waypoint"]) not in waypoints:
+        return f"waypoint {step['waypoint']}"
+    for number_key, kind in NUMBERED.items():
+        if number_key in step:
+            number, names = step[number_key], listed.names[kind]
+            if not 0 <= number < len(names):
+                return f"{kind} {number}"
+            if names[number] not in listed.playable[kind]:
+                return f"{kind} {names[number]}"
+    return None
+
+
+def _as_name(step: Thing, listed: Listed) -> Thing:
+    """The step with the name that its number counts to, in place of the number."""
+    for number_key, kind in NUMBERED.items():
+        if number_key in step:
+            rest = {key: value for key, value in step.items() if key != number_key}
+            return {**rest, kind: listed.names[kind][step[number_key]]}
+    return step
 
 
 def houses_by_country(dump: Thing) -> dict[str, str]:
@@ -502,9 +616,9 @@ class RulesWriter:
             name = self._class_of(word, thing, f"{holder}, {word} {number + 1}")
             if self._played is None or f"{name}{word.capitalize()}" in self._played:
                 values = {
-                    FIELDS.get(kind) or _joined(kind): Node(self._text(kind, value, holder), {})
+                    field_of(kind): Node(self._text(kind, value, holder), {})
                     for kind, value in thing.items()
-                    if kind != word and kind not in UNREAD
+                    if is_written(word, kind, value)
                 }
                 nodes[str(number)] = Node(name, values)
             else:
@@ -512,15 +626,12 @@ class RulesWriter:
         return Node(None, nodes)
 
     def _class_of(self, word: str, thing: Thing, place: str) -> str:
-        """The name of the class that plays an event, action or step, without what `word` adds to it. A
-        posture that ours don't have would take a class of its own."""
-        name = _joined(thing[word])
+        """`class_of`, which refuses a posture that ours don't have and that has no class of its own, unless
+        the classes that there are were asked for (`OWN_POSTURES` have one)."""
         posture = thing.get("mission", "guard")
-        if posture in POSTURES:
-            return name
-        if self._played is None:
+        if self._played is None and posture not in POSTURES and posture not in OWN_POSTURES:
             raise MissionDataError(f"{place}: units have no posture {posture}")
-        return name + _joined(posture)
+        return class_of(word, thing)
 
     def _text(self, kind: str, value: Any, holder: str) -> str:
         """What the field of a value of some kind holds."""
@@ -581,7 +692,8 @@ def _plain(kind: str, value: Any) -> str:
         return fluent_key(value)
     if kind == "rectangle":
         return map_bounds(*value)
-    in_lower_case = isinstance(value, bool) or kind == "animation" or FIELDS.get(kind) == "Type"
+    named = kind in ("animation", "particles") or FIELDS.get(kind) == "Type"
+    in_lower_case = isinstance(value, bool) or named
     return str(value).lower() if in_lower_case else str(value)
 
 
@@ -606,6 +718,26 @@ def _wishes(fields: Mapping[str, str | None], held: Sequence[str], holder: str) 
         if name not in fields:
             raise MissionDataError(f"{holder}: no field stands for {name}")
     return {field: "true" for name, field in fields.items() if field is not None and name in held}
+
+
+def class_of(word: str, thing: Thing) -> str:
+    """The name of the class that plays an event, action or step, without what `word` adds to it: a posture
+    that ours don't have takes a class of its own, named after both."""
+    name = _joined(thing[word])
+    posture = thing.get("mission", "guard")
+    return name if posture in POSTURES else name + _joined(posture)
+
+
+def is_written(word: str, kind: str, value: Any) -> bool:
+    """Whether the rules give a value of an event, action or step a field: all but its name, what nothing
+    reads, and a posture that names its class."""
+    return kind != word and kind not in UNREAD and (kind != "mission" or value in POSTURES)
+
+
+def field_of(kind: str) -> str:
+    """The field that holds an event's, action's or step's value of some kind: named after the kind, but for
+    those of `FIELDS`."""
+    return FIELDS.get(kind) or _joined(kind)
 
 
 def _joined(name: str) -> str:
@@ -682,6 +814,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="the list of the music (default: generated/extract/thememd.ini)",
     )
     parser.add_argument(
+        "--art",
+        type=pathlib.Path,
+        metavar="INI",
+        default=EXTRACTED / "artmd.ini",
+        help="what each animation sounds as it starts (default: generated/extract/artmd.ini)",
+    )
+    parser.add_argument(
         "--allow-missing",
         action="store_true",
         help="write an event, action or step that no class plays yet as NotPlayed, with its name",
@@ -696,7 +835,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
 
     try:
-        lists = SoundLists(read_ini(args.sounds), read_ini(args.speeches), read_ini(args.themes), args.side)
+        lists = SoundLists(
+            read_ini(args.sounds),
+            read_ini(args.speeches),
+            read_ini(args.themes),
+            args.side,
+            read_ini(args.art),
+        )
         dump = json.loads(args.dump.read_text(encoding="utf-8"))
         if not isinstance(dump, dict):
             raise MissionDataError("the dump is no table")

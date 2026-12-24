@@ -74,13 +74,17 @@ overlay:
 	target-valid:
 		Start: 2
 
-# What the triggers of the missions show: an arrow, over whatever it points at, and a wake, which lies on the water. The
+# What the triggers of the missions show: arrows, over whatever they point at, and a wake, which lies on the water. The
 # art import names their files.
-arrwse:
+^MissionArrow:
 	Defaults:
 		Offset: 0, 0, 30
+arrwse:
+	Inherits: ^MissionArrow
 arrwnw:
-	Inherits: arrwse
+	Inherits: ^MissionArrow
+arrwdest:
+	Inherits: ^MissionArrow
 wake2:
 	Defaults:
 		ZRamp: 1

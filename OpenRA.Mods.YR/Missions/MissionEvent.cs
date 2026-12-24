@@ -30,6 +30,13 @@ namespace OpenRA.Mods.YR.Missions
 		public virtual void StartClock(MissionState state) { }
 
 		/// <summary>
+		/// Called once for each trigger of the map as the game begins, whether or not it is enabled then: an event that may be
+		/// asked about what happened before its trigger was enabled has the world look out for that from the start. A trigger
+		/// that its tag makes anew later doesn't call it again, so an event keeps nothing of its own here.
+		/// </summary>
+		public virtual void WatchFromStart(MissionTrigger trigger) { }
+
+		/// <summary>
 		/// Whether the event is met. One that listens is asked only about a <paramref name="moment"/> with something it
 		/// listens for.
 		/// </summary>

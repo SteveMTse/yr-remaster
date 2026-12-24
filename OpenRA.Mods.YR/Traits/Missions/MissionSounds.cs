@@ -91,6 +91,12 @@ namespace OpenRA.Mods.YR.Traits
 			PlayAgain(sound);
 		}
 
+		/// <summary>Plays a sound once at a place, as an animation that starts there does: nothing plays it again or stops it.</summary>
+		public void PlayOnceAt(string name, CPos cell)
+		{
+			PlayOnce(sounds[name], cell);
+		}
+
 		/// <summary>Stops what <see cref="PlayAt"/> plays at a place.</summary>
 		public void StopAt(CPos cell)
 		{
@@ -117,10 +123,14 @@ namespace OpenRA.Mods.YR.Traits
 
 		void PlayAgain(PlacedSound sound)
 		{
-			sound.Played = sound.Info.IsHeardEverywhere ? PlayEverywhere(sound.Info) : Game.Sound.Play(
-				SoundType.World, FileOf(sound.Info), world.Map.CenterOfCell(sound.Cell), sound.Info.Volume / 100f);
-
+			sound.Played = PlayOnce(sound.Info, sound.Cell);
 			sound.PauseTicks = Common.Util.RandomInRange(Game.CosmeticRandom, sound.Info.Pause);
+		}
+
+		ISound PlayOnce(MissionSoundInfo sound, CPos cell)
+		{
+			return sound.IsHeardEverywhere ? PlayEverywhere(sound) : Game.Sound.Play(
+				SoundType.World, FileOf(sound), world.Map.CenterOfCell(cell), sound.Volume / 100f);
 		}
 
 		static ISound PlayEverywhere(MissionSoundInfo sound)

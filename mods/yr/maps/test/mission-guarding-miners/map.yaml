@@ -1,0 +1,64 @@
+MapFormat: 11
+
+RequiresMod: yr
+
+Title: Test: Mission miners of a house that guards its area
+
+Author: YR Remaster (upstream ra2's Blank map by Matthias Mailänder)
+
+Tileset: TEMPERATE
+
+MapSize: 130,146
+
+Bounds: 1,1,128,144
+
+Visibility: MissionSelector
+
+Categories: Test
+
+Players:
+	PlayerReference@Neutral:
+		Name: Neutral
+		OwnsWorld: True
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Creeps:
+		Name: Creeps
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Tester:
+		Name: Tester
+		AllowBots: False
+		Playable: True
+		Required: True
+		LockFaction: True
+		Faction: america
+		LockColor: True
+		Color: 4A7DFF
+		LockSpawn: True
+		LockTeam: True
+	PlayerReference@Enslavers:
+		Name: Enslavers
+		Faction: yuri
+		Color: A0A040
+		Enemies: Runners
+	PlayerReference@Runners:
+		Name: Runners
+		Faction: america
+		Color: E0E060
+		Enemies: Enslavers
+	PlayerReference@Diggers:
+		Name: Diggers
+		Faction: russia
+		Color: C0A030
+
+Actors:
+	DiggersRefinery: narefn
+		Owner: Diggers
+		Location: 60,30
+
+Rules: yr|rules/campaign.yaml, yr|rules/test-ore-drop.yaml, rules.yaml
+
+Weapons: yr|weapons/test-ore-drop.yaml
+
+FluentMessages: yr|fluent/campaign.ftl, mission.ftl

@@ -26,12 +26,22 @@ namespace OpenRA.Mods.YR.Tests
 		static readonly Player Blue = House("Blue");
 		static readonly Player Ally = House("Ally");
 		static readonly Player Red = House("Red");
+		static readonly Player Neutral = House("Neutral");
+
+		// Damage comes from a unit, from the carrier itself, or from the world's own actor, as a trigger's blast does. The
+		// world's actor belongs to a house of nobody's, as does a barrel that blows up as it is destroyed.
+		static readonly World Stage = (World)RuntimeHelpers.GetUninitializedObject(typeof(World));
+		static readonly Actor Hit = OnStage(1);
+		static readonly Actor Shooter = OnStage(2);
+		static readonly Actor StageItself = OnStage(3);
+		static readonly Actor Barrel = OnStage(4);
 
 		[OneTimeSetUp]
 		public void SetUp()
 		{
 			Blue.AlliedPlayersMask = Ally.PlayerMask;
 			Ally.AlliedPlayersMask = Blue.PlayerMask;
+			typeof(World).GetField(nameof(World.WorldActor)).SetValue(Stage, StageItself);
 		}
 
 		// By the time that a trigger looks, the carrier may be out of the world and so without traits or owner, as here.
@@ -43,6 +53,18 @@ namespace OpenRA.Mods.YR.Tests
 				CarrierHP = hp,
 				CarrierMaxHP = 410
 			};
+		}
+
+		static MissionMoment HitBy(Actor source, Player owner, int hp, int maxHP)
+		{
+			return new MissionMoment(Occurrence.Attacked, Hit, source, owner) { CarrierOwner = Blue, CarrierHP = hp, CarrierMaxHP = maxHP };
+		}
+
+		static Actor OnStage(uint id)
+		{
+			var actor = Carrier(id);
+			typeof(Actor).GetField(nameof(Actor.World)).SetValue(actor, Stage);
+			return actor;
 		}
 
 		static Player House(string name)
@@ -108,6 +130,71 @@ namespace OpenRA.Mods.YR.Tests
 			Assert.That(new DestroyedByAnyoneEvent().IsMet(null, Moment(Occurrence.Destroyed, Red)), Is.True);
 			Assert.That(new DestroyedByAnyoneEvent().IsMet(null, Moment(Occurrence.Destroyed, Ally)), Is.False);
 			Assert.That(new DestroyedByAnyoneEvent().IsMet(null, Moment(Occurrence.Destroyed, null)), Is.False, "it was sold");
+		}
+
+		[Test]
+		public void ATakeoverIsAnAttackThatDoesNoHarm()
+		{
+			MissionEvent[] attacks = { new AttackedByEvent(), new AttackedByAnyoneEvent() };
+			foreach (var e in attacks)
+				Assert.That(e.ListensTo.HasFlag(Occurrence.Controlled), Is.True, e.GetType().Name);
+
+			MissionEvent[] harms = { new FirstDamagedEvent(), new HalfHealthInCombatEvent(), new QuarterHealthEvent() };
+			foreach (var e in harms)
+				Assert.That(e.ListensTo.HasFlag(Occurrence.Controlled), Is.False, e.GetType().Name);
+
+			Assert.That(new AttackedByAnyoneEvent().IsMet(null, Moment(Occurrence.Controlled, Red)), Is.True);
+		}
+
+		[TestCase(400, 200, true)]
+		[TestCase(400, 201, false)]
+		[TestCase(401, 200, true)]
+		[TestCase(401, 201, false)]
+		public void HalfItsHealthIsMeasuredAsItWasHit(int maxHP, int hp, bool isMet)
+		{
+			Assert.That(new HalfHealthInCombatEvent().IsMet(null, HitBy(Shooter, Red, hp, maxHP)), Is.EqualTo(isMet));
+		}
+
+		[TestCase(400, 100, true)]
+		[TestCase(400, 101, false)]
+		[TestCase(403, 100, true)]
+		[TestCase(403, 101, false)]
+		public void AQuarterInCombatIsMeasuredAsItWasHit(int maxHP, int hp, bool isMet)
+		{
+			Assert.That(new QuarterHealthInCombatEvent().IsMet(null, HitBy(Shooter, Red, hp, maxHP)), Is.EqualTo(isMet));
+		}
+
+		[Test]
+		public void OnlySomebodysFireCountsInCombat()
+		{
+			MissionEvent[] events = { new HalfHealthInCombatEvent(), new QuarterHealthInCombatEvent() };
+			foreach (var e in events)
+			{
+				Assert.That(e.IsMet(null, HitBy(Shooter, Red, 1, 400)), Is.True, $"{e.GetType().Name}: an enemy's");
+				Assert.That(e.IsMet(null, HitBy(Shooter, Ally, 1, 400)), Is.True, $"{e.GetType().Name}: a friend's");
+				Assert.That(e.IsMet(null, HitBy(Shooter, Blue, 1, 400)), Is.True, $"{e.GetType().Name}: its own house's");
+				Assert.That(e.IsMet(null, HitBy(StageItself, Neutral, 1, 400)), Is.False, $"{e.GetType().Name}: the world's own");
+				Assert.That(e.IsMet(null, HitBy(Hit, Blue, 1, 400)), Is.False, $"{e.GetType().Name}: its own to itself");
+			}
+		}
+
+		[Test]
+		public void ABlastAsSomethingIsDestroyedIsItsFire()
+		{
+			// As a barrel is destroyed, the engine has the barrel fire its blast, unless its rules name the killer instead,
+			// and nothing tells that blast from a shot that the barrel fired.
+			MissionEvent[] events = { new HalfHealthInCombatEvent(), new QuarterHealthInCombatEvent() };
+			foreach (var e in events)
+				Assert.That(e.IsMet(null, HitBy(Barrel, Neutral, 1, 400)), Is.True, e.GetType().Name);
+		}
+
+		[Test]
+		public void AQuarterAtAllIsMetByWhateverDidIt()
+		{
+			var e = new QuarterHealthEvent();
+			Assert.That(e.IsMet(null, HitBy(Shooter, Red, 1, 400)), Is.True, "an enemy's");
+			Assert.That(e.IsMet(null, HitBy(StageItself, Neutral, 1, 400)), Is.True, "the world's own");
+			Assert.That(e.IsMet(null, HitBy(Hit, Blue, 1, 400)), Is.True, "its own to itself");
 		}
 	}
 }

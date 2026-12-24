@@ -36,6 +36,9 @@ RULES = """\
 0=TBOOM
 [VoxelAnims]
 0=TDebris
+[ParticleSystems]
+0=TSparks
+1=TSmoke
 [IQ]
 MaxIQLevels=5
 TProduction=5
@@ -84,7 +87,7 @@ Edge=North
 Color=TRed
 PercentBuilt=100
 NodeCount=2
-000=TPOWER,10,20
+000=TTOWER,10,20
 001=TTOWER,12,20
 [Countries]
 0=Redland
@@ -186,7 +189,7 @@ GRAPH: dict[str, t.Json] = {
             "edge": "North",
             "color": "TRed",
             "percent-built": 100,
-            "base": [["TPOWER", 10, 20], ["TTOWER", 12, 20]],
+            "base": [["TTOWER", 10, 20], ["TTOWER", 12, 20]],
         },
     },
     "variables": {"0": {"name": "Gate open", "set": False}, "1": {"name": "Bridge up", "set": True}},
@@ -355,6 +358,16 @@ def test_an_event_names_what_it_waits_for(line: str, events: list[t.Json]) -> No
             "43,0,0,0,0,0,0,D", {"action": "voxel-animation", "voxel": "TDebris", "waypoint": 3}, id="a-voxel"
         ),
         pytest.param(
+            "88,0,1,0,0,0,0,D",
+            {"action": "play-particles", "particles": "TSmoke", "waypoint": 3},
+            id="a-system",
+        ),
+        pytest.param(
+            "88,0,2,0,0,0,0,D",
+            {"action": "play-particles", "particles": 2, "waypoint": 3},
+            id="past-the-list",
+        ),
+        pytest.param(
             "106,9,TTANK,0,0,0,0,3",
             {"action": "set-tech-level-of", "type": "TTANK", "tech-level": 3},
             id="a-type",
@@ -495,10 +508,12 @@ def test_an_id_the_map_doesnt_hold_is_listed_as_missing(
     [
         pytest.param("01000001=2,11,0,2,", "01000001=2,32,0,0,", id="an-event-s"),
         pytest.param("1=46,65537", "1=46,65536", id="a-step-s"),
+        pytest.param("000=TTOWER,10,20", "000=TPOWER,10,20", id="a-house-s-plan"),
     ],
 )
 def test_a_building_that_no_rules_describe_is_listed_as_missing(old: str, new: str) -> None:
-    """The game's list names more than its rules describe. The map's own may do that."""
+    """The game's list names more than its rules describe. The map's own may do that. A house plans a building
+    by its name, which it may have from nowhere else."""
     mission = _changed(old, new)
     assert _reader(mission).graph()["missing"] == {"buildings": ["TPOWER"], "triggers": ["01000099"]}
     assert _reader(f"{mission}[tpower]\nPower=1\n").graph()["missing"] == GRAPH["missing"]
@@ -681,7 +696,6 @@ NUMBERS = frozenset(
         "line",
         "local",
         "percent",
-        "particles",
         "seconds",
         "size",
         "sound-number",
@@ -933,6 +947,20 @@ def test_a_map_counts_in_the_rules_of_its_own_game(tmp_path: pathlib.Path, name:
 def _run(tmp_path: pathlib.Path, *arguments: str) -> int:
     extract = _extract(tmp_path / "extract")
     return t.main([*arguments, "--extract", str(extract), "--output", str(tmp_path / "missions")])
+
+
+@pytest.mark.parametrize(
+    ("name", "game"),
+    [
+        ("twomd.map", t.EXPANSION),
+        ("TWOMD.MAP", t.EXPANSION),
+        ("twomd", t.EXPANSION),
+        ("two.map", ""),
+        ("mdtwo.map", ""),
+    ],
+)
+def test_a_maps_name_ends_as_the_files_of_its_game_do(name: str, game: str) -> None:
+    assert t.game_of(name) == game
 
 
 def test_each_map_is_written_to_a_folder_of_its_own(tmp_path: pathlib.Path) -> None:

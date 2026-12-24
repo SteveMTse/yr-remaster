@@ -28,4 +28,6 @@ origin: C&C The Ultimate Collection (Origin version, English)
 			Name: missions
 			Actions:
 				CopyWhole: .
+					^SupportDir|Content/yr/maps01.mix: maps01.mix
+					^SupportDir|Content/yr/maps02.mix: maps02.mix
 					^SupportDir|Content/yr/mapsmd03.mix: mapsmd03.mix

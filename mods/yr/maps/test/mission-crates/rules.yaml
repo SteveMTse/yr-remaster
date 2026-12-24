@@ -1,0 +1,73 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, yr|scripts/trigger-test.lua, mission-crates.lua
+	MissionData:
+		Briefing: Regression test for the crates of the later campaigns. Runs by itself and writes its results to lua.log.
+	# Every mission's rules say how near its place a team's member has come; no case here has a team.
+	MissionTeams:
+		StrayDistance: 2c0
+	MissionGoals:
+		Goals:
+			Watch:
+				Text: mission-crates-goal
+
+# So that a run can be watched.
+Player:
+	Shroud:
+		ExploredMapCheckboxEnabled: True
+
+# Every number below is the map's own, so that the cases count on nothing that the import writes.
+
+# How far a crate's gift reaches: who stands beside a crate is inside, and so is the middle of a power plant whose
+# corner touches the cell beside it; who stands five cells off isn't.
+crate.armor:
+	GrantConditionAroundCrateAction:
+		Range: 2c512
+
+crate.firepower:
+	GrantConditionAroundCrateAction:
+		Range: 2c512
+
+crate.speed:
+	GrantConditionAroundCrateAction:
+		Range: 2c512
+
+crate.veteran:
+	LevelUpAroundCrateAction:
+		Range: 2c512
+		Levels: 1
+
+# What the crates do to a soldier, as fast as the cases wait for and whole enough for a blast and a shot.
+e1:
+	Health:
+		HP: 200
+	Armor:
+		Type: None
+	Mobile:
+		Speed: 80
+	DamageMultiplier@CRATES:
+		Modifier: 40
+	FirepowerMultiplier@CRATES:
+		Modifier: 250
+
+mtnk:
+	Mobile:
+		Speed: 60
+	SpeedMultiplier@CRATES:
+		Modifier: 200
+
+# A helicopter may have what a speed crate gives, so that a crate which gave it to whatever flies would show. It hovers
+# where it is sent, instead of coming down there.
+shad:
+	Aircraft:
+		Speed: 80
+		IdleBehavior: None
+	ExternalCondition@CRATE-SPEED:
+		Condition: crate-speed
+	SpeedMultiplier@CRATES:
+		RequiresCondition: crate-speed
+		Modifier: 200
+
+gapowr:
+	Health:
+		HP: 400

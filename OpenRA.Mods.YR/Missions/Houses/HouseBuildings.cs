@@ -111,19 +111,22 @@ namespace OpenRA.Mods.YR.Missions
 			return !UnitsOn(tiles).Any();
 		}
 
-		/// <summary>The nearest cell to another at which a building of a type can stand now, or null if none near it can.</summary>
-		public CPos? NearestPlace(string type, CPos cell)
+		/// <summary>
+		/// The nearest cell to another, within a range of it, at which a building of a type can stand now; null if none can.
+		/// </summary>
+		public CPos? NearestPlace(string type, CPos cell, int range = NearbyCells)
 		{
 			var world = player.World;
 			var building = world.Map.Rules.Actors[type];
-			return world.Map.FindTilesInCircle(cell, NearbyCells)
+			return world.Map.FindTilesInCircle(cell, range)
 				.Where(c => world.CanPlaceBuilding(c, building, building.TraitInfo<BuildingInfo>(), null))
 				.Select(c => (CPos?)c)
 				.FirstOrDefault();
 		}
 
 		/// <summary>
-		/// Gives the house a building at once, unless another one stands there. Whoever it would shut in is moved aside.
+		/// Gives the house a building at once, unless another one stands there or it would stand off the map. Whoever
+		/// it would shut in is moved aside.
 		/// </summary>
 		public void PutUp(string type, CPos cell, Action<Actor> onBuilt = null)
 		{
@@ -150,10 +153,14 @@ namespace OpenRA.Mods.YR.Missions
 			});
 		}
 
-		/// <summary>Whether no building stands where one of a type would.</summary>
+		/// <summary>Whether a building of a type would stand wholly on the map, where no other one stands.</summary>
 		bool HasRoomFor(string type, CPos cell)
 		{
-			return !TilesOf(type, cell).Any(player.World.WorldActor.Trait<BuildingInfluence>().AnyBuildingAt);
+			// A plan may put a building off the map, where the engine can't keep one: there is no room there, so that
+			// the house puts it up nearby or gives it up.
+			var world = player.World;
+			var influence = world.WorldActor.Trait<BuildingInfluence>();
+			return TilesOf(type, cell).All(tile => world.Map.Contains(tile) && !influence.AnyBuildingAt(tile));
 		}
 
 		IEnumerable<Actor> UnitsOn(IEnumerable<CPos> tiles)

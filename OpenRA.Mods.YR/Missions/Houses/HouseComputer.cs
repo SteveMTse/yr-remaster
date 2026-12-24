@@ -9,8 +9,6 @@
  */
 #endregion
 
-using System.Linq;
-using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.YR.Traits;
 
 namespace OpenRA.Mods.YR.Missions
@@ -74,7 +72,10 @@ namespace OpenRA.Mods.YR.Missions
 					house.Superweapons.Fire(name, target);
 		}
 
-		/// <summary>The cell that a trigger set, or else the dearest building of the enemy's; null if there is none.</summary>
+		/// <summary>
+		/// The cell that a trigger set; else the enemy's dearest thing of the kind that a trigger prefers; else the enemy's
+		/// dearest building. Null if there is none.
+		/// </summary>
 		CPos? TargetOfSuperweapons()
 		{
 			if (house.PreferredTarget != null)
@@ -84,8 +85,9 @@ namespace OpenRA.Mods.YR.Missions
 			if (enemy == null)
 				return null;
 
-			var dearest = houses.Forces(enemy, MissionForces.Buildings).Select(b => b.Actor)
-				.MaxByOrDefault(b => b.Info.TraitInfoOrDefault<ValuedInfo>()?.Cost ?? 0);
+			var kind = house.PreferredKind;
+			var dearest = (kind != AttackTarget.None ? Quarries.Dearest(houses, house.Player, enemy, kind) : null)
+				?? Quarries.Dearest(houses, house.Player, enemy, AttackTarget.Buildings);
 
 			return dearest?.World.Map.CellContaining(dearest.CenterPosition);
 		}

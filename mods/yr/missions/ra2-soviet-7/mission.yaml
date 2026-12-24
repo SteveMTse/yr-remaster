@@ -1,0 +1,6 @@
+# The defence of the laboratory.
+World:
+	MissionGoals:
+		Goals:
+			laboratory:
+				Text: csf-mission-sov07a

@@ -105,10 +105,6 @@ SetUp = function(case, cell, isControl)
 	return target
 end
 
-Hurt = function(target)
-	return target.IsDead or target.Health < target.MaxHealth
-end
-
 Run = function(case, cell)
 	local target = SetUp(case, cell, false)
 	local control
@@ -116,9 +112,9 @@ Run = function(case, cell)
 		control = SetUp(case, cell + CVec.New(0, -8), true)
 	end
 
-	TestMap.WaitFor(case.Name, function() return Hurt(target) end, HitTimeout, function()
+	TestMap.WaitFor(case.Name, function() return TestMap.IsHurt(target) end, HitTimeout, function()
 		Trigger.AfterDelay(ControlDelay, function()
-			if control and Hurt(control) then
+			if control and TestMap.IsHurt(control) then
 				TestMap.Report(case.Name, false, "the second " .. case.Type .. " fired the new weapon too")
 			else
 				TestMap.Report(case.Name, true, "the " .. case.Type .. " fired the new weapon")

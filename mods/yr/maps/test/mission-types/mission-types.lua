@@ -35,10 +35,6 @@ ChargedPlace = CPos.New(110, -40)
 
 ErasedPlace = CPos.New(118, -32)
 
-local function IsHarmed(actor)
-	return actor.IsDead or actor.Health < actor.MaxHealth
-end
-
 RunMonument = function(onDone)
 	local case = "monument"
 	local monument = Monument
@@ -47,7 +43,7 @@ RunMonument = function(onDone)
 	target.Stance = "HoldFire"
 	local WatchTarget = function(whose, onUnharmed)
 		Trigger.AfterDelay(WatchDelay, function()
-			if IsHarmed(target) then
+			if TestMap.IsHurt(target) then
 				TestMap.Report(case, false, whose .. " fired at a soldier")
 			else
 				onUnharmed()
@@ -119,7 +115,7 @@ RunImmuneBuilding = function(onDone)
 	Trigger.AfterDelay(WatchDelay, function()
 		tank.Attack(immune, true, true)
 		Trigger.AfterDelay(WatchDelay, function()
-			if not tank.IsIdle or IsHarmed(immune) then
+			if not tank.IsIdle or TestMap.IsHurt(immune) then
 				TestMap.Report(case, false, "the tank fired at the immune building")
 				return
 			end
@@ -127,12 +123,12 @@ RunImmuneBuilding = function(onDone)
 			-- The blast comes in waves.
 			truck.Kill()
 			Trigger.AfterDelay(WatchDelay, function()
-				if IsHarmed(immune) then
+				if TestMap.IsHurt(immune) then
 					TestMap.Report(case, false, "the blast harmed the immune building")
 					return
 				end
 
-				if not IsHarmed(other) then
+				if not TestMap.IsHurt(other) then
 					TestMap.Report(case, false, "the blast never harmed the building beside the immune one")
 					return
 				end

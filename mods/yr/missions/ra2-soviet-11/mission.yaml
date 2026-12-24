@@ -1,0 +1,6 @@
+# The Kremlin.
+World:
+	MissionGoals:
+		Goals:
+			kremlin:
+				Text: csf-mission-sov11a

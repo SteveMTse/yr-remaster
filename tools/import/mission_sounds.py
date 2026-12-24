@@ -22,12 +22,23 @@ FULL_VOLUME = 100
 
 @dataclass(frozen=True)
 class SoundLists:
-    """The original's lists of sounds, of speeches and of music, and the side whose announcer speaks."""
+    """The original's lists of sounds, of speeches and of music, the side whose announcer speaks, and the art
+    rules, which say what each animation sounds as it starts."""
 
     sounds: IniFile
     speeches: IniFile
     themes: IniFile
     side: str
+    art: IniFile
+
+
+def animation_sounds(art: IniFile, animation: str) -> list[str]:
+    """The sounds of which the original plays one as an animation starts: those of its `StartSound`, else
+    those of its `Report` (ModEnc's StartSound); none if the art rules don't have the animation."""
+    section = art.section(animation)
+    if section is None:
+        return []
+    return section.names("StartSound") or section.names("Report")
 
 
 def sound_nodes(names: Iterable[str], sounds: IniFile) -> Tree:

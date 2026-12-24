@@ -5,8 +5,9 @@ The import records every key it uses (`ImportSummary.use`). This module sets the
 for against that record: the listed types', their support powers', our weapons' and those weapons' warheads'.
 A key the import left unused is `unapplied` when a row of the mapping reads it in that kind of section, and
 `unmapped` when none does. An `unapplied` one mostly has no place to go to in our rules, or stands in the
-section of a type that the row isn't for. A warhead that shares its section with a country or a type has that
-one's keys counted with its own.
+section of a type that the row isn't for. A row for some actors alone doesn't read its key in the sections of
+the other types, where it stays `unmapped`. A warhead that shares its section with a country or a type has
+that one's keys counted with its own.
 """
 
 from __future__ import annotations
@@ -18,7 +19,7 @@ from dataclasses import dataclass
 from findings import Finding, Verdict
 from ini import IniFile, IniSection
 from miniyaml import Node
-from rules_from_ini import WARHEAD_KEY, Mapping, by_folded_name, listed_types, listed_weapons
+from rules_from_ini import WARHEAD_KEY, Mapping, Row, by_folded_name, listed_types, listed_weapons
 
 # What an `unmapped` finding calls the sections of each kind, which it counts rather than names.
 ACTOR_SECTIONS = "(actor sections)"
@@ -30,27 +31,31 @@ _POWER_KEYS = ("SuperWeapon", "SuperWeapon2")
 
 
 class _Targets:
-    """The places in our rules that the mapping sends each key of one kind of section to."""
+    """The places in our rules that the mapping sends each key of one kind of section to, each with the
+    `[[actor]]` row that sends it there, or none where a row of another kind does."""
 
     def __init__(self) -> None:
-        self._places: dict[str, list[str]] = {}
+        self._places: dict[str, list[tuple[str, Row | None]]] = {}
         self._numbered: dict[str, str] = {}
 
-    def add(self, key: str, *places: str) -> None:
-        """Note that the mapping sends `key` to `places`, each once."""
+    def add(self, key: str, *places: str, row: Row | None = None) -> None:
+        """Note that the mapping sends `key` to `places`, each once, by `row` if an `[[actor]]` row does."""
         known = self._places.setdefault(key.casefold(), [])
-        known += [place for place in places if place not in known]
+        known += [(place, row) for place in places if (place, row) not in known]
 
     def add_numbered(self, prefix: str, place: str) -> None:
         """Note that the mapping sends each key made of `prefix` and a number to `place`."""
         self._numbered[prefix.casefold()] = place
 
-    def of(self, key: str) -> str:
-        """The places of `key`, joined by " or ", or nothing when no row reads it."""
+    def of(self, key: str, subject: str) -> str:
+        """The places of `key` in the section of `subject`, joined by " or ", or nothing when no row reads it
+        there. A row for some actors reads its key in their sections alone, but one for some lists in those of
+        every list, as `unapplied` takes in a row that isn't for a section's list."""
         folded = key.casefold()
-        places = self._places.get(folded)
-        if places is not None:
-            return " or ".join(places)
+        places = self._places.get(folded, [])
+        found = [place for place, row in places if row is None or row.is_for_actor(subject)]
+        if found:
+            return " or ".join(dict.fromkeys(found))
         prefix = folded.rstrip(string.digits)
         return "" if prefix == folded else self._numbered.get(prefix, "")
 
@@ -89,7 +94,7 @@ def unused_keys(
         counts: dict[str, tuple[str, int]] = {}
         for subject, section in kind.sections.values():
             for key in _unused(section, used):
-                path = kind.targets.of(key)
+                path = kind.targets.of(key, subject)
                 if path:
                     unapplied.append(_unapplied(subject, path, section, key))
                     continue
@@ -203,7 +208,7 @@ def _add_named(
 def _actor_targets(mapping: Mapping) -> _Targets:
     targets = _Targets()
     for row in mapping.actor_rows:
-        targets.add(row.ini, f"{row.trait}.{row.field}")
+        targets.add(row.ini, f"{row.trait}.{row.field}", row=row)
     for spawner in mapping.spawner_rows:
         for key in (spawner.type_key, spawner.count_key):
             targets.add(key, f"{spawner.trait}.{spawner.field}")

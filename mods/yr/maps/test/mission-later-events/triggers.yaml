@@ -1,0 +1,170 @@
+# The triggers of this map, written as the importer writes a mission's (docs/design/mission-player.md). The script of
+# the map springs those that have no events.
+World:
+	MissionTriggers:
+		Waypoints:
+			10: 120,-40
+		Tags:
+			trains:
+				Repeat: Always
+				Triggers:
+					trained-conscript:
+						House: Trainer
+						Events:
+							0: InfantryTrained
+								Type: e2
+						Actions:
+			makes:
+				Repeat: Always
+				Triggers:
+					made-rhino:
+						House: Maker
+						Events:
+							0: UnitBuilt
+								Type: htnk
+						Actions:
+			flies:
+				Repeat: Always
+				Triggers:
+					made-harrier:
+						House: Flyer
+						Events:
+							0: AircraftBuilt
+								Type: orca
+						Actions:
+			struck:
+				Repeat: Always
+				Actors: HalfStruck
+				Triggers:
+					half-in-combat:
+						Events:
+							0: HalfHealthInCombat
+						Actions:
+					quarter-in-combat:
+						Events:
+							0: QuarterHealthInCombat
+						Actions:
+					quarter-at-all:
+						Events:
+							0: QuarterHealth
+						Actions:
+			blasts:
+				Triggers:
+					blasts:
+						Events:
+						Actions:
+							0: Damage100
+								Waypoint: 10
+			struck-by-friend:
+				Repeat: Always
+				Actors: FriendStruck
+				Triggers:
+					friend-half-in-combat:
+						Events:
+							0: HalfHealthInCombat
+						Actions:
+			hidden-seen:
+				Triggers:
+					hidden-seen:
+						Events:
+							0: HouseDiscovered
+								House: Hidden
+						Actions:
+			unseen-seen:
+				Triggers:
+					unseen-seen:
+						Events:
+							0: HouseDiscovered
+								House: Unseen
+						Actions:
+			early-seen-late:
+				Triggers:
+					early-seen-late:
+						Enabled: false
+						Events:
+							0: HouseDiscovered
+								House: Early
+						Actions:
+			partner-seen:
+				Triggers:
+					partner-seen:
+						Events:
+							0: HouseDiscovered
+								House: Partner
+						Actions:
+			sentry-seen:
+				Actors: PartnerSentry
+				Triggers:
+					sentry-seen:
+						Events:
+							0: DiscoveredByPlayer
+						Actions:
+			partner-plant-seen:
+				Actors: PartnerPlant
+				Triggers:
+					partner-plant-seen:
+						Events:
+							0: DiscoveredByPlayer
+						Actions:
+			stowaway-seen:
+				Actors: Stowaway
+				Triggers:
+					stowaway-seen:
+						Events:
+							0: DiscoveredByPlayer
+						Actions:
+			lamp-seen:
+				Actors: UnseenLamp
+				Triggers:
+					lamp-seen:
+						Events:
+							0: DiscoveredByPlayer
+						Actions:
+			depot-seen:
+				Actors: Depot
+				Triggers:
+					depot-seen:
+						Events:
+							0: DiscoveredByPlayer
+						Actions:
+			visitor-seen:
+				Actors: Visitor
+				Triggers:
+					visitor-seen:
+						Events:
+							0: DiscoveredByPlayer
+						Actions:
+			turned-seen:
+				Triggers:
+					turned-seen:
+						Events:
+							0: HouseDiscovered
+								House: Turned
+						Actions:
+			rider-seen:
+				Triggers:
+					rider-seen:
+						Events:
+							0: HouseDiscovered
+								House: Rider
+						Actions:
+			masked-seen:
+				Triggers:
+					masked-seen:
+						Events:
+							0: HouseDiscovered
+								House: Masked
+						Actions:
+			enables-late:
+				Triggers:
+					enables-late:
+						Events:
+						Actions:
+							0: EnableTrigger
+								Trigger: early-seen-late
+			darkens-all:
+				Triggers:
+					darkens-all:
+						Events:
+						Actions:
+							0: ReshroudMap

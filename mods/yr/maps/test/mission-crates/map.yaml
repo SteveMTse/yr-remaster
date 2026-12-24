@@ -1,0 +1,153 @@
+MapFormat: 11
+
+RequiresMod: yr
+
+Title: Test: Mission crates of the later campaigns
+
+Author: YR Remaster (upstream ra2's Blank map by Matthias Mailänder)
+
+Tileset: TEMPERATE
+
+MapSize: 130,146
+
+Bounds: 1,1,128,144
+
+Visibility: MissionSelector
+
+Categories: Test
+
+# Each case has a house of its own, as one crate heals all that its taker's house has. Nobody is anybody's enemy, so
+# nobody shoots unless a case tells them to. Strangers stand beside the crates as another house's soldiers, and
+# Targets are shot at.
+Players:
+	PlayerReference@Neutral:
+		Name: Neutral
+		OwnsWorld: True
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Creeps:
+		Name: Creeps
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Tester:
+		Name: Tester
+		AllowBots: False
+		Playable: True
+		Required: True
+		LockFaction: True
+		Faction: america
+		LockColor: True
+		Color: 4A7DFF
+		LockSpawn: True
+		LockTeam: True
+	PlayerReference@Armored:
+		Name: Armored
+		Faction: america
+		Color: B04040
+	PlayerReference@Gunners:
+		Name: Gunners
+		Faction: america
+		Color: 40B040
+	PlayerReference@Drivers:
+		Name: Drivers
+		Faction: america
+		Color: C0A030
+	PlayerReference@Veterans:
+		Name: Veterans
+		Faction: america
+		Color: 8040A0
+	PlayerReference@Healed:
+		Name: Healed
+		Faction: america
+		Color: 30A0A0
+	PlayerReference@Shown:
+		Name: Shown
+		Faction: america
+		Color: E0E0E0
+	PlayerReference@Strangers:
+		Name: Strangers
+		Faction: russia
+		Color: 909090
+	PlayerReference@Targets:
+		Name: Targets
+		Faction: russia
+		Color: 202020
+
+# Each case's crate lies on its waypoint (triggers.yaml): its taker starts three cells west of it, who stands beside it
+# one cell off, and who stands off five cells off or more.
+Actors:
+	ArmorTaker: e1
+		Owner: Armored
+		Location: 30,3
+	ArmorComrade: e1
+		Owner: Armored
+		Location: 33,4
+	ArmorStranger: e1
+		Owner: Strangers
+		Location: 33,2
+	ArmorOutsider: e1
+		Owner: Armored
+		Location: 33,8
+	FirepowerTaker: e1
+		Owner: Gunners
+		Location: 104,-3
+	FirepowerOutsider: e1
+		Owner: Gunners
+		Location: 107,2
+	TakersTarget: e1
+		Owner: Targets
+		Location: 110,-3
+	OutsidersTarget: e1
+		Owner: Targets
+		Location: 110,2
+	SpeedTaker: mtnk
+		Owner: Drivers
+		Location: 144,-43
+	SpeedTwin: mtnk
+		Owner: Drivers
+		Location: 144,-38
+	HoveringChopper: shad
+		Owner: Drivers
+		Location: 151,-43
+	OtherChopper: shad
+		Owner: Drivers
+		Location: 151,-49
+	VeteranTaker: e1
+		Owner: Veterans
+		Location: 70,-37
+	VeteranStranger: e1
+		Owner: Strangers
+		Location: 73,-36
+	VeteranOutsider: e1
+		Owner: Veterans
+		Location: 73,-32
+	VeteranPlant: gapowr
+		Owner: Veterans
+		Location: 74,-39
+	HealsTaker: e1
+		Owner: Healed
+		Location: 110,-77
+	HealsStranger: e1
+		Owner: Strangers
+		Location: 113,-76
+	HealsFarSoldier: e1
+		Owner: Healed
+		Location: 101,-83
+	HealsFarPlant: gapowr
+		Owner: Healed
+		Location: 113,-86
+	ShownTaker: e1
+		Owner: Shown
+		Location: 64,37
+	ShownComrade: e1
+		Owner: Shown
+		Location: 67,38
+	ShownOutsider: e1
+		Owner: Shown
+		Location: 67,42
+
+Rules: yr|rules/campaign.yaml, rules.yaml, triggers.yaml
+
+Weapons: weapons.yaml
+
+FluentMessages: yr|fluent/campaign.ftl, mission.ftl

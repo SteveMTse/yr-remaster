@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import copy
+import dataclasses
+import itertools
 import json
 import pathlib
 import re
@@ -15,6 +17,7 @@ import pytest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "import"))
 
 import mission_data as m
+import triggers_dump
 from ini import parse_ini
 from miniyaml import render
 from mission_sounds import SoundLists
@@ -26,11 +29,13 @@ EVERY = ["easy", "medium", "hard"]
 SOUNDS = "[THorn]\nSounds=$thorna $thornb\nVolume=70\n"
 SPEECHES = "[TReady]\nAllied=tall01\nRussian=trus01\n"
 THEMES = "[Themes]\n1=TMarch\n[TMarch]\nSound=TMarch01\n"
+# The example's art rules give no animation a sound.
 LISTS = SoundLists(
     parse_ini(SOUNDS, "soundmd.ini"),
     parse_ini(SPEECHES, "evamd.ini"),
     parse_ini(THEMES, "thememd.ini"),
     "Allied",
+    parse_ini("", "artmd.ini"),
 )
 
 DUMP: dict[str, Any] = {
@@ -328,6 +333,11 @@ def test_an_event_is_its_class_with_a_field_for_each_value(event: dict[str, Any]
             ["0: PlayAnimation", "Animation: tboom", "Waypoint: 7"],
             id="an-image",
         ),
+        pytest.param(
+            {"action": "play-particles", "particles": "TSmoke", "waypoint": 7},
+            ["0: PlayParticles", "Particles: tsmoke", "Waypoint: 7"],
+            id="a-particle-system",
+        ),
     ],
 )
 def test_an_action_is_its_class_with_a_field_for_each_value(action: dict[str, Any], lines: list[str]) -> None:
@@ -551,12 +561,25 @@ def test_a_tag_whose_trigger_the_map_doesn_t_hold_is_left_out() -> None:
         pytest.param(
             {"action": "flash-cameo", "type": 12, "frames": 30}, "there is no type 12", id="a-type-by-number"
         ),
+        pytest.param(
+            {"action": "play-particles", "particles": 12, "waypoint": 7},
+            "there is no particles 12",
+            id="a-particle-system-past-the-list",
+        ),
     ],
 )
 def test_an_action_that_names_what_isn_t_there_is_left_out(action: dict[str, Any], why: str) -> None:
     actions = [action, {"action": "nothing"}]
     text, left_out = _converted(_dump(triggers={TRIGGER: {"actions": actions}}))
     assert left_out == [f"trigger 01000001, {action['action']}: {why}"]
+    assert _trigger(text)[-2:] == ["Actions:", "\t0: Nothing"]
+
+
+@pytest.mark.parametrize("share", ["ai-team-ratio", "aircraft-ratio", "infantry-ratio", "unit-ratio"])
+def test_an_action_that_sets_a_share_of_what_a_house_makes_is_left_out(share: str) -> None:
+    actions = [{"action": share, "percent": 40}, {"action": "nothing"}]
+    text, left_out = _converted(_dump(triggers={TRIGGER: {"actions": actions}}))
+    assert left_out == [f"trigger 01000001, {share}: nothing of ours reads the share"]
     assert _trigger(text)[-2:] == ["Actions:", "\t0: Nothing"]
 
 
@@ -607,6 +630,173 @@ def test_a_step_to_a_waypoint_that_isn_t_there_goes_on_to_the_next_line() -> Non
         "\tLine: 3",
         "2: Deploy",
     ]
+
+
+# What an animation sounds as it starts ---------------------------------------------------------------
+
+ANIMATION: dict[str, Any] = {"action": "play-animation", "animation": "TBOOM", "waypoint": 7}
+
+
+def _animated(art: str, action: dict[str, Any] = ANIMATION) -> tuple[str, list[str]]:
+    """The rules as text, and what was left out, of the example whose trigger has this action, with these art
+    rules."""
+    lists = dataclasses.replace(LISTS, art=parse_ini(art, "artmd.ini"))
+    rules = m.convert(_dump(triggers={TRIGGER: {"actions": [action]}}), lists, None)
+    return render(rules.tree, "").lstrip("\n"), rules.left_out
+
+
+def _actions(text: str) -> list[str]:
+    return [
+        line.strip()
+        for line in _block(text, "World", "MissionTriggers", "Tags", TAG, "Triggers", TRIGGER, "Actions")
+    ]
+
+
+ALONE = ["0: PlayAnimation", "Animation: tboom", "Waypoint: 7"]
+
+
+@pytest.mark.parametrize(
+    "art",
+    [
+        pytest.param("[TBOOM]\nStartSound=THorn\n", id="its-start-sound"),
+        pytest.param("[TBOOM]\nReport=THorn\n", id="its-report"),
+        pytest.param(
+            "[TBOOM]\nStartSound=THorn\nReport=TGone\n", id="its-start-sound-rather-than-its-report"
+        ),
+        pytest.param("[tboom]\nStartSound=THorn\n", id="whatever-the-letter-case-of-its-name"),
+    ],
+)
+def test_an_animation_plays_the_sound_that_it_starts_with(art: str) -> None:
+    text, left_out = _animated(art)
+    assert left_out == []
+    assert _actions(text) == [*ALONE, "Sound: THorn"]
+
+
+def test_the_sound_that_an_animation_starts_with_is_among_the_mission_s_sounds() -> None:
+    text, _ = _animated("[TBOOM]\nStartSound=THorn\n")
+    assert _block(text, "World", "MissionSounds") == [
+        "Sounds:",
+        "\tTHorn:",
+        "\t\tFiles: thorna.wav, thornb.wav",
+        "\t\tVolume: 70",
+    ]
+
+
+def test_an_animation_that_starts_with_one_of_several_sounds_plays_without_one() -> None:
+    """The original picks one of them as the animation starts, which ours doesn't."""
+    text, left_out = _animated("[TBOOM]\nReport=THorn,TBeep\n")
+    assert left_out == [f"trigger {TRIGGER}, play-animation: its animation starts with one of 2 sounds"]
+    assert _actions(text) == ALONE
+
+
+def test_an_animation_whose_sound_the_list_hasn_t_got_plays_without_it() -> None:
+    text, left_out = _animated("[TBOOM]\nStartSound=TGone\n")
+    assert left_out == [
+        f"trigger {TRIGGER}, play-animation: there is no sound TGone, which its animation starts with"
+    ]
+    assert _actions(text) == ALONE
+    assert "TGone" not in text
+
+
+@pytest.mark.parametrize(
+    "art",
+    [
+        pytest.param("", id="the-art-hasn-t-got-it"),
+        pytest.param("[TBOOM]\nRate=300\n", id="it-names-no-sound"),
+    ],
+)
+def test_an_animation_without_a_sound_plays_alone(art: str) -> None:
+    text, left_out = _animated(art)
+    assert left_out == []
+    assert _actions(text) == ALONE
+
+
+def test_only_an_animation_starts_with_a_sound() -> None:
+    """Particles of the name of an animation with a sound play without it."""
+    action = {"action": "play-particles", "particles": "TBOOM", "waypoint": 7}
+    text, left_out = _animated("[TBOOM]\nStartSound=THorn\n", action)
+    assert left_out == []
+    assert _actions(text) == ["0: PlayParticles", "Particles: tboom", "Waypoint: 7"]
+
+
+# What a script plays: a sound or a speech, by its number in the original's list -----------------------
+
+# The lists that a step's number counts through, from 0, in the order their names stand. Their keys are
+# only labels.
+LISTED = SoundLists(
+    parse_ini("[SoundList]\n5=TBeep\n2=THorn\n" + SOUNDS + "[TBeep]\nSounds=tbeep\n", "soundmd.ini"),
+    parse_ini("[DialogList]\n1=TGone\n0=TReady\n" + SPEECHES, "evamd.ini"),
+    LISTS.themes,
+    "Allied",
+    LISTS.art,
+)
+
+
+# The example's trigger without what it plays itself: what is written then is what the script plays.
+QUIET: list[dict[str, Any]] = [{"action": "reinforce-at", "team": TEAM, "waypoint": 7}]
+
+
+def _scripted(*steps: dict[str, Any], plays: list[dict[str, Any]] = QUIET) -> tuple[str, list[str]]:
+    """The rules as text, and what was left out, of the example whose script has these steps and whose
+    trigger these actions."""
+    dump = _dump(scripts={SCRIPT: {"steps": list(steps)}}, triggers={TRIGGER: {"actions": plays}})
+    rules = m.convert(dump, LISTED, None)
+    return render(rules.tree, "").lstrip("\n"), rules.left_out
+
+
+def _steps(text: str) -> list[str]:
+    return _block(text, "World", "MissionTeams", "Scripts", SCRIPT, "Steps")
+
+
+def test_a_step_names_the_sound_and_the_speech_that_its_number_counts_to() -> None:
+    text, left_out = _scripted(
+        {"step": "play-sound", "sound-number": 1}, {"step": "play-speech", "speech-number": 1}
+    )
+    assert left_out == []
+    assert _steps(text) == ["0: PlaySound", "\tSound: THorn", "1: PlaySpeech", "\tSpeech: TReady"]
+
+
+def test_what_only_a_script_plays_is_written_as_what_a_trigger_plays() -> None:
+    text, _ = _scripted(
+        {"step": "play-sound", "sound-number": 1}, {"step": "play-speech", "speech-number": 1}
+    )
+    assert _block(text, "World", "MissionSounds") == [
+        "Sounds:",
+        "\tTHorn:",
+        "\t\tFiles: thorna.wav, thornb.wav",
+        "\t\tVolume: 70",
+        "Speeches:",
+        "\tTReady: tall01.wav",
+    ]
+
+
+def test_a_sound_that_a_trigger_and_a_script_both_play_is_written_once() -> None:
+    plays = [*QUIET, {"action": "play-sound", "sound": "THorn"}]
+    text, _ = _scripted({"step": "play-sound", "sound-number": 1}, plays=plays)
+    assert _block(text, "World", "MissionSounds", "Sounds").count("THorn:") == 1
+
+
+@pytest.mark.parametrize("number", [2, -1])
+def test_a_step_whose_number_the_list_hasn_t_got_goes_on_to_the_next_line(number: int) -> None:
+    text, left_out = _scripted({"step": "play-sound", "sound-number": number}, {"step": "deploy"})
+    assert left_out == [f"script 01000020, line 1: there is no sound {number}"]
+    assert _steps(text) == ["0: JumpToLine", "\tLine: 2", "1: Deploy"]
+
+
+def test_a_step_that_counts_to_a_speech_without_a_file_goes_on_to_the_next_line() -> None:
+    text, left_out = _scripted(
+        {"step": "deploy"}, {"step": "play-speech", "speech-number": 0}, {"step": "deploy"}
+    )
+    assert left_out == ["script 01000020, line 2: there is no speech TGone"]
+    assert _steps(text) == ["0: Deploy", "1: JumpToLine", "\tLine: 3", "2: Deploy"]
+    assert "Speeches:" not in text
+
+
+def test_what_only_a_script_that_no_team_follows_plays_isn_t_written() -> None:
+    dump = _dump(triggers={TRIGGER: {"actions": QUIET}})
+    dump["scripts"]["01000021"] = {"name": "Unused", "steps": [{"step": "play-sound", "sound-number": 1}]}
+    rules = m.convert(dump, LISTED, None)
+    assert _block(render(rules.tree, "").lstrip("\n"), "World", "MissionSounds") == []
 
 
 def test_only_teams_that_something_makes_and_their_scripts_are_written() -> None:
@@ -769,6 +959,23 @@ def test_a_house_builds_its_base_in_the_order_of_its_plan() -> None:
         "\tCell: 58,44",
         "2: napowr",
         "\tCell: 60,46",
+    ]
+
+
+def test_a_house_plans_no_building_that_the_dump_lists_as_described_by_no_rules() -> None:
+    """The original would put it up with no rules at all."""
+    base = [["NAPOWR", 52, 77], ["TSHED", 50, 77], ["GAPOWR", 52, 79]]
+    dump = _dump(houses={"Red Base": {"base": base}})
+    dump["missing"] = {"buildings": ["TSHED"]}
+    text, left_out = _converted(dump)
+    assert _block(text, "World", "MissionHouses", "Houses", "Red Base", "Base") == [
+        "0: napowr",
+        "\tCell: 60,44",
+        "1: gapowr",
+        "\tCell: 60,46",
+    ]
+    assert [line for line in left_out if line.startswith("house ")] == [
+        "house Red Base, planned building 1: no rules describe TSHED"
     ]
 
 
@@ -1047,6 +1254,13 @@ def test_a_posture_that_ours_don_t_have_takes_a_class_of_its_own() -> None:
     ]
 
 
+@pytest.mark.parametrize("played", [None, frozenset(("TakePostureHarvestStep",))], ids=["unasked", "played"])
+def test_a_posture_that_a_step_of_its_own_plays_names_the_step(played: frozenset[str] | None) -> None:
+    steps = [{"step": "take-posture", "mission": "harvest"}]
+    text, _ = _converted(_dump(scripts={SCRIPT: {"steps": steps}}), played)
+    assert _block(text, "World", "MissionTeams", "Scripts", SCRIPT, "Steps") == ["0: TakePostureHarvest"]
+
+
 @pytest.mark.parametrize("off", [{"enabled": False}, {"difficulties": []}])
 def test_a_team_of_an_ai_trigger_that_is_switched_off_is_left_out_without_a_word(off: dict[str, Any]) -> None:
     dump = _dump()
@@ -1091,6 +1305,78 @@ def test_our_own_sources_play_the_first_names() -> None:
     assert {"TimeElapsedEvent", "EnableTriggerAction", "JumpToLineStep"} <= m.played_classes(m.MISSIONS)
 
 
+# A public class of our sources: its name, the class it is made from if it says, and its body if it has one.
+CLASS = re.compile(
+    r"^\tpublic (?:sealed |abstract )?class (\w+)(?:<[^>\n]*>)?(?:\s*:\s*(\w+))?[^\n{]*"
+    r"(?:\{ \}|\n\t\{\n(.*?)\n\t\})$",
+    re.MULTILINE | re.DOTALL,
+)
+# A line of a class's body that declares a field that rules may give it: public, and of each of its things.
+FIELD = re.compile(r"\t\tpublic (?!static |const )[\w<>\[\]?,. ]+ (\w+)(?: = .*)?;")
+
+
+def _is_attribute(line: str) -> bool:
+    """Whether a line of a class's body is an attribute of what follows, or goes on with one."""
+    return line.startswith(("\t\t[", "\t\t\t"))
+
+
+def _loaded_fields(folder: pathlib.Path) -> dict[str, dict[str, bool]]:
+    """Each public class of the sources under `folder`, with the fields that rules may give it, its own and
+    those of the classes it is made from, each with whether the rules must (as `FieldLoader` loads them for
+    `MissionYaml.Load`)."""
+    made_from: dict[str, str] = {}
+    own: dict[str, dict[str, bool]] = {}
+    for path in sorted(folder.rglob("*.cs")):
+        for name, base, body in CLASS.findall(path.read_text(encoding="utf-8")):
+            made_from[name], own[name] = base, {}
+            lines = body.split("\n")
+            for number, line in enumerate(lines):
+                if field := FIELD.fullmatch(line):
+                    attributes = " ".join(itertools.takewhile(_is_attribute, reversed(lines[:number])))
+                    if "FieldLoader.Ignore" not in attributes:
+                        own[name][field[1]] = "FieldLoader.Require" in attributes
+
+    def loaded(name: str) -> dict[str, bool]:
+        return {**loaded(made_from[name]), **own[name]} if name in own else {}
+
+    return {name: loaded(name) for name in own}
+
+
+def _things(word: str, meaning: triggers_dump.Meaning) -> list[dict[str, Any]]:
+    """An event, action or step of this meaning as the dump holds it, each of its values 0; if it takes a
+    posture, once with one that ours have and once with each that has a class of its own."""
+    thing: dict[str, Any] = {word: meaning.name, **dict.fromkeys(triggers_dump.keys_of(meaning.kinds), 0)}
+    if "mission" not in thing:
+        return [thing]
+    return [{**thing, "mission": posture} for posture in (min(m.POSTURES), *sorted(m.OWN_POSTURES))]
+
+
+def _as_imported(word: str, thing: dict[str, Any]) -> dict[str, Any]:
+    """The thing as the import hands it on: a step that plays a sound or a speech by its number in the
+    original's list has the name that the number counts to instead."""
+    return {m.NUMBERED.get(kind, kind): value for kind, value in thing.items()} if word == "step" else thing
+
+
+def test_each_of_our_classes_loads_what_the_import_writes_for_it() -> None:
+    # A class that lacks a field that the import writes, or needs one that it doesn't, refuses the rules of
+    # every mission with its event, action or step. No test map shows it, as they are written by hand.
+    types = triggers_dump.load_types(triggers_dump.TYPES.read_text(encoding="utf-8"))
+    sections = {"event": types.events, "action": types.actions, "step": types.script_actions}
+    loaded = _loaded_fields(m.MISSIONS)
+    played = m.played_classes(m.MISSIONS)
+    wrong = []
+    for word, meanings in sections.items():
+        for thing in (_as_imported(word, t) for meaning in meanings.values() for t in _things(word, meaning)):
+            name = m.class_of(word, thing) + word.capitalize()
+            if name in played:
+                written = (kind for kind, value in thing.items() if m.is_written(word, kind, value))
+                fields = {m.field_of(kind) for kind in written}
+                needs = {field for field, must in loaded[name].items() if must}
+                if fields - loaded[name].keys() or needs - fields:
+                    wrong.append(f"{name}: written {sorted(fields)}, loads {loaded[name]}")
+    assert wrong == []
+
+
 # Command line -----------------------------------------------------------------
 
 
@@ -1102,6 +1388,7 @@ def repo(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> pathlib.Pat
     (tmp_path / "soundmd.ini").write_text(SOUNDS, encoding="utf-8")
     (tmp_path / "evamd.ini").write_text(SPEECHES, encoding="utf-8")
     (tmp_path / "thememd.ini").write_text(THEMES, encoding="utf-8")
+    (tmp_path / "artmd.ini").write_text("", encoding="utf-8")
     return tmp_path
 
 
@@ -1130,6 +1417,16 @@ def test_the_announcer_is_the_side_s_and_the_lists_may_lie_elsewhere(repo: pathl
     assert _run(repo, *elsewhere, side="Russian") == 0
     text = (repo / "mods/yr/maps/campaign/t/triggers.yaml").read_text(encoding="utf-8")
     assert "\t\t\tTReady: trus01.wav\n" in text
+
+
+def test_the_art_rules_may_lie_elsewhere(repo: pathlib.Path) -> None:
+    dump = _dump(triggers={TRIGGER: {"actions": [ANIMATION]}})
+    (repo / "triggers.json").write_text(json.dumps(dump), encoding="utf-8")
+    (repo / "artmd.ini").rename(repo / "other-artmd.ini")
+    (repo / "other-artmd.ini").write_text("[TBOOM]\nStartSound=THorn\n", encoding="utf-8")
+    assert _run(repo, "--art", str(repo / "other-artmd.ini")) == 0
+    text = (repo / "mods/yr/maps/campaign/t/triggers.yaml").read_text(encoding="utf-8")
+    assert _actions(text) == [*ALONE, "Sound: THorn"]
 
 
 def test_a_dry_run_says_what_is_left_out_and_writes_nothing(

@@ -14,8 +14,8 @@ using System;
 namespace OpenRA.Mods.YR.Missions
 {
 	/// <summary>
-	/// The time that a mission gives the player, which triggers set, start and stop. It runs out when it gets to zero while
-	/// it runs, and then stands until it is set again.
+	/// The time that a mission gives the player, which triggers set, start, stop and extend. It runs out when it gets to zero
+	/// while it runs, and then stands until it is set again, or has time added and is started.
 	/// </summary>
 	public sealed class MissionCountdown
 	{
@@ -53,6 +53,16 @@ namespace OpenRA.Mods.YR.Missions
 			isOver = TicksLeft == 0;
 			IsRunning = !isOver;
 			return isOver;
+		}
+
+		/// <summary>
+		/// Adds seconds to the time left, but never takes it below none. One that runs goes on running, and one that stands
+		/// stands. One that ran out and has time again stands until it is started.
+		/// </summary>
+		public void Extend(int seconds)
+		{
+			TicksLeft = Math.Max(0, TicksLeft + MissionTime.Ticks(seconds));
+			isOver &= TicksLeft == 0;
 		}
 	}
 }

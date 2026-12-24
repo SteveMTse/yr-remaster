@@ -127,6 +127,15 @@ camper:
 		IntoActor: gapowr
 		Facing: 384
 
+# Neither seeks ore, so each changes its form only when a step has it do so.
+smin:
+	SlaveMinerParent:
+		KickDelay: 0
+
+yarefn:
+	SlaveMinerParent:
+		KickDelay: 0
+
 # One plant is enough for two towers.
 yapsyt:
 	Power:

@@ -213,3 +213,17 @@ bplnhusk:
 		Speed: 210
 	RenderVoxels:
 		Image: bpln
+
+# The plane that teams of the first game's missions fly across a map (docs/design/mission-pieces.md): upstream's
+# paratrooper plane, which here carries nobody and leaves the map whenever nothing keeps it busy. The rules import
+# gives it its numbers and the look of the type that its section names. Until then it looks like the paratrooper
+# plane it is built from: upstream draws no actor with the image of its own name, so has never given that image a
+# normals palette (CheckVoxelNormals).
+cargoplane:
+	Inherits: pdplane
+	-Cargo:
+	-ParaDrop:
+	Aircraft:
+		IdleBehavior: LeaveMapAtClosestEdge
+	RenderVoxels:
+		Image: pdplane

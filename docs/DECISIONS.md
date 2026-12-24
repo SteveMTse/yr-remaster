@@ -3402,6 +3402,184 @@ needs.
 Consequences: a goal's triggers have to be named in `mission.yaml` where the game shows the goal. A
 run takes longer, as a mission's own clocks run one after the other.
 
+## D-221 — A map of the first game's brings that game's rules with it (2026-12-21, M9)
+Context: the missions of M9 and M10 are maps of the first Red Alert 2, whose prices, strengths and
+levels they were made for, and whose units are the only ones that belong in them. Our rules are made
+of the expansion's, which changed some of those numbers and brought types, houses and mechanics of
+its own. The archives still hold the first game's rules, art, sounds and lists.
+Decision: `build_missions.py` lays the first game's rules over the expansion's, key by key, and the
+map's over both, wherever a map isn't one of the expansion's by its name. What comes of it is part
+of that map's own `rules.yaml`, which holds the difference from ours as before (D-197). Nobody
+builds a type that only the expansion lists. A key that the first game doesn't know stays as the
+expansion has it, since ours have the mechanics of the one alone: who resists mind control, what a
+garrison adds. The names, the briefing, the speeches and the tracks of such a map come from the
+first game's lists as well.
+Rejected: one file with the first game's rules, which each of its maps names before its own. A map's
+difference would then have to be taken from that file and not from ours, with a second way to undo
+what a template brings, to spare a few hundred generated lines that nobody reads. The first game's
+rules alone, since much that ours need isn't in them. The expansion's as they are, with only its
+types withheld: the missions would play with other prices and strengths than they were made for.
+Consequences: a map that places a unit of the expansion's keeps it, as PLAN asks; only building it
+is withheld. A change of our rules reaches these missions once they are built anew, as it does all.
+
+## D-222 — A particle system that a mission plays is an actor of its own (2026-12-21, M9)
+Context: a trigger of the first game's missions puts one of the game's particle systems at a waypoint,
+by its number in a list that the game makes, for smoke over a place or sparks from it. Ours had no
+particle systems; the import knew only the gas that a warhead spawns (D-126).
+Decision: the trigger dump names the system by its place in the rules' `[ParticleSystems]`, and a
+number past the list's end leaves the action out, since no source says which system the game counts
+there. `particle_systems.py` writes each system that behaves like smoke or sparks as an actor of its
+name, inheriting `^SmokeSystem` or `^SparkSystem`, with the numbers of the system and of its particle
+in ours, and an image of the smoke's frames. `PlayParticles` puts that actor at the waypoint, owned by
+nobody; its trait puts out particles that only the eye sees, from the local random, and the actor goes
+when its own time is over, counted in the simulation. Smoke that the wind moves, and keys that no
+source explains, are not shown: the lint names a mission that plays such a system.
+Rejected: upstream's `FloatingSpriteEmitter`, whose sprites neither slow down nor fade and whose actor
+stays; a layer of the world that plays every system by name, which the lint could only check against a
+list of its own; and effects shared by the simulation, as gas is, for what changes nothing in the game.
+Consequences: the expansion's systems are written, and the first game's missions play those
+(docs/design/mission-particles.md, open questions). A spark's light for one frame is not shown.
+
+## D-223 — The player discovers what stands where they explored by their own means (2026-12-22, M9)
+Context: the events that wait for the player to discover a carrier or something of a house's asked the
+engine whether the player sees it. The engine shows the player all that an ally has, wherever it is,
+what an ally's units see and what a superweapon sees that everybody sees, so such a trigger for a
+friend's base sprang as the mission began. The original's own missions keep friends' bases waiting
+there to be discovered, far from where the player begins, and ModEnc's page on the map events has a
+thing discovered as it comes within the sight of something the player owns. Our test maps already have
+the player discover what a trigger shows, and what comes where they explored before.
+Decision: a thing is discovered once it stands where the player has explored the map by their own
+means, and nothing hides it from them, as a cloak would. Those means are what reveals the map to them
+of whatever they command, now or since the place last went dark: the sight of units and buildings, of
+the cameras of their spy plane and psychic reveal and of the planes that a carrier launches, and their
+spy satellite's reveal of the whole map; and what the mission shows them. `MissionDiscovery` keeps a
+record of those cells beside the engine's shroud while a trigger may ask, and follows the player's
+actors by the world's own events. Each marks what it reveals where and when the engine reveals it
+anew, as near as its looks can tell, in the mission's tick, before a darkening and after a jump: as it
+comes onto the map, as it moves into another cell or farther than its sight's threshold, and in its
+own tick once its range has changed or a move has ended, measured with the engine's own functions from
+the same places, which can leave out a sliver at the edge of a sight that measures from a unit's
+centre; a thing is found by the cells by which the engine's shroud finds it. The mission's reveals and
+darkenings change the record as they change the shroud, and so does a spy who gets into a radar of the
+player's; a darkening leaves what each sight revealed at its last look, from where things stand as the
+map goes dark, as the engine leaves explored what a sight covers. When a spy of the player's gets into
+another house's radar, the engine shows them what that house had explored, which doesn't count, as
+that house's sights and its allies' explored it.
+Rejected: the distance from the player's things as they stand, which misses what the mission shows and
+what the player explored before; a hidden player whose shroud gets only the player's sight, which the
+game's lists would show and whose relationships change the game; a record of each source in the
+engine's shroud, an engine patch for what the mod measures with the engine's own functions; and a
+sight trait of ours in place of the engine's that would tell the record what it reveals, which would
+have to replace the engine's on every actor of the rules, of each mission's rules and of what the
+import writes, which gives most actors a range of their own. For the spy: the engine's map as the
+record's bound, which would let an ally's sight bring back what a spy darkened, and an event of the
+engine's shroud, which has none for a darkening but one for the screen that comes a tick late.
+Consequences: a friend's base is discovered as the player's scout comes to it. What an ally's units or
+another house's superweapon see, and the player sees by them, is not discovered until the player's own
+sight or the mission shows it; none of the original's missions asks about a house or a thing that
+everybody sees. Nor does what the engine shows by an effect count, as where a nuke strikes. The rule
+rests on fog being off in the campaigns, as there what is explored is seen; with fog the record would
+have to forget what the player no longer sees. It costs in each tick a look at where each of the
+player's actors stands, and the engine's measure again for each that looks anew; the engine is asked
+whether it hides a thing only where the player has explored, which for a unit that it hides there
+makes an array in each tick, and more for a cloaked one, until the thing is discovered. The record is
+let go once no trigger may ask any more; a mission with a trigger that waits for a carrier keeps it to
+its end, as a tag may come to a new carrier at any time.
+
+## D-224 — A translucent animation fades in steps that go with its frames (2026-12-22, M9)
+Context: the original draws an animation that sets `Translucent` a quarter more see-through with
+each quarter of its frames, and one that sets `Translucency` so many percent see-through for as long
+as it lasts (ModEnc). The engine's sequences have a constant `Alpha`, an `Alpha` for each frame, or
+`AlphaFade`, which fades smoothly to nothing. The import of the effects writes sequences that play a
+whole file (`Length: *`) without knowing how many frames it has.
+Decision: our `TheaterSpriteSequence` gets `SteppedAlphaFade`, which works the steps out from the
+sequence's length as the game loads it. The import writes it for `Translucent`, and a constant
+`Alpha` for `Translucency`. It refuses `Translucent` on an animation that loops, even over every
+frame, both keys together, and a `Translucency` that the game doesn't know.
+Rejected: `AlphaFade`, whose fade has no steps. An `Alpha` for each frame from the import, which
+would have to read the frame count of every effect's file. A patch of the engine's sequence, since a
+field of our own sequence does it.
+Consequences: the effects that the mod had before and that set `Translucent` fade now as the
+original's do. An effect that loops with `Translucent` stops the sequences import, as its other
+refusals do, until a source says how such an animation fades. How the original splits a number of
+frames that four doesn't divide is open (docs/design/mission-pieces.md).
+
+## D-225 — A house plans no building that no rules describe (2026-12-22, M9)
+Context: a house's plan can name a building type that the game lists and of which its rules say
+nothing. The original then has a type with no rules at all, and no source says what it makes of one.
+The dump of a map already lists the buildings that its triggers mean and no rules describe, from the
+rules of the map's own game and the map's own, and its triggers that wait for one never fire.
+Decision: the dump lists a building that a house plans there too, and `mission_data.py` leaves each
+of those out of the plan, saying so. A type that the rules describe and the mod lacks stays in the
+plan, so that the lint names it.
+Rejected: a type of our own for it, which would have no numbers to import and nothing to copy.
+Working it out again in `mission_data.py`, from rules that `build_missions.py` hands it: a second
+definition, which would read other rules for a map of the first game than the dump does. Leaving out
+every planned building of a type that the mod lacks, as the map's import leaves out such actors: the
+plans would no longer show which types are still to come.
+Consequences: such a house never puts up that building; the rest of its plan goes up in its order.
+
+## D-226 — The missions' cargo plane takes its look from the rules import (2026-12-22, M9)
+Context: the original draws the missions' cargo plane as the type that its section's `Image` names,
+and upstream's sequences give the type another model. Which model it is, is a fact of Wenbo's files,
+which committed sequences don't type (D-126).
+Decision: an `[[actor]]` row of `tools/import/ini_mapping.toml` may name the actors of ours that it
+is for (`actors`). The row of `Image` → `RenderVoxels.Image` is for the cargo plane alone, and the
+committed sequences keep upstream's model for it, which the import overrides.
+Rejected: following `Image` for every type, which would change the look of units that our sequences
+draw right today, each a change of its own to check by eye. The model typed into our sequences
+(D-126). An import of models of its own, for one unit.
+Consequences: without the import the plane has upstream's model. The fidelity report compares such a
+row for its own actors alone.
+
+## D-227 — Wenbo's two skirmishes move from M5 to the end of the Mac version (2026-12-23, M9)
+Context: M5's acceptance is met: the rules diff, the combat checks and the four-player game. Its plan
+also asks Wenbo to play two skirmishes, judge whether they feel like Yuri's Revenge and have his notes
+filed as issues before it closes. On 23 December he said he will play once everything is finished.
+Decision: M5 closes now. His two skirmishes, and the issues from his notes, become a step of M11's
+final check, beside his trial of the app in a second Mac account, when the campaigns, the HD art and
+the finished app are all in one place.
+Rejected: keeping M5 open until he plays, which leaves a finished milestone marked as in progress for
+weeks; dropping the play-test, which only he can judge.
+Consequences: what his notes find is fixed in M11 or later, not in M5's branches, which are merged.
+
+## D-228 — A psychic's takeover is an attack that does no harm (2026-12-23, M9)
+Context: in the original a psychic takes a unit over with a shot. A mission can be won as a house of
+the player's attacks a carrier and lost at the carrier's first damage, so that the player has to take
+it over unharmed: the takeover has to count as an attack and not as damage. Our player raised only the
+carrier's loss to whoever took it over, and only damage was an attack.
+Decision: as a controller takes a carrier over, its tag hears first that it was taken over by
+the controller's house, as its first owner's (`Occurrence.Controlled`), then the loss. The events of
+an attack, `AttackedBy` and `AttackedByAnyone`, hear the takeover; those of damage don't. The
+mission driver brings such an attack about with a psychic of that house, not with its tanks, where
+the carrier's tag would have the player lose as it is damaged (`Unharmed` in the plan).
+Rejected: a tag that looks at an attack before damage: the takeover did no damage, so it never was an
+attack. A takeover as an attack, with damage measured by the health that a moment records: tests
+and other code make moments of attacks without health, and an occurrence of its own says it
+plainly. An engineer's capture as an attack as well: he comes in, he doesn't fire. The psychic
+dominator's takeover as one: it is no shot at the carrier. Tanks as for any other attack, which
+end such a mission at their first hit.
+Consequences: a trigger that waits for an attack on a unit that a psychic takes over springs once
+more than before. A shot that takes nothing over, at a carrier that can't be controlled or at a
+controller who is full, is no attack.
+
+## D-229 — A goal that the original never gives comes with the goal before it (2026-12-24, M9)
+Context: a mission's goal file names the triggers of the original that give each goal and that reach
+it. In one mission the only trigger that gives a goal starts asleep, and no trigger, team or script of
+any difficulty wakes it: the original never gives that goal, though a later trigger reaches it. Given
+by that trigger, the goal never comes, the goal book can't reach it, and the driver finds it
+unreachable, as it must: a chain that leads to a goal must not be broken.
+Decision: such a goal is given by the trigger that reaches the goal before it, so that the player
+has it from the moment it matters until the original's trigger reaches it. A comment in the goal file
+says why. The driver's test stays as strict as it was: a goal's trigger that nothing makes spring
+still fails a run to win.
+Rejected: giving the goal from the start, beside a goal that comes first in the mission's own order.
+Leaving it out: the original has its text and the trigger that reaches it, so it is one of the
+mission's goals. Exempting from the driver's test a goal whose trigger nothing wakes: that is the
+very break the test is there to find, and the next such goal would pass unseen.
+Consequences: the player sees one goal that the original's map would never have shown; its text and
+its end are the original's.
+
 ## D-250 — The iOS spike runs now, beside the last campaigns (2026-12-22, M12)
 Context: CLAUDE.md §3 and PLAN.md put the Mac first: M12, the iOS spike, was to start after M11, once
 the Mac version was complete. On 22 December M0 to M4, M7 and M11 were merged, M5, M6 and M8 were being

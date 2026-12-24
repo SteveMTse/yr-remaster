@@ -55,4 +55,17 @@ namespace OpenRA.Mods.YR.Missions
 			trigger.Mission.View.CountdownText = Text;
 		}
 	}
+
+	[Desc("Adds time to the countdown.")]
+	public sealed class ExtendTimerAction : MissionAction
+	{
+		[FieldLoader.Require]
+		[Desc("How many seconds to add. Fewer than none take time away, but never more than is left.")]
+		public readonly int Seconds = 0;
+
+		public override void Run(MissionTrigger trigger)
+		{
+			trigger.State.Countdown.Extend(Seconds);
+		}
+	}
 }

@@ -4,10 +4,11 @@
 #
 # [[actor]] rows apply to the sections named in the actor lists. A row sets `field` of
 # `trait` only when the actor's resolved rules already have exactly that trait key.
-# An optional `lists` limits a row to the types found first in those lists. An optional `default`,
-# which [[weapon]] and [[damage_warhead]] rows take too, is what the original reads where a section
-# leaves the key out, as the format's public documentation gives it: the import writes nothing for such
-# a section, and the faithfulness harness compares the default with what our rules say there.
+# An optional `lists` limits a row to the types found first in those lists, and an optional `actors` to those
+# actors of ours. An optional `default`, which [[weapon]] and [[damage_warhead]] rows take too, is what the
+# original reads where a section leaves the key out, as the format's public documentation gives it: the import
+# writes nothing for such a section, and the faithfulness harness compares the default with what our rules say
+# there.
 # [[actor_weapon]] rows do the same with a key of the weapon an actor names with `weapon`,
 # read from that weapon's own section.
 # [[removal]] rows take `traits` away from an actor whose section sets the flag `ini` to
@@ -343,6 +344,15 @@ ini = "CaptureEvaEvent"
 trait = "CaptureNotification"
 field = "Notification"
 conversion = "announcement"
+
+# The missions' cargo plane looks like the type its section's Image names (docs/design/mission-pieces.md). Other
+# types keep the art that our sequences give them.
+[[actor]]
+ini = "Image"
+trait = "RenderVoxels"
+field = "Image"
+conversion = "actor_name"
+actors = ["cargoplane"]
 
 # A leaping unit flies as its own weapon's projectile, so at that weapon's speed.
 [[actor_weapon]]
@@ -928,6 +938,40 @@ keys = ["UnitCrateType"]
 actor = "crate.unit"
 trait = "GiveUnitCrateAction"
 field = "Units"
+
+# How far the gift of a later mission's crate reaches: to all who stand within this many cells of it, whoever they
+# belong to (docs/design/mission-player.md).
+[[general]]
+section = "CrateRules"
+ini = "CrateRadius"
+actor = "crate.armor"
+trait = "GrantConditionAroundCrateAction"
+field = "Range"
+conversion = "cells"
+
+[[general]]
+section = "CrateRules"
+ini = "CrateRadius"
+actor = "crate.firepower"
+trait = "GrantConditionAroundCrateAction"
+field = "Range"
+conversion = "cells"
+
+[[general]]
+section = "CrateRules"
+ini = "CrateRadius"
+actor = "crate.speed"
+trait = "GrantConditionAroundCrateAction"
+field = "Range"
+conversion = "cells"
+
+[[general]]
+section = "CrateRules"
+ini = "CrateRadius"
+actor = "crate.veteran"
+trait = "LevelUpAroundCrateAction"
+field = "Range"
+conversion = "cells"
 
 # The blast with which a mission's trigger hurts what is at a waypoint (docs/design/mission-player.md).
 [[engine_weapon]]

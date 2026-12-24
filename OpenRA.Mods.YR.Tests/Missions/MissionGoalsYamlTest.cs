@@ -24,7 +24,7 @@ Goals:
 	win:
 		Text: goal-win
 	rescue:
-		Text: goal-rescue
+		Text: goal-rescue, goal-rescue-2
 		IsRequired: false
 		GivenBy: a, b
 		ReachedBy: c
@@ -41,7 +41,7 @@ Goals:
 		{
 			var rescue = Load<MissionGoalsInfo>(Goals).Goals[1];
 			Assert.That(rescue.Id, Is.EqualTo("rescue"));
-			Assert.That(rescue.Text, Is.EqualTo("goal-rescue"));
+			Assert.That(rescue.Text, Is.EqualTo(new[] { "goal-rescue", "goal-rescue-2" }));
 			Assert.That(rescue.IsRequired, Is.False);
 			Assert.That(rescue.GivenBy, Is.EqualTo(new[] { "a", "b" }));
 			Assert.That(rescue.ReachedBy, Is.EqualTo(new[] { "c" }));

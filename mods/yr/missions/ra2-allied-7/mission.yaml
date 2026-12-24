@@ -1,0 +1,6 @@
+# The enemy on the other islands.
+World:
+	MissionGoals:
+		Goals:
+			islands:
+				Text: csf-mission-all07a1, csf-mission-all07a2

@@ -1,0 +1,10 @@
+# The defence until the attack comes, then the enemy who sent it.
+World:
+	MissionGoals:
+		Goals:
+			defence:
+				Text: csf-mission-sov04d
+				ReachedBy: 09E5E25C
+			enemies:
+				Text: csf-mission-sov04e
+				GivenBy: 09E5E25C

@@ -1,0 +1,14 @@
+# A base, the airships, then the chronosphere.
+World:
+	MissionGoals:
+		Goals:
+			base:
+				Text: csf-mission-sov12a
+				ReachedBy: 0805B27C
+			airships:
+				Text: csf-mission-sov12b
+				GivenBy: 0805B27C
+				ReachedBy: 0AC77DA0
+			chronosphere:
+				Text: csf-mission-sov12c
+				GivenBy: 0AC77DA0
