@@ -1,5 +1,6 @@
 # A rookie beam adds 4 a tick towards ten times its target's strength, and an elite one 8: the script's EraseTicks
 # for a strength of 100, and half that. Both reach well past the four cells between a legionnaire and its target.
+# The cheats map loads these weapons too, and its lets-go case counts on a reload longer than its margin of 12 ticks.
 NeutronRifle:
 	ReloadDelay: 25
 	Range: 6c0

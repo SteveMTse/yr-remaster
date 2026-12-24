@@ -201,10 +201,11 @@ local function LetsGo(passed)
 		Trigger.AfterDelay(erasedAfter - LetGoMargin, function() Tester.GodMode = true end)
 		Trigger.AfterDelay(2 * erasedAfter, function()
 			local spared = not soldier.IsDead
+			local firing = not legionnaire.IsIdle
 			legionnaire.Stop()
-			TestMap.Report("lets-go", spared, "with god mode turned on just before his erasure, the soldier lived: "
-				.. tostring(spared))
-			if spared then
+			TestMap.Report("lets-go", spared and firing, "with god mode turned on just before his erasure, the soldier "
+				.. "lived: " .. tostring(spared) .. ", and the legionnaire still fired at him: " .. tostring(firing))
+			if spared and firing then
 				passed()
 			end
 		end)
