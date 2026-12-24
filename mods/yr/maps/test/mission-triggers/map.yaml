@@ -511,6 +511,13 @@ Actors:
 	Chosen: amcv
 		Owner: Ally
 		Location: 125,8
+	BlueMiner: smin
+		Owner: Blue
+		Location: 58,2
+		Facing: 384
+	BlueRefinery: yarefn
+		Owner: Blue
+		Location: 66,2
 
 Rules: yr|rules/campaign.yaml, yr|rules/test-no-crews.yaml, rules.yaml, triggers.yaml
 

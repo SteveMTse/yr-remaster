@@ -16,6 +16,7 @@ using OpenRA.GameRules;
 using OpenRA.Graphics;
 using OpenRA.Mods.Cnc.Traits;
 using OpenRA.Mods.Common.Traits;
+using OpenRA.Mods.RA2.Traits.SupportPowers;
 using OpenRA.Mods.YR.Missions;
 using OpenRA.Primitives;
 using OpenRA.Traits;
@@ -62,6 +63,14 @@ namespace OpenRA.Mods.YR.Traits
 		[Desc("The damage types of the kill when a trigger destroys an actor.")]
 		public readonly BitSet<DamageType> DeathTypes = default;
 
+		[Desc("The condition that a building has without power, which a trigger gives one that it turns off.")]
+		public readonly string UnpoweredCondition = null;
+
+		[ActorReference(typeof(WeatherControlSupportPowerInfo))]
+		[Desc("The actor whose weather device brings the lightning of the storms and strikes that triggers start,",
+			"though nobody has the device.")]
+		public readonly string StormDevice = null;
+
 		[PaletteReference]
 		[Desc("The palette of the animations that triggers play.")]
 		public readonly string AnimationPalette = "effect";
@@ -77,6 +86,9 @@ namespace OpenRA.Mods.YR.Traits
 		/// <summary>The explosion's weapon, or null in a mission without one.</summary>
 		public WeaponInfo Explosion { get; private set; }
 
+		/// <summary>The storm device whose lightning triggers bring, or null in a mission without one.</summary>
+		public WeatherControlSupportPowerInfo StormPower { get; private set; }
+
 		public override object Create(ActorInitializer init) { return new MissionTriggers(init.Self, this); }
 
 		void IRulesetLoaded<ActorInfo>.RulesetLoaded(Ruleset rules, ActorInfo info)
@@ -86,6 +98,9 @@ namespace OpenRA.Mods.YR.Traits
 
 			if (ExplosionWeapon != null)
 				Explosion = rules.Weapons[ExplosionWeapon.ToLowerInvariant()];
+
+			if (StormDevice != null)
+				StormPower = rules.Actors[StormDevice.ToLowerInvariant()].TraitInfo<WeatherControlSupportPowerInfo>();
 		}
 
 		static object LoadTags(MiniYaml yaml)

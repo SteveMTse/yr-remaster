@@ -12,9 +12,12 @@
 using System;
 using System.Linq;
 using Eluant;
+using OpenRA.Mods.Common;
 using OpenRA.Mods.Common.Scripting;
+using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.YR.Missions;
 using OpenRA.Mods.YR.Traits;
+using OpenRA.Primitives;
 using OpenRA.Scripting;
 
 namespace OpenRA.Mods.YR.Scripting
@@ -115,6 +118,58 @@ namespace OpenRA.Mods.YR.Scripting
 			target.Kill(by.PlayerActor, Mission.Info.DeathTypes);
 		}
 
+		[Desc("Has a player finish a building at the end of the tick, at the nearest place to a cell where it can stand",
+			"then, as far out as the map's grid lets a search go, as if they had built it and placed it there, whatever it",
+			"costs or needs: the triggers hear that they finished it, and func, if given, is called with it; neither happens",
+			"if there is no room left by then. Returns whether there is room for it now. Throws for a type that is no",
+			"building, or without an owner.")]
+		public bool Build(string type, Player owner, CPos cell,
+			[ScriptEmmyTypeOverride("fun(building: actor)")] LuaFunction func = null)
+		{
+			if (owner == null)
+				throw new LuaException($"Nobody to finish {type}.");
+
+			var actors = Context.World.Map.Rules.Actors;
+			if (type == null || !actors.TryGetValue(type, out var info) || !info.HasTraitInfo<BuildingInfo>())
+				throw new LuaException($"{type ?? "nil"} is no building.");
+
+			// A house that has only ships at sea finds room for its building only on land farther off than a base's few cells.
+			var buildings = Mission.Houses.Of(owner).Buildings;
+			var range = Context.World.Map.Grid.MaximumTileSearchRange;
+			if (buildings.NearestPlace(type, cell, range) == null)
+				return false;
+
+			// Whatever else goes up in this tick stands only at its end, so the place is found then, as a player's is.
+			var callback = (LuaFunction)func?.CopyReference();
+			Context.World.AddFrameEndTask(w =>
+			{
+				var place = buildings.NearestPlace(type, cell, range);
+				var building = place == null ? null : w.CreateActor(type, new TypeDictionary
+				{
+					new LocationInit(place.Value),
+					new OwnerInit(owner),
+					new FactionInit(owner.Faction.InternalName),
+					new PlaceBuildingInit(),
+				});
+
+				if (callback != null)
+					Tell(callback, building);
+			});
+
+			return true;
+		}
+
+		[Desc("Whether the mission counts the actor among a house's forces of this kind, as the events that ask what a house",
+			"has left do: Infantry, Vehicles, Ships, Aircraft, Units, Buildings, Factories or All.")]
+		public bool CountsAmong(Actor actor, string forces)
+		{
+			if (forces == nameof(MissionForces.None) || !Enum.GetNames<MissionForces>().Contains(forces))
+				throw new LuaException($"No forces are called {forces}.");
+
+			var member = actor.TraitOrDefault<MissionActor>();
+			return member != null && (member.Forces & Enum.Parse<MissionForces>(forces)) != MissionForces.None;
+		}
+
 		// Null if the mission has the trigger, but not at this difficulty.
 		MissionTrigger Find(string trigger)
 		{
@@ -126,6 +181,26 @@ namespace OpenRA.Mods.YR.Scripting
 		{
 			if (!Mission.Info.Tags.Any(tag => tag.Triggers.Any(t => t.Id == trigger)))
 				throw new LuaException($"The mission has no trigger {trigger}.");
+		}
+
+		void Tell(LuaFunction callback, Actor building)
+		{
+			// The copy of the script's function is let go also where the building found no room in the end.
+			using (callback)
+			{
+				if (building == null)
+					return;
+
+				try
+				{
+					using (var argument = building.ToLuaValue(Context))
+						callback.Call(argument).Dispose();
+				}
+				catch (Exception e)
+				{
+					Context.FatalError(e);
+				}
+			}
 		}
 	}
 }

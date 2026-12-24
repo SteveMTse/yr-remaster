@@ -1,0 +1,63 @@
+# The triggers of this map, written as the importer writes a mission's (docs/design/mission-player.md). The script of
+# the map springs each of them but `after-storm`, which `storm-somewhere` springs. Each case has a waypoint of its own,
+# at least thirty cells from the others.
+World:
+	MissionTriggers:
+		Waypoints:
+			1: 40,10
+			2: 90,0
+			3: 70,-30
+			4: 40,-20
+		Tags:
+			storm-at-place:
+				Triggers:
+					storm-at-place:
+						House: Tester
+						Events:
+						Actions:
+							0: LightningStorm
+								Waypoint: 1
+			storm-ends:
+				Triggers:
+					storm-ends:
+						House: Tester
+						Events:
+						Actions:
+							0: LightningStorm
+								Waypoint: 2
+			strike-once:
+				Triggers:
+					strike-once:
+						House: Tester
+						Events:
+						Actions:
+							0: LightningStrike
+								Waypoint: 3
+			hurts-everybody:
+				Triggers:
+					hurts-everybody:
+						House: Tester
+						Events:
+						Actions:
+							0: LightningStorm
+								Waypoint: 4
+			# Over in fewer ticks than the storm takes to strike at all, so that it can land anywhere.
+			storm-somewhere:
+				Triggers:
+					storm-somewhere:
+						House: Tester
+						Events:
+						Actions:
+							0: StartStorm
+								Ticks: 5
+							1: ForceTrigger
+								Trigger: after-storm
+			after-storm:
+				Triggers:
+					after-storm:
+						House: Tester
+						Events:
+						Actions:
+	MissionHouses:
+		Houses:
+			Tester:

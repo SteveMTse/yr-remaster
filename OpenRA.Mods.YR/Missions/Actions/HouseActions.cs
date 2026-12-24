@@ -96,6 +96,20 @@ namespace OpenRA.Mods.YR.Missions
 		}
 	}
 
+	[Desc("The trigger's house and another are allies from now on, both ways, and see what the other sees.")]
+	public sealed class MakeAllyAction : OwnHouseAction
+	{
+		[FieldLoader.Require]
+		[MissionReference(MissionPart.House)]
+		[Desc("The other house.")]
+		public readonly string House = null;
+
+		protected override void Act(Player house, MissionTriggers mission)
+		{
+			mission.Houses.MakeAllies(house, mission.House(House));
+		}
+	}
+
 	[Desc("The house builds by itself from now on.")]
 	public sealed class ProductionBeginsAction : OfHouseAction
 	{
@@ -223,6 +237,19 @@ namespace OpenRA.Mods.YR.Missions
 		protected override void Act(Player house, MissionTriggers mission)
 		{
 			mission.Houses.Of(house).PreferredTarget = null;
+		}
+	}
+
+	[Desc("The trigger's house aims its superweapons at the dearest thing of a kind that the enemy has.")]
+	public sealed class PreferTargetAction : OwnHouseAction
+	{
+		[FieldLoader.Require]
+		[Desc("The kind of thing; None has them aim at the dearest building.")]
+		public readonly AttackTarget Target = AttackTarget.None;
+
+		protected override void Act(Player house, MissionTriggers mission)
+		{
+			mission.Houses.Of(house).PreferredKind = Target;
 		}
 	}
 

@@ -277,6 +277,27 @@ Speeches:
 			Assert.That(Errors(Map, weapon.Split(' ')[1] + ": Blast" + triggers, Teams, Houses, Goals), Is.Empty);
 		}
 
+		[TestCase("LightningStorm")]
+		[TestCase("StartStorm")]
+		[TestCase("LightningStrike")]
+		public void AStormNeedsAStormDevice(string action)
+		{
+			var triggers = Triggers.Replace("EnableTrigger\n\t\t\t\t\t\tTrigger: A",
+				action + (action == "StartStorm" ? "\n\t\t\t\t\t\tTicks: 30" : "\n\t\t\t\t\t\tWaypoint: 4"));
+			Assert.That(Errors(Map, triggers, Teams, Houses, Goals),
+				Is.EqualTo(new[] { $"Trigger A's action 0, {action}, needs a StormDevice in MissionTriggers." }));
+			Assert.That(Errors(Map, "StormDevice: gaweat" + triggers, Teams, Houses, Goals), Is.Empty);
+		}
+
+		[Test]
+		public void ATurnOffNeedsTheConditionOfABuildingWithoutPower()
+		{
+			var triggers = Triggers.Replace("EnableTrigger\n\t\t\t\t\t\tTrigger: A", "TurnOffBuilding");
+			Assert.That(Errors(Map, triggers, Teams, Houses, Goals),
+				Is.EqualTo(new[] { "Trigger A's action 0, TurnOffBuilding, needs an UnpoweredCondition in MissionTriggers." }));
+			Assert.That(Errors(Map, "UnpoweredCondition: lowpower" + triggers, Teams, Houses, Goals), Is.Empty);
+		}
+
 		[Test]
 		public void ATeamThatATriggerMakesHasOnlyMembersThatAMissionKnows()
 		{

@@ -55,6 +55,9 @@ namespace OpenRA.Mods.YR.Traits
 		// Made once a trigger asks whether the player has discovered the actor.
 		ActorPlace place;
 
+		// Of the condition that a trigger gave the building when it turned it off, which it keeps for good.
+		int unpoweredToken = Actor.InvalidConditionToken;
+
 		public MissionActor(ActorInitializer init, MissionActorInfo info)
 		{
 			self = init.Self;
@@ -103,6 +106,16 @@ namespace OpenRA.Mods.YR.Traits
 		IEnumerable<MissionActor> Aboard => cargo == null
 			? Enumerable.Empty<MissionActor>()
 			: cargo.Passengers.Select(p => p.TraitOrDefault<MissionActor>()).Where(p => p != null);
+
+		/// <summary>
+		/// Has the building stand without power from now on, however much its owner has, by giving it the condition that a
+		/// building has without power. A unit, or a building that was turned off before, is left as it is.
+		/// </summary>
+		public void TurnOff(string unpoweredCondition)
+		{
+			if (Forces.HasFlag(MissionForces.Buildings) && unpoweredToken == Actor.InvalidConditionToken)
+				unpoweredToken = self.GrantCondition(unpoweredCondition);
+		}
 
 		/// <summary>Gives the actor a tag in place of the one it carried, or none if <paramref name="tag"/> is null.</summary>
 		public void Carry(MissionTag tag)
@@ -372,6 +385,10 @@ namespace OpenRA.Mods.YR.Traits
 
 		void INotifyTransform.AfterTransform(Actor toActor)
 		{
+			// A building that a unit deploys into is one that its house finished: a construction yard comes of nothing else.
+			if (toActor.Info.HasTraitInfo<BuildingInfo>())
+				mission?.ReportBuilt(toActor);
+
 			var successor = toActor.TraitOrDefault<MissionActor>();
 			if (successor == null)
 				return;

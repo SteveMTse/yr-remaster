@@ -50,6 +50,8 @@ namespace OpenRA.Mods.YR.Traits
 		AutoTarget autoTarget;
 		AttackBase[] attacks;
 		MissionActor member;
+		SlaveMinerParent slaveMiner;
+		SlaveChild slave;
 
 		// How a person told it to stand, which holds whenever no team has it.
 		UnitStance? chosen;
@@ -78,11 +80,14 @@ namespace OpenRA.Mods.YR.Traits
 		/// <summary>Whether a team may take the actor out of its posture.</summary>
 		public bool IsRecruited => !info.Unrecruited.Contains(Posture);
 
+		// A slave goes wherever its miner sends it, unarmed, so it neither guards a place nor hunts before it is freed.
+		bool IsEnslaved => slave?.Miner != null;
+
 		/// <summary>Has the actor take up a posture where it stands.</summary>
 		public void Take(Posture posture)
 		{
 			ChangeTo(posture);
-			post = self.Location;
+			post = IsEnslaved ? null : self.Location;
 			autoTarget?.SetStance(self, posture == Posture.Guard && chosen is UnitStance stance ? stance : StanceFor(posture));
 		}
 
@@ -107,6 +112,8 @@ namespace OpenRA.Mods.YR.Traits
 			autoTarget = self.TraitOrDefault<AutoTarget>();
 			attacks = self.TraitsImplementing<AttackBase>().ToArray();
 			member = self.Trait<MissionActor>();
+			slaveMiner = self.TraitOrDefault<SlaveMinerParent>();
+			slave = self.TraitOrDefault<SlaveChild>();
 			if (houses == null)
 				return;
 
@@ -155,16 +162,22 @@ namespace OpenRA.Mods.YR.Traits
 
 		void INotifyIdle.TickIdle(Actor self)
 		{
-			post ??= self.Location;
-			if (Posture == Posture.Hunt && attacks.Length > 0)
+			// A slave miner stands idle among the slaves that it has let out, wherever it has gone for ore, so it guards where
+			// it last stood idle: it follows an enemy no farther from there, and isn't called back to where it stood before.
+			if (slaveMiner != null)
+				post = self.Location;
+			else if (!IsEnslaved)
+				post ??= self.Location;
+
+			if (Posture == Posture.Hunt && attacks.Length > 0 && !IsEnslaved)
 			{
 				TeamOrders.PackUp(self);
 				hunt = new Hunt(self);
 				self.QueueActivity(hunt);
 			}
-			else if (Posture == Posture.AreaGuard && member.Team == null
-				&& (self.Location - post.Value).LengthSquared > HomeRange * HomeRange)
-				self.QueueActivity(move.MoveTo(post.Value, HomeRange));
+			else if (Posture == Posture.AreaGuard && member.Team == null && post is CPos home
+				&& (self.Location - home).LengthSquared > HomeRange * HomeRange)
+				self.QueueActivity(move.MoveTo(home, HomeRange));
 		}
 
 		void ITick.Tick(Actor self)

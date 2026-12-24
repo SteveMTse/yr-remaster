@@ -45,6 +45,9 @@ namespace OpenRA.Mods.YR.Missions
 		/// <summary>The cell that a trigger has its superweapons aim at, or null if it picks their targets itself.</summary>
 		public CPos? PreferredTarget { get; set; }
 
+		/// <summary>The kind of thing that a trigger has its superweapons aim at; none for the dearest building.</summary>
+		public AttackTarget PreferredKind { get; set; } = AttackTarget.None;
+
 		/// <summary>
 		/// Whether the player has discovered something of this house's since the mission began. Only a house that a trigger
 		/// may ask about is looked out for.
