@@ -70,13 +70,31 @@ call. Test map `cheats` checks them.
 | The player takes a unit, then a beam hits it | it asks its new owner's god mode, and no beam holds it | `cheats`, `stops-erasing`, whose soldier Bystander gives to Tester |
 | A beam hits a spared unit | it isn't frozen, even for a tick | no test: the next tick would free it anyway, so only a flicker of its frozen look would show |
 | A heal or a repair | damage modifiers apply only to harm | the engine's `Health` |
-| Win, in a mission | the mission is won | `cheats`, `wins` |
+| Win, in a mission | the mission is won | `cheats`, `wins`; by the tab's button, `cheats-tab`, `wins` |
 | Win, with the mission over | nothing: the order is refused before it is announced, and `MissionGoals.End` returns at once | no test: a second `End` changes nothing a script can see, as `MissionGoalBook` reaches each goal once; the guards keep a second chat line away |
-| Win in a skirmish | no `WinMissionCheat`, no button | a drawn skirmish |
-| Promote, with nothing selected that can rise a rank | the button is disabled | a drawn skirmish |
-| A skirmish | the lobby's Cheats starts unticked; ticked, the sidebar's button and the tab show | a drawn skirmish |
-| A mission | the cheats are on, with no checkbox | a drawn mission |
+| Win in a skirmish | no `WinMissionCheat`, no button | `cheats-tab-skirmish`, its step `hidden WIN_MISSION` |
+| Promote, with nothing selected that can rise a rank | the button is disabled | `cheats-tab-skirmish`, its step `disabled PROMOTE_SELECTED` |
+| A skirmish | the lobby's Cheats starts unticked; ticked, the sidebar's button and the tab show | `cheats-tab-skirmish`, with the checkbox ticked by its rules |
+| A mission | the cheats are on, with no checkbox | `cheats-tab`, `god-mode-on` |
 | Several humans, no cheats in the lobby | the orders do nothing, and the engine hides the tab | `DeveloperMode` |
+
+## The drawn run
+
+Two test maps click as a player would: `cheats-tab` in a mission and `cheats-tab-skirmish` in a skirmish. Their world
+trait `InterfaceSteps` takes steps from a world tick on. It clicks a button or a checkbox by its widget id, requires a
+widget to be hidden or a button to be greyed out, waits, and saves a picture of the frame the game last drew. The steps
+run on the clock, not on the world's ticks, because the game menu stands the game still while it is open, and
+unsynced, as a player's clicks do: the engine runs its delayed actions as synced code, which may not open a menu. A
+step that can't be taken stops the game with an error, which fails the run. The map's script then checks what the
+clicks did, through the same Lua properties as `cheats`. Without a window there is nothing to click, so the two maps
+run drawn only.
+
+**Rejected**
+- *Clicks from outside the game*, by the desktop app's computer use or by posted mouse events: either needs the owner
+  at the Mac, to grant it or to give a program Accessibility access, and a locked screen stops both.
+- *A Lua global that clicks*: a script runs inside the world, whose ticks stop while the menu is open, and a global
+  would reach every mission.
+- *Pictures of the window*: a locked screen gives none, while the engine's own screenshot reads the frame it drew.
 
 ## Interfaces
 
@@ -85,6 +103,8 @@ call. Test map `cheats` checks them.
 - `CheatsMenuLogic`: widgets `GOD_MODE`, `PROMOTE_SELECTED` and `WIN_MISSION`, each optional.
 - `Erasable` asks its owner's `GodModeCheat.Enabled`, which it finds when it is created and again as it changes hands.
 - Lua: `GodModeProperties.GodMode`, `WinMissionProperties.WinMission`.
+- `InterfaceStepsInfo` (world, test maps only): `StartTick` and `Steps`, each `click`, `hidden`, `disabled`, `wait` or
+  `picture`.
 
 **Rejected**
 - *Typed cheat codes*: the chat commands already are such codes, and the tab does all that a code would.

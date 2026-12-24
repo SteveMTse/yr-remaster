@@ -2684,6 +2684,23 @@ dropped where it can't stand, nor a takeover. Promote selected isn't announced i
 level-up isn't. The engine's chat commands and its drawings for developers stay as they were. A mission shows
 the sidebar's button and the Cheats tab whether or not the player wants them.
 
+## D-247 — Test maps click the game's interface for a drawn run (2026-12-24, M11c)
+Context: M11c's acceptance asks for a drawn run that shows the Cheats tab in a skirmish and in a mission. Its
+clicks were to be made by hand or through the desktop app's computer use. Both need Wenbo at the Mac, and the
+Mac's screen was locked all day. On 24 December he asked for these tests to be automated, as he doesn't want to
+play them himself.
+Decision: a world trait for test maps, `InterfaceSteps`, clicks buttons and checkboxes by their widget ids,
+requires a widget to be hidden or a button to be greyed out, waits, and saves the frame the game last drew, from
+a world tick on and on the clock, so that its steps go on while the game menu stands the game still. They run
+unsynced, as a player's clicks do, and change the world only through the orders they issue. Test maps
+`cheats-tab` and `cheats-tab-skirmish` use it, and their scripts check what the clicks did
+(`design/cheats.md`, "The drawn run").
+Rejected: clicks posted from outside the game, which need a grant or Accessibility access and an unlocked
+screen; a Lua global that clicks, as a script stops with the world's ticks and a global would reach every
+mission; pictures of the window, which a locked screen doesn't give.
+Consequences: a widget id that a test map names has to stay the same, or the map stops with an error that names
+it. The steps run only in a window, as there is nothing to click without one.
+
 ## D-139 — A garrisoned building lets its soldiers in itself (2026-12-20, M5)
 Context: the original's soldiers walk into civilian buildings, which become theirs, fire from
 them in turn, and leave them neutral again. The engine boards passengers only into allied
