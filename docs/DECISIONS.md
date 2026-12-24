@@ -3440,6 +3440,52 @@ list of its own; and effects shared by the simulation, as gas is, for what chang
 Consequences: the expansion's systems are written, and the first game's missions play those
 (docs/design/mission-particles.md, open questions). A spark's light for one frame is not shown.
 
+## D-223 — The player discovers what stands where they explored by their own means (2026-12-22, M9)
+Context: the events that wait for the player to discover a carrier or something of a house's asked the
+engine whether the player sees it. The engine shows the player all that an ally has, wherever it is,
+what an ally's units see and what a superweapon sees that everybody sees, so such a trigger for a
+friend's base sprang as the mission began. The original's own missions keep friends' bases waiting
+there to be discovered, far from where the player begins, and ModEnc's page on the map events has a
+thing discovered as it comes within the sight of something the player owns. Our test maps already have
+the player discover what a trigger shows, and what comes where they explored before.
+Decision: a thing is discovered once it stands where the player has explored the map by their own
+means, and nothing hides it from them, as a cloak would. Those means are what reveals the map to them
+of whatever they command, now or since the place last went dark: the sight of units and buildings, of
+the cameras of their spy plane and psychic reveal and of the planes that a carrier launches, and their
+spy satellite's reveal of the whole map; and what the mission shows them. `MissionDiscovery` keeps a
+record of those cells beside the engine's shroud while a trigger may ask, and follows the player's
+actors by the world's own events. Each marks what it reveals where and when the engine reveals it
+anew, as near as its looks can tell, in the mission's tick, before a darkening and after a jump: as it
+comes onto the map, as it moves into another cell or farther than its sight's threshold, and in its
+own tick once its range has changed or a move has ended, measured with the engine's own functions from
+the same places, which can leave out a sliver at the edge of a sight that measures from a unit's
+centre; a thing is found by the cells by which the engine's shroud finds it. The mission's reveals and
+darkenings change the record as they change the shroud, and so does a spy who gets into a radar of the
+player's; a darkening leaves what each sight revealed at its last look, from where things stand as the
+map goes dark, as the engine leaves explored what a sight covers. When a spy of the player's gets into
+another house's radar, the engine shows them what that house had explored, which doesn't count, as
+that house's sights and its allies' explored it.
+Rejected: the distance from the player's things as they stand, which misses what the mission shows and
+what the player explored before; a hidden player whose shroud gets only the player's sight, which the
+game's lists would show and whose relationships change the game; a record of each source in the
+engine's shroud, an engine patch for what the mod measures with the engine's own functions; and a
+sight trait of ours in place of the engine's that would tell the record what it reveals, which would
+have to replace the engine's on every actor of the rules, of each mission's rules and of what the
+import writes, which gives most actors a range of their own. For the spy: the engine's map as the
+record's bound, which would let an ally's sight bring back what a spy darkened, and an event of the
+engine's shroud, which has none for a darkening but one for the screen that comes a tick late.
+Consequences: a friend's base is discovered as the player's scout comes to it. What an ally's units or
+another house's superweapon see, and the player sees by them, is not discovered until the player's own
+sight or the mission shows it; none of the original's missions asks about a house or a thing that
+everybody sees. Nor does what the engine shows by an effect count, as where a nuke strikes. The rule
+rests on fog being off in the campaigns, as there what is explored is seen; with fog the record would
+have to forget what the player no longer sees. It costs in each tick a look at where each of the
+player's actors stands, and the engine's measure again for each that looks anew; the engine is asked
+whether it hides a thing only where the player has explored, which for a unit that it hides there
+makes an array in each tick, and more for a cloaked one, until the thing is discovered. The record is
+let go once no trigger may ask any more; a mission with a trigger that waits for a carrier keeps it to
+its end, as a tag may come to a new carrier at any time.
+
 ## D-229 — A goal that the original never gives comes with the goal before it (2026-12-24, M9)
 Context: a mission's goal file names the triggers of the original that give each goal and that reach
 it. In one mission the only trigger that gives a goal starts asleep, and no trigger, team or script of

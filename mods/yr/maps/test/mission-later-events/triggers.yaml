@@ -92,6 +92,48 @@ World:
 							0: HouseDiscovered
 								House: Partner
 						Actions:
+			sentry-seen:
+				Actors: PartnerSentry
+				Triggers:
+					sentry-seen:
+						Events:
+							0: DiscoveredByPlayer
+						Actions:
+			partner-plant-seen:
+				Actors: PartnerPlant
+				Triggers:
+					partner-plant-seen:
+						Events:
+							0: DiscoveredByPlayer
+						Actions:
+			stowaway-seen:
+				Actors: Stowaway
+				Triggers:
+					stowaway-seen:
+						Events:
+							0: DiscoveredByPlayer
+						Actions:
+			lamp-seen:
+				Actors: UnseenLamp
+				Triggers:
+					lamp-seen:
+						Events:
+							0: DiscoveredByPlayer
+						Actions:
+			depot-seen:
+				Actors: Depot
+				Triggers:
+					depot-seen:
+						Events:
+							0: DiscoveredByPlayer
+						Actions:
+			visitor-seen:
+				Actors: Visitor
+				Triggers:
+					visitor-seen:
+						Events:
+							0: DiscoveredByPlayer
+						Actions:
 			turned-seen:
 				Triggers:
 					turned-seen:
@@ -106,6 +148,13 @@ World:
 							0: HouseDiscovered
 								House: Rider
 						Actions:
+			masked-seen:
+				Triggers:
+					masked-seen:
+						Events:
+							0: HouseDiscovered
+								House: Masked
+						Actions:
 			enables-late:
 				Triggers:
 					enables-late:
@@ -113,3 +162,9 @@ World:
 						Actions:
 							0: EnableTrigger
 								Trigger: early-seen-late
+			darkens-all:
+				Triggers:
+					darkens-all:
+						Events:
+						Actions:
+							0: ReshroudMap

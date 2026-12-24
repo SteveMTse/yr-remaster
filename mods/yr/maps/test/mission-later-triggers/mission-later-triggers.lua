@@ -17,8 +17,8 @@
                        until a trigger shows the first of them again, which darkens another place as well; and once one
                        trigger has teleported the player's units on their way and darkened the whole map, it is dark
                        where the scout was, where one was who changed hands before he could jump and jumped for his new
-                       house, and where one was lost before it could; one that takes too long stays, and so does what
-                       the scout has found since;
+                       house, and where one was lost before it could, even for an ally's soldiers, whom the engine never
+                       hides; one that takes too long stays, and so does what the scout has found since;
      teleports-all     a house's soldier, its tank, which was driving there and back elsewhere, and its transport stand
                        at the waypoint and stay there, although each guards the area around its post; the helicopter
                        flies on to where it was sent, the plant and another house's soldier are where they were, the

@@ -1,0 +1,61 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, yr|scripts/trigger-test.lua, mission-discovery.lua
+	MissionData:
+		Briefing: Regression test for what the player discovers by their own means. It writes its results to lua.log.
+	MissionGoals:
+		Goals:
+			Watch:
+				Text: mission-discovery-goal
+	# Nobody here makes teams, but every mission names how near its teams must come.
+	MissionTeams:
+		StrayDistance: 2c0
+
+# A soldier sees three cells far, and walks a cell in about a second.
+e1:
+	Mobile:
+		Speed: 95
+	RevealsShroud:
+		Range: 3c0
+
+# A soldier of the house that the player commands, who also shows others what is farther off, as a superweapon that
+# everybody sees does.
+aide:
+	Inherits: e1
+	RenderSprites:
+		Image: e1
+	RevealsShroud@OTHERS:
+		Range: 6c0
+		ValidRelationships: Neutral, Enemy
+		RevealGeneratedShroud: false
+
+# A soldier of the player's who sees nothing until the script opens his eyes, as a sight that power or an upgrade gives.
+watchman:
+	Inherits: e1
+	RenderSprites:
+		Image: e1
+	RevealsShroud:
+		RequiresCondition: eyes-open
+	ExternalCondition@EYES:
+		Condition: eyes-open
+
+# A helicopter that hovers where it is put.
+hoverer:
+	Inherits: shad
+	RenderSprites:
+		Image: shad
+	RenderVoxels:
+		Image: shad
+	Aircraft:
+		IdleBehavior: None
+
+# A satellite of the player's shows them the whole map while it has power, as a spy satellite does.
+satellite:
+	Interactable:
+	AlwaysVisible:
+	Immobile:
+		OccupiesSpace: false
+	RevealsMap:
+		RequiresCondition: powered
+	ExternalCondition@POWER:
+		Condition: powered

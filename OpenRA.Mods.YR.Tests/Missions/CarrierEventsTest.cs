@@ -26,12 +26,15 @@ namespace OpenRA.Mods.YR.Tests
 		static readonly Player Blue = House("Blue");
 		static readonly Player Ally = House("Ally");
 		static readonly Player Red = House("Red");
+		static readonly Player Neutral = House("Neutral");
 
-		// Damage comes from a unit, from the carrier itself, or from the world's own actor, as a trigger's blast does.
+		// Damage comes from a unit, from the carrier itself, or from the world's own actor, as a trigger's blast does. The
+		// world's actor belongs to a house of nobody's, as does a barrel that blows up as it is destroyed.
 		static readonly World Stage = (World)RuntimeHelpers.GetUninitializedObject(typeof(World));
 		static readonly Actor Hit = OnStage(1);
 		static readonly Actor Shooter = OnStage(2);
 		static readonly Actor StageItself = OnStage(3);
+		static readonly Actor Barrel = OnStage(4);
 
 		[OneTimeSetUp]
 		public void SetUp()
@@ -155,9 +158,20 @@ namespace OpenRA.Mods.YR.Tests
 			{
 				Assert.That(e.IsMet(null, HitBy(Shooter, Red, 1, 400)), Is.True, $"{e.GetType().Name}: an enemy's");
 				Assert.That(e.IsMet(null, HitBy(Shooter, Ally, 1, 400)), Is.True, $"{e.GetType().Name}: a friend's");
-				Assert.That(e.IsMet(null, HitBy(StageItself, Blue, 1, 400)), Is.False, $"{e.GetType().Name}: the world's own");
+				Assert.That(e.IsMet(null, HitBy(Shooter, Blue, 1, 400)), Is.True, $"{e.GetType().Name}: its own house's");
+				Assert.That(e.IsMet(null, HitBy(StageItself, Neutral, 1, 400)), Is.False, $"{e.GetType().Name}: the world's own");
 				Assert.That(e.IsMet(null, HitBy(Hit, Blue, 1, 400)), Is.False, $"{e.GetType().Name}: its own to itself");
 			}
+		}
+
+		[Test]
+		public void ABlastAsSomethingIsDestroyedIsItsFire()
+		{
+			// As a barrel is destroyed, the engine has the barrel fire its blast, unless its rules name the killer instead,
+			// and nothing tells that blast from a shot that the barrel fired.
+			MissionEvent[] events = { new HalfHealthInCombatEvent(), new QuarterHealthInCombatEvent() };
+			foreach (var e in events)
+				Assert.That(e.IsMet(null, HitBy(Barrel, Neutral, 1, 400)), Is.True, e.GetType().Name);
 		}
 
 		[Test]
@@ -165,7 +179,7 @@ namespace OpenRA.Mods.YR.Tests
 		{
 			var e = new QuarterHealthEvent();
 			Assert.That(e.IsMet(null, HitBy(Shooter, Red, 1, 400)), Is.True, "an enemy's");
-			Assert.That(e.IsMet(null, HitBy(StageItself, Blue, 1, 400)), Is.True, "the world's own");
+			Assert.That(e.IsMet(null, HitBy(StageItself, Neutral, 1, 400)), Is.True, "the world's own");
 			Assert.That(e.IsMet(null, HitBy(Hit, Blue, 1, 400)), Is.True, "its own to itself");
 		}
 	}

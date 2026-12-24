@@ -27,3 +27,11 @@ e1:
 		Speed: 95
 	RevealsShroud:
 		Range: 3c0
+
+# A satellite of the player's shows them the whole map, as a spy satellite does while it has power.
+satellite:
+	Interactable:
+	AlwaysVisible:
+	Immobile:
+		OccupiesSpace: false
+	RevealsMap:

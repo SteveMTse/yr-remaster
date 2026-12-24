@@ -337,6 +337,9 @@ Speeches:
 		[TestCase("BuildingExists", "plant", "ghost", "building ghost")]
 		[TestCase("BuildingGone", "plant", "tank", "building tank")]
 		[TestCase("BuildingBuilt", "plant", "tank", "building tank")]
+		[TestCase("UnitBuilt", "tank", "plant", "unit plant")]
+		[TestCase("InfantryTrained", "soldier", "tree", "unit tree")]
+		[TestCase("AircraftBuilt", "tank", "plant", "unit plant")]
 		[TestCase("TypeExists", "tank", "tree", "actor tree")]
 		[TestCase("TypeGone", "plant", "tree", "actor tree")]
 		public void WhatAnEventNamesMustBeThere(string name, string known, string unknown, string named)

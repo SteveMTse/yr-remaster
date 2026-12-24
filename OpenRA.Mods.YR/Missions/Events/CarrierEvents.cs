@@ -125,6 +125,7 @@ namespace OpenRA.Mods.YR.Missions
 	{
 		protected sealed override bool Counts(in MissionMoment moment)
 		{
+			// An attack always has its source: the engine names whoever does damage, the world too.
 			var source = moment.Source;
 			return source != moment.Carrier && source != source.World.WorldActor;
 		}
@@ -177,10 +178,17 @@ namespace OpenRA.Mods.YR.Missions
 		}
 	}
 
-	[Desc("The player saw a carrier for the first time.")]
+	[Desc("The player discovered a carrier: it stood where they had explored the map by their own means, and nothing",
+		"hid it from them.")]
 	public sealed class DiscoveredByPlayerEvent : MissionEvent
 	{
 		public override Occurrence ListensTo => Occurrence.Discovered;
+
+		public override void WatchFromStart(MissionTrigger trigger)
+		{
+			// Whoever carries the tag may come where the player explored before it came.
+			trigger.Mission.Discovery.AwaitCarriers();
+		}
 
 		public override bool IsMet(MissionTrigger trigger, in MissionMoment moment)
 		{

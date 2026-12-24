@@ -1,0 +1,127 @@
+# The triggers of this map, written as the importer writes a mission's (docs/design/mission-player.md). The script of
+# the map springs those that have no events, the darkening each time that it darkens the map.
+World:
+	MissionTriggers:
+		Waypoints:
+			1: 170,-50
+		Tags:
+			neighbour-seen:
+				Triggers:
+					neighbour-seen:
+						Events:
+							0: HouseDiscovered
+								House: Neighbour
+						Actions:
+			lurker-seen:
+				Triggers:
+					lurker-seen:
+						Events:
+							0: HouseDiscovered
+								House: Lurker
+						Actions:
+			far-seen:
+				Triggers:
+					far-seen:
+						Events:
+							0: HouseDiscovered
+								House: Far
+						Actions:
+			sleeper-seen:
+				Triggers:
+					sleeper-seen:
+						Events:
+							0: HouseDiscovered
+								House: Sleeper
+						Actions:
+			floater-seen:
+				Triggers:
+					floater-seen:
+						Events:
+							0: HouseDiscovered
+								House: Floater
+						Actions:
+			latecomer-seen:
+				Triggers:
+					latecomer-seen:
+						Events:
+							0: HouseDiscovered
+								House: Latecomer
+						Actions:
+			friend-seen:
+				Triggers:
+					friend-seen:
+						Events:
+							0: HouseDiscovered
+								House: Friend
+						Actions:
+			edge-lamp-seen:
+				Actors: EdgeLamp
+				Triggers:
+					edge-lamp-seen:
+						Events:
+							0: DiscoveredByPlayer
+						Actions:
+			others-lamp-seen:
+				Actors: OthersLamp
+				Triggers:
+					others-lamp-seen:
+						Events:
+							0: DiscoveredByPlayer
+						Actions:
+			doze-lamp-seen:
+				Actors: DozeLamp
+				Triggers:
+					doze-lamp-seen:
+						Events:
+							0: DiscoveredByPlayer
+						Actions:
+			snoop-lamp-seen:
+				Actors: SnoopLamp
+				Triggers:
+					snoop-lamp-seen:
+						Events:
+							0: DiscoveredByPlayer
+						Actions:
+			hideaway-seen:
+				Actors: Hideaway
+				Triggers:
+					hideaway-seen:
+						Events:
+							0: DiscoveredByPlayer
+						Actions:
+			sentry-lamp-seen:
+				Actors: SentryLamp
+				Triggers:
+					sentry-lamp-seen:
+						Events:
+							0: DiscoveredByPlayer
+						Actions:
+			landing-lamp-seen:
+				Actors: LandingLamp
+				Triggers:
+					landing-lamp-seen:
+						Events:
+							0: DiscoveredByPlayer
+						Actions:
+			pal-seen:
+				Triggers:
+					pal-seen:
+						Events:
+							0: HouseDiscovered
+								House: Pal
+						Actions:
+			teleports-runner:
+				Triggers:
+					teleports-runner:
+						House: Runner
+						Events:
+						Actions:
+							0: TeleportAll
+								Waypoint: 1
+			darkens-all:
+				Repeat: Always
+				Triggers:
+					darkens-all:
+						Events:
+						Actions:
+							0: ReshroudMap
