@@ -429,10 +429,20 @@ final class SkirmishTests: XCTestCase {
 		GameScreen(game: game, area: area)
 	}
 
-	func testSkirmishByTouch() {
+	/// How far right of the screen's centre the test's points reach: the box's first corner.
+	private static let rightmostPoint: CGFloat = 290
+
+	func testSkirmishByTouch() throws {
 		game.launchForTest(with: ["Launch.Map=touch-skirmish"] + XCUIApplication.testLayout)
 		wait(20)
 		area = game.gameArea
+		// An iPhone's drawer keeps a rail 44 points wide at the game area's right edge, an iPad's sidebar 234 points
+		// (mods/yr/chrome/ingame-player.yaml): the points clear them on an iPhone Pro Max and on an iPad, not on a
+		// narrower screen, such as a closed iPhone Duo's.
+		let covered: CGFloat = area.isCompactGameArea ? 44 : 234
+		try XCTSkipIf(
+			game.frame.width / 2 + Self.rightmostPoint > area.maxX - covered,
+			"the skirmish's points don't fit beside the sidebar of a game area \(Int(area.width)) points wide")
 		keepScreen(named: "start")
 
 		// deploy: a tap selects the MCV, at the centre, and a tap on it once it is selected deploys it.
@@ -474,7 +484,7 @@ final class SkirmishTests: XCTestCase {
 
 		// victory: one finger's box around the rally point selects the soldiers, and a tap on the enemy's reactor sends
 		// them against it. The box starts at its bottom right, on open ground.
-		screen.map(290, 175).press(forDuration: 0.1, thenDragTo: screen.map(130, 95))
+		screen.map(Self.rightmostPoint, 175).press(forDuration: 0.1, thenDragTo: screen.map(130, 95))
 		wait(1)
 		screen.map(150, -105).tap()
 		wait(40)
@@ -582,8 +592,8 @@ struct GameScreen {
 		fromRight(210 - 30 - CGFloat(column) * 62, productionTop + 2 + 24)
 	}
 
-	/// A production tab's button, 30 by 32 points in the row that starts 207 points from the right edge and ends 30
-	/// above the production's top.
+	/// A production tab's button, 30 by 32 points in the row that starts 207 points from the right edge, with its top
+	/// 30 points above the production's.
 	func productionTab(_ tab: ProductionTab) -> XCUICoordinate {
 		fromRight(207 - 15 - CGFloat(tab.rawValue) * 30, productionTop - 30 + 16)
 	}
