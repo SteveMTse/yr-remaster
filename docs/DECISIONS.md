@@ -2699,7 +2699,10 @@ Rejected: clicks posted from outside the game, which need a grant or Accessibili
 screen; a Lua global that clicks, as a script stops with the world's ticks and a global would reach every
 mission; pictures of the window, which a locked screen doesn't give.
 Consequences: a widget id that a test map names has to stay the same, or the map stops with an error that names
-it. The steps run only in a window, as there is nothing to click without one.
+the step; a step that requires a widget to be hidden also requires it to exist. The steps need a window that is
+drawn and stop the game without one: the engine draws no frame while its window is hidden, minimised or covered,
+nor without a window, where the steps' waits, on the clock, would also outlast cases timed in the world's ticks. A
+picture step waits until its file is written, so a run can't end before its last picture.
 
 ## D-139 — A garrisoned building lets its soldiers in itself (2026-12-20, M5)
 Context: the original's soldiers walk into civilian buildings, which become theirs, fire from
