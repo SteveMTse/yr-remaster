@@ -13,8 +13,9 @@
      spares       with god mode on, five seconds of the enemy's fire hit the heavy tank and the power plant and leave
                   both unharmed;
      wins         the tab's button won the mission.
-   Each case starts when the one before it has passed, so a failed case ends the run. Without a window there are no
-   clicks: test map `cheats` checks the same cheats through the methods that their orders call.
+   Each case starts when the one before it has passed, so a failed case ends the run. The steps need a window that is
+   drawn: they stop the game without one, where their pictures would be blank and their waits, on the clock, would
+   outlast the cases. Test map `cheats` checks the same cheats without a window, through the methods their orders call.
 ]]
 
 -- The map's actors, which the engine names after their keys in map.yaml.
@@ -26,51 +27,14 @@ Tester = Player.GetPlayer("Tester")
 -- a few seconds of game time.
 GodModeTimeout = DateTime.Seconds(5)
 
--- The tanks fire for this long before the targets are looked at.
-FireTime = DateTime.Seconds(5)
-
--- The steps click win mission ten seconds of the clock after going back to the game.
+-- The steps click win mission at least eleven and a half seconds of the clock after going back to the game.
 WinTimeout = DateTime.Seconds(30)
 
--- The engine writes the last picture on a worker thread a moment after its step, and the run ends with the last
--- verdict: the game goes on for long enough after the win (GameOverDelay in rules.yaml) to wait this out.
-PictureTime = DateTime.Seconds(6)
-
--- How often weapons have hit each of Tester's targets: a harmless hit still counts.
-Hits = { Spared = 0, Plant = 0 }
-
--- The enemy's tanks sleep, as the map has them, until god mode is on: fire before it would harm the targets. Each holds
--- its fire but for its target, and the heavy tank holds its own, so that neither side harms anything else.
-local function HoldFire(unit)
-	unit.Stance = "HoldFire"
-end
-
-local function SetOn(shooter, target)
-	HoldFire(shooter)
-	shooter.Attack(target, true, true)
-end
-
-local function Spares(passed)
-	local health = { Spared = Spared.Health, Plant = Plant.Health }
-	HoldFire(Spared)
-	SetOn(ShooterA, Spared)
-	SetOn(ShooterB, Plant)
-	Trigger.AfterDelay(FireTime, function()
-		local spared = Spared.Health == health.Spared and Plant.Health == health.Plant
-		local hit = Hits.Spared > 0 and Hits.Plant > 0
-		TestMap.Report("spares", spared and hit, "the tank was hit " .. Hits.Spared .. " times and the plant "
-			.. Hits.Plant .. ", and they kept their health: " .. tostring(spared))
-		if spared and hit then
-			passed()
-		end
-	end)
-end
-
+-- The run ends with this verdict, which can only come once the world goes on after the last step, so after the last
+-- picture, which that step waits for.
 local function Wins(hasWon)
 	TestMap.WaitFor("wins", hasWon, WinTimeout, function()
-		Trigger.AfterDelay(PictureTime, function()
-			TestMap.Report("wins", true, "the tab's button won the mission")
-		end)
+		TestMap.Report("wins", true, "the tab's button won the mission")
 	end, "the mission wasn't won")
 end
 
@@ -78,8 +42,7 @@ WorldLoaded = function()
 	TestMap.Start("cheats-tab", { "god-mode-on", "spares", "wins" })
 	TestMap.Look(Spared.Location)
 
-	Trigger.OnDamaged(Spared, function() Hits.Spared = Hits.Spared + 1 end)
-	Trigger.OnDamaged(Plant, function() Hits.Plant = Hits.Plant + 1 end)
+	CountHits()
 
 	-- The win comes from an order, which may arrive while the menu stands the game still.
 	local won = false
@@ -87,6 +50,9 @@ WorldLoaded = function()
 
 	TestMap.WaitFor("god-mode-on", function() return Tester.GodMode end, GodModeTimeout, function()
 		TestMap.Report("god-mode-on", true, "the tab's checkbox turned god mode on")
+		-- The enemy's tanks sleep, as the map has them, until god mode is on: fire before it would harm the targets.
+		SetOnTank(Spared)
+		SetOn(ShooterB, Plant)
 		Spares(function()
 			Wins(function() return won end)
 		end)

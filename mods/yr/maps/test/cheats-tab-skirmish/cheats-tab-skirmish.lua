@@ -15,19 +15,16 @@
 
 Tester = Player.GetPlayer("Tester")
 
--- The steps open the tab a second into the game, and the game stands still while it is open.
+-- The steps open the tab a second into the game, and the game stands still while it is open. The run ends with the
+-- verdict, which can only come once the world goes on after the last step, so after the tab's picture, which the
+-- steps wait for before they click give cash.
 CashTimeout = DateTime.Seconds(10)
-
--- The engine writes the tab's picture on a worker thread a moment after its step, and the run ends with the verdict.
-PictureTime = DateTime.Seconds(4)
 
 WorldLoaded = function()
 	TestMap.Start("cheats-tab-skirmish", { "gives-cash" })
 
 	local cashAtStart = Tester.Cash
 	TestMap.WaitFor("gives-cash", function() return Tester.Cash > cashAtStart end, CashTimeout, function()
-		Trigger.AfterDelay(PictureTime, function()
-			TestMap.Report("gives-cash", true, "the tab's button gave the player cash")
-		end)
+		TestMap.Report("gives-cash", true, "the tab's button gave the player cash")
 	end, "the player's cash didn't rise")
 end

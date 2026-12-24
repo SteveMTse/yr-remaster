@@ -32,16 +32,11 @@ Tester = Player.GetPlayer("Tester")
 Enemy = Player.GetPlayer("Enemy")
 Bystander = Player.GetPlayer("Bystander")
 
--- The tanks fire for this long before a spared target is looked at; a target that isn't spared is hurt within the
--- longer time.
-FireTime = DateTime.Seconds(5)
+-- A target that isn't spared is hurt within this, which is longer than FireTime.
 HarmTimeout = DateTime.Seconds(10)
 
 -- A kill, and the win, take effect within this.
 EndTimeout = DateTime.Seconds(3)
-
--- How often weapons have hit each of Tester's targets: a harmless hit still counts.
-Hits = { Spared = 0, Plant = 0 }
 
 -- Where each erasure case's legionnaire stands, out of the tanks' way, with its soldier four cells east of it, as in
 -- chrono's lanes. The lanes are alike, so each legionnaire would erase its soldier as long after its order as the first
@@ -63,19 +58,6 @@ LetGoMargin = 12
 
 -- The ticks from erases's order to its soldier's erasure, which the later erasure cases go by.
 local erasedAfter
-
--- The enemy's tanks sleep, as the map has them, so that they do only what they are told; each holds its fire but for
--- its target, so that it harms only what its case looks at.
-local function SetOn(shooter, target)
-	shooter.Stance = "HoldFire"
-	shooter.Attack(target, true, true)
-end
-
--- Sets the enemy's first tank on the heavy tank, which holds its fire so that it harms neither of them.
-local function SetOnTank(tank)
-	tank.Stance = "HoldFire"
-	SetOn(ShooterA, tank)
-end
 
 -- Gives the heavy tank to a player and, once it is the player's, sets the enemy's first tank on it, then calls andThen.
 -- A unit takes its new owner's stance at the end of the tick, so the tank is told to hold its fire after that.
@@ -103,19 +85,6 @@ local function Erasing(lane, fromBystander, onFiring)
 	Trigger.AfterDelay(SettleDelay, function()
 		legionnaire.Attack(soldier, true, true)
 		onFiring(legionnaire, soldier)
-	end)
-end
-
-local function Spares(passed)
-	local healthAtStart = { Spared = Spared.Health, Plant = Plant.Health }
-	Trigger.AfterDelay(FireTime, function()
-		local spared = Spared.Health == healthAtStart.Spared and Plant.Health == healthAtStart.Plant
-		local hit = Hits.Spared > 0 and Hits.Plant > 0
-		TestMap.Report("spares", spared and hit, "the tank was hit " .. Hits.Spared .. " times and the plant "
-			.. Hits.Plant .. ", and they kept their health: " .. tostring(spared))
-		if spared and hit then
-			passed()
-		end
 	end)
 end
 
@@ -226,8 +195,7 @@ WorldLoaded = function()
 		"stops-erasing", "lets-go", "wins" })
 	TestMap.Look(Spared.Location)
 
-	Trigger.OnDamaged(Spared, function() Hits.Spared = Hits.Spared + 1 end)
-	Trigger.OnDamaged(Plant, function() Hits.Plant = Hits.Plant + 1 end)
+	CountHits()
 
 	Tester.GodMode = true
 	-- No player has seen anything before the first tick, and an attack on what its owner hasn't seen ends at once.
