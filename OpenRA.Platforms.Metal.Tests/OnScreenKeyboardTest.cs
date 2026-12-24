@@ -266,6 +266,43 @@ namespace OpenRA.Platforms.Metal.Tests
 			Assert.That(textInput.Take(), Is.Empty);
 		}
 
+		[Test]
+		public void APressWhereAFocusedFieldIsHiddenRaisesNothing()
+		{
+			// The compact lobby hides its chat, whose field keeps the focus that the lobby gave it as it opened.
+			var chat = new ContainerWidget { IsVisible = () => false };
+			chat.AddChild(field);
+			focus = field;
+			Press(150, 510);
+			Assert.That(textInput.Take(), Is.Empty);
+		}
+
+		[Test]
+		public void AKeyThatGivesAHiddenFieldTheFocusRaisesNothing()
+		{
+			field.IsVisible = () => false;
+			engine.FocusedByKey = field;
+			PressKey();
+			Assert.That(textInput.Take(), Is.Empty);
+		}
+
+		[Test]
+		public void HidingTheFieldLowersTheKeyboard()
+		{
+			// A foldable iPhone that closes over the lobby's chat as it is typed in hides the chat.
+			var shown = true;
+			var chat = new ContainerWidget { IsVisible = () => shown };
+			chat.AddChild(field);
+			focus = field;
+			Press(150, 510);
+			textInput.Take();
+			shown = false;
+			keyboard.Update();
+			Assert.That(textInput.Take(), Is.EqualTo(new[] { "stop" }));
+			keyboard.Update();
+			Assert.That(textInput.Take(), Is.Empty);
+		}
+
 		void Press(int x, int y)
 		{
 			IInputHandler handler = keyboard;
