@@ -27,12 +27,21 @@ namespace OpenRA.Platforms.Metal
 	sealed class DesktopWindow : SdlWindowWrapper, ITextInput
 	{
 		readonly FocusedFieldText fieldText;
+		readonly MetalGraphicsContext metal;
+		readonly bool watchesGestures;
+		readonly TrackpadGestureSettings trackpadSettings = new();
+		readonly TrackpadGestures trackpad;
+		readonly NativeMethods.Gesture[] gestures = new NativeMethods.Gesture[64];
+		bool hadInputFocus;
 		GCHandle self;
 
 		public unsafe DesktopWindow(IPlatformWindow inner)
 			: base(inner)
 		{
 			fieldText = new FocusedFieldText(this, () => Ui.KeyboardFocusWidget, () => Inner.HasInputFocus);
+			metal = (MetalGraphicsContext)inner.Context;
+			trackpad = new TrackpadGestures(trackpadSettings);
+			watchesGestures = metal.WatchGestures();
 			self = GCHandle.Alloc(this);
 			AddEventWatch(&WatchFocus, GCHandle.ToIntPtr(self));
 		}
@@ -40,9 +49,52 @@ namespace OpenRA.Platforms.Metal
 		public override void PumpInput(IInputHandler inputHandler)
 		{
 			Inner.PumpInput(inputHandler);
+			HandGesturesOn(inputHandler);
 
 			// The frame's input may have moved the keyboard's focus, or the window may have lost or regained the keyboard.
 			fieldText.Update();
+		}
+
+		// The trackpad's scrolls and pinches since the last frame, which the native layer took before SDL could see them
+		// (D-266). They go after the frame's other input, whose order among them doesn't matter.
+		void HandGesturesOn(IInputHandler input)
+		{
+			if (hadInputFocus && !Inner.HasInputFocus)
+				trackpad.Cancel();
+
+			hadInputFocus = Inner.HasInputFocus;
+			var taken = watchesGestures ? metal.TakeGestures(gestures) : 0;
+			if (taken == 0)
+				return;
+
+			// The UI's scale and the engine's settings may change at any time.
+			trackpadSettings.UnitsPerPoint = UnitsPerPoint;
+			trackpadSettings.UnitsPerStep = Game.Settings.Game.UIScrollSpeed;
+			trackpadSettings.ZoomStep = Game.Settings.Game.ZoomSpeed;
+			trackpadSettings.ZoomModifier = Game.Settings.Game.ZoomModifier;
+			trackpadSettings.Modifiers = ModifiersHeld();
+
+			var pointer = PointerLocation();
+			while (true)
+			{
+				for (var i = 0; i < taken; i++)
+					trackpad.Give(gestures[i], pointer, input);
+
+				if (taken < gestures.Length)
+					break;
+
+				taken = metal.TakeGestures(gestures);
+			}
+		}
+
+		// Where the pointer is, in the UI's units, as the engine finds a mouse wheel's place.
+		int2 PointerLocation()
+		{
+			SDL.SDL_GetMouseState(out var x, out var y);
+			var unitsPerPoint = UnitsPerPoint;
+			return new int2(
+				(int)Math.Round(x * unitsPerPoint, MidpointRounding.AwayFromZero),
+				(int)Math.Round(y * unitsPerPoint, MidpointRounding.AwayFromZero));
 		}
 
 		// As the window takes the keyboard back, SDL starts any text that it was taking anew, with its caret at the

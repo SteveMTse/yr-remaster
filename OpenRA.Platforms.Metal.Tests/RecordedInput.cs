@@ -9,6 +9,7 @@
  */
 #endregion
 
+using System;
 using System.Collections.Generic;
 
 namespace OpenRA.Platforms.Metal.Tests
@@ -21,6 +22,7 @@ namespace OpenRA.Platforms.Metal.Tests
 	///   "down left 10,20 x1"       the left button down at 10,20, the first tap of a series;
 	///   "up right 15,20 x1"        the right button up at 15,20;
 	///   "scroll 2 at 15,20"        two mouse-wheel steps up at 15,20;
+	///   "scroll 0 at 15,20 by 0,-7.5"  a scroll at 15,20 that carries a distance, here 7.5 up, and no step;
 	///   "key down MENU x1"         the context-menu key down.
 	/// Modifiers other than none are added at the end, as in "down left 10,20 x1 with Shift".
 	/// </summary>
@@ -52,7 +54,7 @@ namespace OpenRA.Platforms.Metal.Tests
 			var phrase = input.Event switch
 			{
 				MouseInputEvent.Move => $"move {Word(input.Button)} {at} by {input.Delta.X},{input.Delta.Y}",
-				MouseInputEvent.Scroll => $"scroll {input.Delta.Y} at {at}",
+				MouseInputEvent.Scroll => $"scroll {input.Delta.Y} at {at}{Distance(input.ScrollDistance)}",
 				_ => $"{Word(input.Event)} {Word(input.Button)} {at} x{input.MultiTapCount}",
 			};
 
@@ -60,6 +62,9 @@ namespace OpenRA.Platforms.Metal.Tests
 		}
 
 		static string Word(object value) => value.ToString().ToLowerInvariant();
+
+		static string Distance(float2 distance) => distance == float2.Zero ? ""
+			: FormattableString.Invariant($" by {distance.X},{distance.Y}");
 
 		static string WithModifiers(string phrase, Modifiers modifiers) =>
 			modifiers == Modifiers.None ? phrase : $"{phrase} with {modifiers}";
