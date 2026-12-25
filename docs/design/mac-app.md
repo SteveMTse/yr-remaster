@@ -282,13 +282,13 @@ app, and its file system is HFS+, not hdiutil's default APFS, whose features a r
   in `DesktopWindow` and `TouchWindow` say why each platform's order is what it is.
 - `tests/tools/test_make_dmg.py` runs the disk image's maker and installer through `/bin/bash`, with stand-ins
   for `ditto`, `codesign`, `hdiutil`, `pgrep`, `mv` and `sleep`, so that CI runs them too. For the maker: the
-  image's contents and volume name, an account without the HD art, each refusal, each check and step of
-  `hdiutil` that fails, its messages, a volume busy for a moment, until forced, or for good, a signal, a kill,
-  after which the game's files are only beside the image, and an image that another run put at DMG first. For
-  the installer: each state the content folder can be in, a `.DS_Store`, a copy that fails or that a signal cuts
-  off, also between its two renames, the game running, a lock held by a running installer, one whose run is
-  gone, a stale lock that another run takes first or lets go of, and no `Game Files` beside it. The real tools
-  ran on the second MacBook ([M11d's report](../reports/M11d.md)).
+  image's contents and volume name, an account without the HD art, each refusal, each check and step of `hdiutil`
+  that fails, its messages, a volume busy for a moment, until forced, or for good, a signal, a kill, after which
+  the game's files are only beside the image, and an image that another run put at DMG first. For the installer:
+  a fresh account, a matching copy, one with a `.DS_Store`, a differing one, a link to nothing and a half-done
+  copy, a copy that fails or that a signal cuts off, also between its two renames, the game running, a lock held
+  by a running installer, one whose run is gone, a stale lock that another run takes first or lets go of, and no
+  `Game Files` beside it. The real tools ran on the second MacBook ([M11d's report](../reports/M11d.md)).
 
 CI runs on Linux, which has neither the compiler for a Mac nor `codesign`. There
 `test_package_app.py` runs only its checks of the arguments and of `mod.config`,
