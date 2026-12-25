@@ -2841,6 +2841,26 @@ Rejected: rendering each pass while its own sheet is bound, which would bind a s
 binding a sheet clears it; a larger sheet, which only moves the number of models that meets it.
 Consequences: the old sheet keeps an unused place for the sprite until the frame ends.
 
+## D-266 — A trackpad's swipe moves the map by its distance, and a pinch zooms it (2026-12-25, M11e)
+Context: Wenbo's play-test found the Mac version hard to use with a trackpad. SDL 2 hands a trackpad's scroll to
+the engine as mouse-wheel steps, which the game's view zooms by, and drops the pinch, so a swipe zoomed the map,
+nothing moved it but its edges and the keys, and nothing pinched.
+Decision: a local NSEvent monitor in the Metal library stops a trackpad's precise scrolls and pinches as AppKit
+dispatches them, before SDL sees them (`design/trackpad.md`); the Mac window turns them into the engine's input:
+a scroll carries its distance in the new `MouseInput.ScrollDistance` (engine patch 0125) and the wheel steps it
+has made for lists, a pinch gives wheel steps with the zoom modifier held. The mod's in-game view moves by the
+distance times the UI's scale, as the engine converts the UI's units to the window's points, keeping parts of a
+pixel for the next move. A mouse wheel still zooms as before, a smooth-scrolling one too, whose scrolls come
+without phases and go on to SDL. The feel defaults,
+swipe to move, pinch to zoom, the system's scroll direction and AppKit's glide, are flagged for Wenbo to judge.
+Rejected: SDL's fractional wheel values, which come without phases, glide or pinch and can't tell a trackpad from
+a smooth wheel; a made-up middle-button drag, which the engine's default joystick scrolling turns into a speed;
+wheel steps alone, which drop the distance between steps; moving the engine's own view by the distance, which
+would grow the patch.
+Consequences: the map editor's view still zooms on a swipe; the engine's middle-button drag, which hands the view
+the UI's units as they are, moves the map less far than the pointer at a UI scale above one, where a swipe follows
+the fingers; the monitor works on the main thread only, which is the game's on a Mac.
+
 ## D-139 — A garrisoned building lets its soldiers in itself (2026-12-20, M5)
 Context: the original's soldiers walk into civilian buildings, which become theirs, fire from
 them in turn, and leave them neutral again. The engine boards passengers only into allied

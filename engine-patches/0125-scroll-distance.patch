@@ -1,0 +1,32 @@
+Lets a scroll carry the distance that a trackpad's fingers moved, which
+a mouse wheel's steps can't give: a platform that measures it fills in
+MouseInput.ScrollDistance, and a view can move by it (D-266).
+
+A widget that only takes steps keeps reading Delta, which such a
+platform may still fill in.
+
+diff -ruN a/OpenRA.Game/Input/IInputHandler.cs b/OpenRA.Game/Input/IInputHandler.cs
+--- a/OpenRA.Game/Input/IInputHandler.cs
++++ b/OpenRA.Game/Input/IInputHandler.cs
+@@ -32,6 +32,13 @@
+ 		public Modifiers Modifiers;
+ 		public int MultiTapCount;
+ 
++		/// <summary>
++		/// For a scroll from a device that measures how far it scrolls instead of counting steps, such as a trackpad, that
++		/// distance in the UI's units, in the direction the content moves; zero for a mouse wheel's steps. A scroll that
++		/// carries a distance may count steps in <see cref="Delta"/> as well, for widgets that only take steps.
++		/// </summary>
++		public float2 ScrollDistance;
++
+ 		public MouseInput(MouseInputEvent ev, MouseButton button, int2 location, int2 delta, Modifiers mods, int multiTapCount)
+ 		{
+ 			Event = ev;
+@@ -40,6 +47,7 @@
+ 			Delta = delta;
+ 			Modifiers = mods;
+ 			MultiTapCount = multiTapCount;
++			ScrollDistance = float2.Zero;
+ 		}
+ 	}
+ 
