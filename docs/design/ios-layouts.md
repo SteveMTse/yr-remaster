@@ -253,14 +253,15 @@ lays it out on both platforms by the screen's class:
 | an entry's height | 52 | 48 | 56 |
 | preview: left | 298 | 212 | 400 |
 | the preview's margin, on every side and from the list | 18 | 12 | 40 |
-| an extras button's width | 130 | 165, two to a row | 134 |
+| an extras button's width | 130 | 164, two to a row | 134 |
 | the headline's font | MediumBold, 18 | MediumBold, 18 | BigBold, 24 |
 
 The Mac's window and the iPad are regular. Within its class a screen gives the preview whatever width is left, so a
 wider window widens the map's window and nothing else. The preview's margin is the same on every side, inside the
 safe area: a screen with no insets at its sides, as the closed Duo's or a Mac's window at a large UI scale, would
-otherwise show the preview's edge at its own (`PreviewMenuChromeTest`). The closed Duo's extras are as wide as two
-fill the row that its margins and the text's inset leave, so a change to either changes their width as well.
+otherwise show the preview's edge at its own (`PreviewMenuChromeTest`). Two of the closed Duo's extras fill the row
+that its margins and the text's inset leave, but for two points to spare for a safe area that rounds a point or two
+narrower, so a change to either changes their width as well.
 
 **The waiting game (D-294).** Until now the app's start loaded a game that iOS had ended the app with, at the tick
 after the menu's map had loaded. The menu offers it instead, as the picked boards show: its first entry, Continue,
@@ -366,13 +367,15 @@ class ResumableGame
 
 M13f2's:
 
-- **NUnit:** the buttons' rectangles below the outline, above it where the screen ends, kept inside the screen at
-  the sides, and the lowest and highest points of an outline with ties; the new interface steps' parsing; the menu's
+- **NUnit:** the buttons' rectangles below the outline, above it where the screen ends, kept inside the screen at the
+  sides, and the lowest and highest points of an outline with ties; the new interface steps' parsing; the menu's
   sums, its entries stacked and closing up, the extras' buttons flowing into rows and the button beside the text or
-  below it at each screen's width; the waiting game's save that can't be read, or whose map has gone, or that the
-  Load game panel deleted or renamed, forgotten with its mark, and a readable one kept with it; the outline's drag
-  and tap by the cells that a press crosses; the choice that stays with its entry as Continue leaves; and a new UI
-  scale, which has the menu place its entries again.
+  below it at each screen's width; its chrome at each class and on each side of their borders, the preview as far
+  from the list as from each edge and two of the closed Duo's extras to a row (`PreviewMenuChromeTest`); the waiting
+  game's save that can't be read, or whose map has gone, or that the Load game panel deleted or renamed, forgotten
+  with its mark, and a readable one kept with it; the outline's drag and tap by the cells that a press crosses; the
+  choice that stays with its entry as Continue leaves; and a new UI scale, which has the menu place its entries
+  again.
 - **Interface steps** that press as a finger does, through the UI's input: `tap <widget id> [<x> <y>]`, at a point of
   a widget, its centre by default; `hold <widget id> [<x> <y>]`, a finger held there, which the touch screen gives as
   the context-menu key; `pan <widget id> <x> <y>`, two fingers moved from a widget's centre, which come as a drag of

@@ -11,8 +11,9 @@
 # (D-285), and the menu's FollowWindowLogic lays the UI out again as a foldable iPhone opens and closes (D-286).
 # The preview stands as far from the list as from the safe area's edges, on every side: a screen with no insets at its
 # sides, as the closed iPhone Duo's or a Mac's window at a large UI scale, would otherwise show its edge at the screen's.
-# The closed Duo's extras are as wide as two fill the row that the preview's margins and its text's inset leave, so a
-# change to either changes their width (PreviewMenuChromeTest).
+# Two of the closed Duo's extras fill the row that the preview's margins and its text's inset leave, but for two points
+# to spare for a safe area that rounds a point or two narrower: a change to either changes their width
+# (PreviewMenuChromeTest).
 Container@MAINMENU:
 	Logic: MainMenuLogic, PreviewMenuLogic, FollowWindowLogic
 		Spacing: 4
@@ -400,47 +401,47 @@ Container@MAINMENU:
 								Container@EXTRAS_BUTTONS:
 									Children:
 										FlatButton@EXTRAS_REPLAYS:
-											Width: 134 * (WINDOW_HEIGHT >= 600) + 130 * (WINDOW_HEIGHT < 600) + 35 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
+											Width: 134 * (WINDOW_HEIGHT >= 600) + 130 * (WINDOW_HEIGHT < 600) + 34 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
 											Height: 44 * (WINDOW_HEIGHT >= 600) + 40 * (WINDOW_HEIGHT < 600)
 											Text: button-preview-menu-replays
 											Clicks: REPLAYS_BUTTON
 											Layouts: Touch
 										FlatButton@EXTRAS_MULTIPLAYER:
-											Width: 134 * (WINDOW_HEIGHT >= 600) + 130 * (WINDOW_HEIGHT < 600) + 35 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
+											Width: 134 * (WINDOW_HEIGHT >= 600) + 130 * (WINDOW_HEIGHT < 600) + 34 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
 											Height: 44 * (WINDOW_HEIGHT >= 600) + 40 * (WINDOW_HEIGHT < 600)
 											Text: button-preview-menu-multiplayer
 											Clicks: MULTIPLAYER_BUTTON
 											Layouts: Touch
 										FlatButton@EXTRAS_MUSIC:
-											Width: 134 * (WINDOW_HEIGHT >= 600) + 130 * (WINDOW_HEIGHT < 600) + 35 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
+											Width: 134 * (WINDOW_HEIGHT >= 600) + 130 * (WINDOW_HEIGHT < 600) + 34 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
 											Height: 44 * (WINDOW_HEIGHT >= 600) + 40 * (WINDOW_HEIGHT < 600)
 											Text: button-preview-menu-music
 											Clicks: MUSIC_BUTTON
 										FlatButton@EXTRAS_CREDITS:
-											Width: 134 * (WINDOW_HEIGHT >= 600) + 130 * (WINDOW_HEIGHT < 600) + 35 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
+											Width: 134 * (WINDOW_HEIGHT >= 600) + 130 * (WINDOW_HEIGHT < 600) + 34 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
 											Height: 44 * (WINDOW_HEIGHT >= 600) + 40 * (WINDOW_HEIGHT < 600)
 											Text: button-preview-menu-credits
 											Clicks: CREDITS_BUTTON
 										FlatButton@EXTRAS_NEW_MAP:
-											Width: 134 * (WINDOW_HEIGHT >= 600) + 130 * (WINDOW_HEIGHT < 600) + 35 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
+											Width: 134 * (WINDOW_HEIGHT >= 600) + 130 * (WINDOW_HEIGHT < 600) + 34 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
 											Height: 44 * (WINDOW_HEIGHT >= 600) + 40 * (WINDOW_HEIGHT < 600)
 											Text: button-preview-menu-new-map
 											Clicks: NEW_MAP_BUTTON
 											Layouts: Classic
 										FlatButton@EXTRAS_EDIT_MAP:
-											Width: 134 * (WINDOW_HEIGHT >= 600) + 130 * (WINDOW_HEIGHT < 600) + 35 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
+											Width: 134 * (WINDOW_HEIGHT >= 600) + 130 * (WINDOW_HEIGHT < 600) + 34 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
 											Height: 44 * (WINDOW_HEIGHT >= 600) + 40 * (WINDOW_HEIGHT < 600)
 											Text: button-preview-menu-edit-map
 											Clicks: LOAD_MAP_BUTTON
 											Layouts: Classic
 										FlatButton@EXTRAS_ASSET_BROWSER:
-											Width: 134 * (WINDOW_HEIGHT >= 600) + 130 * (WINDOW_HEIGHT < 600) + 35 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
+											Width: 134 * (WINDOW_HEIGHT >= 600) + 130 * (WINDOW_HEIGHT < 600) + 34 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
 											Height: 44 * (WINDOW_HEIGHT >= 600) + 40 * (WINDOW_HEIGHT < 600)
 											Text: button-preview-menu-asset-browser
 											Clicks: ASSETBROWSER_BUTTON
 											Layouts: Classic
 										FlatButton@EXTRAS_GAME_FILES:
-											Width: 134 * (WINDOW_HEIGHT >= 600) + 130 * (WINDOW_HEIGHT < 600) + 35 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
+											Width: 134 * (WINDOW_HEIGHT >= 600) + 130 * (WINDOW_HEIGHT < 600) + 34 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
 											Height: 44 * (WINDOW_HEIGHT >= 600) + 40 * (WINDOW_HEIGHT < 600)
 											Text: button-preview-menu-game-files
 											Clicks: CONTENT_BUTTON

@@ -13,7 +13,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
-using OpenRA.Mods.YR.Widgets;
 using OpenRA.Primitives;
 using OpenRA.Support;
 
@@ -39,6 +38,11 @@ namespace OpenRA.Mods.YR.Tests
 			return new Dictionary<string, int> { { "WINDOW_WIDTH", width }, { "WINDOW_HEIGHT", height } };
 		}
 
+		static Dictionary<string, int> InParent(IReadOnlyDictionary<string, int> window, int parentWidth)
+		{
+			return new Dictionary<string, int>(window) { { "PARENT_WIDTH", parentWidth } };
+		}
+
 		static int Evaluate(MiniYamlNode widget, string field, IReadOnlyDictionary<string, int> window)
 		{
 			return new IntegerExpression(widget.Value.NodeWithKey(field).Value.Value).Evaluate(window);
@@ -55,7 +59,7 @@ namespace OpenRA.Mods.YR.Tests
 		// or a Mac's window at a large UI scale, shows the preview's edge exactly where the chrome puts it. The sizes are
 		// an iPhone's, the closed and the open iPhone Duo's, an 11-inch iPad's and a Mac's window, then a Mac's window
 		// that a large UI scale makes compact, and one that it makes narrow as well, then the sizes on each side of the
-		// classes' borders.
+		// classes' borders, of which one is the narrow width at a regular height.
 		[TestCase(832, 419)]
 		[TestCase(594, 433)]
 		[TestCase(951, 648)]
@@ -66,6 +70,7 @@ namespace OpenRA.Mods.YR.Tests
 		[TestCase(699, 599)]
 		[TestCase(700, 599)]
 		[TestCase(700, 600)]
+		[TestCase(699, 600)]
 		public void ThePreviewStandsAsFarFromTheListAsFromEachEdge(int width, int height)
 		{
 			var window = Window(width, height);
@@ -80,26 +85,25 @@ namespace OpenRA.Mods.YR.Tests
 				"the preview's margins from the list, the right edge and the foot, which its margin at the top sets");
 		}
 
-		// The closed Duo's extras are as wide as two fill the row that PreviewMenuLogic flows them into, the preview's
-		// width less its text's inset on each side: a margin or an inset changed alone would stand them one to a row.
-		[Test]
-		public void TheClosedDuosExtrasFillTheirRowsTwoAtATime()
+		// Two of the closed Duo's extras fit the row that PreviewMenuLogic flows them into, half the caption's gap apart:
+		// the caption's width less its text's inset on each side. The Duo's safe area may round a point or two narrower
+		// than 594, so they leave two points to spare.
+		[TestCase(594)]
+		[TestCase(592)]
+		public void TwoOfTheClosedDuosExtrasFitARow(int width)
 		{
-			var window = Window(594, 433);
+			var window = Window(width, 433);
 			var root = MainMenu();
 			var preview = Child(Child(root, "Container@PREVIEW_MENU"), "Container@PREVIEW");
 			var caption = Child(preview, "Container@CAPTION");
-			var row = Evaluate(preview, "Width", window) - 2 * Evaluate(Child(caption, "Label@KICKER"), "X", window);
+			var captionWidth = Evaluate(caption, "Width", InParent(window, Evaluate(preview, "Width", window)));
+			var row = captionWidth - 2 * Evaluate(Child(caption, "Label@KICKER"), "X", window);
 			var extras = Child(caption, "Container@EXTRAS_BUTTONS").Value.NodeWithKey("Children").Value.Nodes;
 			var widths = extras.Select(button => Evaluate(button, "Width", window)).ToArray();
 			var gap = FieldLoader.GetValue<int>("Gap", root.Value.NodeWithKey("Logic").Value.NodeWithKey("Gap").Value.Value);
 
 			Assert.That(widths, Is.All.EqualTo(widths[0]));
-			Assert.That(2 * widths[0] + gap / 2, Is.EqualTo(row), "two of the extras and the gap between them");
-			Assert.That(
-				PreviewMenuLayout.Flow(widths, row, 40, gap / 2).Count(corner => corner.X == 0),
-				Is.EqualTo((widths.Length + 1) / 2),
-				"the rows that the extras take");
+			Assert.That(2 * widths[0] + gap / 2, Is.LessThanOrEqualTo(row), "two of the extras and the gap between them");
 		}
 	}
 }

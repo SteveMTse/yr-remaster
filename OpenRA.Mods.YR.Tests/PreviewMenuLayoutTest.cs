@@ -15,7 +15,7 @@ using OpenRA.Mods.YR.Widgets;
 namespace OpenRA.Mods.YR.Tests
 {
 	// Main menu 2's list and its preview's buttons (docs/design/ios-layouts.md), at the sizes that its chrome gives them
-	// on the iPhone (a preview 468 wide inside its margins), the closed Duo (338) and the iPad (706).
+	// on the iPhone (a text row 468 wide inside the preview), the closed Duo (338) and the iPad (706).
 	[TestFixture]
 	public class PreviewMenuLayoutTest
 	{
@@ -66,7 +66,7 @@ namespace OpenRA.Mods.YR.Tests
 		[Test]
 		public void AButtonThatEndsAtTheEdgeStaysInTheRow()
 		{
-			// The closed Duo's extras are as wide as two fill its row.
+			// Two buttons and the space between them that end exactly at the closed Duo's row's edge.
 			Assert.That(PreviewMenuLayout.Flow(new[] { 165, 165, 165 }, 338, 40, 8),
 				Is.EqualTo(new[] { new int2(0, 0), new int2(173, 0), new int2(0, 48) }));
 		}
