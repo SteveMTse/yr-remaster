@@ -20,7 +20,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Clone repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       # Keep this in step with the .NET version the pinned engine targets and with
       # global.json (D-012); update all three together with ENGINE_VERSION.
@@ -57,7 +57,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Clone repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Set up Python
         uses: actions/setup-python@v6
