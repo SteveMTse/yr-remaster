@@ -235,7 +235,7 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 				return;
 			}
 
-			if (game.Map.Uid != waiting.Map.Uid || game.IsMission != waiting.IsMission)
+			if (game.Map.Uid != waiting.Map.Uid)
 			{
 				waiting = game;
 				Choose(chosen);
