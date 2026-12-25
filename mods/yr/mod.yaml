@@ -218,6 +218,7 @@ Assemblies: OpenRA.Mods.Common.dll, OpenRA.Mods.Cnc.dll, OpenRA.Mods.RA2.dll, Op
 ChromeLayout:
 	ts|chrome/assetbrowser.yaml
 	yr|chrome/ingame-player.yaml
+	yr|chrome/ingame-touch-hud.yaml
 	yr|chrome/touch.yaml
 	yr|chrome/mainmenu.yaml
 	yr|chrome/mainmenu-prompts.yaml

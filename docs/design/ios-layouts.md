@@ -37,76 +37,88 @@ Within the touch layout, the sizes follow M13c's classes, by the safe area in th
 | narrow | compact and under 700 wide | the closed Duo |
 | regular | 600 high or more | every iPad in landscape, the open Duo |
 
-As in `adaptive-ui.md`, a field gives each layout's value as a sum, now with the touch layout's term:
-`X: 10 * TOUCH_LAYOUT + <ra2's X> * (1 - TOUCH_LAYOUT)`.
+As in `adaptive-ui.md`, a field gives each layout's value as a sum. A widget that both HUDs share, such as the
+support powers, adds the touch layout's term: `X: <ra2's X> * (1 - TOUCH_LAYOUT) + <the touch X> * TOUCH_LAYOUT`.
+
+## Two HUDs
+
+`ingame-player.yaml` keeps what both HUDs share (the chat, the control groups' keys, the support powers and their
+timers) and a container whose logic, `LoadPlayerHudLogic`, loads one HUD into it as the player's widgets load: ra2's
+classic HUD, kept whole as `CLASSIC_HUD` at the file's end, or `TOUCH_HUD` of `ingame-touch-hud.yaml`. Loading one
+rather than hiding the other keeps the unused HUD's logic from ever running: two production logics, radars and menu
+buttons would each count, sound and take keys. The touch controls of `touch.yaml` (the strip, the minimap's taps, the
+ring) load with the touch layout too, not only on iOS, so the Mac draws the whole touch screen.
 
 ## The game screen of option A
 
 ```
-+--------------+                +----------------+                  +----+
-| minimap      |                | $ credits power|                  | M  |
-|              |                +----------------+                  +----+
-+--------------+                                                    | Dp |
-                                                                    | St |
-                               world                                | Gd |
++------------+  [<][1][2][3][4][5][6][7][8][9][0]                   +----+
+| minimap    |  support                                             | Me |
++------------+  powers                                    +-------+ +----+
+| $ credits ⚡|                                            | more  | | Dp |
++------------+                world                       +-------+ | St |
+                                                                    | Gd |
                                                                     | AM |
-                                                                    | .. |
-+---------------------------------------------------------------------------+
-| [B][S][I][V][A][N] | [card][card][card][card][card][card]  ... | [$][W] |
-+---------------------------------------------------------------------------+
++--------------------------------------------------------+          | .. |
+| [B][S][I][V][A][N] [card][card][card] ... [>] [$][W]   |          +----+
++--------------------------------------------------------+
 ```
 
-Sizes in points, from the canvas; every target is at least 44 by 44:
+Sizes in points; every target is at least 44 by 44:
 
 | Part | compact | narrow | regular |
 |------|---------|--------|---------|
 | Margin from the safe area's edges | 10 | 12 | 16 |
-| The minimap, top left | 156 × 108 | 124 × 86 | 240 × 170 |
-| The status (credits, power), top centre | 196 × 40 | 182 × 38 | 220 × 44 |
+| The minimap, top left | 148 × 108 | 124 × 86 | 240 × 170 |
+| The credits and power, below the minimap | 148 × 40 | 124 × 38 | 240 × 44 |
 | The menu button, top right | 44 × 44 | 44 × 44 | 48 × 48 |
-| The build bar, bottom, across the safe area | 80 high | 76 high | 104 high |
-| A production tab | 44 × 44 | one tab that cycles | 48 × 48 |
-| A build card | 62 × 64 | 62 × 64 | 80 × 84 |
-| The sell and repair buttons | 44 × 44 each | one button that opens both | 48 × 48 each |
-| A command button | 44 × 44 | 44 × 44 | 48 × 48 |
+| The command column, below it to the bottom edge | 44 wide | 44 wide | 48 wide |
+| The build bar, bottom, left of the column | 80 high | 76 high | 104 high |
+| The production tabs | folded behind one button of 44 | as compact | six of 48 in the bar |
+| A build card, ra2's icon | 60 × 48 | 60 × 48 | 60 × 48 |
+| The next row, sell and repair buttons | 44 × 44 each | 44 × 44 each | 48 × 48 each |
 
-- **The minimap** is ra2's `Radar@RADAR_MINIMAP` in a dark frame, without the sidebar's art behind it. A tap or a
-  drag on it moves the view, as M13b's `MinimapTouchWidget` already does.
-- **The status** holds ra2's cash counter and power bar, laid out in a row. The radar's sounds and the cash
-  counter's ticks go on as before: they were the reason the closed drawer kept ticking (M13c1), and nothing here
-  hides them.
-- **The menu button** is ra2's `OPTIONS_BUTTON` under its `MenuButtonsChromeLogic`; the drawer's rail and its
-  second menu button go.
-- **The build bar** holds ra2's six production tabs (buildings, support, infantry, vehicles, aircraft, ships)
-  with their icons, then one row of the chosen tab's build cards, then sell and repair. The cards are ra2's
-  `ProductionPalette`, showing one row: it keeps the queue's clocks, its ready and on-hold texts, its tooltips
-  and its hotkeys. Its columns are as many as the bar's width leaves room for (`ProductionBarLogic`, yr), which
-  engine patch 0135 allows by making the palette's `Columns` settable at run time; ra2 reads it from YAML only. A
-  swipe along the row, or the scroll wheel on the Mac, shows the next or the last row of cards, by
-  the palette's own `IconRowOffset`, and two small chevrons at the row's ends say that more cards wait. A tab
-  with nothing to build hides, as ra2's does.
-- **On the narrow screen** the six tabs become one tab button that shows the chosen group's icon and moves to
-  the next group with anything to build at each tap; sell and repair become one button that opens the two above
-  it. Both are 44 by 44.
-- **The command column** stands at the right edge under the menu button: deploy, stop, guard and attack-move, and
-  a "more" button. "More" opens a second column beside it with the other commands and the four stances, and
-  closes at the next tap anywhere. They are ra2's own command and stance buttons with their icons centred, as
-  M13c laid out its column, and the bar's art and the dark panel behind M13c's column go.
-- **The control groups' strip and the support powers** begin right of the minimap; the timers keep their place
-  below the strip.
-- **The world** keeps the whole screen, under the safe area's edges too (D-285): the bar, the minimap, the
-  status, the menu and the commands stand over it. A finger on any of them is theirs; elsewhere it is the
-  world's.
-
-On a screen without the touch layout, every widget stands where ra2 puts it, which the Mac's tests and pictures
-check.
+- **The minimap** is ra2's radar, with its fade and its films, in a dark frame without the sidebar's art. A tap or a
+  drag on it moves the view, as M13b's `MinimapTouchWidget` does.
+- **The credits and power** are ra2's cash and power counters in a row below the minimap. The canvas drew them at the
+  top centre, where the control groups' strip, which the canvas left out, needs the room.
+- **The menu button** is ra2's `OPTIONS_BUTTON` under its `MenuButtonsChromeLogic`.
+- **The build bar** holds the production tabs, then one row of the chosen tab's build cards, then a button that shows
+  the next row of cards, or the first after the last, and sell and repair. The cards are ra2's `ProductionPalette`
+  showing one row: it keeps the queue's clocks, its ready and on-hold texts, its tooltips and its hotkeys, and the
+  engine's `ClassicProductionLogic` keeps the tabs. `ProductionBarLogic` sets the palette's columns from its width as
+  the layout changes, which engine patch 0135 allows by making them settable at run time. The canvas drew cards of 62
+  by 64 with the unit's name; ra2's icons are 60 by 48 and carry the name already.
+- **The production tabs on a compact screen** fold behind one button that shows the chosen tab; a tap opens the six,
+  three by two, above the bar's left end, and choosing one closes them. Six tabs of 44 in the bar would leave a
+  phone room for four cards; folded, the iPhones show seven or eight, the closed Duo four. A regular screen shows the
+  six in the bar, as the canvas's iPad drew them. The canvas's closed Duo folded them too, and its one button for sell
+  and repair isn't needed: the closed Duo has room for both.
+- **ra2's art at its own size.** ra2 draws a tab's symbol, and sell's and repair's, in the button's art, which repeats
+  rather than stretches. Each such button is a target of 44 or 48 points without art, holding a button of the art's
+  own size that shows its state and passes it its presses (`ButtonArtLogic`). The folded tabs' button takes the
+  chosen tab's art. The command and stance buttons need none: their icons are whole buttons, as in M13c's column, on a
+  dark panel.
+- **The command column** stands at the right edge under the menu button: deploy, stop, guard, attack-move and "more".
+  "More" opens the other commands in a row left of the column (force-move, force-attack, scatter, queue orders) and
+  the four stances in a row below them; using one of them, or "more" again, closes them (`FlyoutLogic`, which also
+  folds the tabs). Closing at a tap on the world too would take that tap from the world or need it twice.
+- **The control groups' strip** begins right of the minimap at the top, or on the closed Duo below the credits, where
+  the menu leaves it too little room at the top; the support powers and their timers stand below it (the touch
+  controls' `BelowStrip`).
+- **The world** keeps the whole screen, under the safe area's edges too (D-285): the HUD stands over it. A finger on
+  any part of it is the HUD's; elsewhere it is the world's.
 
 *Rejected:*
-- **M13c's drawer, kept for the iPad:** Wenbo picked option A for every touch screen, the iPad's board included.
-- **A palette of yr's own for the bar:** it would copy the engine's queue clocks, texts, hotkeys and clicks,
-  about 500 lines, for a change of one field's access in a patch of a few lines.
+- **M13c's drawer, kept for the iPad:** Wenbo picked option A for every touch screen, the iPad's board included. The
+  classic HUD keeps it for a Mac window under 600 points high.
+- **One file for both HUDs, by sums:** every widget of the two would carry both layouts' terms and their logic would
+  run twice, as above.
+- **A palette of yr's own for the bar:** it would copy the engine's queue clocks, texts, hotkeys and clicks, about
+  500 lines, for a change of one field's access in a patch of a few lines.
 - **A fixed number of columns for each class:** the iPhones' safe areas differ by 80 points, and an iPad's width
   depends on its size and its display zoom; a fixed number would leave a gap on one and cut a card on another.
+- **A swipe along the cards:** a finger's press on a card starts its production, as a click does.
 - **The commands above the build bar, shown while units are selected,** and **the long-press ring alone:** Wenbo
   picked the column.
 
@@ -133,26 +145,32 @@ the canvas's iPhone and closed Duo boards.
 class GraphicSettings { public bool TouchLayout = false; }
 class Widget
 {
-	// patch 0132's window substitutions, and TOUCH_LAYOUT: 1 where Graphics.TouchLayout is on, else 0
+	// patch 0132's window substitutions, and TOUCH_LAYOUT: 1 where touchLayout is true, else 0
 	public static void AddWindowSubstitutions(Dictionary<string, int> substitutions, Rectangle safeArea,
-		Size window);
+		Size window, bool touchLayout);
 }
 class ProductionPaletteWidget { public int Columns = 3; }    // was readonly
 
 // OpenRA.Mods.YR
-class ProductionBarLogic : ChromeLogic       // sets the palette's columns from the bar's width; the swipe
-class ProductionGroupCycleLogic : ChromeLogic // the narrow screen's one tab button
-class CommandColumnLogic : ChromeLogic       // "more": opens and closes the second column
+readonly struct WindowLayout { public readonly bool TouchLayout; }  // laid out again with the same substitution
+class LoadPlayerHudLogic : ChromeLogic   // ClassicHud or TouchHud, into its widget
+class ProductionBarLogic : ChromeLogic, INotifyRelayout
+{
+	public static int ColumnsThatFit(int width, int iconWidth, int margin);
+}
+class FlyoutLogic : ChromeLogic          // Button, Items, CompactOnly: opens, closes after use
+class ButtonArtLogic : ChromeLogic       // a button that is its parent button's art
 ```
 
 ## Tests
 
-- **NUnit:** the columns that a bar's width leaves room for, at each class's card size and at every device's
-  width; the cycle of the narrow tab over groups with and without anything to build; the "more" column opening
-  and closing.
-- **The Mac's pictures:** a skirmish's start with `Graphics.TouchLayout=True` at the iPhone 17 Pro Max's, the
-  iPad Pro 11-inch's, the open and the closed Duo's safe areas, and without it at the Mac's usual size, which
-  must look as before.
-- **The device tests:** `TouchTests` and `SkirmishTests` tap the drawer's tab and the sidebar today; they tap the
-  bar's tabs and cards instead, and pass on Wenbo's iPhone and iPad.
+- **NUnit:** the columns that a palette's width leaves room for, at each of Wenbo's screens.
+- **Drawn test maps on the Mac,** with `run_test_map.py --touch-window WxH`, which plays a map in a window of a
+  device's safe area with the touch layout: `touch-hud` at the iPhone 17 Pro Max's 832x419 and the closed Duo's
+  594x433, `touch-hud-regular` at the iPad Pro 11-inch's 1210x814. Their interface steps require the commands
+  disabled with nothing selected, open and close the "more" commands and the folded tabs, show the next row, and take
+  pictures. Buttons can't be made outside the game (their fields read the chrome's metrics), so the flyout and the art
+  are tested there.
+- **The device tests:** `TouchTests` and `SkirmishTests` tapped the drawer's tab and the sidebar; they tap the bar's
+  tabs and cards instead, and pass on Wenbo's iPhone and iPad.
 - **The simulators**, once the Mac has restarted: the same tests on the iPhone, iPad and Duo simulators.

@@ -1,10 +1,9 @@
-# The touch controls (docs/design/touch-input.md), which the world's TouchControls trait loads on iOS: the strip of
-# control groups, at the top left beside ra2's column of support powers, the minimap's taps, which move the view, and
-# the ring of commands that a hold opens. On a compact screen the strip stands right of the support powers, and its
-# buttons are 44 points square (docs/design/adaptive-ui.md); its sizes count the comparisons as ingame-player.yaml's
-# header says. On a compact screen under 700 wide, the closed screen of a foldable iPhone, the rail's menu button
-# leaves it too little room there: it stands at the top left, above the command column, and the support powers
-# below it, where `- c * (WINDOW_WIDTH < 700)` takes c off (D-287).
+# The touch controls (docs/design/touch-input.md), which the world's TouchControls trait loads where the UI is laid out
+# for a touch screen: the strip of control groups, the minimap's taps, which move the view, and the ring of commands
+# that a hold opens. The strip stands right of the touch HUD's minimap, or on a compact screen under 700 wide, the
+# closed screen of a foldable iPhone, below its credits and power (docs/design/ios-layouts.md); the support powers
+# stand below it. Its buttons are 44 points square on a compact screen (docs/design/adaptive-ui.md). Its sizes count
+# the comparisons as ingame-player.yaml's header says.
 Container@TOUCH_CONTROLS:
 	Width: WINDOW_WIDTH
 	Height: WINDOW_HEIGHT
@@ -12,8 +11,8 @@ Container@TOUCH_CONTROLS:
 		Container@CONTROL_GROUP_STRIP:
 			Logic: ControlGroupStripLogic
 				Spacing: 4
-			X: 80 * (WINDOW_HEIGHT >= 600) + 124 * (WINDOW_HEIGHT < 600) - 114 * (WINDOW_WIDTH < 700)
-			Y: 10
+			X: 264 * (WINDOW_HEIGHT >= 600) + 164 * (WINDOW_HEIGHT < 600) - 152 * (WINDOW_WIDTH < 700)
+			Y: 16 * (WINDOW_HEIGHT >= 600) + 10 * (WINDOW_HEIGHT < 600) + 150 * (WINDOW_WIDTH < 700)
 			Width: 470 * (WINDOW_HEIGHT >= 600) + 528 * (WINDOW_HEIGHT < 600)
 			Height: 36 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 			Children:

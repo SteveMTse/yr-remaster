@@ -95,12 +95,14 @@ namespace OpenRA.Ios
 				// top-left corner, and the engine would scroll the map towards the edge it rests on for as long as it stays.
 				// The gestures stand for the classic mouse style's clicks, a right-button drag that moves the view as far as
 				// the fingers go, and a wheel that zooms without a key (docs/design/touch-input.md). They are given at every
-				// launch, so that a change in the settings menu can't break a gesture.
+				// launch, so that a change in the settings menu can't break a gesture. The UI takes the touch layout
+				// (docs/design/ios-layouts.md).
 				var args = new List<string>
 				{
 					"Game.Mod=yr", "Game.Platform=Metal", $"Graphics.FullscreenSize={screen.Width},{screen.Height}",
 					"Game.ViewportEdgeScroll=False", "Game.UseClassicMouseStyle=True",
 					"Game.UseAlternateScrollButton=False", "Game.MouseScroll=Standard", "Game.ZoomModifier=None",
+					"Graphics.TouchLayout=True",
 				};
 
 				// An iPad's chrome starts at Wenbo's pick of its scale, asked for only before the engine has saved
