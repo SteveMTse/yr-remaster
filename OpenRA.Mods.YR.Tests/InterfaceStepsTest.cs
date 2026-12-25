@@ -67,9 +67,14 @@ namespace OpenRA.Mods.YR.Tests
 		[Test]
 		public void AFingersStepsAreReadWithTheirPoints()
 		{
-			var steps = Loaded("tap PLACE_CONFIRM, tap PRODUCTION_PALETTE 30 24, tap-cell 80 40, drag-cell 80 40 83 37").ParsedSteps;
+			var steps = Loaded("tap PLACE_CONFIRM, tap PRODUCTION_PALETTE 30 24, tap-cell 80 40, drag-cell 80 40 83 37, "
+				+ "hold PLACE_CONFIRM, hold PRODUCTION_PALETTE 30 24").ParsedSteps;
 
-			var kinds = new[] { InterfaceStepKind.Tap, InterfaceStepKind.Tap, InterfaceStepKind.TapCell, InterfaceStepKind.DragCell };
+			var kinds = new[]
+			{
+				InterfaceStepKind.Tap, InterfaceStepKind.Tap, InterfaceStepKind.TapCell, InterfaceStepKind.DragCell,
+				InterfaceStepKind.Hold, InterfaceStepKind.Hold
+			};
 			Assert.That(steps.Select(s => s.Kind), Is.EqualTo(kinds));
 			Assert.That(steps[0].Argument, Is.EqualTo("PLACE_CONFIRM"));
 			Assert.That(steps[0].Point, Is.Null);
@@ -79,6 +84,11 @@ namespace OpenRA.Mods.YR.Tests
 			Assert.That(steps[3].Point, Is.EqualTo(new int2(80, 40)));
 			Assert.That(steps[3].To, Is.EqualTo(new int2(83, 37)));
 			Assert.That(steps[3].Text, Is.EqualTo("drag-cell 80 40 83 37"));
+			Assert.That(steps[4].Argument, Is.EqualTo("PLACE_CONFIRM"));
+			Assert.That(steps[4].Point, Is.Null);
+			Assert.That(steps[5].Argument, Is.EqualTo("PRODUCTION_PALETTE"));
+			Assert.That(steps[5].Point, Is.EqualTo(new int2(30, 24)));
+			Assert.That(steps[5].Text, Is.EqualTo("hold PRODUCTION_PALETTE 30 24"));
 		}
 
 		[Test]
@@ -130,7 +140,9 @@ namespace OpenRA.Mods.YR.Tests
 
 		[TestCase("tap PRODUCTION_PALETTE 30")]
 		[TestCase("tap PRODUCTION_PALETTE 30 24 1")]
-		public void ATapWithOneNumberOrMoreThanTwoIsRejected(string step)
+		[TestCase("hold PLACE_CONFIRM 22")]
+		[TestCase("hold PLACE_CONFIRM 22 22 22")]
+		public void ATapOrHoldWithOneNumberOrMoreThanTwoIsRejected(string step)
 		{
 			Assert.That(() => Load(step), Throws.TypeOf<YamlException>().With.Message.Contains("if two numbers follow"));
 		}
@@ -148,6 +160,7 @@ namespace OpenRA.Mods.YR.Tests
 		[TestCase("tap-cell 80 forty")]
 		[TestCase("drag-cell 80 40 83 3.5")]
 		[TestCase("tap PRODUCTION_PALETTE -2 24")]
+		[TestCase("hold PLACE_CONFIRM 22 half")]
 		public void ANumberThatIsntWholeAndAtLeastZeroIsRejected(string step)
 		{
 			Assert.That(() => Load(step), Throws.TypeOf<YamlException>().With.Message.Contains("whole numbers of 0 or more"));

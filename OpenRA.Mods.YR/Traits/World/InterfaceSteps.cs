@@ -20,7 +20,7 @@ using OpenRA.Widgets;
 
 namespace OpenRA.Mods.YR.Traits
 {
-	public enum InterfaceStepKind { Click, Hidden, Disabled, Wait, Picture, Tap, TapCell, DragCell, Key }
+	public enum InterfaceStepKind { Click, Hidden, Disabled, Wait, Picture, Tap, Hold, TapCell, DragCell, Key }
 
 	public readonly struct InterfaceStep
 	{
@@ -76,8 +76,9 @@ namespace OpenRA.Mods.YR.Traits
 			"until the file appears. A picture right after a click shows the frame before it: wait in between.",
 			"These press as a finger does, through the interface's input, so whatever is on top at the point takes them:",
 			"\"tap <widget id> [<x> <y>]\" taps a widget on screen at a point from its top left corner, its centre where none",
-			"is given; \"tap-cell <x> <y>\" taps the map at a cell's centre, and \"drag-cell <x> <y> <x> <y>\" drags one",
-			"finger from a cell's centre to another's. A cell must be on the screen.",
+			"is given, and \"hold <widget id> [<x> <y>]\" holds a finger there, which comes as the context-menu key;",
+			"\"tap-cell <x> <y>\" taps the map at a cell's centre, and \"drag-cell <x> <y> <x> <y>\" drags one finger from a",
+			"cell's centre to another's. A cell must be on the screen.",
 			"\"key <key>\" presses a key and lets it go, as a keyboard does, named as the engine's Keycode names it, such as UP",
 			"or RETURN, and \"key <modifier>+<key>\" holds modifiers meanwhile, named as the engine's Modifiers names them,",
 			"such as Meta+COMMA: the widget that holds the keyboard takes it, or else whatever is on top that answers it.")]
@@ -115,14 +116,16 @@ namespace OpenRA.Mods.YR.Traits
 			switch (parts[0])
 			{
 				case "tap":
+				case "hold":
+					var kind = parts[0] == "tap" ? InterfaceStepKind.Tap : InterfaceStepKind.Hold;
 					var tap = argument.Split(' ', StringSplitOptions.RemoveEmptyEntries);
 					if (tap.Length == 1)
-						return new InterfaceStep(InterfaceStepKind.Tap, tap[0], text);
+						return new InterfaceStep(kind, tap[0], text);
 
 					if (tap.Length != 3)
-						throw new YamlException($"InterfaceSteps: step `{step}` taps a widget, at a point in it if two numbers follow.");
+						throw new YamlException($"InterfaceSteps: step `{step}` names a widget, and a point in it if two numbers follow.");
 
-					return new InterfaceStep(InterfaceStepKind.Tap, tap[0], text, point: Point(step, tap[1], tap[2]));
+					return new InterfaceStep(kind, tap[0], text, point: Point(step, tap[1], tap[2]));
 				case "tap-cell":
 					var cell = Numbers(step, argument, 2);
 					return new InterfaceStep(InterfaceStepKind.TapCell, argument, text, point: Point(step, cell[0], cell[1]));
@@ -304,6 +307,9 @@ namespace OpenRA.Mods.YR.Traits
 				case InterfaceStepKind.Tap:
 					Tap(PointInWidget(index));
 					break;
+				case InterfaceStepKind.Hold:
+					Hold(PointInWidget(index));
+					break;
 				case InterfaceStepKind.TapCell:
 					Tap(CellOnScreen(index, step.Point.Value));
 					break;
@@ -344,6 +350,14 @@ namespace OpenRA.Mods.YR.Traits
 			Ui.HandleInput(new MouseInput(MouseInputEvent.Move, MouseButton.None, point, int2.Zero, Modifiers.None, 0));
 			Ui.HandleInput(new MouseInput(MouseInputEvent.Down, MouseButton.Left, point, int2.Zero, Modifiers.None, 1));
 			Ui.HandleInput(new MouseInput(MouseInputEvent.Up, MouseButton.Left, point, int2.Zero, Modifiers.None, 1));
+		}
+
+		// As it gives a hold (docs/design/touch-input.md): the pointer moves to it, then the context-menu key goes down and
+		// up, and the finger gives nothing more.
+		static void Hold(int2 point)
+		{
+			Ui.HandleInput(new MouseInput(MouseInputEvent.Move, MouseButton.None, point, int2.Zero, Modifiers.None, 0));
+			Press(Keycode.MENU, Modifiers.None);
 		}
 
 		// As it gives a drag: the left button goes down where the finger did, moves held, and goes up where it lifts.

@@ -19,19 +19,34 @@ namespace OpenRA.Mods.YR.Widgets
 
 	/// <summary>
 	/// A button that shows a check mark or an X, drawn with lines on a dark square, as the game's font has neither: the
-	/// touch HUD's buttons that place a building or cancel its placing (docs/design/ios-layouts.md).
+	/// touch HUD's buttons that place a building or cancel its placing (docs/design/ios-layouts.md). A held finger
+	/// presses it too.
 	/// </summary>
 	public class MarkButtonWidget : ButtonWidget
 	{
+		[Desc("The mark that the button shows.")]
 		public ButtonMark Mark = ButtonMark.Check;
+
+		[Desc("The mark's and the border's colour.")]
 		public Color MarkColor = Color.White;
+
+		[Desc("The mark's and the border's colour while the button can't be pressed.")]
 		public Color DisabledMarkColor = Color.Gray;
+
+		[Desc("The square's colour.")]
 		public Color FillColor = Color.FromArgb(176, 0, 0, 0);
+
+		[Desc("The square's colour while the button is pressed.")]
 		public Color PressedFillColor = Color.FromArgb(224, 0, 0, 0);
 
-		// The mark's and the border's widths, in the UI's units.
+		[Desc("The mark's width, in the UI's units.")]
 		public int MarkWidth = 4;
+
+		[Desc("The border's width, in the UI's units.")]
 		public int BorderWidth = 2;
+
+		// The check mark's corners, set at each frame.
+		readonly float3[] check = new float3[3];
 
 		[ObjectCreator.UseCtor]
 		public MarkButtonWidget(ModData modData)
@@ -49,6 +64,21 @@ namespace OpenRA.Mods.YR.Widgets
 			BorderWidth = other.BorderWidth;
 		}
 
+		// A held finger comes as a right click away from the map (docs/design/touch-input.md), which a plain button lets
+		// through to the map, where it would cancel the placing: here it presses the button, as a slow tap means to.
+		public override bool HandleMouseInput(MouseInput mi)
+		{
+			if (mi.Button != MouseButton.Right)
+				return base.HandleMouseInput(mi);
+
+			if (mi.Event == MouseInputEvent.Down)
+				Game.Sound.PlayNotification(ModRules, null, "Sounds", IsDisabled() ? ClickDisabledSound : ClickSound, null);
+			else if (mi.Event == MouseInputEvent.Up && !IsDisabled())
+				OnClick();
+
+			return true;
+		}
+
 		public override void Draw()
 		{
 			base.Draw();
@@ -63,7 +93,12 @@ namespace OpenRA.Mods.YR.Widgets
 			// The marks' points as shares of the button's size.
 			float3 At(float x, float y) => new(bounds.Left + x * bounds.Width, bounds.Top + y * bounds.Height, 0);
 			if (Mark == ButtonMark.Check)
-				renderer.DrawLine(new[] { At(0.26f, 0.52f), At(0.43f, 0.69f), At(0.75f, 0.33f) }, MarkWidth, color, true);
+			{
+				check[0] = At(0.26f, 0.52f);
+				check[1] = At(0.43f, 0.69f);
+				check[2] = At(0.75f, 0.33f);
+				renderer.DrawLine(check, MarkWidth, color, true);
+			}
 			else
 			{
 				renderer.DrawLine(At(0.31f, 0.31f), At(0.69f, 0.69f), MarkWidth, color);
