@@ -4417,3 +4417,16 @@ copy of those methods, about 150 lines that would drift from the engine's; the b
 own, which would push Settings or Extras off a phone's list.
 Consequences: a panel opened from the touch menu comes back to it, chosen entry and all; the classic menus stay
 the Mac's.
+
+## D-296 — An engine patch for the cell under a point of an isometric map (2026-12-24, M13)
+Context: the touch-placing test map's taps at cells' middles put the outline one cell lower than the cell tapped.
+The engine's `Viewport.ViewToWorld` tests the outlines of candidate cells from half a cell to the left of the
+point down to the lowest that raised ground could lift over it. Half a cell to the left of a point in the middle of
+a cell's lower half lies in the next row down, so that cell was never tested, no outline held the point, and the
+nearest middle of the others won: the cell below. That is a quarter of every cell, its middle included, on every
+isometric map, for a click as for a tap; upstream OpenRA's bleed branch has the same lines.
+Decision: engine patch 0137 starts the candidates half a cell up as well, at the cell up and to the left, whose row
+is above the point's. The added cells come last, after the lower ones that raised ground could lift over the point.
+Rejected: a mod-side picker, which every widget and order generator that asks the viewport would bypass; the
+engine's tolerance of the device tests' checks, two cells, which hid the error rather than fixing it.
+Consequences: a tap or click picks the cell under it everywhere; the touch-placing map checks the exact cell.
