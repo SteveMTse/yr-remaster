@@ -26,10 +26,17 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 	{
 		readonly World world;
 
+		// Ticks left of the button's flash for a press that this logic gave the orders of, as the engine's own.
+		int highlighted;
+
 		[ObjectCreator.UseCtor]
-		public MixedSelectionDeployLogic(Widget widget, World world)
+		public MixedSelectionDeployLogic(Widget widget, World world, Dictionary<string, MiniYaml> logicArgs)
 		{
 			this.world = world;
+
+			// The command bar's own argument, which the engine reads for its buttons.
+			var highlightOnButtonPress = logicArgs.TryGetValue("HighlightOnButtonPress", out var entry)
+				&& FieldLoader.GetValue<bool>("HighlightOnButtonPress", entry.Value);
 
 			var button = widget.GetOrNull<ButtonWidget>("DEPLOY");
 			if (button == null)
@@ -42,7 +49,20 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 			{
 				if (Game.GetModifierKeys().HasModifier(Modifiers.Shift) || !DeployOnlyTheUndeployed())
 					engineClick();
+				else if (highlightOnButtonPress)
+					highlighted = 2;
 			};
+
+			var engineHighlighted = button.IsHighlighted;
+			button.IsHighlighted = () => highlighted > 0 || engineHighlighted();
+		}
+
+		public override void Tick()
+		{
+			if (highlighted > 0)
+				highlighted--;
+
+			base.Tick();
 		}
 
 		/// <summary>Gives the deploy orders of a mixed selection and returns true, or returns false for any other.</summary>
