@@ -2636,9 +2636,9 @@ def _import_general(
     don't lose it with a removal, as `traits` tells.
 
     A row that names `with_trait` sets only the actors whose node also has that trait, one that names
-    `without_trait` only those whose node doesn't, and one that names an
-    `actor` sets only that actor (D-096). Where the files lack the section or the key, the field keeps its
-    hand-written value, and the import says so.
+    `without_trait` only those whose node doesn't, and one that names an `actor` sets only that actor (D-096).
+    Where the files lack the section or the key, the field keeps its hand-written value, and the import says
+    so.
     """
     for row in mapping.general_rows:
         whom = f"every {row.trait}" if row.actor is None else f"{row.actor}'s {row.trait}"
