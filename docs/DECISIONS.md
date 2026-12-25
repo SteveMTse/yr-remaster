@@ -4720,3 +4720,20 @@ folders can't; a world trait that builds the base on Blank, a map in code; a loa
 map, which needs the engine's internal `StartGame`.
 Consequences: one more engine patch to carry across engine updates; a mod that borrows maps never shows the lender's
 shellmap while it has one of its own.
+
+## D-303 — An iPhone's controls are touch targets in the sheets, the lobby and the dropdowns (2026-12-25, M13)
+Context: PLAN's M13 asks an iPhone for hit targets of at least 44 points. M13g1's sheets gave their bars and feet that
+height; the controls inside them, the lobby's rows and a dropdown's rows kept common's 20 to 31 points.
+Decision: on a compact screen each grows to 44 points by a compact term in its sums, as the sheets' others have.
+Checkboxes and the music player's slider become `TouchCheckbox` and `TouchSlider`, which draw their box and thumb 24
+points across inside the 44, where common's draw them as high as the widget. The settings' tabs stand in a column 10
+apart by `StackLogic`, as the settings' logic stacks them by a fixed stride of 35 points; the replays' filters stand in
+two columns inside their card, and the buttons that manage replays move to the foot beside Watch; yr copies common's
+`dropdowns.yaml` for its rows. On a narrow screen the lobby's ready checkbox is as wide as its box, which ends where the
+list's scroll bar begins.
+Rejected: boxes and thumbs 44 points across, which looked heavy when drawn; engine patches to the settings' stride and
+to the checkbox's drawing, where a logic and two widgets of the mod's do; a larger UI scale on an iPhone, which would
+shrink what shows of the battlefield and of every list.
+Consequences: the narrow lobby's team and spawn dropdowns stay 40 points wide (D-287); the controls inside the settings'
+five panels and the lobby's music tab, in common's files, keep common's sizes until a later part; one more of common's
+files to carry across engine updates.

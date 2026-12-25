@@ -362,10 +362,28 @@ map editor and the lint wouldn't see; a load screen that picks the map, which ne
 ### Touch targets in the sheets
 
 PLAN's M13 asks for touch targets of at least 44 points on an iPhone. M13g1's sheets made their bars and feet that
-high; the controls inside some panels kept common's sizes. On a compact screen these grow to 44 points, by a compact
-term in their sums as the sheets' others have: the replays' filters and the buttons that manage replays, the missions'
-difficulty and speed, the missions' tabs, the music player's checkboxes and slider, and a dropdown's rows. What stands
-below them moves down, and the list above them gives up the room.
+high; the controls inside them, the lobby's rows and a dropdown's rows kept common's 20 to 31 points. On a compact
+screen these grow to 44 points, by a compact term in their sums as the sheets' others have (D-303), and what stands
+below them moves down while the list above them gives up the room:
+
+- **The sheets' own controls:** the missions' difficulty, speed, tabs and option rows, the map chooser's filters, the
+  credits' tabs, the music player's slider and checkboxes, and the settings' tabs. The settings' logic stacks its tabs
+  by a fixed stride of 35 points, which 44-point tabs would overrun, so `StackLogic`, after it, stands them in a
+  column 10 apart, on each new layout too.
+- **The replays:** their filters stand in two columns of rows inside the card that their button unfolds, and the three
+  buttons that manage replays leave the card for the foot, beside Watch.
+- **The lobby:** each row of the players' list is 44 points high, its controls with it, and so is each option of the
+  options' list. On a narrow screen the players' columns close up (D-287): there the ready checkbox is as wide as its
+  box, which ends where the list's scroll bar begins, and the team and spawn dropdowns stay 40 points wide.
+- **The dropdowns' lists:** yr takes its own copy of common's `dropdowns.yaml`, whose rows grow, and the lobby's
+  faction list grows with its rows.
+- **Boxes and thumbs:** common's checkbox draws its box as high as itself and common's slider its thumb, which at 44
+  points looked heavy beside the 14-point text. `TouchCheckbox` and `TouchSlider` keep the box and the thumb 24
+  points across, centred in their height at common's place, and take presses over the whole 44; no taller than 24,
+  they draw as common's do.
+
+The controls inside the settings' five panels, in common's files, and the lobby's music tab keep common's sizes: a
+skirmish doesn't need them, and they are left for a later part.
 
 ## Interfaces
 
@@ -473,6 +491,22 @@ enum MenuIcon { ..., Building, Defence, Infantry, Vehicle, Aircraft, Ship, Sell,
 // The menu's base (D-302): how far the middle of the preview's open part stands from the screen's, which the view
 // moves the other way so that the map's focus shows there
 static class PreviewMenuLayout { public static int2 ViewOffset(Rectangle open, Size screen); }
+
+// Touch targets in the sheets (D-303). Logic args: Stack, the container whose children it stacks; StackGap
+class StackLogic : ChromeLogic, INotifyRelayout
+{
+	public static int[] Tops(IReadOnlyList<int> heights, int top, int gap);   // each child below the one before
+}
+class TouchCheckboxWidget : CheckboxWidget
+{
+	public readonly int BoxSize = 24;
+	public static Rectangle Box(Rectangle bounds, int boxSize);              // at its left, centred in its height
+}
+class TouchSliderWidget : ExponentialSliderWidget
+{
+	public readonly int ThumbSize = 24;
+	public static Rectangle ThumbAt(Rectangle bounds, int middle, int thumbSize);
+}
 ```
 
 ## Tests
@@ -537,17 +571,24 @@ M13g2's:
   the pad's keys in two rows of five, 44 square, inside the screen below the Groups button and clear of the menu and
   the commands, the strip's row on the other screens, the support powers below the credits on the closed Duo and below
   the strip elsewhere, every button 44 points or more on a compact screen, and no icon or frame of the HUD taking a
-  side's art; every control that a finger uses inside the sheets 44 points high on a compact screen
-  (`PanelSheetChromeTest`).
+  side's art; every control that a finger uses inside the sheets 44 points high on a compact screen and apart from
+  the others and from the lists (`PanelSheetChromeTest`); each row of the lobby's lists and of a dropdown's list as
+  high, its controls with it, inside its height, apart, and left of its list's scroll bar, and common's on the other
+  screens (`ListRowsChromeTest`); a touch checkbox's box and a touch slider's thumb where they draw them; the settings'
+  tabs stacked (`StackLogicTest`).
 - **pytest:** the flat chrome's new pieces in the palette's colours; the menu's map and its test twin with the same
   ground, players and actors.
 - **A drawn test map, `menu-base`,** the menu's map's twin, which shows the menu over its world as `preview-menu`
   does, in the Mac's own window and at the four screens' sizes: the base above the preview's caption, the patrols that
   have left their first places and the miner that has brought ore home, which its script checks. The real menu, on the
   Mac and in the device tests' pictures, shows the map that the engine chose.
+- **`preview-panels`** at the two phone sizes and **`preview-panels-regular`** at the iPad's: the sheets' controls
+  at 44 points, a dropdown's rows, the settings' tabs in their column, and the iPad's dialogs as they were. The lobby
+  can't be drawn there, as a skirmish's lobby would end the map's own game; its tests lay it out.
 - **`touch-hud` and `touch-hud-regular`** at the three sizes, and a drawn test map of the closed Duo's groups,
   `touch-groups`: the Groups button opens the pad, a hold on a key puts the selection in it, a tap on the key selects
   it and folds the pad, a second tap on it shows the group, the button folds the pad without a pick, and the "more"
   commands fold it as it folds them.
 - **The device tests** on Wenbo's iPhone and iPad, and the frame rate and memory measured again with
-  `PerformanceTests`.
+  `PerformanceTests`. `KeyboardTests` and `ListTests` tap the lobby's first row and the faction list by the rows'
+  height, 44 points on an iPhone.
