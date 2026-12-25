@@ -22,8 +22,9 @@ namespace OpenRA.Mods.YR.Widgets
 
 	/// <summary>
 	/// An entry of the main menu's list (docs/design/ios-layouts.md, "Main menu 2"): a flat row with an icon and a
-	/// name, shown chosen in its highlighted state, with a bar at its left. It carries what the menu's preview shows of
-	/// it, and the classic menu's button whose click it stands for (D-295).
+	/// name, shown chosen in its highlighted state, with a bar at its left, and where it shows its key, the key at its
+	/// right. It carries what the menu's preview shows of it, and the classic menu's button whose click it stands for
+	/// (D-295).
 	/// </summary>
 	public class MenuEntryWidget : ButtonWidget
 	{
@@ -38,6 +39,13 @@ namespace OpenRA.Mods.YR.Widgets
 		public Color BarColor = Color.FromArgb(0xF5, 0x9E, 0x0B);
 		public Color InkColor = Color.FromArgb(0x94, 0xA3, 0xB8);
 		public Color ChosenInkColor = Color.FromArgb(0xF8, 0xFA, 0xFC);
+
+		/// <summary>Whether the entry shows its <see cref="ButtonWidget.Key"/> at its right, as the Mac's list does.</summary>
+		public bool ShowsKey = false;
+		public string KeyFont = "Small";
+		public int KeyRight = 18;
+		public int KeySignGap = 2;
+		public float KeySignLineWidth = 1.2f;
 
 		[FluentReference]
 		public string Kicker = null;
@@ -55,6 +63,10 @@ namespace OpenRA.Mods.YR.Widgets
 		public string Clicks = null;
 
 		public MenuLayouts Layouts = MenuLayouts.Classic | MenuLayouts.Touch;
+
+		// The key's name as last drawn, kept with the key that it names, so that drawing it makes nothing new.
+		Hotkey namedKey = Hotkey.Invalid;
+		string keyName;
 
 		[ObjectCreator.UseCtor]
 		public MenuEntryWidget(ModData modData)
@@ -79,6 +91,11 @@ namespace OpenRA.Mods.YR.Widgets
 			BarColor = other.BarColor;
 			InkColor = other.InkColor;
 			ChosenInkColor = other.ChosenInkColor;
+			ShowsKey = other.ShowsKey;
+			KeyFont = other.KeyFont;
+			KeyRight = other.KeyRight;
+			KeySignGap = other.KeySignGap;
+			KeySignLineWidth = other.KeySignLineWidth;
 			Kicker = other.Kicker;
 			Headline = other.Headline;
 			Detail = other.Detail;
@@ -102,6 +119,33 @@ namespace OpenRA.Mods.YR.Widgets
 			var iconTop = rect.Top + (rect.Height - IconSize) / 2;
 			MenuIcons.Draw(Icon, new int2(rect.Left + IconLeft, iconTop), IconSize,
 				highlighted ? ChosenInkColor : InkColor, IconLineWidth);
+
+			if (ShowsKey)
+				DrawKey(rect);
+		}
+
+		// The key at the entry's right, in the dim ink on either ground. The command key is drawn as its sign, which the
+		// game's fonts lack, and any other modifier by its name.
+		void DrawKey(Rectangle rect)
+		{
+			var key = Key.GetValue();
+			if (!key.IsValid())
+				return;
+
+			var commandKey = key.Modifiers == Modifiers.Meta;
+			if (key != namedKey)
+			{
+				namedKey = key;
+				keyName = commandKey ? KeycodeExts.DisplayString(key.Key) : key.DisplayString();
+			}
+
+			var font = Game.Renderer.Fonts[KeyFont];
+			var size = font.Measure(keyName);
+			var left = rect.Right - KeyRight - size.X;
+			var top = rect.Top + (rect.Height - size.Y) / 2;
+			font.DrawText(keyName, new float2(left, top), InkColor);
+			if (commandKey)
+				MenuIcons.Draw(MenuIcon.Command, new int2(left - KeySignGap - size.Y, top), size.Y, InkColor, KeySignLineWidth);
 		}
 
 		public override Widget Clone() { return new MenuEntryWidget(this); }

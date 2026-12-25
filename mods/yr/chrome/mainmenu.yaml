@@ -230,6 +230,7 @@ Container@MAINMENU:
 					Width: WINDOW_WIDTH + SAFE_INSET_LEFT + SAFE_INSET_RIGHT
 					Height: WINDOW_HEIGHT + SAFE_INSET_TOP + SAFE_INSET_BOTTOM
 					Window: PREVIEW
+					Radius: 24
 				LogicKeyListener@KEYS:
 				Container@LIST:
 					X: 40 * (WINDOW_HEIGHT >= 600)
@@ -306,6 +307,7 @@ Container@MAINMENU:
 									Detail: label-preview-menu-load-detail
 									Action: button-preview-menu-open
 									Clicks: LOAD_BUTTON
+									Key: MainMenuLoad
 								MenuEntry@REPLAYS:
 									Width: PARENT_WIDTH
 									Height: 56 * (WINDOW_HEIGHT >= 600) + 52 * (WINDOW_HEIGHT < 600) - 4 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
@@ -331,6 +333,7 @@ Container@MAINMENU:
 									Detail: label-preview-menu-settings-detail
 									Action: button-preview-menu-open
 									Clicks: SETTINGS_BUTTON
+									Key: MainMenuSettings
 								MenuEntry@EXTRAS:
 									Width: PARENT_WIDTH
 									Height: 56 * (WINDOW_HEIGHT >= 600) + 52 * (WINDOW_HEIGHT < 600) - 4 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
@@ -353,6 +356,7 @@ Container@MAINMENU:
 									Detail: label-preview-menu-quit-detail
 									Action: button-preview-menu-quit
 									Clicks: QUIT_BUTTON
+									Key: MainMenuQuit
 									Layouts: Classic
 						Container@FOOTER:
 							Y: PARENT_HEIGHT - HEIGHT
@@ -373,7 +377,7 @@ Container@MAINMENU:
 									Width: PARENT_WIDTH - 18
 									Height: 20
 									Font: Small
-									TextColor: 64748B
+									TextColor: 94A3B8
 				Container@PREVIEW:
 					X: 392 * (WINDOW_HEIGHT >= 600) + 300 * (WINDOW_HEIGHT < 600) - 88 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
 					Y: 40 * (WINDOW_HEIGHT >= 600) + 18 * (WINDOW_HEIGHT < 600) - 6 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
@@ -403,7 +407,7 @@ Container@MAINMENU:
 									Height: 56 * (WINDOW_HEIGHT >= 600) + 52 * (WINDOW_HEIGHT < 600) - 8 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
 									Font: Bold
 									TextColor: 111827
-									TextColorDisabled: 94A3B8
+									TextColorDisabled: CBD5E1
 								Container@EXTRAS_BUTTONS:
 									Children:
 										FlatButton@EXTRAS_REPLAYS:
@@ -415,7 +419,7 @@ Container@MAINMENU:
 											PressedColor: 111827
 											DisabledColor: 1F2937
 											TextColor: F8FAFC
-											TextColorDisabled: 64748B
+											TextColorDisabled: 94A3B8
 											Text: button-preview-menu-replays
 											Clicks: REPLAYS_BUTTON
 											Layouts: Touch
@@ -428,7 +432,7 @@ Container@MAINMENU:
 											PressedColor: 111827
 											DisabledColor: 1F2937
 											TextColor: F8FAFC
-											TextColorDisabled: 64748B
+											TextColorDisabled: 94A3B8
 											Text: button-preview-menu-multiplayer
 											Clicks: MULTIPLAYER_BUTTON
 											Layouts: Touch
@@ -441,7 +445,7 @@ Container@MAINMENU:
 											PressedColor: 111827
 											DisabledColor: 1F2937
 											TextColor: F8FAFC
-											TextColorDisabled: 64748B
+											TextColorDisabled: 94A3B8
 											Text: button-preview-menu-music
 											Clicks: MUSIC_BUTTON
 										FlatButton@EXTRAS_CREDITS:
@@ -453,7 +457,7 @@ Container@MAINMENU:
 											PressedColor: 111827
 											DisabledColor: 1F2937
 											TextColor: F8FAFC
-											TextColorDisabled: 64748B
+											TextColorDisabled: 94A3B8
 											Text: button-preview-menu-credits
 											Clicks: CREDITS_BUTTON
 										FlatButton@EXTRAS_NEW_MAP:
@@ -465,7 +469,7 @@ Container@MAINMENU:
 											PressedColor: 111827
 											DisabledColor: 1F2937
 											TextColor: F8FAFC
-											TextColorDisabled: 64748B
+											TextColorDisabled: 94A3B8
 											Text: button-preview-menu-new-map
 											Clicks: NEW_MAP_BUTTON
 											Layouts: Classic
@@ -478,7 +482,7 @@ Container@MAINMENU:
 											PressedColor: 111827
 											DisabledColor: 1F2937
 											TextColor: F8FAFC
-											TextColorDisabled: 64748B
+											TextColorDisabled: 94A3B8
 											Text: button-preview-menu-edit-map
 											Clicks: LOAD_MAP_BUTTON
 											Layouts: Classic
@@ -491,7 +495,7 @@ Container@MAINMENU:
 											PressedColor: 111827
 											DisabledColor: 1F2937
 											TextColor: F8FAFC
-											TextColorDisabled: 64748B
+											TextColorDisabled: 94A3B8
 											Text: button-preview-menu-asset-browser
 											Clicks: ASSETBROWSER_BUTTON
 											Layouts: Classic
@@ -504,7 +508,7 @@ Container@MAINMENU:
 											PressedColor: 111827
 											DisabledColor: 1F2937
 											TextColor: F8FAFC
-											TextColorDisabled: 64748B
+											TextColorDisabled: 94A3B8
 											Text: button-preview-menu-game-files
 											Clicks: CONTENT_BUTTON
 		Container@PERFORMANCE_INFO:

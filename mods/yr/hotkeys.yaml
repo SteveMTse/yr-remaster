@@ -1,0 +1,16 @@
+# The Mac's shortcuts on main menu 2, shown at the right of their entries (docs/design/ios-layouts.md): each chooses
+# its entry and does what the preview's button does. The mod runs only on Apple's systems, whose command key is Meta.
+MainMenuLoad: O Meta
+	Description: hotkey-description-main-menu-load
+	Types: Menu
+	Contexts: menu
+
+MainMenuSettings: COMMA Meta
+	Description: hotkey-description-main-menu-settings
+	Types: Menu
+	Contexts: menu
+
+MainMenuQuit: Q Meta
+	Description: hotkey-description-main-menu-quit
+	Types: Menu
+	Contexts: menu

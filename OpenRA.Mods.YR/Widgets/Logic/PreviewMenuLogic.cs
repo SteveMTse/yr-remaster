@@ -110,6 +110,10 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 				var entry = entries[i];
 				entry.IsHighlighted = () => chosen == index;
 				entry.OnClick = () => Choose(index);
+
+				// An entry's key, such as the Mac's Cmd+O for Load game, chooses it and does what the preview's button does.
+				entry.OnKeyPress = _ => ChooseAndAct(index);
+				entry.ShowsKey = layout == MenuLayouts.Classic;
 				if (entry.Id == ContinueEntry || entry.Id == ExtrasEntry)
 					continue;
 
@@ -191,6 +195,13 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 			LayOutCaption();
 		}
 
+		void ChooseAndAct(int index)
+		{
+			Choose(index);
+			if (action.IsVisible() && !action.IsDisabled())
+				action.OnClick();
+		}
+
 		void Act()
 		{
 			if (entries[chosen].Id != ContinueEntry)
@@ -219,9 +230,7 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 					return true;
 				case Keycode.RETURN:
 				case Keycode.KP_ENTER:
-					if (action.IsVisible() && !action.IsDisabled())
-						action.OnClick();
-
+					ChooseAndAct(chosen);
 					return true;
 				default:
 					return false;

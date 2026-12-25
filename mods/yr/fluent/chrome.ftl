@@ -88,3 +88,8 @@ label-preview-menu-quit-headline = Leave the game
 label-preview-menu-quit-detail = Your settings are kept
 
 label-preview-menu-keys = Arrow keys to choose, Return to start
+
+## hotkeys.yaml: the Mac's shortcuts on main menu 2.
+hotkey-description-main-menu-load = Load game
+hotkey-description-main-menu-settings = Settings
+hotkey-description-main-menu-quit = Quit

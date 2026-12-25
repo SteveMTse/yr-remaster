@@ -137,7 +137,9 @@ outline appears, the player moves it, and two buttons beside it place it or canc
 - **The buttons:** an X and a check mark, 44 points square and 8 apart, the X at the left, hang 8 points below the
   outline's lowest point, centred under it. Where they would leave the screen at the bottom they stand 8 points
   above its highest point instead, and they stay inside the screen at the sides. They follow the outline as it
-  moves or the view does. The game's font has no check mark, so both marks are drawn with lines.
+  moves or the view does. The game's font has no check mark, so both marks are drawn with lines: the check mark in
+  the accent's amber, the X in light grey, so that nothing of the touch HUD's own is red (Wenbo's word of 24
+  December).
 - **The check mark** places the building where the outline stands, as a click did: the same legality, the same
   refusal with its speech where the ground is taken, and the same order to units that stand in the way to move off.
   A placement that goes through ends the placing; one that doesn't leaves it on.
@@ -193,16 +195,22 @@ lays it out on both platforms by the screen's class:
   Multiplayer and Replays stand in Extras, and an iOS app offers no Quit. A tap or a click chooses an entry, and
   the preview shows what it does and a button that does it. The first entry is chosen as the menu opens. The arrow
   keys choose as well, and Return presses the preview's button; on the Mac the list's foot says so, beside the
-  version. The entries stand at the list's top, 4 apart, and close up where Continue isn't.
-- **The preview** is a window onto the menu's map with a thin border. The rest of the screen, out to its edges past
-  the safe area, is the list's dark ground, into which the map fades towards the preview's foot. There stand the
-  entry's kind in small capitals, a headline, a line of detail and the button: at the right, or, where that would
-  leave the text less than 240 points (the closed Duo), below the text and as wide as it. Extras shows its buttons
-  there in as many rows as they need, in place of one.
+  version. The entries stand at the list's top, 4 apart, and close up where Continue isn't. Three entries have the
+  Mac's shortcuts: Cmd+O chooses Load game and opens it, Cmd+comma Settings, Cmd+Q Quit. The Mac's list shows them
+  at their entries' right, the command key drawn as its sign, which the game's fonts lack; an iPad's keyboard has
+  them too (D-297).
+- **The preview** is a window onto the menu's map with a thin border and corners rounded to 24 points. The rest of
+  the screen, out to its edges past the safe area, is the list's dark ground, into which the map fades towards the
+  preview's foot. There stand the entry's kind in small capitals, a headline, a line of detail and the button: at
+  the right, or, where that would leave the text less than 240 points (the closed Duo, and the open one, whose
+  preview is 519 points wide), below the text and as wide as it. Extras shows its buttons there in as many rows as
+  they need, in place of one.
 - **The look** is the boards': flat fills drawn in code rather than ra2's button art; the chosen entry a lighter
   fill with an amber bar at its left edge; line icons drawn from the boards' shapes; the preview's button amber
   with dark text, the extras' buttons dark. The accent is amber, never red, at Wenbo's word; the panels that the
-  menu opens keep ra2's look.
+  menu opens keep ra2's look. Every text stands at least 4.5:1 against its ground: the entries' grey ink, #94A3B8,
+  7.3:1 on the ground and 5.7:1 on the chosen fill; the version and the greyed-out buttons' text in the same grey;
+  the button's dark text 8.3:1 on amber.
 
 | Entry | Kind; headline; detail | Button |
 |-------|------------------------|--------|
@@ -298,11 +306,11 @@ class PlacementButtonsWidget : Widget          // PLACE_CANCEL, PLACE_CONFIRM
 class MarkButtonWidget : ButtonWidget           // Mark: Check or Cross
 class PreviewMenuLogic : ChromeLogic, INotifyRelayout    // after MainMenuLogic, on MAINMENU's root
 [Flags] enum MenuLayouts { Classic = 1, Touch = 2 }      // the layouts that show an entry or an extras button
-enum MenuIcon { None, Play, Flag, Swords, People, Folder, Replay, Gear, Power, Grid }
+enum MenuIcon { None, Play, Flag, Swords, People, Folder, Replay, Gear, Power, Grid, Command }
 static class MenuIcons { public static void Draw(MenuIcon icon, int2 topLeft, int size, Color color, float lineWidth); }
-class MenuEntryWidget : ButtonWidget    // Icon, Kicker, Headline, Detail, Action, Clicks, Layouts; drawn flat
+class MenuEntryWidget : ButtonWidget    // Icon, Kicker, Headline, Detail, Action, Clicks, Layouts, ShowsKey; flat
 class FlatButtonWidget : ButtonWidget   // FillColor, HoverColor, PressedColor, DisabledColor, Clicks, Layouts
-class MenuBackdropWidget : Widget       // fills the screen around Window, fades it towards its foot, borders it
+class MenuBackdropWidget : Widget       // fills the screen around Window, Radius, fades it towards its foot, borders it
 static class PreviewMenuLayout
 {
 	public static int[] Stack(int top, int spacing, IReadOnlyList<int> heights);
@@ -335,21 +343,24 @@ M13f2's:
 - **NUnit:** the buttons' rectangles below the outline, above it where the screen ends, kept inside the screen at
   the sides, and the lowest and highest points of an outline with ties; the new interface steps' parsing; the menu's
   sums, its entries stacked and closing up, the extras' buttons flowing into rows and the button beside the text or
-  below it at each screen's width; the waiting game's save that can't be read, or whose map has gone, forgotten with
-  its mark, and a readable one kept with it.
+  below it at each screen's width; the waiting game's save that can't be read, or whose map has gone, or that the
+  Load game panel deleted or renamed, forgotten with its mark, and a readable one kept with it; the outline's drag,
+  which follows only a finger that it saw go down, and a new UI scale, which has the menu place its entries again.
 - **Interface steps** that press as a finger does, through the UI's input: `tap <widget id> [<x> <y>]`, at a point of
-  a widget, its centre by default; `tap-cell <x> <y>` and `drag-cell <x> <y> <x> <y>`, on the world at map cells. The
+  a widget, its centre by default; `hold <widget id> [<x> <y>]`, a finger held there, which the touch screen gives as
+  the context-menu key; `tap-cell <x> <y>` and `drag-cell <x> <y> <x> <y>`, on the world at map cells. The
   numbers take spaces, as a map's list of steps is split at its commas. And as a keyboard presses: `key <key>`,
-  named as the engine's `Keycode` names it, such as `UP` or `RETURN`.
-- **A drawn test map, `touch-placing`,** at the three screens' sizes: a tap on a ready card puts the outline at the
-  middle; a drag moves it, the buttons with it; the X cancels; a tap puts the lowest cell where it touched; the check
-  mark on taken ground places nothing and leaves the placing on; on open ground it places the building, whose cell
-  the map's script checks.
-- **A drawn test map, `preview-menu`,** in the Mac's own window and at the three screens' sizes, which shows the
-  menu over its map in place of the HUD: with no game waiting the menu opens on Campaign; a tap chooses Skirmish,
-  and then Extras, whose buttons take the preview button's place; Load game's button is greyed out, with no game
-  saved; the up arrow chooses Settings, Return opens its panel, which hides the menu, and the panel's Back brings
-  the menu back.
+  named as the engine's `Keycode` names it, such as `UP` or `RETURN`, and `key <modifier>+<key>` with modifiers
+  held, named as `Modifiers` names them, such as `Meta+COMMA`.
+- **A drawn test map, `touch-placing`,** at the four screens' sizes, both of the Duo's included: a tap on a ready
+  card puts the outline at the middle; a drag moves it, the buttons with it; the X cancels; a tap puts the lowest
+  cell where it touched; the check mark, tapped or held, on taken ground places nothing and leaves the placing on; on
+  open ground it places the building, whose cell the map's script checks.
+- **A drawn test map, `preview-menu`,** in the Mac's own window and at the four screens' sizes, the open Duo's about
+  951 by 648 included, which shows the menu over its map in place of the HUD: with no game waiting the menu opens on
+  Campaign; a tap chooses Skirmish, and then Extras, whose buttons take the preview button's place; Load game's
+  button is greyed out, with no game saved; the up arrow chooses Settings, Return opens its panel, which hides the
+  menu, and the panel's Back brings the menu back; Cmd+O chooses Load game, and Cmd+comma opens the settings.
 - **The menu with a game waiting,** drawn once at the three sizes by a scratch run that put a short save of a
   skirmish map, and its mark, in the run's support folder, and once with a mission's: Continue stands first and
   chosen, under the map's title, Load game's button is no longer greyed out, and the mark stays after the run.

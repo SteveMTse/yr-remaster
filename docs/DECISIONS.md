@@ -4511,10 +4511,17 @@ board's (Continue, for which the Mac never marks a game; Campaign, Skirmish, Mul
 Settings and Quit) and Extras, whose buttons keep what the classic menu offered and the board leaves out: Music,
 Credits, the map editor's New map and Edit a map, the asset browser and the game's files. On both platforms the
 arrow keys choose and Return presses the preview's button; the Mac's list says so at its foot, beside the version.
+The board's shortcuts work as the Mac's own do: Cmd+O chooses Load game and opens it, Cmd+comma Settings and Cmd+Q
+Quit (`yr|hotkeys.yaml`), and the Mac's list shows each at its entry's right, the command key drawn as its sign,
+which the game's fonts lack. Like the Mac's own shortcuts they aren't rebound, so the settings' hotkeys panel
+doesn't list them. The preview's window has the board's rounded corners, 24 points, and every text that the menu
+draws stands at least 4.5:1 against its ground.
 Rejected: keeping the classic menu on the Mac, against his pick; a second chrome for the Mac, which would repeat
 the menu's widgets and the ids that the logic looks up; leaving out what the board leaves out, which would make
 the map editor, the asset browser, the music player and the credits unreachable; entries of their own for them,
-which would push the list past the board's eight; shortcuts of their own for the entries, which would need places
-in the settings' hotkeys and would reach nothing that the arrows and Return don't.
+which would push the list past the board's eight; the board's logo, 256 points square, more than a phone's list
+has room for, so the mod's title stands in its place on both platforms; the board's Inter, a font file that the
+game doesn't have, where the game's own sans serif serves.
 Consequences: D-295's touch menu is both platforms' menu; `preview-menu` draws it in the Mac's window as well as
-at the devices' sizes; the panels that the menu opens keep ra2's look.
+at the devices' sizes; an iPad's keyboard has the three shortcuts too; the panels that the menu opens keep ra2's
+look.
