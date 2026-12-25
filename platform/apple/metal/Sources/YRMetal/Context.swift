@@ -76,6 +76,10 @@ final class Context {
 	private let reports = GPUReports()
 	private let ring: UploadRing
 	private let presenter: (any Presenter)?
+	#if os(macOS)
+	/// The trackpad's gestures in the game's window, once the engine watches them.
+	private var gestureMonitor: PointerGestureMonitor?
+	#endif
 	/// By `TextureFilter` raw value; clamped to the edge and without mipmaps, as the engine's
 	/// OpenGL textures are.
 	private let samplers: [any MTLSamplerState]
@@ -167,6 +171,29 @@ final class Context {
 	/// The edges of the window's view that the system covers, in points; none without a window.
 	var safeAreaInsets: SafeAreaInsets {
 		presenter?.safeAreaInsets ?? .zero
+	}
+
+	/// Starts taking a trackpad's gestures in the game's window, which only a Mac's window has, and returns whether
+	/// it takes them.
+	func watchGestures() -> Bool {
+		#if os(macOS)
+		if gestureMonitor == nil, let window = presenter?.gestureWindow {
+			gestureMonitor = PointerGestureMonitor(window: window)
+		}
+
+		return gestureMonitor != nil
+		#else
+		return false
+		#endif
+	}
+
+	/// Copies the oldest gestures that wait, `capacity` at most, into `buffer` and returns how many it copied.
+	func takeGestures(into buffer: UnsafeMutablePointer<yrm_gesture>, capacity: Int) -> Int {
+		#if os(macOS)
+		return gestureMonitor?.take(into: buffer, capacity: capacity) ?? 0
+		#else
+		return 0
+		#endif
 	}
 
 	func statistics() -> yrm_stats {

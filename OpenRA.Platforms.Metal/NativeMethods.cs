@@ -72,6 +72,25 @@ namespace OpenRA.Platforms.Metal
 			public ulong PeakAllocatedBytes;
 		}
 
+		/// <summary>A trackpad's gesture as AppKit gives it: yrm_gesture.</summary>
+		[StructLayout(LayoutKind.Sequential)]
+		public struct Gesture
+		{
+			public int Kind;
+			public int Phase;
+			public int MomentumPhase;
+			public float DeltaX;
+			public float DeltaY;
+			public float Magnification;
+		}
+
+		/// <summary>The kinds of a trackpad's gestures: YRM_GESTURE_*.</summary>
+		public enum GestureKind
+		{
+			Scroll = 0,
+			Magnify = 1
+		}
+
 		public enum UniformType
 		{
 			Bool = 1,
@@ -101,6 +120,13 @@ namespace OpenRA.Platforms.Metal
 		[DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "yrm_window_safe_area")]
 		public static extern void WindowSafeArea(IntPtr context, out float top, out float left, out float bottom,
 			out float right);
+
+		[DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "yrm_window_watch_gestures")]
+		[return: MarshalAs(UnmanagedType.U1)]
+		public static extern bool WindowWatchGestures(IntPtr context);
+
+		[DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "yrm_window_take_gestures")]
+		public static extern int WindowTakeGestures(IntPtr context, [Out] Gesture[] gestures, int capacity);
 
 		[DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "yrm_context_device_name")]
 		public static extern int ContextDeviceName(IntPtr context, [Out] byte[] buffer, int capacity);

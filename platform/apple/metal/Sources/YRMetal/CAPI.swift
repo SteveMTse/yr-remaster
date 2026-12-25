@@ -119,6 +119,23 @@ private func drained<Result>(_ body: () throws -> Result) rethrows -> Result {
 	}
 }
 
+@c @implementation public func yrm_window_watch_gestures(_ context: OpaquePointer?) -> Bool {
+	return drained {
+		Handle.object(context, as: Context.self)?.watchGestures() ?? false
+	}
+}
+
+@c @implementation public func yrm_window_take_gestures(_ context: OpaquePointer?,
+	_ gestures: UnsafeMutablePointer<yrm_gesture>?, _ capacity: Int32) -> Int32 {
+	return drained {
+		guard let context = Handle.object(context, as: Context.self), let gestures else {
+			return 0
+		}
+
+		return Int32(context.takeGestures(into: gestures, capacity: Int(capacity)))
+	}
+}
+
 @c @implementation public func yrm_clear(_ context: OpaquePointer?, _ color: Bool, _ depth: Bool) {
 	drained {
 		Handle.object(context, as: Context.self)?.clear(color: color, depth: depth)

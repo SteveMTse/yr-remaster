@@ -104,6 +104,16 @@ final class WindowPresenter: Presenter {
 		#endif
 	}
 
+	#if os(macOS)
+	var gestureWindow: NSWindow? {
+		guard let view else {
+			return nil
+		}
+
+		return MainActor.assumeIsolated { view.window }
+	}
+	#endif
+
 	/// The next drawable, or nil when the layer has none to give within its timeout.
 	func nextDrawable() -> (any CAMetalDrawable)? {
 		layer.nextDrawable()

@@ -90,6 +90,7 @@ namespace OpenRA.Platforms.Metal.Tests
 		[TestCase("yrm_uniform_info", typeof(NativeMethods.UniformInfo))]
 		[TestCase("yrm_draw_call", typeof(NativeMethods.DrawCall))]
 		[TestCase("yrm_stats", typeof(NativeMethods.Stats))]
+		[TestCase("yrm_gesture", typeof(NativeMethods.Gesture))]
 		public void StructsMatchTheHeaderLayout(string name, Type type)
 		{
 			var header = Parse();

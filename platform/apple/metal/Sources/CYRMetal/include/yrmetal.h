@@ -131,6 +131,24 @@ typedef struct yrm_stats
 	uint64_t peak_allocated_bytes;        // most memory that Metal held for the process at the end of a frame
 } yrm_stats;
 
+// A trackpad's gesture in the game's window, as AppKit gives it (yrm_window_take_gestures). Phases are AppKit's
+// NSEventPhase bits.
+enum
+{
+	YRM_GESTURE_SCROLL = 0,     // fingers moving across a trackpad or a Magic Mouse: a distance in points
+	YRM_GESTURE_MAGNIFY = 1     // two fingers pinching on a trackpad
+};
+
+typedef struct yrm_gesture
+{
+	int32_t kind;                         // YRM_GESTURE_*
+	int32_t phase;                        // of the fingers on the surface; 0 while a scroll glides on after they left
+	int32_t momentum_phase;               // of a scroll's glide after the fingers left; 0 while they touch
+	float delta_x;                        // a scroll's distance, the way the content moves under the system's setting
+	float delta_y;
+	float magnification;                  // a pinch's change of scale since its last event, added to the scale
+} yrm_gesture;
+
 // Context. `view` is the SDL_MetalView of the game's window (an NSView or UIView whose layer
 // is a CAMetalLayer), or NULL for a context that only draws offscreen. `shader_directory`
 // holds common.metal and the program files; they are compiled here, once.
@@ -154,6 +172,13 @@ void yrm_present(yrm_context *context);
 // safeAreaInsets (the Dynamic Island, the rounded corners, the home indicator), read after a layout pass, since the
 // engine asks before UIKit's first; zero on a Mac and without a window. NULL out-pointers are skipped.
 void yrm_window_safe_area(yrm_context *context, float *top, float *left, float *bottom, float *right);
+
+// A trackpad's gestures in the game's window, on a Mac. Watching takes a trackpad's scrolls and pinches out of
+// AppKit's queue before SDL sees them, and keeps them, the newest 1024 at most, until taking copies the oldest
+// `capacity` into `gestures` and returns how many it copied. A mouse wheel's steps, which have no distance, still go
+// to SDL. Watching lasts as long as the context; it returns false on iOS and without a window.
+bool yrm_window_watch_gestures(yrm_context *context);
+int32_t yrm_window_take_gestures(yrm_context *context, yrm_gesture *gestures, int32_t capacity);
 
 // State, kept across targets like OpenGL's.
 void yrm_clear(yrm_context *context, bool color, bool depth);   // to (0, 0, 0, 1) and 1, in the scissor
