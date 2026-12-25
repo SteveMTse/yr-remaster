@@ -100,12 +100,13 @@ and its plan, and for the player the prerequisites say it.
 Of what `[Basic]` says besides, `HomeCell` is the waypoint that the player's view starts at (`MissionView`),
 `FreeRadar` gives them the radar without a building for it, and `IgnoreGlobalAITriggers` counts for the dump
 ([mission-triggers.md](mission-triggers.md)). `Theme` is the track that the mission begins with (`MusicPlaylist`). One
-that the map's own game doesn't have is printed, and so is one that a trigger plays. The rest is dropped on purpose, as
-are `[SpecialFlags]` and `[Ranking]`:
+that the map's own game doesn't have is printed, and so is one that a trigger plays. `Brief`, `Intro`, `Lose`, `Win`
+and `PostScore` name the mission's films, which play where [bink-films.md](bink-films.md) says (D-231). The rest is
+dropped on purpose, as are `[SpecialFlags]` and `[Ranking]`:
 
 | Dropped | Why |
 | --- | --- |
-| `Intro`, `Brief`, `Win`, `Lose`, `Action`, `PreMapSelect`, `PostScore` | the names of films, which M14 decides about |
+| `Action`, `PreMapSelect` | films with no place in ours, which has no second film as a mission starts nor a map-selection screen ([bink-films.md](bink-films.md), D-231) |
 | `NextScenario`, `AltNextScenario`, `SkipMapSelect`, `SkipScore`, `OneTimeOnly`, `EndOfGame` | our menu has the campaign's order |
 | `CarryOverMoney`, `CarryOverCap`, `Percent`, `TimerInherit`, `StartingDropships` | no mission of ours goes on from another |
 | `[Ranking]` | times for a score screen that ours don't have |

@@ -5,6 +5,10 @@ World:
 		Briefing: Regression test for a mission's triggers. Runs by itself and writes its results to lua.log.
 	MissionView:
 		HomeWaypoint: 33
+	# Films that aren't installed: the won mission's are passed over, as its triggers' are.
+	MissionFilms:
+		Win: film.bik
+		PostScore: film.bik
 	MissionGoals:
 		Goals:
 			Watch:

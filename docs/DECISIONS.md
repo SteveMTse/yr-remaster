@@ -4300,3 +4300,33 @@ Decision: a padded Bink frame is `NextPowerOf2(Width)` by `NextPowerOf2(Height)`
 the layout the widget reads.
 Rejected: `VqaVideo`'s square, which would scramble a film taller than wide.
 Consequences: the frame is as small as the widget allows. Nothing else in the engine reads padded frames.
+
+## D-234 — A mission's film plays only where it can reach its end (2026-12-24, M14)
+Context: the engine's film players move a film on only as they draw it, and the full-screen one holds the game
+until its film ends; its `PlayThen` never calls back without a video. Nothing draws on the test maps' headless
+platform, whose window is always suspended, nor while the window is minimized. The engine's radar helper,
+`Media.PlayFMVInRadar`, ignores the film its player loaded last, and the engine's pause isn't counted.
+Decision: the film actions and `MissionFilms` hand a film to the players only if the window shows pictures, the
+mounted packages hold the film and `BinkLoader` takes its header (`FilmPlayer.CanPlay`); any other film is passed
+over. The radar's films load as the engine's do, but through `MissionFilms`: a film plays again when it is named
+twice, a new film takes the place of the one shown, of two asked for close together the later plays, and the game
+stays held until the last film that holds it ends. The radar's player sees its film's end only as it draws it,
+which it doesn't while the radar is hidden, so a radar film ends by its length at the latest (`FilmSchedule`). No
+film plays while a saved game loads, as its films played when the game was first played.
+Rejected: playing every film and letting one that can't end hold the game, which would stop every headless run of
+a mission with a film; the engine's radar helper, under which a film named twice would hold the game for ever;
+handing a film to the radar only while its player is drawn, which would drop the film's sound, all that a hidden
+radar gives of it, and would still let a film hidden after it starts hold the game for ever.
+Consequences: a film that starts while the window is minimized is passed over, and the mission goes on without it.
+A radar film whose end its player doesn't see holds the game up to a second past its length.
+
+## D-235 — Films are named in lower case (2026-12-24, M14)
+Context: the engine finds a file in a `.mix` only by a name from its list of known names (`global mix database.dat`)
+or from the archive's own list, matched exactly, case included. The game itself hashes the upper case of the name
+it asks for, so it finds a file named in any case. A map's `[Basic]` and its film actions may name a film in any
+case, while the engine's list spells films in lower case.
+Decision: `build_missions.py` writes `[Basic]`'s films in lower case, and the film actions turn their film's name
+into its file the same way (`FilmPlayer.FileOf`).
+Rejected: an engine patch that finds a name missing from the list by its hash, as the game does. Lower case does
+the same for every name on the list, with no patch.
+Consequences: a film whose name the list lacks still isn't found by name; only such a patch would find it.

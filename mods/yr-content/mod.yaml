@@ -95,6 +95,11 @@ ModContent:
 			Identifier: missions
 			TestFiles: ^SupportDir|Content/yr/maps01.mix, ^SupportDir|Content/yr/maps02.mix, ^SupportDir|Content/yr/mapsmd03.mix
 			Sources: origin
+		ContentPackage@films:
+			Title: modcontent-package-films
+			Identifier: films
+			TestFiles: ^SupportDir|Content/yr/movies01.mix, ^SupportDir|Content/yr/movies02.mix, ^SupportDir|Content/yr/movmd03.mix
+			Sources: origin
 	Sources:
 		yrcontent|installer/origin.yaml
 

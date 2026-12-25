@@ -101,6 +101,7 @@ World:
 			Yuri: Yuri
 	MissionView:
 	MissionSounds:
+	MissionFilms:
 	ChronoScreen:
 
 # What each type counts as goes by the original's own lists of types, in which whatever hovers is a vehicle.
