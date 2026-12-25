@@ -75,6 +75,17 @@ echo x >"$folder/yrmetal/common.metal"
 {BUILD_LIBRARY} -install_name @rpath/libyrmetal.dylib -o "$folder/libyrmetal.dylib" -
 """
 
+# make draws the panels' flat chrome into a folder that git ignores (D-298). The stand-in draws one sheet
+# there, which the app must carry beside the files that were imported.
+SHEETS_SCRIPT = "tools/art/flat_chrome.py"
+DRAWN_SHEET = "mods/yr/uibits/generated/flat.png"
+SHEETS = f"""import pathlib
+
+sheet = pathlib.Path("{DRAWN_SHEET}")
+sheet.parent.mkdir(parents=True, exist_ok=True)
+sheet.write_text("drawn by the build\\n", encoding="utf-8")
+"""
+
 
 def write(path: pathlib.Path, text: str = "x\n", executable: bool = False) -> None:
     """Write a file, and the folders it lies in."""
@@ -106,6 +117,7 @@ def make_checkout(root: pathlib.Path) -> pathlib.Path:
     for name in ["fetch-engine.sh", "launch-game.sh", "launch-dedicated.sh", "utility.sh"]:
         write(checkout / name, "#!/bin/sh\n", executable=True)
     write(checkout / RENDERER_BUILD, RENDERER, executable=True)
+    write(checkout / SHEETS_SCRIPT, SHEETS)
     write(root / "bin" / "dotnet", DOTNET, executable=True)
 
     engine = checkout / ENGINE
@@ -298,7 +310,8 @@ def test_the_checkout_is_built_and_then_published_with_its_runtime(checkout: pat
 
 @NEEDS_MAC
 def test_the_app_holds_the_mods_and_what_was_imported(checkout: pathlib.Path) -> None:
-    """Of the engine's content mods it has only the installer's screens: the others offer downloads."""
+    """Of the engine's content mods it has only the installer's screens: the others offer downloads. The
+    panels' sheets that the build drew come with the mods."""
     mods = checkout / APP / "Contents" / "Resources" / "mods"
     assert {path.name for path in mods.iterdir()} == {
         "common",
@@ -311,6 +324,7 @@ def test_the_app_holds_the_mods_and_what_was_imported(checkout: pathlib.Path) ->
     for name in imported_files():
         assert (mods.parent / name).read_text(encoding="utf-8") == "from the game\n"
     assert (mods / "yr" / "maps" / "campaign" / "a-mission" / "map.yaml").is_file()
+    assert (mods.parent / DRAWN_SHEET).read_text(encoding="utf-8") == "drawn by the build\n"
 
 
 @NEEDS_MAC

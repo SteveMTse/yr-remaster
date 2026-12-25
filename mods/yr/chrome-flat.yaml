@@ -1,0 +1,358 @@
+# The flat chrome of the panels (docs/design/flat-panels.md, D-298), written by
+# tools/art/flat_chrome.py: change the tool and run it, rather than this file. It gives ra2's
+# collections flat art of the mod's own drawing, which the sheets beside it hold at each density.
+
+dialog:
+	-Regions:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	PanelRegion: 2, 2, 12, 12, 64, 64, 12, 12
+
+dialog2:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	PanelRegion: 92, 2, 10, 10, 64, 64, 10, 10
+
+dialog3:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	PanelRegion: 178, 2, 8, 8, 64, 64, 8, 8
+
+dialog4:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	PanelRegion: 2, 92, 8, 8, 64, 64, 8, 8
+
+button:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	PanelRegion: 84, 92, 8, 8, 32, 32, 8, 8
+
+button-hover:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	PanelRegion: 134, 92, 8, 8, 32, 32, 8, 8
+
+button-pressed:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	PanelRegion: 184, 92, 8, 8, 32, 32, 8, 8
+
+button-disabled:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	PanelRegion: 234, 92, 8, 8, 32, 32, 8, 8
+
+button-highlighted:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	PanelRegion: 284, 92, 8, 8, 32, 32, 8, 8
+
+button-highlighted-hover:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	PanelRegion: 2, 174, 8, 8, 32, 32, 8, 8
+
+button-highlighted-pressed:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	PanelRegion: 52, 174, 8, 8, 32, 32, 8, 8
+
+button-highlighted-disabled:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	PanelRegion: 102, 174, 8, 8, 32, 32, 8, 8
+
+newsbutton-highlighted:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	PanelRegion: 284, 92, 8, 8, 32, 32, 8, 8
+
+textfield:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	PanelRegion: 152, 174, 6, 6, 32, 32, 6, 6
+
+textfield-hover:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	PanelRegion: 198, 174, 6, 6, 32, 32, 6, 6
+
+textfield-focused:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	PanelRegion: 244, 174, 6, 6, 32, 32, 6, 6
+
+textfield-disabled:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	PanelRegion: 290, 174, 6, 6, 32, 32, 6, 6
+
+scrollpanel-bg:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	PanelRegion: 178, 2, 8, 8, 64, 64, 8, 8
+
+scrollpanel-button:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	PanelRegion: 116, 270, 4, 4, 16, 16, 4, 4
+
+scrollpanel-button-hover:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	PanelRegion: 142, 270, 4, 4, 16, 16, 4, 4
+
+scrollpanel-button-pressed:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	PanelRegion: 168, 270, 4, 4, 16, 16, 4, 4
+
+scrollpanel-button-disabled:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	PanelRegion: 194, 270, 4, 4, 16, 16, 4, 4
+
+scrollitem-hover:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	PanelRegion: 2, 224, 6, 6, 32, 32, 6, 6
+
+scrollitem-pressed:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	PanelRegion: 48, 224, 6, 6, 32, 32, 6, 6
+
+scrollitem-highlighted:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	PanelRegion: 94, 224, 6, 6, 32, 32, 6, 6
+
+scrollheader:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	PanelRegion: 186, 224, 4, 4, 32, 32, 4, 4
+
+scrollheader-highlighted:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	PanelRegion: 186, 224, 4, 4, 32, 32, 4, 4
+
+separator:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	PanelRegion: 186, 224, 4, 4, 32, 32, 4, 4
+
+observer-scrollpanel-button:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	PanelRegion: 116, 270, 4, 4, 16, 16, 4, 4
+
+observer-scrollpanel-button-hover:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	PanelRegion: 142, 270, 4, 4, 16, 16, 4, 4
+
+observer-scrollpanel-button-pressed:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	PanelRegion: 168, 270, 4, 4, 16, 16, 4, 4
+
+observer-scrollpanel-button-disabled:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	PanelRegion: 194, 270, 4, 4, 16, 16, 4, 4
+
+observer-scrollheader:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	PanelRegion: 186, 224, 4, 4, 32, 32, 4, 4
+
+observer-scrollheader-highlighted:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	PanelRegion: 186, 224, 4, 4, 32, 32, 4, 4
+
+observer-scrollitem-hover:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	PanelRegion: 2, 224, 6, 6, 32, 32, 6, 6
+
+observer-scrollitem-pressed:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	PanelRegion: 48, 224, 6, 6, 32, 32, 6, 6
+
+observer-scrollitem-highlighted:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	PanelRegion: 94, 224, 6, 6, 32, 32, 6, 6
+
+checkbox:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	PanelRegion: 220, 270, 4, 4, 16, 16, 4, 4
+
+checkbox-hover:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	PanelRegion: 246, 270, 4, 4, 16, 16, 4, 4
+
+checkbox-pressed:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	PanelRegion: 272, 270, 4, 4, 16, 16, 4, 4
+
+checkbox-disabled:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	PanelRegion: 298, 270, 4, 4, 16, 16, 4, 4
+
+checkbox-highlighted:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	PanelRegion: 2, 308, 4, 4, 16, 16, 4, 4
+
+slider-track:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	PanelRegion: 228, 224, 2, 2, 32, 32, 2, 2
+
+slider-thumb:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	PanelRegion: 266, 224, 10, 10, 16, 16, 10, 10
+
+slider-thumb-hover:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	PanelRegion: 2, 270, 10, 10, 16, 16, 10, 10
+
+slider-thumb-pressed:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	PanelRegion: 40, 270, 10, 10, 16, 16, 10, 10
+
+slider-thumb-disabled:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	PanelRegion: 78, 270, 10, 10, 16, 16, 10, 10
+
+progressbar-bg:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	PanelRegion: 178, 2, 8, 8, 64, 64, 8, 8
+
+progressbar-thumb:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	PanelRegion: 140, 224, 6, 6, 32, 32, 6, 6
+
+slider:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	Regions:
+		tick: 271, 308, 2, 4
+
+checkmark-tick:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	Regions:
+		checked: 181, 308, 16, 16
+		checked-pressed: 199, 308, 16, 16
+		unchecked: 0, 0, 0, 0
+		unchecked-pressed: 217, 308, 16, 16
+
+checkmark-cross:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	Regions:
+		checked: 235, 308, 16, 16
+		checked-pressed: 253, 308, 16, 16
+		unchecked: 0, 0, 0, 0
+		unchecked-pressed: 253, 308, 16, 16
+
+dropdown-decorations:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	Regions:
+		marker: 37, 308, 16, 16
+		marker-disabled: 55, 308, 16, 16
+
+scrollpanel-decorations:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	Regions:
+		down: 37, 308, 16, 16
+		down-disabled: 55, 308, 16, 16
+		up: 73, 308, 16, 16
+		up-disabled: 91, 308, 16, 16
+		right: 145, 308, 16, 16
+		right-disabled: 163, 308, 16, 16
+		left: 109, 308, 16, 16
+		left-disabled: 127, 308, 16, 16
+
+dropdown-separators:
+	Image: yr|uibits/generated/flat.png
+	Image2x: yr|uibits/generated/flat-2x.png
+	Image3x: yr|uibits/generated/flat-3x.png
+	Regions:
+		separator: 28, 308, 1, 19
+		separator-hover: 31, 308, 1, 19
+		separator-pressed: 34, 308, 1, 19
+		separator-disabled: 34, 308, 1, 19
+		observer-separator: 28, 308, 1, 19
