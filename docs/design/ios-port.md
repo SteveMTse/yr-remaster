@@ -167,8 +167,8 @@ a call, saves itself over the waiting game's save, and its return takes the mark
 gone without the app's end (D-294). The Load game panel, which the menu opens, can delete or rename the autosave
 while the menu waits behind it: Continue leaves the list as the panel closes, and its button looks for the save
 again before it loads, showing on the card first a save that took the autosave's name (`ios-layouts.md`). The
-game then opens on its in-game menu, as every loaded save does
-(`LoadWidgetAtGameStart`), and the player goes on with Resume.
+game then opens on its in-game menu, as every loaded save does (`LoadWidgetAtGameStart`), and the player goes on
+with Resume.
 
 The parts, all but the host's in `OpenRA.Mods.YR`, portable and inert where nothing calls them:
 - `TimeAway`, the game's side of the time away apart from the world: the save and the pause as the app

@@ -167,7 +167,8 @@ patch 0136 (D-293) lets a subclass decide where the footprint stands and what th
   release to the generator. The map's interaction widget lets the pointer go after each event of a placing, so a
   press lifted over a build card would end there, and a mouse's moves, given by the frame, couldn't be told from
   another press's. It takes nothing else: the HUD's presses come first, and the right button's and the pointer's
-  rests go to the map's widgets.
+  rests go to the map's widgets. It answers no cursor either, which would hide the map's widgets' order cursors on
+  every layout.
 - `TouchProductionPaletteWidget` creates it. The touch HUD's palette is one, so only the touch layout places this way.
 - `PlacementButtonsWidget`, a container of the touch controls (`touch.yaml`), shows the two buttons while the
   world's order generator is a touch one and places them at each frame, before they are drawn, from the screen points
@@ -365,21 +366,26 @@ M13f2's:
   the sides, and the lowest and highest points of an outline with ties; the new interface steps' parsing; the menu's
   sums, its entries stacked and closing up, the extras' buttons flowing into rows and the button beside the text or
   below it at each screen's width; the waiting game's save that can't be read, or whose map has gone, or that the
-  Load game panel deleted or renamed, forgotten with its mark, and a readable one kept with it; the outline's drag,
-  which follows only a finger that it saw go down, and a new UI scale, which has the menu place its entries again.
+  Load game panel deleted or renamed, forgotten with its mark, and a readable one kept with it; the outline's drag
+  and tap by the cells that a press crosses; the choice that stays with its entry as Continue leaves; and a new UI
+  scale, which has the menu place its entries again.
 - **Interface steps** that press as a finger does, through the UI's input: `tap <widget id> [<x> <y>]`, at a point of
   a widget, its centre by default; `hold <widget id> [<x> <y>]`, a finger held there, which the touch screen gives as
   the context-menu key; `pan <widget id> <x> <y>`, two fingers moved from a widget's centre, which come as a drag of
-  the right button; `tap-cell <x> <y>` and `drag-cell <x> <y> <x> <y>`, on the world at map cells. The
+  the right button; `tap-cell <x> <y>` and `drag-cell <x> <y> <x> <y>`, on the world at map cells. A drag's and a
+  pan's moves carry no deltas, as a mouse's need not chain with where they are. `cursor-cell <x> <y> <cursor>`
+  requires the cursor that a mouse over a cell shows, which the widget on top that answers one picks. The
   numbers take spaces, as a map's list of steps is split at its commas. And as a keyboard presses: `key <key>`,
   named as the engine's `Keycode` names it, such as `UP` or `RETURN`, and `key <modifier>+<key>` with modifiers
   held, named as `Modifiers` names them, such as `Meta+COMMA`.
-- **A drawn test map, `touch-placing`,** at the four screens' sizes, both of the Duo's included: a tap on a ready
-  card puts the outline at the middle; a drag moves it, the buttons with it; the X cancels; a tap puts the lowest
-  cell where it touched; the check mark on taken ground places nothing and leaves the placing on; two fingers that
-  pan from the check mark move the view and leave the placing on; on open ground a finger held on the check mark
-  places the building, whose cell the map's script checks. The Mac's touch windows scroll as the iOS host sets it,
-  so that the pan moves the view as far as the fingers go.
+- **A drawn test map, `touch-placing`,** at the four screens' sizes, both of the Duo's included: the cursor over the
+  yard selects it, as the map's widgets choose; a tap on a ready card puts the outline at the middle; a drag moves
+  it, the buttons with it; the X cancels; a tap puts the lowest cell where it touched; the check mark on taken ground
+  places nothing and leaves the placing on; two fingers that pan on the X move the view and leave the placing on,
+  where a button that took the right button would cancel it at their lift; on open ground a finger held on the
+  check mark places the building, whose cell the map's script checks.
+  The Mac's touch windows take the iOS host's input settings, the classic mouse style among them, without which a
+  drag of the right button doesn't move the view.
 - **A drawn test map, `preview-menu`,** in the Mac's own window and at the four screens' sizes, the open Duo's about
   951 by 648 included, which shows the menu over its map in place of the HUD: with no game waiting the menu opens on
   Campaign; a tap chooses Skirmish, and then Extras, whose buttons take the preview button's place; Load game's

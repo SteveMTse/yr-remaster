@@ -4451,18 +4451,18 @@ where a tap outside it lands, and places through the engine's `Order` with a lef
 check mark is tapped; `TouchProductionPaletteWidget`, the touch HUD's palette, creates it. The map's interaction
 widget lets the pointer go after each event of a placing, so `PlacingDragWidget`, over the map's widgets and under
 the HUD, holds a press on the map until it lets go and hands it over: a press lifted over a build card still ends,
-and a mouse's moves, given by the frame, still follow. The buttons hang under the outline's lowest point, where
+and a mouse's moves, given by the frame, still follow. It answers no cursor, which would hide the map's widgets'
+order cursors on every layout. The buttons hang under the outline's lowest point, where
 they follow it, and above its highest where the screen ends below. A finger held on them presses them, which the
 command ring gives as a left click there; the right button goes through them to the map, where two fingers pan
 and a two-finger tap cancels.
 Rejected: a generator of yr's own, a copy of the engine's 300 lines of placing rules; telling a press's moves from
 another's by their deltas, which a mouse's moves don't keep; the buttons taking the right button as a press, which
-stopped a pan that started on them and confirmed at a two-finger tap; moving
-`Viewport.LastMousePos`, which every widget reads as the pointer; swapping the palette's generator a tick after it
-is made, which draws a frame of the engine's placing first and needs the queue's private item; the finger's cell
-always under the footprint's middle, which hides the footprint under the finger and makes the outline jump when
-the finger touches the building's picture above its footprint; fixed buttons in the command column, which Wenbo's
-pick puts beside the outline.
+stopped a pan that started on them and confirmed at a two-finger tap; moving `Viewport.LastMousePos`, which every
+widget reads as the pointer; swapping the palette's generator a tick after it is made, which draws a frame of the
+engine's placing first and needs the queue's private item; the finger's cell always under the footprint's middle,
+which hides the footprint under the finger and makes the outline jump when the finger touches the building's
+picture above its footprint; fixed buttons in the command column, which Wenbo's pick puts beside the outline.
 Consequences: a mouse on an iPad places the same way, with the check mark; a mod without the touch HUD keeps
 the engine's placing.
 
@@ -4525,8 +4525,9 @@ arrow keys choose and Return presses the preview's button; the Mac's list says s
 The board's shortcuts work as the Mac's own do: Cmd+O chooses Load game and opens it, Cmd+comma Settings and Cmd+Q
 Quit (`yr|hotkeys.yaml`), and the Mac's list shows each at its entry's right, the command key drawn as its sign,
 which the game's fonts lack. Like the Mac's own shortcuts they aren't rebound: their type, `MainMenu`, is in no
-group of the settings' hotkeys panel, which lists the engine's `Menu` type among the game's commands. The preview's window has the board's rounded corners, 24 points, and every text that the menu
-draws stands at least 4.5:1 against its ground.
+group of the settings' hotkeys panel, which lists the engine's `Menu` type among the game's commands. The
+preview's window has the board's rounded corners, 24 points, and every text that the menu draws stands at least
+4.5:1 against its ground.
 Rejected: keeping the classic menu on the Mac, against his pick; a second chrome for the Mac, which would repeat
 the menu's widgets and the ids that the logic looks up; leaving out what the board leaves out, which would make
 the map editor, the asset browser, the music player and the credits unreachable; entries of their own for them,
@@ -4535,4 +4536,6 @@ has room for, so the mod's title stands in its place on both platforms; the boar
 game doesn't have, where the game's own sans serif serves.
 Consequences: D-295's touch menu is both platforms' menu; `preview-menu` draws it in the Mac's window as well as
 at the devices' sizes; an iPad's keyboard has the three shortcuts too; the panels that the menu opens keep ra2's
-look.
+look. The panel still checks a key against every hotkey of the menu's context: one listed there, such as the
+screenshot's, given Cmd+O, Cmd+comma or Cmd+Q, reports a clash with a hotkey that the panel doesn't show, and
+overriding it leaves that shortcut without its key until the settings are reset.
