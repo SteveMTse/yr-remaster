@@ -475,6 +475,10 @@ GameSpeeds:
 			Timestep: 30
 			OrderLatency: 4
 		fastest:
-			Name: options-game-speed.fastest
+			Name: game-speed.twice
 			Timestep: 20
 			OrderLatency: 6
+		thrice:
+			Name: game-speed.thrice
+			Timestep: 13
+			OrderLatency: 9
