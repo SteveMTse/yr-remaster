@@ -12,6 +12,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
+using OpenRA.Mods.YR.Widgets.Logic;
 
 namespace OpenRA.Mods.YR.Tests
 {
@@ -67,7 +68,12 @@ namespace OpenRA.Mods.YR.Tests
 
 		static IEnumerable<TestCaseData> PlayerRowsOnCompactScreens() => On(PlayerRows, Screens.Compact);
 
-		static IEnumerable<TestCaseData> PlayerRowsOnRegularScreens() => On(PlayerRows, Screens.Regular);
+		// A narrow screen's columns close up (D-287), so on it only where a row's widgets stand up and down is common's.
+		static IEnumerable<TestCaseData> PlayerRowsOnWideRegularScreens() =>
+			On(PlayerRows, Screens.Regular.Where(s => s.Width >= CompactScreen.NarrowWidth));
+
+		static IEnumerable<TestCaseData> PlayerRowsOnNarrowRegularScreens() =>
+			On(PlayerRows, Screens.Regular.Where(s => s.Width < CompactScreen.NarrowWidth));
 
 		static IEnumerable<TestCaseData> OptionRowsOnCompactScreens() => On(OptionRows, Screens.Compact);
 
@@ -164,9 +170,14 @@ namespace OpenRA.Mods.YR.Tests
 			Assert.That(overlaps, Is.Empty);
 		}
 
-		// A narrow screen's columns close up (D-287), so on it only where a row's widgets stand up and down is common's.
-		[TestCaseSource(nameof(PlayerRowsOnRegularScreens))]
-		public void OnARegularScreenAPlayersRowIsAsHighAsCommons(string row, Screen screen)
+		[TestCaseSource(nameof(PlayerRowsOnWideRegularScreens))]
+		public void OnAWideRegularScreenAPlayersRowStandsWhereCommonHasIt(string row, Screen screen)
+		{
+			Assert.That(Places(PlayersRow(screen, row)), Is.EqualTo(Places(PlayersRow(screen, row, "common"))));
+		}
+
+		[TestCaseSource(nameof(PlayerRowsOnNarrowRegularScreens))]
+		public void OnANarrowRegularScreenAPlayersRowIsAsHighAsCommons(string row, Screen screen)
 		{
 			static IEnumerable<string> Heights(LaidOutWidget template) =>
 				SelfAndDescendants(template).Select(w => $"{w.IdPath} at {w.ScreenBounds.Y}, {w.Bounds.Height} high");
