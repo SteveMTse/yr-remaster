@@ -4622,10 +4622,15 @@ chosen, rather than ra2's art re-tinted to steel (1B). Every panel draws its fra
 which ra2 cuts from one sheet of red art.
 Decision: yr gives those collections flat art of its own drawing. `tools/art/flat_chrome.py` draws one sheet at
 1x, 2x and 3x into `mods/yr/uibits/generated/`; `mods/yr/chrome-flat.yaml`, loaded last, cuts the collections from
-it, and `mods/yr/metrics.yaml` gives the text menu 2's colours. The game menu dims the world with a veil in place
-of common's metal frame. The look changes on the Mac as on iOS: the menu that opens the panels is one on both
-(D-297), and the game menu and its info window are panels too. The sidebar, the touch HUD, the flags and the
-content installer keep their art.
+it, and `mods/yr/metrics.yaml` gives the text menu 2's colours. The engine tiles a panel's middle and its edges
+along a widget at every frame, a quad for each tile, so each piece's middle is as large as its widgets need: 64
+points for a window, a card, an inset and a tooltip, 32 for a button, a field, a row or a bar, 16 for a scroll bar's
+button, a box or a slider's thumb. A 900 by 600 dialog takes 176 quads, where middles of 4 points took 32,266, and
+the 3x sheet stays 1,024 pixels square. The game menu dims the world with a veil of one colour, the windows' ground
+at 60 per cent, in place of common's metal frame. The look changes on the Mac as on iOS: the menu that opens the
+panels is one on both (D-297), and the game menu and its info window are panels too. The Mac's sidebar, the flags
+and the content installer keep their art; the touch HUD's buttons that take each side's sidebar art, red on the
+Soviets' side, go flat with M13g2's work on the touch HUD.
 Rejected: ra2's art re-tinted (1B), not picked; panels drawn in code by widgets of yr's own, which would need a
 subclass of every widget type and a copy of every panel; one sheet at the largest density, scaled down, which
 blurs a 1x corner; the flat look on iOS alone, which would give the Mac's menu red panels.
@@ -4639,12 +4644,15 @@ Context: Wenbo picked the canvas's board 4A for an iPhone: each panel fills the 
 left, like an iOS app's screens, rather than larger dialogs over the dimmed menu (4B). M13c2 had made the lobby, the
 map chooser and the settings fill a compact screen; the missions, the saved games, the replays, the server browser,
 the music and the credits stayed dialogs too big for a phone.
-Decision: on a compact screen a flat ground, `Background@SHEET`, covers the screen past the safe area; the panel's
-own back or cancel button stands at the top left as a `SheetBackButton`, a chevron and its text in amber; the title
-stands at the top centre and the other buttons at the bottom right, 44 points high. yr takes copies of the six
-panels that M13c2 left (D-279) and lays them out by the compact rule; on a screen that isn't compact every panel
-stands as before. A panel's filters fold behind one button where its columns wouldn't fit, as the build bar's tabs.
+Decision: on a compact screen a ground of one colour, `ColorBackground@SHEET`, which yr's `ColorBackgroundWidget`
+fills in one quad and which takes the mouse as a background does, covers the screen past the safe area; a bar of
+44-point buttons runs 10 points below the top, the panel's own back or cancel button at its left as a
+`SheetBarButton` with a chevron, its text in amber, and the title at its centre; the other buttons stand in a row at
+the foot, 44 points high, the main action at the right. yr takes copies of the six panels that M13c2 left and of the
+server browser's list of a game's players (D-279) and lays them out by the compact rule; on a screen that isn't
+compact every widget stands where common has it, which a test holds. A panel's filters fold behind one button where
+its columns wouldn't fit, as the build bar's tabs.
 Rejected: larger dialogs (4B), not picked; a logic that lays common's panels out without copies, which can't give
 each panel its rows; a second back button of yr's own, which the engine's panel logics wouldn't wire.
-Consequences: six more copies to bring an engine update over by hand; the back button's look follows the screen's
+Consequences: seven more copies to bring an engine update over by hand; the back button's look follows the screen's
 class at each frame, so a Duo that folds turns it as the panel relays out.
