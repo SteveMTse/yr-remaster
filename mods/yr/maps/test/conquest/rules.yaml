@@ -1,0 +1,13 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, conquest.lua
+	MissionData:
+		Briefing: Regression test for the victory of a short game. Runs by itself and writes its results to lua.log.
+	# The skirmish option this map is about, so that no run depends on the lobby's choice.
+	MapOptions:
+		ShortGameCheckboxEnabled: True
+		ShortGameCheckboxLocked: True
+
+# Conquest, which test-map.yaml removes, comes back: deciding who is out is what this map checks.
+Player:
+	ConquestVictoryConditions:
