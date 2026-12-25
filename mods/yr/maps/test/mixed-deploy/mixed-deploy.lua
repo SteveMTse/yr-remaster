@@ -12,7 +12,8 @@
    deploy order unloads and is no toggle: it must neither make the selection mixed nor keep the riflemen deployed.
    The cases, in order:
    - mixed-deploys-the-rest: after the first press all three stand deployed;
-   - all-deployed-undeploys: after the second, all three have stood up again.
+   - all-deployed-undeploys: after the second, all three have stood up again, and said they were undeploying on
+     the way (D-404).
 ]]
 
 Tester = Player.GetPlayer("Tester")
@@ -49,8 +50,16 @@ Describe = function()
 end
 
 RunAllDeployedUndeploys = function()
-	TestMap.Poll(1, PressTimeout, function() return AllAre("Undeployed") end, function()
-		TestMap.Report("all-deployed-undeploys", true, "the second press stood all three up")
+	local sawUndeploying = false
+	TestMap.Poll(1, PressTimeout, function()
+		for _, rifleman in ipairs(Riflemen) do
+			sawUndeploying = sawUndeploying or rifleman.DeployState == "Undeploying"
+		end
+
+		return AllAre("Undeployed")
+	end, function()
+		TestMap.Report("all-deployed-undeploys", sawUndeploying, sawUndeploying and "the second press stood all three up"
+			or "all three stood up without saying they were undeploying")
 	end, function()
 		TestMap.Report("all-deployed-undeploys", false, "after the second press: " .. Describe())
 	end)

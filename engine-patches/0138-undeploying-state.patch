@@ -1,0 +1,20 @@
+Has a deploy toggle that is undeploying say so: its state was Deploying
+both on the way in and on the way out, though the state has its own
+Undeploying, which the deploy activity and a new actor's init already
+handle (D-404).
+
+A unit standing up seemed to be deploying, so anything that asked what an
+order would do to it got the wrong answer: the deploy button's mixed
+selection held back a unit that the order would deploy again.
+
+--- a/OpenRA.Mods.Common/Traits/Conditions/GrantConditionOnDeploy.cs
++++ b/OpenRA.Mods.Common/Traits/Conditions/GrantConditionOnDeploy.cs
+@@ -317,7 +317,7 @@
+ 			if (deployedToken != Actor.InvalidConditionToken)
+ 				deployedToken = self.RevokeCondition(deployedToken);
+ 
+-			DeployState = DeployState.Deploying;
++			DeployState = DeployState.Undeploying;
+ 		}
+ 
+ 		void OnUndeployCompleted()
