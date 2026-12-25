@@ -40,6 +40,9 @@ end
 -- The test maps' shared helper defines TestMap; the test-map scripts only read it.
 files["mods/yr/maps/test"] = { read_globals = { "TestMap" } }
 
+-- The menu's base's copy plays the menu map's script, which names the two players on the base.
+files["mods/yr/maps/test/menu-base"] = { read_globals = { "Base", "Convoy" } }
+
 -- The Boris maps' shared helper reads TestMap and defines what those maps read besides. luacheck counts a global
 -- as used when any file checked with it reads it, so the helper is checked with the maps, as CI checks it: alone,
 -- each global it defines for them is reported unused.

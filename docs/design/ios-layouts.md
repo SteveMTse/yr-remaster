@@ -343,8 +343,9 @@ three Grizzly tanks and a squad of GIs on patrol, and an allied patrol of anothe
 players are allies, as a menu runs for as long as the player leaves it open.
 
 - **The view** centres on the map's waypoint `MenuFocus`, at the base's middle, so that it stands at the middle of
-  the preview, which lies right of the screen's middle: main menu 2's logic centres it as the menu opens and at each
-  relayout. The map's own view would put the base half behind the list.
+  the part of the preview above its caption, which lies right of the screen's middle and, on a phone, above it: main
+  menu 2's logic centres it as the menu opens and at each relayout. The map's own view would put the base half behind
+  the list, and the middle of the whole preview would leave the base's foot behind a phone's caption.
 - **The map is chosen** by engine patch 0138. The engine picks a shellmap at random among the maps it can show, and
   yr shows ra2's maps (`SupportsMapsFrom: ra2`), Blank among them. With the patch the engine chooses among the
   shellmaps made for the running mod (their `RequiresMod`) where there are any, so yr shows its own and ra2 keeps
@@ -465,8 +466,9 @@ enum MenuIcon { ..., Building, Defence, Infantry, Vehicle, Aircraft, Ship, Sell,
 	AttackMove, ForceMove, ForceAttack, Scatter, QueueOrders, AttackAnything, Defend, ReturnFire, HoldFire, Cash, Bolt,
 	ChevronDown, ChevronUp }
 
-// The menu's base (D-302): where the view's centre stands so that the map's focus shows at the preview's middle
-static class PreviewMenuLayout { public static int2 ViewOffset(Rectangle preview, Size screen); }
+// The menu's base (D-302): how far the middle of the preview's open part stands from the screen's, which the view
+// moves the other way so that the map's focus shows there
+static class PreviewMenuLayout { public static int2 ViewOffset(Rectangle open, Size screen); }
 ```
 
 ## Tests
@@ -536,7 +538,7 @@ M13g2's:
 - **pytest:** the flat chrome's new pieces in the palette's colours; the menu's map and its test twin with the same
   ground, players and actors.
 - **A drawn test map, `menu-base`,** the menu's map's twin, which shows the menu over its world as `preview-menu`
-  does, in the Mac's own window and at the four screens' sizes: the base at the preview's middle, the patrols that
+  does, in the Mac's own window and at the four screens' sizes: the base above the preview's caption, the patrols that
   have left their first places and the miner that has brought ore home, which its script checks. The real menu, on the
   Mac and in the device tests' pictures, shows the map that the engine chose.
 - **`touch-hud` and `touch-hud-regular`** at the three sizes, with new steps on the closed Duo: the Groups button opens

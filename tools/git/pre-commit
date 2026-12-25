@@ -130,10 +130,10 @@ classify() {
 			return 0
 			;;
 	esac
-	# Hand-written test maps are ours; the campaign maps are not, but for their folder's note. A copy of the mod, such
-	# as a packaging script's, is held to the same rule.
+	# Hand-written test maps and the menu's map are ours; the campaign maps are not, but for their folder's note. A
+	# copy of the mod, such as a packaging script's, is held to the same rule.
 	case "/$lower" in
-		*/mods/yr/maps/test/*|*/mods/yr/maps/campaign/readme.md) : ;;
+		*/mods/yr/maps/test/*|*/mods/yr/maps/menu/*|*/mods/yr/maps/campaign/readme.md) : ;;
 		*/mods/yr/maps/*)
 			printf '%s\n' "data folder"
 			return 0

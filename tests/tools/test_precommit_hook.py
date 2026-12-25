@@ -94,6 +94,7 @@ DATA_ANYWHERE = [
 # Names that look like those, and that neither may stop.
 LOOKALIKES = [
     "mods/yr/maps/test/mind-control/map.yaml",
+    "mods/yr/maps/menu/base/map.bin",
     "mods/yr/maps/campaign/README.md",
     "mods/ra2/maps/imported-looking-name/map.yaml",
     "docs/mixing-notes.md",
@@ -203,6 +204,7 @@ def test_game_data_extensions_are_blocked(repo: pathlib.Path, rel: str) -> None:
         ".delegation/log.jsonl",
         "mods/yr/maps/campaign/all01/map.yaml",
         "mods/yr/maps/campaign/all01/README.md",
+        "mods/yr/maps/menus/base/map.yaml",
         "GENERATED/art.png",
         "Engine/bin/x.txt",
         "mods/YR/maps/campaign/a.yaml",
