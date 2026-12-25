@@ -1,0 +1,66 @@
+# common's chrome/credits.yaml as of the engine's release-20250330, laid out again by the compact rule of D-279: a
+# screen under 600 of the UI's units high takes the iPhone's credits, a sheet that fills the screen (D-299), with the
+# way back at its top left, the text filling the sheet (docs/design/adaptive-ui.md, docs/design/flat-panels.md). On a
+# screen that isn't compact every widget stands where common has it. The layout expressions count a comparison as 1
+# where it holds and 0 where it doesn't, so `a * (WINDOW_HEIGHT >= 600) + b * (WINDOW_HEIGHT < 600)` is a on a screen
+# that isn't compact and b on one that is.
+Background@CREDITS_PANEL:
+	Logic: CreditsLogic
+	X: (WINDOW_WIDTH - WIDTH) / 2
+	Y: (WINDOW_HEIGHT - HEIGHT) / 2
+	Width: 410 * (WINDOW_HEIGHT >= 600) + WINDOW_WIDTH * (WINDOW_HEIGHT < 600)
+	Height: 500 * (WINDOW_HEIGHT >= 600) + WINDOW_HEIGHT * (WINDOW_HEIGHT < 600)
+	Children:
+		ColorBackground@SHEET:
+			Logic: ShowOnCompactScreenLogic
+			X: 0 - SAFE_INSET_LEFT
+			Y: 0 - SAFE_INSET_TOP
+			Width: WINDOW_WIDTH + SAFE_INSET_LEFT + SAFE_INSET_RIGHT
+			Height: WINDOW_HEIGHT + SAFE_INSET_TOP + SAFE_INSET_BOTTOM
+			Color: 0B1220
+		Label@CREDITS_TITLE:
+			Width: PARENT_WIDTH
+			Y: 21 * (WINDOW_HEIGHT >= 600) + 10 * (WINDOW_HEIGHT < 600)
+			Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+			Font: Bold
+			Align: Center
+			Text: label-credits-title
+		Container@TAB_CONTAINER:
+			Visible: False
+			X: 20
+			Y: 50 * (WINDOW_HEIGHT >= 600) + 62 * (WINDOW_HEIGHT < 600)
+			Width: PARENT_WIDTH - 40
+			Height: 30
+			Children:
+				Button@MOD_TAB:
+					Width: 140
+					Height: 31
+					Font: Bold
+				Button@ENGINE_TAB:
+					X: 140
+					Width: 140
+					Height: 31
+					Text: label-openra
+					Font: Bold
+		ScrollPanel@CREDITS_DISPLAY:
+			X: 20
+			Y: 50 * (WINDOW_HEIGHT >= 600) + 62 * (WINDOW_HEIGHT < 600)
+			Width: PARENT_WIDTH - 40
+			Height: 395 * (WINDOW_HEIGHT >= 600) + (PARENT_HEIGHT - 72) * (WINDOW_HEIGHT < 600)
+			TopBottomSpacing: 8
+			Children:
+				Label@CREDITS_TEMPLATE:
+					X: 8
+					Width: PARENT_WIDTH - 24 - 2 * 8
+					Height: 16
+					VAlign: Top
+					WordWrap: true
+		SheetBarButton@BACK_BUTTON:
+			X: (PARENT_WIDTH - 180) * (WINDOW_HEIGHT >= 600)
+			Y: (PARENT_HEIGHT - 45) * (WINDOW_HEIGHT >= 600) + 10 * (WINDOW_HEIGHT < 600)
+			Width: 160 * (WINDOW_HEIGHT >= 600) + 110 * (WINDOW_HEIGHT < 600)
+			Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+			Text: button-back
+			Font: Bold
+			Key: escape
+			Chevron: True

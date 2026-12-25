@@ -1,0 +1,134 @@
+# common's chrome/gamesave-browser.yaml as of the engine's release-20250330, laid out again by the compact rule of
+# D-279: a screen under 600 of the UI's units high takes the iPhone's saved games, a sheet that fills the screen
+# (D-299), with the way back at its top left, the list filling the sheet and its buttons in the bottom row
+# (docs/design/adaptive-ui.md, docs/design/flat-panels.md). On a screen that isn't compact every widget stands where
+# common has it. The layout expressions count a comparison as 1 where it holds and 0 where it doesn't, so
+# `a * (WINDOW_HEIGHT >= 600) + b * (WINDOW_HEIGHT < 600)` is a on a screen that isn't compact and b on one that is.
+Background@GAMESAVE_BROWSER_PANEL:
+	Logic: GameSaveBrowserLogic
+	X: (WINDOW_WIDTH - WIDTH) / 2
+	Y: (WINDOW_HEIGHT - HEIGHT) / 2
+	Width: 700 * (WINDOW_HEIGHT >= 600) + WINDOW_WIDTH * (WINDOW_HEIGHT < 600)
+	Height: 500 * (WINDOW_HEIGHT >= 600) + WINDOW_HEIGHT * (WINDOW_HEIGHT < 600)
+	Children:
+		ColorBackground@SHEET:
+			Logic: ShowOnCompactScreenLogic
+			X: 0 - SAFE_INSET_LEFT
+			Y: 0 - SAFE_INSET_TOP
+			Width: WINDOW_WIDTH + SAFE_INSET_LEFT + SAFE_INSET_RIGHT
+			Height: WINDOW_HEIGHT + SAFE_INSET_TOP + SAFE_INSET_BOTTOM
+			Color: 0B1220
+		Label@LOAD_TITLE:
+			Width: PARENT_WIDTH
+			Y: 16 * (WINDOW_HEIGHT >= 600) + 10 * (WINDOW_HEIGHT < 600)
+			Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+			Font: Bold
+			Align: Center
+			Text: label-gamesave-browser-panel-load-title
+			Visible: False
+		Label@SAVE_TITLE:
+			Width: PARENT_WIDTH
+			Y: 16 * (WINDOW_HEIGHT >= 600) + 10 * (WINDOW_HEIGHT < 600)
+			Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+			Font: Bold
+			Align: Center
+			Text: label-gamesave-browser-panel-save-title
+			Visible: False
+		ScrollPanel@GAME_LIST:
+			X: 20
+			Y: 45 * (WINDOW_HEIGHT >= 600) + 62 * (WINDOW_HEIGHT < 600)
+			Width: PARENT_WIDTH - 40
+			Height: (PARENT_HEIGHT - 97) * (WINDOW_HEIGHT >= 600) + (PARENT_HEIGHT - 126) * (WINDOW_HEIGHT < 600)
+			Children:
+				ScrollItem@NEW_TEMPLATE:
+					Width: PARENT_WIDTH - 27
+					Height: 25 * (WINDOW_HEIGHT >= 600) + 36 * (WINDOW_HEIGHT < 600)
+					X: 2
+					Visible: false
+					Children:
+						Label@TITLE:
+							Width: PARENT_WIDTH
+							Height: PARENT_HEIGHT
+							Align: Center
+							Text: label-gamesave-browser-panel-title
+				ScrollItem@GAME_TEMPLATE:
+					Width: PARENT_WIDTH - 27
+					Height: 25 * (WINDOW_HEIGHT >= 600) + 36 * (WINDOW_HEIGHT < 600)
+					X: 2
+					Visible: false
+					EnableChildMouseOver: True
+					Children:
+						LabelWithTooltip@TITLE:
+							X: 10
+							Width: PARENT_WIDTH - 200 - 10
+							Height: PARENT_HEIGHT
+							TooltipContainer: GAMESAVE_TOOLTIP_CONTAINER
+							TooltipTemplate: SIMPLE_TOOLTIP
+						Label@DATE:
+							X: PARENT_WIDTH - WIDTH - 10
+							Width: 200
+							Height: PARENT_HEIGHT
+							Align: Right
+		Container@SAVE_WIDGETS:
+			X: 20
+			Y: (PARENT_HEIGHT - 77) * (WINDOW_HEIGHT >= 600) + (PARENT_HEIGHT - 118) * (WINDOW_HEIGHT < 600)
+			Width: PARENT_WIDTH - 40
+			Height: 32 * (WINDOW_HEIGHT >= 600) + 54 * (WINDOW_HEIGHT < 600)
+			Visible: False
+			Children:
+				TextField@SAVE_TEXTFIELD:
+					Y: 10 * (WINDOW_HEIGHT < 600)
+					Width: PARENT_WIDTH
+					Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+					Type: Filename
+		SheetBarButton@CANCEL_BUTTON:
+			Key: escape
+			X: 20 * (WINDOW_HEIGHT >= 600)
+			Y: (PARENT_HEIGHT - 45) * (WINDOW_HEIGHT >= 600) + 10 * (WINDOW_HEIGHT < 600)
+			Width: 100 * (WINDOW_HEIGHT >= 600) + 110 * (WINDOW_HEIGHT < 600)
+			Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+			Text: button-back
+			Font: Bold
+			Chevron: True
+		Button@DELETE_ALL_BUTTON:
+			X: PARENT_WIDTH - 350 - WIDTH
+			Y: (PARENT_HEIGHT - 45) * (WINDOW_HEIGHT >= 600) + (PARENT_HEIGHT - 54) * (WINDOW_HEIGHT < 600)
+			Width: 100
+			Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+			Text: button-gamesave-browser-panel-delete-all
+			Font: Bold
+		Button@DELETE_BUTTON:
+			X: PARENT_WIDTH - 240 - WIDTH
+			Y: (PARENT_HEIGHT - 45) * (WINDOW_HEIGHT >= 600) + (PARENT_HEIGHT - 54) * (WINDOW_HEIGHT < 600)
+			Width: 100
+			Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+			Text: button-gamesave-browser-panel-delete
+			Font: Bold
+			Key: Delete
+		Button@RENAME_BUTTON:
+			X: PARENT_WIDTH - 130 - WIDTH
+			Y: (PARENT_HEIGHT - 45) * (WINDOW_HEIGHT >= 600) + (PARENT_HEIGHT - 54) * (WINDOW_HEIGHT < 600)
+			Width: 100
+			Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+			Text: button-gamesave-browser-panel-rename
+			Font: Bold
+			Key: F2
+		Button@LOAD_BUTTON:
+			Key: return
+			X: PARENT_WIDTH - WIDTH - 20
+			Y: (PARENT_HEIGHT - 45) * (WINDOW_HEIGHT >= 600) + (PARENT_HEIGHT - 54) * (WINDOW_HEIGHT < 600)
+			Width: 100
+			Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+			Text: button-gamesave-browser-panel-load
+			Font: Bold
+			Visible: False
+		Button@SAVE_BUTTON:
+			Key: return
+			X: PARENT_WIDTH - WIDTH - 20
+			Y: (PARENT_HEIGHT - 45) * (WINDOW_HEIGHT >= 600) + (PARENT_HEIGHT - 54) * (WINDOW_HEIGHT < 600)
+			Width: 100
+			Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+			Text: button-gamesave-browser-panel-save
+			Font: Bold
+			Visible: False
+		TooltipContainer@GAMESAVE_TOOLTIP_CONTAINER:

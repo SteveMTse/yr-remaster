@@ -230,7 +230,7 @@ ChromeLayout:
 	yr|chrome/mainmenu-prerelease-notification.yaml
 	yr|chrome/ingame-infoobjectives.yaml
 	yr|chrome/ingame-infostats.yaml
-	common|chrome/musicplayer.yaml
+	yr|chrome/musicplayer.yaml
 	common|chrome/tooltips.yaml
 	yr|chrome/ingame.yaml
 	yr|chrome/ingame-observer.yaml
@@ -251,7 +251,7 @@ ChromeLayout:
 	common|chrome/settings-input.yaml
 	common|chrome/settings-hotkeys.yaml
 	common|chrome/settings-advanced.yaml
-	common|chrome/credits.yaml
+	yr|chrome/credits.yaml
 	yr|chrome/lobby.yaml
 	yr|chrome/lobby-players.yaml
 	yr|chrome/lobby-options.yaml
@@ -259,20 +259,20 @@ ChromeLayout:
 	common|chrome/lobby-mappreview.yaml
 	common|chrome/lobby-servers.yaml
 	common|chrome/lobby-kickdialogs.yaml
-	common|chrome/multiplayer-browser.yaml
-	common|chrome/multiplayer-browserpanels.yaml
+	yr|chrome/multiplayer-browser.yaml
+	yr|chrome/multiplayer-browserpanels.yaml
 	common|chrome/multiplayer-createserver.yaml
 	common|chrome/multiplayer-directconnect.yaml
 	yr|chrome/map-chooser.yaml
 	common|chrome/connection.yaml
-	common|chrome/replaybrowser.yaml
-	common|chrome/missionbrowser.yaml
+	yr|chrome/replaybrowser.yaml
+	yr|chrome/missionbrowser.yaml
 	common|chrome/confirmation-dialogs.yaml
 	common|chrome/color-picker.yaml
 	common|chrome/dropdowns.yaml
 	common|chrome/editor.yaml
 	common|chrome/playerprofile.yaml
-	common|chrome/gamesave-browser.yaml
+	yr|chrome/gamesave-browser.yaml
 	common|chrome/gamesave-loading.yaml
 	common|chrome/ingame-debuginfo.yaml
 	common|chrome/text-notifications.yaml

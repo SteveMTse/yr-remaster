@@ -1,0 +1,274 @@
+# common's chrome/multiplayer-browser.yaml as of the engine's release-20250330, laid out again by the compact rule of
+# D-279: a screen under 600 of the UI's units high takes the iPhone's server browser, a sheet that fills the screen
+# (D-299), with the way back at its top left and the direct connection and the new game at its top right, the list
+# at the left with the filters, the reload and the players online in the row below it, and the chosen server at the
+# right, its join button at the foot, below the players of a game that has some; its dialogs stay dialogs
+# (docs/design/adaptive-ui.md, docs/design/flat-panels.md). On a screen that isn't compact every widget stands where
+# common has it. The layout expressions count a comparison as 1 where it holds and 0 where it doesn't, so
+# `a * (WINDOW_HEIGHT >= 600) + b * (WINDOW_HEIGHT < 600)` is a on a screen that isn't compact and b on one that is.
+Background@MULTIPLAYER_PANEL:
+	Logic: MultiplayerLogic
+	X: (WINDOW_WIDTH - WIDTH) / 2
+	Y: (WINDOW_HEIGHT - HEIGHT) / 2
+	Width: 900 * (WINDOW_HEIGHT >= 600) + WINDOW_WIDTH * (WINDOW_HEIGHT < 600)
+	Height: 600 * (WINDOW_HEIGHT >= 600) + WINDOW_HEIGHT * (WINDOW_HEIGHT < 600)
+	Children:
+		ColorBackground@SHEET:
+			Logic: ShowOnCompactScreenLogic
+			X: 0 - SAFE_INSET_LEFT
+			Y: 0 - SAFE_INSET_TOP
+			Width: WINDOW_WIDTH + SAFE_INSET_LEFT + SAFE_INSET_RIGHT
+			Height: WINDOW_HEIGHT + SAFE_INSET_TOP + SAFE_INSET_BOTTOM
+			Color: 0B1220
+		Label@TITLE:
+			Y: 16 * (WINDOW_HEIGHT >= 600) + 10 * (WINDOW_HEIGHT < 600)
+			Width: PARENT_WIDTH
+			Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+			Text: label-multiplayer-title
+			Align: Center
+			Font: Bold
+		Container@LABEL_CONTAINER:
+			X: 20
+			Y: 43 * (WINDOW_HEIGHT >= 600) + 62 * (WINDOW_HEIGHT < 600)
+			Width: PARENT_WIDTH * (WINDOW_HEIGHT >= 600) + (PARENT_WIDTH - 224 - 27) * (WINDOW_HEIGHT < 600)
+			Height: PARENT_HEIGHT
+			Children:
+				Label@NAME:
+					X: 5
+					Width: 347 * (WINDOW_HEIGHT >= 600) + (PARENT_WIDTH - 205) * (WINDOW_HEIGHT < 600)
+					Height: 25
+					Text: label-container-server
+					Align: Center
+					Font: Bold
+				Label@PLAYERS:
+					X: 382 * (WINDOW_HEIGHT >= 600) + (PARENT_WIDTH - 195) * (WINDOW_HEIGHT < 600)
+					Width: 85 * (WINDOW_HEIGHT >= 600) + 55 * (WINDOW_HEIGHT < 600)
+					Height: 25
+					Text: label-container-players
+					Font: Bold
+				Label@LOCATION:
+					X: 472 * (WINDOW_HEIGHT >= 600) + (PARENT_WIDTH - 135) * (WINDOW_HEIGHT < 600)
+					Width: 110 * (WINDOW_HEIGHT >= 600) + 80 * (WINDOW_HEIGHT < 600)
+					Height: 25
+					Text: label-container-location
+					Font: Bold
+				Label@STATUS:
+					X: 587 * (WINDOW_HEIGHT >= 600) + (PARENT_WIDTH - 50) * (WINDOW_HEIGHT < 600)
+					Width: 50 * (WINDOW_HEIGHT >= 600) + 45 * (WINDOW_HEIGHT < 600)
+					Height: 25
+					Text: label-container-status
+					Font: Bold
+		LogicTicker@NOTICE_WATCHER:
+		Background@NOTICE_CONTAINER:
+			X: 20
+			Y: 67 * (WINDOW_HEIGHT >= 600) + 90 * (WINDOW_HEIGHT < 600)
+			Width: 675 * (WINDOW_HEIGHT >= 600) + (PARENT_WIDTH - 224) * (WINDOW_HEIGHT < 600)
+			Height: 20
+			Background: dialog2
+			Children:
+				Label@OUTDATED_VERSION_LABEL:
+					X: 5
+					Width: PARENT_WIDTH - 10
+					Height: 20
+					Align: Center
+					Text: label-notice-container-outdated-version
+					Font: TinyBold
+				Label@UNKNOWN_VERSION_LABEL:
+					X: 5
+					Width: PARENT_WIDTH - 10
+					Height: 20
+					Align: Center
+					Text: label-notice-container-unknown-version
+					Font: TinyBold
+				Label@PLAYTEST_AVAILABLE_LABEL:
+					X: 5
+					Width: PARENT_WIDTH - 10
+					Height: 20
+					Align: Center
+					Text: label-notice-container-playtest-available
+					Font: TinyBold
+		ScrollPanel@SERVER_LIST:
+			X: 20
+			Y: 67 * (WINDOW_HEIGHT >= 600) + 90 * (WINDOW_HEIGHT < 600)
+			Width: 675 * (WINDOW_HEIGHT >= 600) + (PARENT_WIDTH - 224) * (WINDOW_HEIGHT < 600)
+			Height: (PARENT_HEIGHT - 122) * (WINDOW_HEIGHT >= 600) + (PARENT_HEIGHT - 154) * (WINDOW_HEIGHT < 600)
+			TopBottomSpacing: 2
+			Children:
+				ScrollItem@HEADER_TEMPLATE:
+					X: 2
+					Width: PARENT_WIDTH - 27
+					Height: 20
+					Background: scrollheader
+					Visible: false
+					Children:
+						Label@LABEL:
+							Font: TinyBold
+							Width: PARENT_WIDTH
+							Height: 20
+							Align: Center
+				ScrollItem@SERVER_TEMPLATE:
+					X: 2
+					Width: PARENT_WIDTH - 27
+					Height: 25 * (WINDOW_HEIGHT >= 600) + 36 * (WINDOW_HEIGHT < 600)
+					EnableChildMouseOver: True
+					Children:
+						LabelWithTooltip@TITLE:
+							X: 5
+							Width: 337 * (WINDOW_HEIGHT >= 600) + (PARENT_WIDTH - 240) * (WINDOW_HEIGHT < 600)
+							Height: PARENT_HEIGHT
+							TooltipContainer: TOOLTIP_CONTAINER
+							TooltipTemplate: SIMPLE_TOOLTIP
+						Image@PASSWORD_PROTECTED:
+							X: 364 * (WINDOW_HEIGHT >= 600) + (PARENT_WIDTH - 213) * (WINDOW_HEIGHT < 600)
+							Y: 6 * (WINDOW_HEIGHT >= 600) + 11 * (WINDOW_HEIGHT < 600)
+							Width: 12
+							Height: 13
+							ImageCollection: lobby-bits
+							TooltipContainer: TOOLTIP_CONTAINER
+							TooltipTemplate: SIMPLE_TOOLTIP
+							TooltipText: image-multiplayer-panel-password-protected-tooltip
+						Image@REQUIRES_AUTHENTICATION:
+							X: 364 * (WINDOW_HEIGHT >= 600) + (PARENT_WIDTH - 213) * (WINDOW_HEIGHT < 600)
+							Y: 6 * (WINDOW_HEIGHT >= 600) + 11 * (WINDOW_HEIGHT < 600)
+							Width: 12
+							Height: 13
+							ImageCollection: lobby-bits
+							TooltipContainer: TOOLTIP_CONTAINER
+							TooltipTemplate: SIMPLE_TOOLTIP
+							TooltipText: image-multiplayer-panel-requires-authentication-tooltip
+						LabelWithTooltip@PLAYERS:
+							X: 382 * (WINDOW_HEIGHT >= 600) + (PARENT_WIDTH - 195) * (WINDOW_HEIGHT < 600)
+							Width: 85 * (WINDOW_HEIGHT >= 600) + 55 * (WINDOW_HEIGHT < 600)
+							Height: PARENT_HEIGHT
+							TooltipContainer: TOOLTIP_CONTAINER
+							TooltipTemplate: SIMPLE_TOOLTIP
+						Label@LOCATION:
+							X: 472 * (WINDOW_HEIGHT >= 600) + (PARENT_WIDTH - 135) * (WINDOW_HEIGHT < 600)
+							Width: 110 * (WINDOW_HEIGHT >= 600) + 80 * (WINDOW_HEIGHT < 600)
+							Height: PARENT_HEIGHT
+						Label@STATUS:
+							X: 587 * (WINDOW_HEIGHT >= 600) + (PARENT_WIDTH - 50) * (WINDOW_HEIGHT < 600)
+							Width: 50 * (WINDOW_HEIGHT >= 600) + 45 * (WINDOW_HEIGHT < 600)
+							Height: PARENT_HEIGHT
+		Label@PROGRESS_LABEL:
+			X: 20
+			Y: (67 + (PARENT_HEIGHT - 119 - HEIGHT) / 2) * (WINDOW_HEIGHT >= 600) + (90 + (PARENT_HEIGHT - 154 - HEIGHT) / 2) * (WINDOW_HEIGHT < 600)
+			Width: 675 * (WINDOW_HEIGHT >= 600) + (PARENT_WIDTH - 224) * (WINDOW_HEIGHT < 600)
+			Height: 25
+			Font: Bold
+			Align: Center
+			Visible: false
+		Container@SELECTED_SERVER:
+			X: PARENT_WIDTH - WIDTH - 20
+			Y: 67 * (WINDOW_HEIGHT >= 600) + 62 * (WINDOW_HEIGHT < 600)
+			Width: 174
+			Height: 280 * (WINDOW_HEIGHT >= 600) + (PARENT_HEIGHT - 72) * (WINDOW_HEIGHT < 600)
+			Children:
+				Background@MAP_BG:
+					Width: PARENT_WIDTH
+					Height: 174 * (WINDOW_HEIGHT >= 600) + 120 * (WINDOW_HEIGHT < 600)
+					Background: dialog3
+					Children:
+						MapPreview@SELECTED_MAP_PREVIEW:
+							X: 1
+							Y: 1
+							Width: PARENT_WIDTH - 2
+							Height: PARENT_HEIGHT - 2
+							TooltipContainer: TOOLTIP_CONTAINER
+				LabelWithTooltip@SELECTED_MAP:
+					Y: 173 * (WINDOW_HEIGHT >= 600) + 119 * (WINDOW_HEIGHT < 600)
+					Width: PARENT_WIDTH
+					Height: 25
+					Font: Bold
+					Align: Center
+					TooltipContainer: TOOLTIP_CONTAINER
+					TooltipTemplate: SIMPLE_TOOLTIP
+				Label@SELECTED_IP:
+					Y: 188 * (WINDOW_HEIGHT >= 600) + 134 * (WINDOW_HEIGHT < 600)
+					Width: PARENT_WIDTH
+					Height: 25
+					Font: Tiny
+					Align: Center
+				Label@SELECTED_STATUS:
+					Y: 204 * (WINDOW_HEIGHT >= 600) + 150 * (WINDOW_HEIGHT < 600)
+					Width: PARENT_WIDTH
+					Height: 25
+					Font: TinyBold
+					Align: Center
+				Label@SELECTED_MOD_VERSION:
+					Y: 217 * (WINDOW_HEIGHT >= 600) + 163 * (WINDOW_HEIGHT < 600)
+					Width: PARENT_WIDTH
+					Height: 25
+					Font: Tiny
+					Align: Center
+				Label@SELECTED_PLAYERS:
+					Y: 230 * (WINDOW_HEIGHT >= 600) + 176 * (WINDOW_HEIGHT < 600)
+					Width: PARENT_WIDTH
+					Height: 25
+					Font: TinyBold
+					Align: Center
+				Container@CLIENT_LIST_CONTAINER:
+					Y: 240 * (WINDOW_HEIGHT >= 600) + 186 * (WINDOW_HEIGHT < 600)
+					Width: PARENT_WIDTH
+					Height: 166 * (WINDOW_HEIGHT >= 600) + (PARENT_HEIGHT - 230) * (WINDOW_HEIGHT < 600)
+				Button@JOIN_BUTTON:
+					Key: return
+					Y: 255 * (WINDOW_HEIGHT >= 600) + (PARENT_HEIGHT - 44) * (WINDOW_HEIGHT < 600)
+					Width: PARENT_WIDTH
+					Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+					Text: button-selected-server-join
+					Font: Bold
+		DropDownButton@FILTERS_DROPDOWNBUTTON:
+			X: 20
+			Y: (PARENT_HEIGHT - HEIGHT - 20) * (WINDOW_HEIGHT >= 600) + (PARENT_HEIGHT - 54) * (WINDOW_HEIGHT < 600)
+			Width: 158
+			Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+			Text: dropdownbutton-multiplayer-panel-filters
+			Font: Bold
+		Button@RELOAD_BUTTON:
+			X: 182
+			Y: (PARENT_HEIGHT - HEIGHT - 20) * (WINDOW_HEIGHT >= 600) + (PARENT_HEIGHT - 54) * (WINDOW_HEIGHT < 600)
+			Width: 26 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+			Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+			Children:
+				Image@IMAGE_RELOAD:
+					X: 5 * (WINDOW_HEIGHT >= 600) + 14 * (WINDOW_HEIGHT < 600)
+					Y: 5 * (WINDOW_HEIGHT >= 600) + 14 * (WINDOW_HEIGHT < 600)
+					Width: 16
+					Height: 16
+					ImageCollection: reload-icon
+					ImageName: enabled
+					IgnoreMouseOver: True
+					Children:
+						LogicTicker@ANIMATION:
+		Label@PLAYER_COUNT:
+			X: 254 * (WINDOW_HEIGHT >= 600) + 236 * (WINDOW_HEIGHT < 600)
+			Y: (PARENT_HEIGHT - HEIGHT - 20) * (WINDOW_HEIGHT >= 600) + (PARENT_HEIGHT - 54) * (WINDOW_HEIGHT < 600)
+			Width: 190 * (WINDOW_HEIGHT >= 600) + (PARENT_WIDTH - 450) * (WINDOW_HEIGHT < 600)
+			Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+			Align: Center
+			Font: Bold
+		Button@DIRECTCONNECT_BUTTON:
+			X: 490 * (WINDOW_HEIGHT >= 600) + (PARENT_WIDTH - 230) * (WINDOW_HEIGHT < 600)
+			Y: (PARENT_HEIGHT - HEIGHT - 20) * (WINDOW_HEIGHT >= 600) + 10 * (WINDOW_HEIGHT < 600)
+			Width: 100
+			Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+			Text: button-multiplayer-panel-directconnect
+			Font: Bold
+		Button@CREATE_BUTTON:
+			X: 595 * (WINDOW_HEIGHT >= 600) + (PARENT_WIDTH - 120) * (WINDOW_HEIGHT < 600)
+			Y: (PARENT_HEIGHT - HEIGHT - 20) * (WINDOW_HEIGHT >= 600) + 10 * (WINDOW_HEIGHT < 600)
+			Width: 100
+			Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+			Text: button-multiplayer-panel-create
+			Font: Bold
+		SheetBarButton@BACK_BUTTON:
+			Key: escape
+			X: (PARENT_WIDTH - WIDTH - 20) * (WINDOW_HEIGHT >= 600)
+			Y: (PARENT_HEIGHT - HEIGHT - 20) * (WINDOW_HEIGHT >= 600) + 10 * (WINDOW_HEIGHT < 600)
+			Width: 174 * (WINDOW_HEIGHT >= 600) + 110 * (WINDOW_HEIGHT < 600)
+			Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+			Text: button-back
+			Font: Bold
+			Chevron: True
+		TooltipContainer@TOOLTIP_CONTAINER:
