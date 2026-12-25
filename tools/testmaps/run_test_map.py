@@ -209,6 +209,8 @@ def app_args(map_name: str) -> list[str]:
 # The input settings that the iOS host gives at every launch (platform/ios/YRHost/Program.cs), which the
 # touch screen's gestures stand for: the classic mouse style's clicks, a drag of the right button that moves
 # the view as far as the fingers go, and a wheel that zooms without a key. Every run turns edge scrolling off.
+# A touch window doesn't copy what the host sets otherwise: lists that scroll as a finger drags their items,
+# which it sets in code (D-275), and an iPad's first UI scale.
 IOS_HOST_INPUT = (
     "Game.UseClassicMouseStyle=True",
     "Game.UseAlternateScrollButton=False",

@@ -135,8 +135,9 @@ namespace OpenRA.Mods.YR.Tests
 			Assert.That(File.Exists(MarkPath), Is.False);
 		}
 
-		// The main menu's Load game panel can delete or rename the save while the menu waits behind it, so Continue looks
-		// for the game again as it is chosen.
+		// The main menu's Load game panel can delete or rename the save while the menu waits behind it, so the menu looks
+		// for the game again as it shows again, and Continue as its button is tapped, which forgets a save that has gone
+		// with its mark.
 		[TestCase(false)]
 		[TestCase(true)]
 		public void ASaveThatGoesOnceTheMenuFoundItIsForgottenWithItsMark(bool renamed)
