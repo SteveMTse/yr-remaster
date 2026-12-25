@@ -18,9 +18,10 @@ _Claude Code updates this file at the end of every session and every milestone._
   CI's checks on its own, and so did their merge with `main`.
 - **In a draft PR (#126):** M13f2 (`m13f2-placing-menu`), the rest of the iOS layouts that Wenbo picked (D-291):
   placing by drag, then confirm (D-293), and main menu 2 with its Continue entry (D-294, D-295), on the Mac as
-  well, after the Mac's board (D-297). It waits for its device runs, which wait for Wenbo to unlock the iPhone and
-  the iPad with Auto-Lock off, and for the lead session's check of the Mac's menu. GitHub runs no CI while the
-  account's free Actions minutes for December are spent: CI's checks ran on this Mac, on every commit.
+  well, after the Mac's board (D-297). It waits for its device runs, which wait for a new build with `main`'s M11e
+  and for Wenbo to unlock the iPhone and the iPad with Auto-Lock off, and for the lead session's verdict on the
+  Mac's menu, whose review is answered. GitHub runs no CI while the account's free Actions minutes for December are
+  spent: CI's checks ran on this Mac, on every commit.
 - **Next:** M13g, from Wenbo's two requests of 24 December: the iOS version made for the touch screen, and the
   iPhone Duo's outer screen with buttons and menus of its own; the HUD and the panels without red; then the
   import's runs, which wait for a restart of the Mac and for the game's folder in iCloud Drive. Three of its
