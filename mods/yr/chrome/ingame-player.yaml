@@ -3,8 +3,9 @@
 # (docs/design/adaptive-ui.md). On a screen that isn't compact every widget stands where ra2 has it. The layout
 # expressions count a comparison as 1 where it holds and 0 where it doesn't, so
 # `a * (WINDOW_HEIGHT >= 600) + b * (WINDOW_HEIGHT < 600)` is a on a screen that isn't compact and b on one that is.
-# On a compact screen under 700 wide, the closed screen of a foldable iPhone, the support powers and their timers
-# stand below touch.yaml's strip of control groups, where `+ c * (WINDOW_WIDTH < 700)` adds c (D-287).
+# On a screen under 700 wide, where `+ c * (WINDOW_WIDTH < 700)` adds c, the classic HUD's support powers and their
+# timers stand 54 lower, below the row that touch.yaml's strip of control groups took on a foldable iPhone's closed
+# screen (D-287); only the touch HUD shows the strip since D-292.
 # On a touch screen (`TOUCH_LAYOUT`, D-292) the HUD is ingame-touch-hud.yaml's, where
 # `a * (1 - TOUCH_LAYOUT) + b * TOUCH_LAYOUT` is b, and the support powers and their timers stand 4 below touch.yaml's
 # strip of control groups, right of the minimap. On the closed screen, where a button opens the groups in a pad

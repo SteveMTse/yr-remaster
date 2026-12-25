@@ -10,6 +10,8 @@
 #endregion
 
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using NUnit.Framework;
 using OpenRA.Mods.YR.Widgets;
 using OpenRA.Primitives;
@@ -181,21 +183,22 @@ namespace OpenRA.Mods.YR.Tests
 		}
 
 		[Test]
-		public void TheSupportPowersStayBelowTheStripThroughAFold()
+		public void TheSupportPowersKeepTheirPlacesThroughAFold()
 		{
-			// mods/yr/chrome/ingame-player.yaml's Y of the support powers, which TouchControls puts below the strip:
-			// at 208 on the closed screen, where the strip stands below the credits, and 56 on the open one.
-			const string Y = "(10 + 54 * (WINDOW_WIDTH < 700)) * (1 - TOUCH_LAYOUT) + (56 * (WINDOW_HEIGHT >= 600) "
-				+ "+ 58 * (WINDOW_HEIGHT < 600) + 150 * (WINDOW_WIDTH < 700)) * TOUCH_LAYOUT";
+			// The touch HUD's support powers (mods/yr/chrome/ingame-player.yaml): at 148 on the closed screen, below the
+			// credits, as a button opens the groups in a pad there, and at 56 on the open one, below the strip.
+			var path = Path.Combine(TestContext.CurrentContext.TestDirectory, "fixtures", "yr", "ingame-player.yaml");
+			var y = MiniYaml.FromFile(path).Single(n => n.Key == "Container@PLAYER_WIDGETS").Value.NodeWithKey("Children").Value
+				.NodeWithKey("Container@SUPPORT_POWERS").Value.NodeWithKey("Y").Value.Value;
 			var closed = new WindowLayout(new Size(678, 466), new Rectangle(60, 0, 560, 432), true);
 			var open = new WindowLayout(new Size(951, 669), new Rectangle(0, 0, 951, 635), true);
-			var powers = Make("12", Y, "48", "200", 12, 208, 48, 200);
+			var powers = Make("12", y, "48", "200", 12, 148, 48, 200);
 
 			WidgetRelayout.Relayout(powers, closed, open);
 			Assert.That(powers.Bounds.Y, Is.EqualTo(56));
 
 			WidgetRelayout.Relayout(powers, open, closed);
-			Assert.That(powers.Bounds.Y, Is.EqualTo(208));
+			Assert.That(powers.Bounds.Y, Is.EqualTo(148));
 		}
 
 		static ContainerWidget Make(string x, string y, string width, string height, int left, int top, int w, int h)
