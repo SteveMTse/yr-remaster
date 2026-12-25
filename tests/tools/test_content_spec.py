@@ -1073,10 +1073,12 @@ def test_real_yr_mod_definitions() -> None:
     base = ["expandmd01.mix", "langmd.mix", "language.mix", "ra2.mix", "ra2md.mix"]
     music = ["theme.mix", "thememd.mix"]
     missions = ["maps01.mix", "maps02.mix", "mapsmd03.mix"]
+    films = ["movies01.mix", "movies02.mix", "movmd03.mix"]
     assert files == sorted(
         [content_spec.ContentFile(name, "base", True, ("origin",)) for name in base]
         + [content_spec.ContentFile(name, "music", False, ("origin",)) for name in music]
-        + [content_spec.ContentFile(name, "missions", False, ("origin",)) for name in missions],
+        + [content_spec.ContentFile(name, "missions", False, ("origin",)) for name in missions]
+        + [content_spec.ContentFile(name, "films", False, ("origin",)) for name in films],
         key=lambda file: file.name,
     )
 

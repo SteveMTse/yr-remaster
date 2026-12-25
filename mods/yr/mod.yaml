@@ -85,6 +85,10 @@ FileSystem: ContentInstallerFileSystem
 		~maps01.mix
 		~maps02.mix
 		~mapsmd03.mix
+		# The films of both games (docs/design/bink-films.md).
+		~movies01.mix
+		~movies02.mix
+		~movmd03.mix
 		expandmd01.mix
 		# Yuri's Revenge keeps its own sound bank, named as Red Alert 2's, in audiomd.mix. Mounted by its plain name
 		# above, audio.bag is Red Alert 2's: audiomd.mix isn't mounted yet there.
