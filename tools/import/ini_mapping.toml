@@ -388,6 +388,14 @@ traits = [
 ]
 lists = ["InfantryTypes", "VehicleTypes"]
 
+# What the original calls insignificant doesn't keep its owner in the game: a player left with only such
+# things is beaten (D-403).
+[[removal]]
+ini = "Insignificant"
+removes_if = true
+traits = ["MustBeDestroyed"]
+lists = ["InfantryTypes", "VehicleTypes", "AircraftTypes", "BuildingTypes"]
+
 # A unit immune to radiation takes no harm from it (D-157).
 [[removal]]
 ini = "ImmuneToRadiation"
