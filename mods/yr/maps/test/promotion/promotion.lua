@@ -14,7 +14,9 @@
                             destroys, but keeps the ranks that a mission gives;
      elite-not-stacked      an elite rifleman's shot takes the elite rank's bonus alone, not the veteran's too;
      sight-grows            a rifleman sees further at each rank, and an elite one by the elite rank's share alone;
-     heals-from-veteran     a hurt rookie doesn't heal, and a veteran whose abilities say so does.
+     heals-from-veteran     a hurt rookie doesn't heal, and a veteran whose abilities say so does;
+     garrison-earns-rank    a rifleman in a battle bunker becomes a veteran by what he destroys from inside it, as
+                            in the original (a friend of Wenbo's saw no one promoted, 25 December).
    Each case runs after the last and its verdict starts the next, so a failed case stops the later ones. The map's
    rules and weapons fix every worth, bonus and damage that the cases check.
 ]]
@@ -27,6 +29,8 @@ UntrainableCell = CPos.New(60, 6)
 NotStackedCell = CPos.New(80, 6)
 HealsCell = CPos.New(100, 6)
 SightCell = CPos.New(90, 20)
+BunkerCell = CPos.New(60, 20)
+FiresFromBunker = CVec.New(5, 1)
 FiresFrom = CVec.New(-3, 0)
 
 -- A shot's damage before the rank's bonus.
@@ -254,12 +258,32 @@ RunHealsFromVeteran = function(onDone)
 	end)
 end
 
+-- A rifleman walks into the bunker beside him within this.
+EnterTimeout = DateTime.Seconds(10)
+
+RunGarrisonEarnsRank = function()
+	local case = "garrison-earns-rank"
+	local bunker = Actor.Create("nabnkr", true, { Owner = Tester, Location = BunkerCell })
+	local rifleman = Place("e1", Tester, BunkerCell + CVec.New(-2, 0))
+	TestMap.Look(BunkerCell)
+	Trigger.AfterDelay(SettleDelay, function()
+		rifleman.Garrison(bunker)
+		TestMap.WaitFor(case, function() return not rifleman.IsInWorld end, EnterTimeout, function()
+			KillAll(case, bunker, { "civ1", "engineer" }, BunkerCell + FiresFromBunker, function()
+				HasLevel(case, rifleman, 1, "the rifleman became a veteran by what he destroyed from the bunker",
+					function() end)
+			end)
+		end, "the rifleman didn't enter the bunker")
+	end)
+end
+
 WorldLoaded = function()
 	TestMap.Start("promotion", {
 		"veteran-at-its-worth", "elite-at-twice", "untrainable-stays", "elite-not-stacked", "sight-grows",
-		"heals-from-veteran"
+		"heals-from-veteran", "garrison-earns-rank"
 	})
 	TestMap.RunInTurn({
-		RunVeteranAtItsWorth, RunEliteAtTwice, RunUntrainableStays, RunEliteNotStacked, RunSightGrows, RunHealsFromVeteran
+		RunVeteranAtItsWorth, RunEliteAtTwice, RunUntrainableStays, RunEliteNotStacked, RunSightGrows, RunHealsFromVeteran,
+		RunGarrisonEarnsRank
 	})
 end
