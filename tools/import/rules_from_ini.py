@@ -97,7 +97,7 @@ _FLAG_INHERIT_ROW_KEYS = frozenset({"ini", "list", "inherits_if", "default", "ke
 
 
 _GENERAL_ROW_KEYS = frozenset({"ini", "trait", "field", "conversion"})
-_GENERAL_ROW_OPTIONAL = frozenset({"with_trait", "section", "actor"})
+_GENERAL_ROW_OPTIONAL = frozenset({"with_trait", "without_trait", "section", "actor"})
 _GENERAL_TYPES_ROW_KEYS = frozenset({"keys", "trait", "field"})
 _GENERAL_TYPES_ROW_OPTIONAL = frozenset({"counts", "having", "section", "actor"})
 # How a `[[general]]` row that names an actor asks for every instance of a trait.
@@ -425,9 +425,10 @@ class GeneralRow:
 
     Every mapped actor whose resolved rules have exactly `trait` takes the key's value as `field`, as the
     dominator's power takes how far it reaches. A row may name a second trait, `with_trait`, that an actor
-    must also have, so that the row sets only those actors, or name the one `actor` it sets, mapped by a
-    list or not, as the psychic reveal's camera takes how far it sees. Such a row's trait may end in `@*`,
-    for each of the actor's instances of it, as every queue of the player's takes its pace.
+    must also have, so that the row sets only those actors, or one, `without_trait`, that it must not have,
+    as a harvester that is no slave takes how far it looks for ore; or name the one `actor` it sets, mapped
+    by a list or not, as the psychic reveal's camera takes how far it sees. Such a row's trait may end in
+    `@*`, for each of the actor's instances of it, as every queue of the player's takes its pace.
     """
 
     ini: str
@@ -435,6 +436,7 @@ class GeneralRow:
     field: str
     conversion: str
     with_trait: str | None = None
+    without_trait: str | None = None
     section: str = "General"
     actor: str | None = None
 
@@ -1081,6 +1083,7 @@ def _general_rows(data: dict[str, object]) -> tuple[GeneralRow, ...]:
             field=_text(entry, "field", where),
             conversion=_conversion(entry, where),
             with_trait=_text(entry, "with_trait", where) if "with_trait" in entry else None,
+            without_trait=_text(entry, "without_trait", where) if "without_trait" in entry else None,
             section=_text(entry, "section", where) if "section" in entry else "General",
             actor=_text(entry, "actor", where) if "actor" in entry else None,
         )
@@ -1090,6 +1093,10 @@ def _general_rows(data: dict[str, object]) -> tuple[GeneralRow, ...]:
         if row.actor is None and row.trait.endswith(_EVERY_INSTANCE):
             raise RulesImportError(
                 f"mapping: general: {row.trait} without the actor whose instances it means"
+            )
+        if row.actor is not None and row.without_trait is not None:
+            raise RulesImportError(
+                f"mapping: general: {row.ini} names both an actor and a trait it must not have"
             )
     return rows
 
@@ -2628,9 +2635,10 @@ def _import_general(
     """Import each `[[general]]` row's key from its section into the actors that have its trait (D-059) and
     don't lose it with a removal, as `traits` tells.
 
-    A row that names `with_trait` sets only the actors whose node also has that trait, and one that names an
-    `actor` sets only that actor (D-096). Where the files lack the section or the key, the field keeps its
-    hand-written value, and the import says so.
+    A row that names `with_trait` sets only the actors whose node also has that trait, one that names
+    `without_trait` only those whose node doesn't, and one that names an `actor` sets only that actor (D-096).
+    Where the files lack the section or the key, the field keeps its hand-written value, and the import says
+    so.
     """
     for row in mapping.general_rows:
         whom = f"every {row.trait}" if row.actor is None else f"{row.actor}'s {row.trait}"
@@ -2646,6 +2654,8 @@ def _import_general(
         sets_one = False
         for actor_key, _, node in _mapped_actors(rules, mapping, actors):
             if row.with_trait is not None and row.with_trait not in node.nodes:
+                continue
+            if row.without_trait is not None and row.without_trait in node.nodes:
                 continue
             trait_node = traits.left(actor_key, node, row.trait)
             if trait_node is None:
@@ -2674,6 +2684,8 @@ def _sets_nothing(row: GeneralRow | RangeBonusRow) -> str:
     needed = row.trait
     if isinstance(row, GeneralRow) and row.with_trait is not None:
         needed += f" and {row.with_trait}"
+    if isinstance(row, GeneralRow) and row.without_trait is not None:
+        needed += f" without {row.without_trait}"
     return f"[{row.section}] {row.ini}: no mapped actor has {needed}, so it sets nothing"
 
 

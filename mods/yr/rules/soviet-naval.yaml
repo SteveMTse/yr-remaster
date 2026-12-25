@@ -72,3 +72,8 @@ dmisl:
 vlad:
 	Inherits: dred
 	-Buildable:
+
+# Upstream lets the submarine go uncounted, so that one hidden at sea keeps no one in a game; the original counts it
+# where the game isn't short (D-403). In a short game no unit counts anyway.
+sub:
+	MustBeDestroyed:

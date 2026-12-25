@@ -4676,3 +4676,63 @@ Rejected: larger dialogs (4B), not picked; a logic that lays common's panels out
 each panel its rows; a second back button of yr's own, which the engine's panel logics wouldn't wire.
 Consequences: seven more copies to bring an engine update over by hand; the back button's look follows the screen's
 class at each frame, so a Duo that folds turns it as the panel relays out.
+
+## D-401 — The deploy button deploys a mixed selection's undeployed units first (2026-12-25, M11g)
+Context: a friend of Wenbo's who played the Mac version found that a group of infantry of which some had deployed
+swapped on the deploy key: those deployed stood up, the others deployed, and the group could never stand deployed
+together. The engine's command bar gives every selected unit the same deploy order, and `GrantConditionOnDeploy`
+toggles; the original deploys the rest first and only undeploys a group that has all deployed.
+Decision: a chrome logic of ours, `MixedSelectionDeployLogic`, listed after `CommandBarLogic` on the command bar of
+both layouts, takes over the deploy button's click, through which its key goes too. Only the toggles decide: where
+some would deploy their units and others undeploy theirs, every order goes but those that undeploy; any other
+selection goes on to the engine's click. An order that is no toggle's, a transport's unloading or an aircraft's
+return, never makes a selection mixed and is always given, so that a transport in a drag-box can't keep a group
+deployed. A unit undeploys on the order if its toggle has deployed or is deploying, since a deploy under way
+finishes first. A press with Shift, which queues, goes to the engine: a queued order acts on the state a unit will
+be in by then.
+Rejected: an engine patch to `CommandBarLogic`, which would need a deploy state on `IIssueDeployOrder` that the
+engine's other deployers, one-way, have no use for; and a copy of the command bar's logic, a few hundred lines to
+change a few.
+Consequences: a mixed selection's press flashes the button as the engine's does, by the command bar's own
+`HighlightOnButtonPress`. A unit standing up counts as one the order deploys again, which needed the engine to say
+so (D-404). `mixed-deploy` presses the real button twice, with an empty IFV among the selection.
+
+## D-402 — Harvesters look for ore as far as the original's scans say (2026-12-25, M11g)
+Context: the same friend found harvesters that "keep going to dig where there is nothing": once a field ran out,
+the engine's harvester looked only 12 cells around the last cell it took ore from and 24 around its refinery, and
+waited at the empty field where all the ore left was further out. The original's `[General]` has both of a
+harvester's scans, `TiberiumShortScan` and `TiberiumLongScan`, which our import left out.
+Decision: two `[[general]]` rows import them into `Harvester`'s `SearchFromHarvesterRadius` and
+`SearchFromProcRadius`, both in cells, for every harvester that is no slave, through a new row option,
+`without_trait`: a slave keeps its own scan around its miner, `SlaveMinerSlaveScan`.
+Rejected: a search of the whole map, which the original doesn't do and which would send a harvester across it;
+and a harvester of ours that searches from where it stands instead of its refinery, an engine change for a
+difference no one has seen.
+Consequences: a harvester whose field runs out goes on to the nearest ore within the original's reach; beyond
+it, it waits as the original's does.
+
+## D-403 — What keeps a player in the game is the original's (2026-12-25, M11g)
+Context: the same friend found an enemy that "wouldn't surrender" with two gun turrets left and every unit dead.
+In the original a defence is a building like any other and keeps its owner in, in a short game or a long one,
+unless its section says `Insignificant`, as its rules say of no defence; our conquest already did the same. What
+differed: the import ignored `Insignificant`, so a type the original leaves uncounted still kept its owner in
+here, and upstream's submarine went uncounted where the original counts it in a long game.
+Decision: a `[[removal]]` row takes `MustBeDestroyed` away from every type whose section says `Insignificant`,
+and the submarine counts again. `conquest` gains `defences-hold`: a side left with two defences stays in until
+they fall. The types the original counts that no player builds stay uncounted, as before; a mission decides who
+has lost by its script.
+Rejected: having a beaten AI surrender, which the original never does; and leaving defences out of the count,
+which would end games the original lets go on.
+Consequences: the friend's game went as the original's would; the answer is to destroy the turrets.
+
+## D-404 — A deploy toggle that is undeploying says so (2026-12-25, M11g)
+Context: the second review of D-401 found that the engine's `GrantConditionOnDeploy` sets its state to
+`Deploying` when its unit starts to undeploy, as when it starts to deploy, though the state has an `Undeploying`
+that the deploy activity and a new actor's init already handle. A unit standing up thus seemed to be deploying,
+and the deploy button's mixed selection held it back, though the order deploys it again once it has stood up.
+Decision: engine patch 0138 sets `Undeploying` there. Every other reader of the state in the engine and in our
+code treats the two moving states alike or asks only whether the unit is undeployed, so the simulation doesn't
+change; the scripts' `DeployState` now says `Undeploying` while the unit stands up.
+Rejected: telling the two apart in our logic by the trait's condition tokens, which are private, or by the
+animation, which not every toggle has; and leaving the case as a known gap, when the fix is one line and
+upstream-able.

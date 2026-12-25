@@ -6,10 +6,13 @@
    It plays itself. Run
      tools/testmaps/run_test_map.py conquest
    which starts the game on this map and prints the "TEST conquest" lines of the lua log.
-   Tester holds a power plant. Enemy holds a construction yard, a power plant, barracks and a tesla coil, with two
-   soldiers, a tank, a harvester and an airship in the air. Rival holds a power plant and a construction vehicle
-   that never deploys. Every side holds its fire, so only the script destroys anything.
-     units-dont-count  once every building of Enemy's is destroyed, Enemy is out within two seconds, though all its
+   Tester holds a power plant. Enemy holds a construction yard, a power plant, barracks, a tesla coil and a sentry
+   gun, with two soldiers, a tank, a harvester and an airship in the air. Rival holds a power plant and a
+   construction vehicle that never deploys. Every side holds its fire, so only the script destroys anything.
+     defences-hold     once every building of Enemy's but its two defences is destroyed, Enemy is still in three
+                       seconds later: the original counts a defence as a building, and a friend of Wenbo's found an
+                       enemy kept in by two of them (25 December);
+     units-dont-count  once its defences are destroyed too, Enemy is out within two seconds, though all its
                        units were alive as the tick that put it out began, and Tester has not won yet: Rival is
                        still in;
      mcv-holds-on      once Rival's power plant is destroyed too, Rival is still in three seconds later, kept in by
@@ -30,8 +33,12 @@ EnemyBuildingCells =
 	{ "nacnst", CPos.New(60, 4) },
 	{ "napowr", CPos.New(67, 4) },
 	{ "nahand", CPos.New(73, 4) },
-	{ "tesla", CPos.New(79, 4) }
+	{ "tesla", CPos.New(79, 4) },
+	{ "nalasr", CPos.New(85, 4) }
 }
+
+-- The buildings of Enemy's that are defences, whose places in the list above come last.
+EnemyDefenceCount = 2
 EnemyUnitCells =
 {
 	{ "e2", CPos.New(62, 11) },
@@ -51,7 +58,7 @@ HoldTime = DateTime.Seconds(3)
 -- What the win and loss triggers have seen, the case that is running and the event it waits for.
 Out = { }
 TesterWon = false
-Current = "units-dont-count"
+Current = "defences-hold"
 Waiting = nil
 
 -- The units whose lives a case watches, and how many of them were alive as the latest tick began: the tick that
@@ -141,6 +148,24 @@ WaitForEvent = function(case, event, expected, limit, onEvent)
 	end)
 end
 
+DefencesHold = function(buildings, onDone)
+	local case = "defences-hold"
+	Current = case
+	for i = 1, #buildings - EnemyDefenceCount do
+		buildings[i].Kill()
+	end
+
+	Trigger.AfterDelay(HoldTime, function()
+		if Out.Enemy then
+			TestMap.Report(case, false, "Enemy out with its defences standing")
+			return
+		end
+
+		TestMap.Report(case, true, "Enemy still in " .. Ticks(HoldTime) .. " with only its defences left")
+		onDone()
+	end)
+end
+
 UnitsDontCount = function(buildings, units, onDone)
 	local case = "units-dont-count"
 	Current = case
@@ -162,7 +187,7 @@ UnitsDontCount = function(buildings, units, onDone)
 			return
 		end
 
-		TestMap.Report(case, true, "out " .. Ticks(ticks) .. " after its buildings, with all " .. #units
+		TestMap.Report(case, true, "out " .. Ticks(ticks) .. " after its defences, with all " .. #units
 			.. " units alive as the tick began")
 		onDone()
 	end)
@@ -206,7 +231,7 @@ Tick = function()
 end
 
 WorldLoaded = function()
-	TestMap.Start("conquest", { "units-dont-count", "mcv-holds-on", "victory" })
+	TestMap.Start("conquest", { "defences-hold", "units-dont-count", "mcv-holds-on", "victory" })
 	TestMap.Look(CPos.New(70, 6))
 
 	Trigger.OnPlayerLost(Enemy, function()
@@ -231,6 +256,7 @@ WorldLoaded = function()
 	-- Actors a script creates join the world only at the end of the tick.
 	Trigger.AfterDelay(DateTime.Seconds(1), function()
 		TestMap.RunInTurn({
+			function(next) DefencesHold(buildings, next) end,
 			function(next) UnitsDontCount(buildings, units, next) end,
 			function(next) McvHoldsOn(rivalPlant, next) end,
 			function() Victory(rivalVehicle) end
