@@ -5,10 +5,11 @@
 # `a * (WINDOW_HEIGHT >= 600) + b * (WINDOW_HEIGHT < 600)` is a on a screen that isn't compact and b on one that is.
 # On a compact screen under 700 wide, the closed screen of a foldable iPhone, the support powers and their timers
 # stand below touch.yaml's strip of control groups, where `+ c * (WINDOW_WIDTH < 700)` adds c (D-287).
-# On a touch screen (`TOUCH_LAYOUT`, D-292) the HUD is ingame-touch-hud.yaml's, and the support powers and their
-# timers stand below the strip, right of the minimap or on the closed screen at the left edge, where
-# `a * (1 - TOUCH_LAYOUT) + b * TOUCH_LAYOUT` is b. Their Y is where TouchControls puts them, below the strip (its
-# BelowStrip), so that a fold's relayout moves them from the right place.
+# On a touch screen (`TOUCH_LAYOUT`, D-292) the HUD is ingame-touch-hud.yaml's, where
+# `a * (1 - TOUCH_LAYOUT) + b * TOUCH_LAYOUT` is b, and the support powers and their timers stand 4 below touch.yaml's
+# strip of control groups, right of the minimap. On the closed screen, where a button opens the groups in a pad
+# (D-300), they stand at the left edge 6 below the credits, where `+ c * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)`
+# adds c.
 Container@PLAYER_WIDGETS:
 	Logic: LoadIngameChatLogic
 	Children:
@@ -25,8 +26,8 @@ Container@PLAYER_WIDGETS:
 		LogicTicker@SIDEBAR_TICKER:
 		Container@SUPPORT_POWERS:
 			Logic: SupportPowerBinLogic
-			X: (10 * (WINDOW_HEIGHT >= 600) + 54 * (WINDOW_HEIGHT < 600)) * (1 - TOUCH_LAYOUT) + (264 * (WINDOW_HEIGHT >= 600) + 164 * (WINDOW_HEIGHT < 600) - 152 * (WINDOW_WIDTH < 700)) * TOUCH_LAYOUT
-			Y: (10 + 54 * (WINDOW_WIDTH < 700)) * (1 - TOUCH_LAYOUT) + (56 * (WINDOW_HEIGHT >= 600) + 58 * (WINDOW_HEIGHT < 600) + 150 * (WINDOW_WIDTH < 700)) * TOUCH_LAYOUT
+			X: (10 * (WINDOW_HEIGHT >= 600) + 54 * (WINDOW_HEIGHT < 600)) * (1 - TOUCH_LAYOUT) + (264 * (WINDOW_HEIGHT >= 600) + 164 * (WINDOW_HEIGHT < 600) - 152 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)) * TOUCH_LAYOUT
+			Y: (10 + 54 * (WINDOW_WIDTH < 700)) * (1 - TOUCH_LAYOUT) + (56 * (WINDOW_HEIGHT >= 600) + 58 * (WINDOW_HEIGHT < 600) + 90 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)) * TOUCH_LAYOUT
 			Children:
 				SupportPowers@SUPPORT_PALETTE:
 					IconSize: 60, 48
@@ -48,8 +49,8 @@ Container@PLAYER_WIDGETS:
 							ImageCollection: sidebar
 							ImageName: background-supportoverlay
 		SupportPowerTimer@SUPPORT_POWER_TIMER:
-			X: (80 * (WINDOW_HEIGHT >= 600) + 124 * (WINDOW_HEIGHT < 600)) * (1 - TOUCH_LAYOUT) + (334 * (WINDOW_HEIGHT >= 600) + 234 * (WINDOW_HEIGHT < 600) - 152 * (WINDOW_WIDTH < 700)) * TOUCH_LAYOUT
-			Y: (10 + 54 * (WINDOW_WIDTH < 700)) * (1 - TOUCH_LAYOUT) + (56 * (WINDOW_HEIGHT >= 600) + 58 * (WINDOW_HEIGHT < 600) + 150 * (WINDOW_WIDTH < 700)) * TOUCH_LAYOUT
+			X: (80 * (WINDOW_HEIGHT >= 600) + 124 * (WINDOW_HEIGHT < 600)) * (1 - TOUCH_LAYOUT) + (334 * (WINDOW_HEIGHT >= 600) + 234 * (WINDOW_HEIGHT < 600) - 152 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)) * TOUCH_LAYOUT
+			Y: (10 + 54 * (WINDOW_WIDTH < 700)) * (1 - TOUCH_LAYOUT) + (56 * (WINDOW_HEIGHT >= 600) + 58 * (WINDOW_HEIGHT < 600) + 90 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)) * TOUCH_LAYOUT
 			Order: Descending
 		# The command bar, the stance bar and the sidebar: ra2's classic HUD below, or on a touch screen the touch
 		# HUD of ingame-touch-hud.yaml (docs/design/ios-layouts.md).

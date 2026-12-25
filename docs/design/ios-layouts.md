@@ -106,7 +106,8 @@ Sizes in points; every target is at least 44 by 44:
   folds the tabs). Closing at a tap on the world too would take that tap from the world or need it twice.
 - **The control groups' strip** begins right of the minimap at the top, or on the closed Duo below the credits, where
   the menu leaves it too little room at the top; the support powers and their timers stand below it (the touch
-  controls' `BelowStrip`).
+  controls' `BelowStrip`). M13g2 folds the closed Duo's groups into a pad behind a Groups button, and the support
+  powers' places become the chrome's ("The closed Duo's groups", D-300).
 - **The world** keeps the whole screen, under the safe area's edges too (D-285): the HUD stands over it. A finger on
   any part of it is the HUD's; elsewhere it is the world's.
 
@@ -296,7 +297,8 @@ dimmer. A line below the pad says what a key does.
   pick can't take, becomes a second tap.
 - **A hold on a key** makes the selection that group, as the strip's hold does, and folds the pad.
 - **The Groups button again** folds the pad without a pick. A tap on the world leaves it open, as the "more"
-  commands stay open (`FlyoutLogic`): closing it would take that tap from the world.
+  commands stay open (`FlyoutLogic`): closing it would take that tap from the world. The pad opens where the "more"
+  commands do, so opening either folds the other.
 - **The support powers** and their timers stand at the left edge below the credits, where the strip was below them
   before: four of them fit above the build bar there, where below the strip the fourth met it. On the other touch
   screens they stay below the strip. Their places are the chrome's on every screen, so the touch controls' trait no
@@ -445,13 +447,16 @@ class ResumableGame
 class MapPreview { public string RequiresMod { get; } }   // map.yaml's RequiresMod
 class Game { static string ChooseShellmap(); }             // among the running mod's own shellmaps, where it has any
 
-// The strip of groups, or on the closed Duo the Groups button and its pad (D-300)
+// The strip of groups, or on the closed Duo the Groups button and its pad (D-300). Logic args: Spacing, the strip's
+// gap; OtherFlyouts, the buttons of flyouts that opening the pad folds and whose opening folds it
 class ControlGroupStripLogic : ChromeLogic, INotifyRelayout
 {
 	public static bool FoldsGroups(int width, int height);          // compact and narrow: the closed Duo
 	public static int GroupsInUse(IReadOnlyList<int> unitCounts);
 	public static bool ShowsGroup(IReadOnlyCollection<uint> selection, IReadOnlyCollection<uint> group);   // a second tap
+	public static int2 PadPlace(int group, Size key, int gap);      // rows of five from the top left
 }
+static class CompactScreen { public const int NarrowWidth = 700; }   // D-287's narrow screens
 class ControlGroupButtonWidget : ButtonWidget   // + GetUnitCount, ShowsCount: a pad's key draws its units' count
 
 // The HUD's flat buttons (D-301)
@@ -540,8 +545,9 @@ M13g2's:
   does, in the Mac's own window and at the four screens' sizes: the base above the preview's caption, the patrols that
   have left their first places and the miner that has brought ore home, which its script checks. The real menu, on the
   Mac and in the device tests' pictures, shows the map that the engine chose.
-- **`touch-hud` and `touch-hud-regular`** at the three sizes, with new steps on the closed Duo: the Groups button opens
-  the pad, a hold on a key puts the selection in it, a tap on the key selects it and folds the pad, and a tap on the
-  button folds it without a pick.
+- **`touch-hud` and `touch-hud-regular`** at the three sizes, and a drawn test map of the closed Duo's groups,
+  `touch-groups`: the Groups button opens the pad, a hold on a key puts the selection in it, a tap on the key selects
+  it and folds the pad, a second tap on it shows the group, the button folds the pad without a pick, and the "more"
+  commands fold it as it folds them.
 - **The device tests** on Wenbo's iPhone and iPad, and the frame rate and memory measured again with
   `PerformanceTests`.

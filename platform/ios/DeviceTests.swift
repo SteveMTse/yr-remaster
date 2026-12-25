@@ -617,13 +617,14 @@ struct GameScreen {
 			x: margin, y: margin, width: isNarrow ? 124 : isCompact ? 148 : 240, height: isNarrow ? 86 : isCompact ? 108 : 170)
 	}
 
-	/// The control groups' strip's top left corner: right of the minimap at the top, or on a closed iPhone Duo below
-	/// the credits.
+	/// The control groups' strip's top left corner, right of the minimap at the top. A closed iPhone Duo shows its
+	/// Groups button there instead, as high as an iPhone's strip, which opens the groups in a pad below it (D-300).
 	var strip: CGPoint {
-		isNarrow ? CGPoint(x: 12, y: 160) : isCompact ? CGPoint(x: 164, y: 10) : CGPoint(x: 264, y: 16)
+		isNarrow ? CGPoint(x: 144, y: 12) : isCompact ? CGPoint(x: 164, y: 10) : CGPoint(x: 264, y: 16)
 	}
 
-	/// The strip's bottom, from the app's top, with a few points to spare: the world below it is clear.
+	/// The strip's bottom, or the Groups button's, from the app's top, with a few points to spare: the world below
+	/// it is clear.
 	var stripBottom: CGFloat {
 		area.minY + strip.y + (isCompact ? 44 : 36) + 6
 	}

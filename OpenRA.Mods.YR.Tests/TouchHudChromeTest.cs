@@ -11,20 +11,29 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
 using OpenRA.Mods.YR.Widgets;
+using OpenRA.Mods.YR.Widgets.Logic;
+using OpenRA.Primitives;
 
 namespace OpenRA.Mods.YR.Tests
 {
 	/// <summary>
-	/// The touch HUD's chrome (docs/design/ios-layouts.md, "The touch HUD's flat buttons"; D-301): its buttons have the
-	/// HUD's flat frames and its icons are line icons, so that no faction's art is left in it.
+	/// The touch HUD's chrome and the touch controls' (docs/design/ios-layouts.md): their buttons have the HUD's flat
+	/// frames and their icons are line icons, so that no faction's art is left in them (D-301); each is a touch target on
+	/// a compact screen; and the control groups stand in a strip, or on the closed iPhone Duo in a pad below a Groups
+	/// button, with the support powers below them (D-300).
 	/// </summary>
 	[TestFixture]
 	public class TouchHudChromeTest
 	{
+		// The keys of the closed Duo's pad stand in two rows of five, 44 square and 6 apart, as the board drew them.
+		const int TouchTarget = 44;
+		const int PadGap = 6;
+
 		static readonly string[] Files = { "yr/ingame-touch-hud.yaml", "yr/touch.yaml" };
 
 		// The frames of each kind of button that isn't the HUD's own: a group's key, and the placement's marks, which
@@ -34,6 +43,20 @@ namespace OpenRA.Mods.YR.Tests
 			{ "ControlGroupButton", "hud-key" },
 			{ "MarkButton", "" },
 		};
+
+		static IEnumerable<Screen> TouchScreens() => Screens.Compact.Concat(Screens.Regular).Where(s => s.Layout.TouchLayout);
+
+		static IEnumerable<Screen> CompactTouchScreens() => Screens.Compact.Where(s => s.Layout.TouchLayout);
+
+		static IEnumerable<Screen> ScreensWithTheStrip() => TouchScreens().Where(s => !FoldsGroups(s));
+
+		static bool FoldsGroups(Screen screen) => ControlGroupStripLogic.FoldsGroups(screen.Width, screen.Height);
+
+		static LaidOutWidget Hud(Screen screen) =>
+			LaidOutWidget.Load("yr/ingame-touch-hud.yaml", "Container@TOUCH_HUD", screen.Layout);
+
+		static LaidOutWidget Controls(Screen screen) =>
+			LaidOutWidget.Load("yr/touch.yaml", "Container@TOUCH_CONTROLS", screen.Layout);
 
 		static IEnumerable<MiniYamlNode> Widgets(string file)
 		{
@@ -101,6 +124,87 @@ namespace OpenRA.Mods.YR.Tests
 				foreach (var state in new[] { "", "-disabled", "-alert" })
 					Assert.That(LineIconWidget.IconOf(name + state), Is.Not.EqualTo(MenuIcon.None), tab.Key + state);
 			}
+		}
+
+		[Test]
+		public void OnlyTheClosedDuoFoldsTheGroups()
+		{
+			Assert.That(TouchScreens().Where(FoldsGroups).Select(s => s.ToString()), Is.EqualTo(new[] { "closed iPhone Duo" }));
+		}
+
+		[Test]
+		public void TheClosedDuosPadOpensBelowTheGroupsButton()
+		{
+			var screen = TouchScreens().Single(FoldsGroups);
+			var hud = Hud(screen);
+			var controls = Controls(screen);
+			var minimap = hud.Get("MINIMAP_FRAME").ScreenBounds;
+			var menu = hud.Get("OPTIONS_BUTTON").ScreenBounds;
+			var column = hud.Get("COMMAND_COLUMN").ScreenBounds;
+			var button = controls.Get("GROUPS_BUTTON").ScreenBounds;
+			var pad = controls.Get("PAD").ScreenBounds;
+			Assert.That(button.Location, Is.EqualTo(new int2(minimap.Right + 8, menu.Top)),
+				"right of the minimap, level with the menu");
+			Assert.That(button.Height, Is.EqualTo(TouchTarget));
+			Assert.That(pad.Top, Is.EqualTo(button.Bottom + PadGap));
+
+			var keys = controls.Get("PAD_KEYS");
+			var key = controls.Get("PAD_KEY_TEMPLATE").Bounds.Size;
+			Assert.That(key, Is.EqualTo(new Size(TouchTarget, TouchTarget)));
+			Assert.That(keys.Bounds.Size, Is.EqualTo(new Size(5 * TouchTarget + 4 * PadGap, 2 * TouchTarget + PadGap)),
+				"two rows of five, as far apart as the logic puts them");
+
+			var screenBounds = new Rectangle(0, 0, screen.Width, screen.Height);
+			for (var group = 0; group < 10; group++)
+			{
+				var place = keys.ScreenBounds.Location + ControlGroupStripLogic.PadPlace(group, key, PadGap);
+				var bounds = new Rectangle(place, key);
+				Assert.That(keys.ScreenBounds.Contains(bounds) && pad.Contains(bounds) && screenBounds.Contains(bounds),
+					$"key {group}");
+				Assert.That(bounds.IntersectsWith(menu) || bounds.IntersectsWith(column), Is.False, $"key {group}");
+			}
+
+			var hint = controls.Get("HINT").ScreenBounds;
+			Assert.That(pad.Contains(hint) && hint.Top >= keys.ScreenBounds.Bottom, "the hint below the keys");
+		}
+
+		[TestCaseSource(nameof(ScreensWithTheStrip))]
+		public void TheOtherScreensKeepTheStripInOneRow(Screen screen)
+		{
+			var hud = Hud(screen);
+			var controls = Controls(screen);
+			var strip = controls.Get("STRIP");
+			var groups = controls.Get("GROUPS").ScreenBounds;
+			var key = controls.Get("GROUP_TEMPLATE").Bounds.Size;
+			var spacing = int.Parse(controls.Get("CONTROL_GROUP_STRIP").LogicArgument("Spacing"),
+				NumberFormatInfo.InvariantInfo);
+			var row = new Rectangle(groups.X, groups.Y, 10 * key.Width + 9 * spacing, key.Height);
+			Assert.That(strip.ScreenBounds.Left, Is.GreaterThan(hud.Get("MINIMAP_FRAME").ScreenBounds.Right));
+			Assert.That(row.Right, Is.LessThanOrEqualTo(hud.Get("OPTIONS_BUTTON").ScreenBounds.Left), "clear of the menu");
+		}
+
+		[TestCaseSource(nameof(TouchScreens))]
+		public void TheSupportPowersStandBelowTheGroups(Screen screen)
+		{
+			var player = LaidOutWidget.Load("yr/ingame-player.yaml", "Container@PLAYER_WIDGETS", screen.Layout);
+			var powers = player.Get("SUPPORT_POWERS").ScreenBounds;
+			Assert.That(player.Get("SUPPORT_POWER_TIMER").ScreenBounds.Top, Is.EqualTo(powers.Top));
+
+			// On the closed Duo at the left edge below the credits, where the strip stood before; elsewhere below the
+			// strip.
+			var folds = FoldsGroups(screen);
+			var above = folds ? Hud(screen).Get("STATUS").ScreenBounds : Controls(screen).Get("STRIP").ScreenBounds;
+			var gap = folds ? PadGap : 4;
+			Assert.That(powers.Location, Is.EqualTo(new int2(above.Left, above.Bottom + gap)));
+		}
+
+		[TestCaseSource(nameof(CompactTouchScreens))]
+		public void EachButtonIsATouchTarget(Screen screen)
+		{
+			foreach (var root in new[] { Hud(screen), Controls(screen) })
+				foreach (var button in root.Descendants().Where(w => w.Type.EndsWith("Button", StringComparison.Ordinal)))
+					Assert.That(button.Bounds.Width >= TouchTarget && button.Bounds.Height >= TouchTarget,
+						$"{button.IdPath}: {button.Bounds.Size}");
 		}
 	}
 }

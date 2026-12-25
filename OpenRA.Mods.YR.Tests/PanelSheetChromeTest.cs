@@ -13,7 +13,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
-using OpenRA.Mods.YR.Widgets;
 using OpenRA.Primitives;
 
 namespace OpenRA.Mods.YR.Tests
@@ -63,28 +62,6 @@ namespace OpenRA.Mods.YR.Tests
 			public override string ToString()
 			{
 				return File;
-			}
-		}
-
-		/// <summary>A device's screen or a window, with the safe area that the layout counts from.</summary>
-		public sealed class Screen
-		{
-			readonly string name;
-			public readonly WindowLayout Layout;
-
-			public Screen(string name, int width, int height, int left = 0, int right = 0, int bottom = 0, bool touchLayout = true)
-			{
-				this.name = name;
-				Layout = new WindowLayout(new Size(width, height), Rectangle.FromLTRB(left, 0, width - right, height - bottom), touchLayout);
-			}
-
-			public int Width => Layout.SafeArea.Width;
-
-			public int Height => Layout.SafeArea.Height;
-
-			public override string ToString()
-			{
-				return name;
 			}
 		}
 
@@ -138,26 +115,9 @@ namespace OpenRA.Mods.YR.Tests
 			new("credits.yaml", "Background@CREDITS_PANEL", "BACK_BUTTON"),
 		};
 
-		// The iPhones' safe areas are cut at both sides and at the foot, the closed iPhone Duo's at its camera's side and
-		// at its foot (docs/design/adaptive-ui.md). A Mac's window that a large UI scale makes compact, and one that it
-		// makes narrow as well, have no insets.
-		static readonly Screen[] CompactScreens =
-		{
-			new("iPhone 17 Pro Max", 956, 440, left: 62, right: 62, bottom: 21),
-			new("iPhone 18 Pro", 874, 402, left: 62, right: 62, bottom: 21),
-			new("closed iPhone Duo", 678, 466, left: 84, bottom: 33),
-			new("compact Mac window", 1024, 576, touchLayout: false),
-			new("narrow compact Mac window", 699, 599, touchLayout: false),
-		};
+		static readonly Screen[] CompactScreens = Screens.Compact;
 
-		static readonly Screen[] RegularScreens =
-		{
-			new("iPad Pro 11-inch", 1210, 834, bottom: 20),
-			new("open iPhone Duo", 951, 669, bottom: 21),
-			new("Mac window", 1280, 800, touchLayout: false),
-			new("Mac window at the classes' border", 700, 600, touchLayout: false),
-			new("narrow Mac window", 650, 800, touchLayout: false),
-		};
+		static readonly Screen[] RegularScreens = Screens.Regular;
 
 		static IEnumerable<TestCaseData> SheetsOn(IEnumerable<Screen> screens)
 		{
