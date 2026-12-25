@@ -683,11 +683,34 @@ struct GameScreen {
 
 /// Main menu 2 as the touch layout lays it out at a UI scale of 1 (mods/yr/chrome/mainmenu.yaml,
 /// docs/design/ios-layouts.md, "Main menu 2"): the list of entries at the left, and the chosen entry's preview at the
-/// right, whose button stands at its bottom right, beside its text on an iPhone Pro Max and an iPad. A closed iPhone
-/// Duo puts the button under the text, where no test that uses this plays.
+/// right, whose button stands at the preview's bottom right beside its text, or under the text and as wide as it where
+/// standing beside it would leave the text less than 240 points.
 @MainActor
 struct MainMenu {
+	/// Where the chrome puts the list, its entries, the preview and its button, by the screen's class.
+	private struct Layout {
+		let listLeft, listTop, listWidth, entriesTop, entryHeight: CGFloat
+		let previewLeft, previewRightInset, previewBottomInset, margin: CGFloat
+		let buttonWidth, buttonHeight: CGFloat
+	}
+
 	let screen: GameScreen
+
+	/// An iPad's and an open iPhone Duo's layout, 40 in from the game area's edges; or an iPhone's, at its left edge,
+	/// with the preview out to its right edge, of which a closed iPhone Duo's, under 700 points wide, takes points off.
+	private var layout: Layout {
+		guard screen.isCompact else {
+			return Layout(
+				listLeft: 40, listTop: 40, listWidth: 320, entriesTop: 68, entryHeight: 56, previewLeft: 392,
+				previewRightInset: 40, previewBottomInset: 40, margin: 32, buttonWidth: 200, buttonHeight: 56)
+		}
+
+		let narrow: CGFloat = screen.area.width < 700 ? 1 : 0
+		return Layout(
+			listLeft: 0, listTop: 18 - 6 * narrow, listWidth: 280 - 80 * narrow, entriesTop: 46 - 6 * narrow,
+			entryHeight: 52 - 4 * narrow, previewLeft: 300 - 88 * narrow, previewRightInset: 0,
+			previewBottomInset: 18 - 6 * narrow, margin: 24 - 8 * narrow, buttonWidth: 170, buttonHeight: 52 - 8 * narrow)
+	}
 
 	/// Closes the warning that a build which isn't a development one shows over the menu at each start, that it is a
 	/// preview (mods/yr/chrome/mainmenu-prerelease-notification.yaml): its button is at the bottom right of a box 520
@@ -701,25 +724,25 @@ struct MainMenu {
 	}
 
 	/// The middle of the entry at this place in the list, from 0: Continue while a game waits, then Campaign, Skirmish,
-	/// Load game, Settings and Extras. On an iPhone the list stands at the game area's left edge, 18 below its top and
-	/// 280 wide, its entries 46 lower, 52 high and 4 apart; on an iPad 40 in from the left and the top and 320 wide, its
-	/// entries 68 lower, 56 high and 4 apart.
+	/// Load game, Settings and Extras, 4 points apart.
 	func entry(_ index: Int) -> XCUICoordinate {
-		let place = CGFloat(index)
-		return screen.isCompact
-			? screen.point(140, 18 + 46 + place * (52 + 4) + 26)
-			: screen.point(40 + 160, 40 + 68 + place * (56 + 4) + 28)
+		let layout = layout
+		return screen.point(
+			layout.listLeft + layout.listWidth / 2,
+			layout.listTop + layout.entriesTop + CGFloat(index) * (layout.entryHeight + 4) + layout.entryHeight / 2)
 	}
 
-	/// The middle of the preview's button, which does what the chosen entry offers. It ends as far in from the
-	/// preview's right edge as the text starts from its left, and its foot is level with the text's, as far above the
-	/// preview's foot: on an iPhone 170 by 52 points and 24 in, in a preview that reaches the game area's right edge and
-	/// ends 18 above its foot; on an iPad 200 by 56 and 32 in, in a preview 40 in from the right and the bottom.
+	/// The middle of the preview's button, which does what the chosen entry offers. Its foot is as far above the
+	/// preview's foot as the text starts in from the preview's left edge; beside the text, 16 points from it, it ends as
+	/// far in from the preview's right edge.
 	var button: XCUICoordinate {
-		let area = screen.area
-		return screen.isCompact
-			? screen.point(area.width - 24 - 170 / 2, area.height - 18 - 24 - 52 / 2)
-			: screen.point(area.width - 40 - 32 - 200 / 2, area.height - 40 - 32 - 56 / 2)
+		let layout = layout
+		let previewRight = screen.area.width - layout.previewRightInset
+		let textWidth = previewRight - layout.previewLeft - 2 * layout.margin
+		let middleY = screen.area.height - layout.previewBottomInset - layout.margin - layout.buttonHeight / 2
+		return textWidth - layout.buttonWidth - 16 >= 240
+			? screen.point(previewRight - layout.margin - layout.buttonWidth / 2, middleY)
+			: screen.point(layout.previewLeft + layout.margin + textWidth / 2, middleY)
 	}
 }
 
