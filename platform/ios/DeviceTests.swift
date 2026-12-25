@@ -129,14 +129,17 @@ final class TouchTests: GameTestCase {
 		keepScreen(named: "minimap")
 
 		// placement: by now the script has moved the view beside the base. A tap on the build bar's first card
-		// builds it, in a few seconds on the test map; a tap on the card once it is ready starts its placement, and a
-		// tap on the ground places it.
+		// builds it, in a few seconds on the test map; a tap on the card once it is ready shows its outline, a tap on
+		// the ground moves the outline's lowest cell there, and the check mark below the outline places it.
 		screen.buildIcon(column: 0).tap()
 		wait(6)
 		screen.buildIcon(column: 0).tap()
 		wait(1)
 		keepScreen(named: "placing")
-		screen.map(60, 0).tap()
+		let placementSpot = screen.map(60, 0)
+		placementSpot.tap()
+		wait(1)
+		screen.placingConfirm(under: placementSpot).tap()
 		wait(2)
 		keepScreen(named: "placement")
 
@@ -203,6 +206,11 @@ class LobbyTestCase: GameTestCase {
 	/// Where the game lays its UI out (gameArea), read once it has started.
 	private(set) var area = CGRect.zero
 
+	/// Where the chrome puts what the test taps, in the game's area.
+	private var gameScreen: GameScreen {
+		GameScreen(game: game, area: area)
+	}
+
 	func openLobby() throws {
 		game.launchForTest(with: XCUIApplication.testLayout)
 		wait(20)
@@ -211,26 +219,16 @@ class LobbyTestCase: GameTestCase {
 			area.isCompactGameArea && area.width < 700,
 			"a compact screen under 700 points wide lays the lobby out narrower (D-287), where these tests don't play")
 
-		// A build that isn't a development one warns that it is a preview at each start (mods/yr/chrome/
-		// mainmenu-prerelease-notification.yaml): its button is at the bottom right of a box 520 points wide, 195 high
-		// or on an iPhone 214, where the button is 44 high.
-		if area.isCompactGameArea {
-			centred(520, 214, 380 + 60, 160 + 22).tap()
-		} else {
-			centred(520, 195, 380 + 60, 150 + 12).tap()
-		}
+		let menu = MainMenu(screen: gameScreen)
+		menu.closePreviewWarning()
 		wait(2)
 		keepScreen(named: "menu")
 
-		// The main menu's singleplayer button, and in its place then the skirmish button (mods/yr/chrome/
-		// mainmenu.yaml): the first in a box 200 points wide, 50 below its top on an iPhone, where the box is 350 high
-		// and 20 from the left edge.
-		let menuButton = area.isCompactGameArea
-			? screen(20 + 100, (area.height - 350) / 2 + 50 + 22)
-			: screen(13 + (area.width - 522) / 4, area.height / 2 - 85)
-		menuButton.tap()
-		wait(2)
-		menuButton.tap()
+		// Skirmish, the menu's second entry, as no game waits (device-test.sh makes sure of it), and then its preview's
+		// button, Set up.
+		menu.entry(1).tap()
+		wait(1)
+		menu.button.tap()
 		wait(5)
 		keepScreen(named: "lobby")
 	}
@@ -238,7 +236,7 @@ class LobbyTestCase: GameTestCase {
 	/// The point at an offset in points from the top left corner of the lobby, which fills an iPhone's game area and
 	/// stands 900 by 600 in a larger one's centre.
 	func lobby(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
-		area.isCompactGameArea ? screen(x, y) : centred(900, 600, x, y)
+		area.isCompactGameArea ? screen(x, y) : gameScreen.centred(900, 600, x, y)
 	}
 
 	/// The point at an offset in points from the top left corner of the lobby's players' list, which stands 20 into
@@ -249,12 +247,7 @@ class LobbyTestCase: GameTestCase {
 
 	/// The point at an offset in points from the top left corner of the game's area.
 	func screen(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
-		GameScreen(game: game, area: area).point(x, y)
-	}
-
-	/// The point at an offset in points from the top left corner of a box of this size in the game area's centre.
-	private func centred(_ width: CGFloat, _ height: CGFloat, _ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
-		screen((area.width - width) / 2 + x, (area.height - height) / 2 + y)
+		gameScreen.point(x, y)
 	}
 }
 
@@ -373,8 +366,9 @@ final class PerformanceTests: GameTestCase {
 
 /// M13a's life cycle on the device (docs/design/ios-port.md, "The app's life cycle"): a skirmish of four AIs,
 /// perf-skirmish, spends ten minutes in the background and goes on once the app is back, which the run's log shows by
-/// its ticks; then, sent to the background again and ended there, as iOS ends a suspended app, the game is resumed from
-/// its autosave at the next start, and a screen every ten seconds shows how long the restore of its minutes takes.
+/// its ticks; then, sent to the background again and ended there, as iOS ends a suspended app, the game is continued
+/// from its autosave by the next start's main menu, and a screen every ten seconds shows how long the restore of its
+/// minutes takes.
 @MainActor
 final class LifecycleTests: GameTestCase {
 	private static let timeAway: TimeInterval = 10 * 60
@@ -401,11 +395,17 @@ final class LifecycleTests: GameTestCase {
 		wait(15)
 		game.terminate()
 
-		// The next start names no game of its own, so it resumes the autosave once the menu's map has loaded. The
-		// restore ends as the game opens on its in-game menu: the screens, named by the seconds since the launch,
-		// show when.
+		// The next start opens on the main menu, whose first entry, Continue, chosen as the menu opens, offers the
+		// autosave, and the preview's button loads it (D-294). The restore ends as the game opens on its in-game menu:
+		// the screens, named by the seconds since the launch, show when.
 		let launched = Date()
-		game.launchForTest(with: [])
+		game.launchForTest(with: XCUIApplication.testLayout)
+		wait(20)
+		let menu = MainMenu(screen: GameScreen(game: game, area: game.gameArea))
+		menu.closePreviewWarning()
+		wait(2)
+		keepScreen(named: "menu")
+		menu.button.tap()
 		while Date().timeIntervalSince(launched) < 4 * 60 {
 			wait(10)
 			keepScreen(named: "restore-\(Int(Date().timeIntervalSince(launched)))s")
@@ -509,14 +509,16 @@ final class SkirmishTests: GameTestCase {
 	}
 
 	/// Builds the building in this column of the build bar's cards and places it at the spot: a tap on its card starts
-	/// it, in a few seconds on the test map, a tap once it is ready starts its placement, and a tap on the ground
-	/// places it.
+	/// it, in a few seconds on the test map; a tap once it is ready shows its outline, a tap on the ground moves the
+	/// outline's lowest cell there, and the check mark below the outline places it.
 	private func build(column: Int, at spot: XCUICoordinate, named name: String) {
 		screen.buildIcon(column: column).tap()
 		wait(6)
 		screen.buildIcon(column: column).tap()
 		wait(1)
 		spot.tap()
+		wait(1)
+		screen.placingConfirm(under: spot).tap()
 		wait(3)
 		keepScreen(named: name)
 	}
@@ -632,6 +634,19 @@ struct GameScreen {
 		game.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: area.minX + x, dy: area.minY + y))
 	}
 
+	/// The point at an offset in points from the top left corner of a box of this size in the game area's centre.
+	func centred(_ width: CGFloat, _ height: CGFloat, _ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
+		point((area.width - width) / 2 + x, (area.height - height) / 2 + y)
+	}
+
+	/// The check mark that places a building whose outline's lowest cell has its middle at this point
+	/// (docs/design/ios-layouts.md, "Placing by drag, then confirm"): the X and the check mark, 44 points square and 8
+	/// apart, hang 8 below the outline's lowest point, the cell's foot 15 below its middle, centred under it
+	/// (mods/yr/chrome/touch.yaml).
+	func placingConfirm(under cellMiddle: XCUICoordinate) -> XCUICoordinate {
+		cellMiddle.withOffset(CGVector(dx: 8 / 2 + 44 / 2, dy: 15 + 8 + 44 / 2))
+	}
+
 	/// A card in the build bar's row, by its column: 60 by 48 points with 4 between, the first 60 points right of the
 	/// bar's left end on an iPhone, past the tabs' button, and 324 on an iPad, past the six tabs.
 	func buildIcon(column: Int) -> XCUICoordinate {
@@ -663,6 +678,48 @@ struct GameScreen {
 	/// The build bar's top, in the game area.
 	private var barTop: CGFloat {
 		area.height - margin - barHeight
+	}
+}
+
+/// Main menu 2 as the touch layout lays it out at a UI scale of 1 (mods/yr/chrome/mainmenu.yaml,
+/// docs/design/ios-layouts.md, "Main menu 2"): the list of entries at the left, and the chosen entry's preview at the
+/// right, whose button stands at its bottom right, beside its text on an iPhone Pro Max and an iPad. A closed iPhone
+/// Duo puts the button under the text, where no test that uses this plays.
+@MainActor
+struct MainMenu {
+	let screen: GameScreen
+
+	/// Closes the warning that a build which isn't a development one shows over the menu at each start, that it is a
+	/// preview (mods/yr/chrome/mainmenu-prerelease-notification.yaml): its button is at the bottom right of a box 520
+	/// points wide, 195 high or on an iPhone 214, where the button is 44 high.
+	func closePreviewWarning() {
+		if screen.isCompact {
+			screen.centred(520, 214, 380 + 60, 160 + 22).tap()
+		} else {
+			screen.centred(520, 195, 380 + 60, 150 + 12).tap()
+		}
+	}
+
+	/// The middle of the entry at this place in the list, from 0: Continue while a game waits, then Campaign, Skirmish,
+	/// Load game, Settings and Extras. On an iPhone the list stands at the game area's left edge, 18 below its top and
+	/// 280 wide, its entries 46 lower, 52 high and 4 apart; on an iPad 40 in from the left and the top and 320 wide, its
+	/// entries 68 lower, 56 high and 4 apart.
+	func entry(_ index: Int) -> XCUICoordinate {
+		let place = CGFloat(index)
+		return screen.isCompact
+			? screen.point(140, 18 + 46 + place * (52 + 4) + 26)
+			: screen.point(40 + 160, 40 + 68 + place * (56 + 4) + 28)
+	}
+
+	/// The middle of the preview's button, which does what the chosen entry offers. It ends as far in from the
+	/// preview's right edge as the text starts from its left, and its foot is level with the text's, as far above the
+	/// preview's foot: on an iPhone 170 by 52 points and 24 in, in a preview that reaches the game area's right edge and
+	/// ends 18 above its foot; on an iPad 200 by 56 and 32 in, in a preview 40 in from the right and the bottom.
+	var button: XCUICoordinate {
+		let area = screen.area
+		return screen.isCompact
+			? screen.point(area.width - 24 - 170 / 2, area.height - 18 - 24 - 52 / 2)
+			: screen.point(area.width - 40 - 32 - 200 / 2, area.height - 40 - 32 - 56 / 2)
 	}
 }
 
