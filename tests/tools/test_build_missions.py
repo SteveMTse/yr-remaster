@@ -164,7 +164,9 @@ def test_a_map_without_a_size_is_refused() -> None:
 
 def test_the_maps_rules_hold_the_briefing_beside_what_it_changes() -> None:
     own = {"World": Node(None, {"Weather": Node(None, {})}), "barn": Node(None, {})}
-    tree = b.map_rules(own, {"MissionTeams": Node(None, {})}, TEXTS, {}, music=None, has_radar=False)
+    tree = b.map_rules(
+        own, {"MissionTeams": Node(None, {})}, TEXTS, {}, music=None, has_radar=False, basic={}
+    )
     assert list(tree) == ["World", "barn"]
     assert list(tree["World"].nodes) == ["Weather", "MissionTeams", "MissionData"]
     assert tree["World"].nodes["MissionData"].nodes["Briefing"].value == "Reap."
@@ -174,10 +176,54 @@ def test_the_maps_rules_hold_the_briefing_beside_what_it_changes() -> None:
 def test_the_maps_rules_say_what_is_seen_and_heard_at_first_and_who_has_radar() -> None:
     own = {"Player": Node(None, {"MissionTechLevels": Node(None, {})})}
     view: Tree = {"HomeWaypoint": Node("7", {})}
-    tree = b.map_rules(own, {}, TEXTS, view, music="marchgo", has_radar=True)
+    tree = b.map_rules(own, {}, TEXTS, view, music="marchgo", has_radar=True, basic={})
     assert tree["World"].nodes["MissionView"].nodes == view
     assert tree["World"].nodes["MusicPlaylist"].nodes == {"StartingMusic": Node("marchgo", {})}
     assert list(tree["Player"].nodes) == ["MissionTechLevels", "ProvidesRadar"]
+
+
+def test_the_maps_rules_hold_the_films_where_each_plays() -> None:
+    basic = {
+        "Brief": "bfilm",
+        "Intro": " sfilm ",
+        "Lose": "lfilm",
+        "Win": "wfilm",
+        "PostScore": "pfilm",
+        "Action": "a",
+    }
+    tree = b.map_rules({}, {}, TEXTS, {}, music=None, has_radar=False, basic=basic)
+    data = {field: node.value for field, node in tree["World"].nodes["MissionData"].nodes.items()}
+    assert data == {
+        "Briefing": "Reap.",
+        "BriefingVideo": "bfilm.bik",
+        "StartVideo": "sfilm.bik",
+        "LossVideo": "lfilm.bik",
+    }
+    films = tree["World"].nodes["MissionFilms"].nodes
+    assert {field: node.value for field, node in films.items()} == {
+        "Win": "wfilm.bik",
+        "PostScore": "pfilm.bik",
+    }
+
+
+def test_a_film_is_named_in_lower_case_as_the_engines_list_spells_films() -> None:
+    basic = {"Brief": "BFilm", "Win": "WFILM"}
+    tree = b.map_rules({}, {}, TEXTS, {}, music=None, has_radar=False, basic=basic)
+    assert tree["World"].nodes["MissionData"].nodes["BriefingVideo"].value == "bfilm.bik"
+    assert tree["World"].nodes["MissionFilms"].nodes["Win"].value == "wfilm.bik"
+
+
+@pytest.mark.parametrize("none", ["<none>", "<None>", "none", "", "  "])
+def test_a_key_that_names_no_film_plays_none(none: str) -> None:
+    basic = {"Brief": none, "Win": none, "PostScore": none}
+    tree = b.map_rules({}, {}, TEXTS, {}, music=None, has_radar=False, basic=basic)
+    assert list(tree["World"].nodes["MissionData"].nodes) == ["Briefing"]
+    assert "MissionFilms" not in tree["World"].nodes
+
+
+def test_either_film_after_a_win_plays_without_the_other() -> None:
+    tree = b.map_rules({}, {}, TEXTS, {}, music=None, has_radar=False, basic={"PostScore": "pfilm"})
+    assert list(tree["World"].nodes["MissionFilms"].nodes) == ["PostScore"]
 
 
 @pytest.mark.parametrize(
@@ -432,6 +478,18 @@ def test_a_mission_goes_by_the_rules_as_its_map_changes_them(repo: pathlib.Path)
     frame = (repo / "generated/missions/harvest/frame.yaml").read_text(encoding="utf-8")
     assert "Color: FF0000\n" in frame
     assert "Color: 0000FF\n" not in frame
+
+
+def test_a_mission_plays_the_films_its_map_names(repo: pathlib.Path) -> None:
+    game = Game()
+    game.files["fieldmd.map"] = str(game.files["fieldmd.map"]).replace(
+        "[Basic]\n", "[Basic]\nBrief=bfilm\nWin=wfilm\nPostScore=<none>\n"
+    )
+    assert b.main([], run=game) == 0
+    rules = (repo / "mods/yr/maps/campaign/harvest/rules.yaml").read_text(encoding="utf-8")
+    assert "\t\tBriefingVideo: bfilm.bik\n" in rules
+    assert "\tMissionFilms:\n\t\tWin: wfilm.bik\n" in rules
+    assert "PostScore" not in rules
 
 
 @pytest.mark.parametrize(
