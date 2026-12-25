@@ -2759,6 +2759,40 @@ or to the game's files. On the second MacBook's macOS, 27.3, hdiutil's `create`,
 they are deprecated in favour of `diskutil image`. They still make and check the image, so the maker keeps them
 until they stop, and lets their warnings through with the rest of hdiutil's messages.
 
+## D-262 — A Mac's window takes text only for the widget that has the keyboard's focus (2026-12-24, M11d)
+Context: on 24 December Wenbo sent a video of the game flickering on his second MacBook. The picture was steady;
+the pointer switched between the game's and the system's several times a second. That Mac's system log showed
+macOS making the game and another app the front app in turn, about seven times a second, and each time the game
+came to the front macOS brought up its input method's UI at the top-left corner of the game's window, where SDL
+placed its text caret. SDL 2 takes text from the start of its video on a desktop, so the game had been a text
+editor from its first frame, with its caret at that corner; the engine never asks for text itself. On that Mac
+the corner of the display that shows the game touches another display, the one whose app took the front in turn.
+A trial there with the pointer held over the game brought the swapping back with the game as it was; earlier ones
+with the pointer elsewhere, and one on this Mac, didn't. Which part of macOS turns the UI into a loop is unproven;
+each swap began with it.
+Decision: on a Mac the Metal platform stops SDL's text before it makes the window, in `SetWindowAttributes`, and
+a wrapper of the engine's window (`DesktopWindow`, `design/mac-app.md`, "Text input") takes text only while the
+window has the keyboard and a showing widget has its focus, a text field or the hotkey entry while it waits for a
+key, for that widget's bounds (`FocusedFieldText`). It starts SDL's text and then sets its place, since SDL keeps
+the place on a text editor that it makes only as text starts. While the window is away it takes none: SDL would
+start any text that it was taking anew as the window takes the keyboard back, with its caret at the corner until
+the frame's end. A window that loses the keyboard and takes it back within one frame's input, and a new UI scale,
+have the text started again with the field's place: the window watches SDL's focus events as SDL queues them. It
+shares a base class with the iPhone's and iPad's window, `SdlWindowWrapper`, which passes the rest through to the
+engine's, and both halves are gated on the same test, a Mac.
+Rejected: turning Game Mode off: the logs showed it pausing once the swapping began, not causing it; an SDL hint,
+since SDL 2 has none for the text it takes at the start; replacing SDL's text editor through the Objective-C
+runtime, which would patch SDL's internals; keeping SDL's text on and only placing its caret after each
+activation, which would still bring up macOS's input UI whenever the game became key, and let an input method
+catch letter hotkeys in a battle; the iPad's rule of taking text only for a field that was pressed, which would
+leave the lobby's chat field, which takes the focus by itself, unable to take what is typed.
+Consequences: screens where no widget has the keyboard's focus take no text, so macOS brings up no input UI
+there: most menus, and the battle while its chat is closed; the trial on the second MacBook saw neither the UI nor
+a swap with the fix from the game's launch on. The lobby takes text from the moment its chat field has the focus,
+with SDL's caret on that field, and so do a dialog that gives a field the focus as it opens and the battle's chat.
+A key typed in the same frame as the one that gives a field the focus reaches the game as a key press only. The
+OpenGL fallback takes text from the start, as upstream does.
+
 ## D-139 — A garrisoned building lets its soldiers in itself (2026-12-20, M5)
 Context: the original's soldiers walk into civilian buildings, which become theirs, fire from
 them in turn, and leave them neutral again. The engine boards passengers only into allied

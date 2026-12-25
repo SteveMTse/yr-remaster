@@ -10,21 +10,10 @@
 #endregion
 
 using System;
-using OpenRA.Primitives;
 using OpenRA.Widgets;
 
 namespace OpenRA.Platforms.Metal
 {
-	/// <summary>Text input as SDL takes it, which shows iOS's keyboard while it runs.</summary>
-	interface ITextInput
-	{
-		/// <summary>Takes text for a field with these bounds, in the UI's units; the keyboard keeps clear of it.</summary>
-		void Start(Rectangle field);
-
-		/// <summary>Takes no more text.</summary>
-		void Stop();
-	}
-
 	/// <summary>
 	/// Hands every input on to the engine, and raises iOS's keyboard only for a field that a touch or a key gave the
 	/// keyboard's focus (docs/design/touch-input.md), once the engine has handled the input:
@@ -60,7 +49,7 @@ namespace OpenRA.Platforms.Metal
 		/// <summary>Once a frame, after its input: lowers the keyboard if its widget lost the focus or hides.</summary>
 		public void Update()
 		{
-			if (raisedFor != null && (keyboardFocus() != raisedFor || !Shows(raisedFor)))
+			if (raisedFor != null && (keyboardFocus() != raisedFor || !raisedFor.Shows()))
 				Lower();
 		}
 
@@ -71,7 +60,7 @@ namespace OpenRA.Platforms.Metal
 			var focusBefore = keyboardFocus();
 			Engine.OnKeyInput(input);
 			var focused = keyboardFocus();
-			if (focused != null && focused != focusBefore && Shows(focused))
+			if (focused != null && focused != focusBefore && focused.Shows())
 				Raise(focused);
 		}
 
@@ -82,7 +71,7 @@ namespace OpenRA.Platforms.Metal
 			var focusBefore = keyboardFocus();
 			Engine.OnMouseInput(input);
 			var focused = keyboardFocus();
-			var onFocused = focused != null && Shows(focused) && focused.RenderBounds.Contains(input.Location);
+			var onFocused = focused != null && focused.Shows() && focused.RenderBounds.Contains(input.Location);
 			if (input.Event == MouseInputEvent.Down)
 			{
 				if (onFocused)
@@ -105,16 +94,6 @@ namespace OpenRA.Platforms.Metal
 		{
 			raisedFor = null;
 			textInput.Stop();
-		}
-
-		// A widget shows only while all of its parents do: the layout hides a container, not the field inside it.
-		static bool Shows(Widget widget)
-		{
-			for (var shown = widget; shown != null; shown = shown.Parent)
-				if (!shown.IsVisible())
-					return false;
-
-			return true;
 		}
 	}
 }

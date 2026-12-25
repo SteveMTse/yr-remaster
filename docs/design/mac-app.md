@@ -89,6 +89,31 @@ keeps the last three in a folder for each version, because a save plays the game
 again and needs the rules it was made with. An app with a new VERSION therefore starts with
 empty lists, and the older files stay where they are.
 
+## Text input
+
+SDL 2 takes text from the start of its video on a desktop, with its caret at the window's top-left corner. On
+the second MacBook macOS brought up its input method's UI there whenever the window became key, and, with that
+corner touching another display, the game and another app took the front in turn several times a second, and the
+pointer flickered (D-262); on this Mac a watcher saw no window of that UI. So on a Mac the game takes text only
+while it has the keyboard and a widget has the keyboard's focus, a text field or the hotkey entry while it waits
+for a key, in the app and in the development build alike:
+
+- the Metal graphics API stops SDL's text after SDL starts and before it makes the window;
+- `MetalPlatform.CreateWindow` returns a `DesktopWindow` around the engine's window. After each frame's input it
+  asks `FocusedFieldText` whether the window has the keyboard and the widget that has its focus shows. If so, it
+  starts SDL's text and then places SDL's caret on that widget's bounds, in the window's points, when the focus
+  moves to it, when it moves, and when the window takes the keyboard back; if not, it stops the text. With the
+  text stopped while the window is away, SDL starts none of its own as the window comes back, which it would
+  place at the corner. A window that loses the keyboard and takes it back within one frame's input still has it
+  at the frame's end, so `DesktopWindow` watches SDL's focus events as SDL queues them, and a new UI scale, which
+  moves a field's place in points, and has the text started again with the field's place after either;
+- the lobby's chat field takes the focus as chat opens, so the lobby takes text from then on, with SDL's caret on
+  the field.
+
+The iPhone and iPad keep their own rule, which raises the keyboard only for a field that a finger or a key gave
+the focus ([touch-input.md](touch-input.md)); both windows derive from `SdlWindowWrapper`, which passes every
+other member to the engine's window. The OpenGL fallback keeps SDL's text on from the start.
+
 ## How it finds the game's files
 
 When the original archives are missing from the content folder ([yr-mod.md](yr-mod.md)), the
@@ -138,6 +163,10 @@ there for a whole one, so a file that isn't must not have its name.
 | An installation fails, on a full disk for example | The engine deletes what that installation had copied, and offers to try again. |
 | The game stops with an error | The launcher offers the account's `OpenRA/Logs`, where `exception-….log` has the reason. |
 | The development build runs beside the app | The engine tells them apart by their versions. |
+| The game loses the keyboard while a field has the focus | The text stops, and starts again with the field's place once the game has the keyboard back. |
+| The game loses the keyboard and takes it back within one frame, as during a long load | SDL starts the text anew with its caret at the window's corner; the window sees SDL's focus event as it is queued and places the caret on the field again at the frame's end. |
+| The UI's scale changes while a field has the focus | The caret's place is set again, in the window's new points. |
+| The focused field is hidden with its parent, or moves | The text stops while the field is hidden, and follows it when it moves. |
 
 ## Playing test maps in the app
 
@@ -244,6 +273,13 @@ app, and its file system is HFS+, not hdiutil's default APFS, whose features a r
   agree with the two classes, and the prompt with the engine's buttons.
 - `tests/tools/test_precommit_hook.py` covers that neither an app nor an archive of one is
   added or committed.
+- `FocusedFieldTextTest` covers when a Mac's window takes text: no focus, a field given it with no press, a
+  field that keeps it, loses it, hides, shows again or moves, a field in a panel and a panel that moves, the focus
+  moving to another field, the window losing the keyboard and taking it back, with a field, without one and with a
+  hidden one, and the text taken again, within one frame, with no field and while the window is away.
+  `SdlWindowWrapperTest` covers a field's bounds in points with no UI scale, at larger ones, also where a float's
+  ratio would miss a point, and with parts of a point. The calls to SDL and their order have no case: the comments
+  in `DesktopWindow` and `TouchWindow` say why each platform's order is what it is.
 - `tests/tools/test_make_dmg.py` runs the disk image's maker and installer through `/bin/bash`, with stand-ins
   for `ditto`, `codesign`, `hdiutil`, `pgrep`, `mv` and `sleep`, so that CI runs them too. For the maker: the
   image's contents and volume name, an account without the HD art, each refusal, each check and step of

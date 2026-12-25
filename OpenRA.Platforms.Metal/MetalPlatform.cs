@@ -26,8 +26,9 @@ namespace OpenRA.Platforms.Metal
 			var window = DefaultPlatform.CreateSdl2Window(size, windowMode, scaleModifier, vertexBatchSize,
 				indexBatchSize, videoDisplay, new MetalGraphicsApi());
 
-			// Only iOS has a touch screen for its pointer (docs/design/touch-input.md).
-			return OperatingSystem.IsIOS() ? new TouchWindow(window) : window;
+			// On a Mac, whose graphics API stops SDL's text before the window is made, the window takes text only for the
+			// widget that has the keyboard's focus (D-262); iOS has a touch screen for its pointer (touch-input.md).
+			return OperatingSystem.IsMacOS() ? new DesktopWindow(window) : new TouchWindow(window);
 		}
 
 		public ISoundEngine CreateSound(string device) => defaultPlatform.CreateSound(device);

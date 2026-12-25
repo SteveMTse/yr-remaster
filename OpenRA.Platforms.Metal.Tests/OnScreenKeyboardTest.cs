@@ -10,9 +10,7 @@
 #endregion
 
 using System;
-using System.Collections.Generic;
 using NUnit.Framework;
-using OpenRA.Primitives;
 using OpenRA.Widgets;
 
 namespace OpenRA.Platforms.Metal.Tests
@@ -324,23 +322,6 @@ namespace OpenRA.Platforms.Metal.Tests
 			var delta = e == MouseInputEvent.Scroll ? new int2(0, 2) : int2.Zero;
 			var tapCount = e == MouseInputEvent.Up ? 1 : 0;
 			handler.OnMouseInput(new MouseInput(e, button, new int2(x, y), delta, Modifiers.None, tapCount));
-		}
-
-		sealed class RecordedTextInput : ITextInput
-		{
-			readonly List<string> calls = new();
-
-			public string[] Take()
-			{
-				var taken = calls.ToArray();
-				calls.Clear();
-				return taken;
-			}
-
-			void ITextInput.Start(Rectangle field) =>
-				calls.Add($"start {field.X},{field.Y} {field.Width}x{field.Height}");
-
-			void ITextInput.Stop() => calls.Add("stop");
 		}
 
 		/// <summary>Hands every input on, and gives the keyboard's focus as the widgets in its fields take it.</summary>

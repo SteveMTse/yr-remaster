@@ -27,10 +27,17 @@ namespace OpenRA.Platforms.Metal
 		// Metal has no OpenGL profile, so the display settings grey out the choice.
 		public GLProfile[] SupportedProfiles => Array.Empty<GLProfile>();
 
-		// Metal needs nothing before SDL starts or before the window is created.
+		// Metal needs nothing before SDL starts.
 		public void Initialize() { }
 
-		public void SetWindowAttributes() { }
+		// SDL 2 takes text from the start of its video on a desktop, and a Mac's window that became key while it did would
+		// bring up macOS's input UI at once, so a Mac's window takes text only while a widget has the keyboard's focus
+		// (D-262).
+		public void SetWindowAttributes()
+		{
+			if (OperatingSystem.IsMacOS())
+				SDL.SDL_StopTextInput();
+		}
 
 		public Size GetDrawableSize(IntPtr sdlWindow)
 		{
