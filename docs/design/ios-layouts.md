@@ -97,9 +97,9 @@ Sizes in points; every target is at least 44 by 44:
   and repair isn't needed: the closed Duo has room for both.
 - **ra2's art at its own size.** ra2 draws a tab's symbol, and sell's and repair's, in the button's art, which repeats
   rather than stretches. Each such button is a target of 44 or 48 points without art, holding a button of the art's
-  own size that shows its state and passes it its presses (`ButtonArtLogic`). The folded tabs' button takes the
-  chosen tab's art. The command and stance buttons need none: their icons are whole buttons, as in M13c's column, on a
-  dark panel.
+  own size that shows its state and passes it its presses. The folded tabs' button takes the chosen tab's art. The
+  command and stance buttons need none: their icons are whole buttons, as in M13c's column, on a dark panel. M13g2
+  replaces the art with flat frames and line icons ("The touch HUD's flat buttons", D-301).
 - **The command column** stands at the right edge under the menu button: deploy, stop, guard, attack-move and "more".
   "More" opens the other commands in a row left of the column (force-move, force-attack, scatter, queue orders) and
   the four stances in a row below them; using one of them, or "more" again, closes them (`FlyoutLogic`, which also
@@ -386,7 +386,6 @@ class ProductionBarLogic : ChromeLogic, INotifyRelayout
 	public static int ColumnsThatFit(int width, int iconWidth, int margin);
 }
 class FlyoutLogic : ChromeLogic          // Button, Items, CompactOnly: opens, closes after use
-class ButtonArtLogic : ChromeLogic       // a button that is its parent button's art
 
 // Engine patch 0136 (D-293): a placement that a subclass places, and a palette that makes it
 class PlaceBuildingOrderGenerator

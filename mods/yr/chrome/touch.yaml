@@ -26,6 +26,7 @@ Container@TOUCH_CONTROLS:
 						Button@FOLD:
 							Width: 24 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 							Height: 36 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Background: hud-button
 							Font: Bold
 				Container@GROUPS:
 					X: 28 * (WINDOW_HEIGHT >= 600) + 48 * (WINDOW_HEIGHT < 600)
@@ -36,6 +37,7 @@ Container@TOUCH_CONTROLS:
 						ControlGroupButton@GROUP_TEMPLATE:
 							Width: 38 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 							Height: 36 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Background: hud-key
 							Font: Bold
 		MinimapTouch@MINIMAP_TOUCH:
 		CommandRing@COMMAND_RING:
@@ -51,52 +53,48 @@ Container@TOUCH_CONTROLS:
 							Y: 0
 							Width: 44
 							Height: 44
+							Background: hud-button
 							DisableKeySound: True
 							Children:
-								Image@ICON:
-									Logic: AddFactionSuffixLogic
-									X: 9
-									Y: 9
-									ImageCollection: command-icons
+								LineIcon@ICON:
+									Width: PARENT_WIDTH
+									Height: PARENT_HEIGHT
 									ImageName: force-attack
 						Button@FORCE_MOVE:
 							X: 0
 							Y: 48
 							Width: 44
 							Height: 44
+							Background: hud-button
 							DisableKeySound: True
 							Children:
-								Image@ICON:
-									Logic: AddFactionSuffixLogic
-									X: 9
-									Y: 9
-									ImageCollection: command-icons
+								LineIcon@ICON:
+									Width: PARENT_WIDTH
+									Height: PARENT_HEIGHT
 									ImageName: force-move
 						Button@ATTACK_MOVE:
 							X: 96
 							Y: 48
 							Width: 44
 							Height: 44
+							Background: hud-button
 							DisableKeySound: True
 							Children:
-								Image@ICON:
-									Logic: AddFactionSuffixLogic
-									X: 5
-									Y: 9
-									ImageCollection: command-icons
+								LineIcon@ICON:
+									Width: PARENT_WIDTH
+									Height: PARENT_HEIGHT
 									ImageName: attack-move
 						Button@GUARD:
 							X: 48
 							Y: 96
 							Width: 44
 							Height: 44
+							Background: hud-button
 							DisableKeySound: True
 							Children:
-								Image@ICON:
-									Logic: AddFactionSuffixLogic
-									X: 7
-									Y: 9
-									ImageCollection: command-icons
+								LineIcon@ICON:
+									Width: PARENT_WIDTH
+									Height: PARENT_HEIGHT
 									ImageName: guard
 		# The buttons that cancel and confirm a building's placing, beside its outline while it is placed by drag, then
 		# confirm (docs/design/ios-layouts.md, D-293), over the HUD. Their widget puts them there at each frame.
