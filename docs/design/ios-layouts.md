@@ -335,7 +335,7 @@ The Mac's sidebar keeps ra2's art, each side's own. The cameos on the build bar'
 *Rejected:* the Allies' art for every side, which isn't red but is a bevelled sidebar's art in a flat HUD; ra2's icons
 tinted, which are drawn for their frames' bevels.
 
-### The menu's base (D-302, engine patch 0138)
+### The menu's base (D-302, engine patch 0139)
 
 Main menu 2's preview is a window onto the menu's map, upstream ra2's Blank, an empty field. yr gets a map of its own,
 `maps/menu/base`, on the same ground with the chrono-miner test map's two ore fields: a small Allied base by one of
@@ -348,7 +348,7 @@ players are allies, as a menu runs for as long as the player leaves it open.
   the part of the preview above its caption, which lies right of the screen's middle and, on a phone, above it: main
   menu 2's logic centres it as the menu opens and at each relayout. The map's own view would put the base half behind
   the list, and the middle of the whole preview would leave the base's foot behind a phone's caption.
-- **The map is chosen** by engine patch 0138. The engine picks a shellmap at random among the maps it can show, and
+- **The map is chosen** by engine patch 0139. The engine picks a shellmap at random among the maps it can show, and
   yr shows ra2's maps (`SupportsMapsFrom: ra2`), Blank among them. With the patch the engine chooses among the
   shellmaps made for the running mod (their `RequiresMod`) where there are any, so yr shows its own and ra2 keeps
   Blank.
@@ -461,7 +461,7 @@ class ResumableGame
 	public static void Resume(WaitingGame game);
 }
 
-// M13g2. Engine patch 0138 (D-302): a mod shows a shellmap of its own
+// M13g2. Engine patch 0139 (D-302): a mod shows a shellmap of its own
 class MapPreview { public string RequiresMod { get; } }   // map.yaml's RequiresMod, or a remote map's game_mod
 class Game { static string ChooseShellmap(); }             // among the running mod's own shellmaps, where it has any
 

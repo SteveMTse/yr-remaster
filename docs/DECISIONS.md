@@ -4712,7 +4712,7 @@ are, rather than the empty field (2A). The engine picks a shellmap at random amo
 plays ra2's maps (`SupportsMapsFrom: ra2`), whose Blank shellmap would come up as often as a map of yr's own.
 Decision: `maps/menu/base`, on the chrono-miner test map's ground (Blank with two ore fields), holds a small Allied
 base, its miner at work, patrols that its script sends round and an allied patrol of another colour; main menu 2
-centres the view so that the map's waypoint `MenuFocus` stands at the preview's middle. Engine patch 0138 keeps each
+centres the view so that the map's waypoint `MenuFocus` stands at the preview's middle. Engine patch 0139 keeps each
 map's `RequiresMod` in its preview and has the engine choose among the shellmaps made for the running mod where there
 are any. A twin in the test maps, kept equal to it by a test, draws it under the menu at every screen's size.
 Rejected: editing ra2's Blank, upstream's and ra2's own shellmap; naming ra2's maps one by one, which the manifest's map

@@ -76,6 +76,6 @@ def test_the_copy_plays_the_menu_maps_script() -> None:
 
 
 def test_the_menus_map_is_its_mods_own_shellmap() -> None:
-    """The engine shows a shellmap made for the running mod where it has one (engine patch 0138)."""
+    """The engine shows a shellmap made for the running mod where it has one (engine patch 0139)."""
     header = _header(MENU)
     assert (header["RequiresMod"], header["Visibility"]) == ("yr", "Shellmap")
