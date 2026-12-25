@@ -4252,6 +4252,43 @@ ten minutes away, and the restore; its pass doesn't test the connection, and the
 stretch as not suspended. The connection's survival rests on one run on the iPhone, unlocked, as its Auto-Lock is
 off for the tests: a suspension with the screen locked wasn't tried.
 
+## D-291 — The iOS layouts that Wenbo picked: the game's option A, the main menu's 2 (2026-12-24, M13)
+Context: after M13c's adaptive screens Wenbo asked for menus and a battlefield that fit a phone the way recent
+phone games do, on iOS and iPadOS. The layout is his to judge (CLAUDE.md §2), so the Design canvas "YR remaster:
+phone and iPad layout options" drew three in-game options and two main menus on the iPhone, the iPad and the open
+and closed iPhone Duo, with placeholders for the game's art.
+Decision: he picked in-game option A, the minimap in a corner and the build bar along the bottom edge, and main
+menu 2, a list at the left with the chosen mode's preview at the right. Asked then about two things that the
+canvas left out, he picked the unit commands in a column at the right edge, under the game's menu button, with the
+four most used and a button that opens the rest, and placing a building by dragging its outline and confirming
+with a check mark or cancelling with an X, in place of tap-to-place. M13f builds all four
+(`design/ios-layouts.md`).
+Rejected: option B, the minimap and build cards in a column at the right, closest to the original's sidebar;
+option C, the battlefield alone with a build panel on demand; main menu 1, a Continue card and a card for each
+mode; the commands in a row above the build bar while units are selected, or in the long-press ring alone; keeping
+tap-to-place.
+Consequences: M13c's drawer from the right edge and its command column give way to the bottom bar on phones and
+the iPad; the menus' screens follow menu 2's list and preview.
+
+## D-292 — A touch layout that the engine's layout expressions can read, and a palette's columns set at run time (2026-12-24, M13)
+Context: option A (D-291) is a HUD unlike ra2's sidebar, on every touch screen and on no other, so the layout must
+know whether the screen is one; the phone's compact rule (D-279) can't say it, as an iPad and a Mac window of the
+same size want different HUDs. Its build bar shows one row of ra2's production palette as wide as the screen,
+whose number of columns ra2 reads from YAML once.
+Decision: engine patch 0135 adds a graphics setting, `TouchLayout`, which the iOS host turns on and a test run on
+the Mac may, and a layout substitution, `TOUCH_LAYOUT`, which `Widget.AddWindowSubstitutions` takes as a parameter
+beside patch 0132's window substitutions, so that yr's relayout of a foldable phone's change (D-286) evaluates it
+as the engine did; and it makes the palette's `Columns` settable, which `ProductionBarLogic` sets from the
+palette's width. yr loads the classic or the touch HUD by the setting, and its touch controls follow the setting
+rather than the platform.
+Rejected: a yr setting or a launch argument of the host's own, which the engine's layout expressions can't read;
+reading the setting inside `AddWindowSubstitutions`, which yr's unit tests call without the engine's settings; a
+palette widget of yr's own, a copy of about 500 lines of the engine's queue clocks, texts, hotkeys and clicks for
+one field's access; a fixed number of columns for each class of screen, which leaves a gap or cuts a card on
+screens of the same class.
+Consequences: the Mac draws a device's touch HUD in a window of its safe area (`run_test_map.py --touch-window`);
+a mod without a touch layout ignores the setting.
+
 ## D-230 — The films are decoded by a Bink decoder in C# (2026-12-24, M14)
 Context: the original's films are Bink videos, and the engine plays only VQA and WSA. PLAN.md's M14 asked for the
 options with effort estimates first: converting with ffmpeg at import time for a small native player, or into a

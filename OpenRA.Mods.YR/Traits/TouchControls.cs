@@ -9,7 +9,6 @@
  */
 #endregion
 
-using System;
 using OpenRA.Graphics;
 using OpenRA.Traits;
 using OpenRA.Widgets;
@@ -18,8 +17,8 @@ namespace OpenRA.Mods.YR.Traits
 {
 	[TraitLocation(SystemActors.World)]
 	[Desc("Gives a player on a touch screen what a mouse and keyboard don't need: the command ring that a hold opens, the",
-		"control-group strip and a minimap that a tap moves the view with (docs/design/touch-input.md). On iOS only, as",
-		"nothing else has the gestures.")]
+		"control-group strip and a minimap that a tap moves the view with (docs/design/touch-input.md). Only where the UI",
+		"is laid out for a touch screen (Graphics.TouchLayout), as the iOS host has it: the gestures are iOS's.")]
 	public class TouchControlsInfo : TraitInfo
 	{
 		[Desc("The chrome widget that holds the touch controls.")]
@@ -48,7 +47,7 @@ namespace OpenRA.Mods.YR.Traits
 
 		void IPostWorldLoaded.PostWorldLoaded(World w, WorldRenderer wr)
 		{
-			if (!OperatingSystem.IsIOS() || w.Type != WorldType.Regular || w.LocalPlayer == null || w.LocalPlayer.Spectating)
+			if (!Game.Settings.Graphics.TouchLayout || w.Type != WorldType.Regular || w.LocalPlayer == null || w.LocalPlayer.Spectating)
 				return;
 
 			// The last of the player's widgets, to be drawn over the sidebar and asked before it, and gone with them when

@@ -3,12 +3,13 @@
    SkirmishTests) taps where this map puts the player's MCV and the spots where it builds, and each step passes once
    the game shows what the taps asked for. No test plays it on the Mac.
 
-   The camera looks at the centre cell, so at the first zoom and a UI scale of one a cell's place on the screen is
-   its offset from there, 30 * (dx - dy) points across and 15 * (dx + dy) down; the device test keeps the same
-   table. The steps, in the order that the device test plays them:
+   The camera looks three cells below the centre cell, so that the test's points fit between the touch HUD's top and
+   its build bar: at the first zoom and a UI scale of one the centre cell stands 90 points above the screen's centre,
+   and a cell's place is its offset from the centre cell, 30 * (dx - dy) points across and 15 * (dx + dy) down; the
+   device test keeps the same table. The steps, in the order that the device test plays them:
      deploy       two taps on the MCV select it and deploy it into a construction yard;
-     power-plant  the sidebar builds a power plant, and a tap on the ground places it;
-     barracks     the sidebar builds barracks, and a tap places them;
+     power-plant  the build bar builds a power plant, and a tap on the ground places it;
+     barracks     the build bar builds barracks, and a tap places them;
      soldiers     a tap on the barracks and one on open ground set their rally point, and the infantry tab trains
                   soldiers, who gather there;
      victory      after the app has been in the background and back, one finger's box selects the soldiers and a
@@ -20,7 +21,7 @@ Centre = CPos.New(80, 40) --        0, 0, where the MCV stands; its yard covers 
 PowerSpot = CPos.New(83, 37) --   180, 0
 BarracksSpot = CPos.New(85, 42) -- 90, 105
 RallySpot = CPos.New(88, 41) --   210, 135
-ReactorCell = CPos.New(78, 33) --  the reactor's top left; the device test taps its cell 79, 34 at 150, -105
+ReactorCell = CPos.New(81, 33) --  the reactor's top left; the device test taps its cell 82, 34 at 240, -60
 
 -- The device test trains this many soldiers.
 SoldierCount = 5
@@ -51,7 +52,7 @@ WorldLoaded = function()
 	local tester = Player.GetPlayer("Tester")
 	local enemy = Player.GetPlayer("Enemy")
 	TestMap.Start("touch-skirmish", { "deploy", "power-plant", "barracks", "soldiers", "victory" })
-	TestMap.Look(Centre)
+	TestMap.Look(Centre + CVec.New(3, 3))
 
 	Actor.Create("amcv", true, { Owner = tester, Location = Centre })
 	tester.Cash = 10000
@@ -72,10 +73,10 @@ WorldLoaded = function()
 		Step("deploy", function() return #tester.GetActorsByType("gacnst") > 0 end,
 			"the MCV deployed into a construction yard", "the MCV never deployed"),
 		Step("power-plant", function() return CountNear(tester, "gapowr", PowerSpot, 2) > 0 end,
-			"the power plant built from the sidebar stands where the ground was tapped",
+			"the power plant built from the build bar stands where the ground was tapped",
 			"no power plant was placed where the ground was tapped"),
 		Step("barracks", function() return CountNear(tester, "gapile", BarracksSpot, 2) > 0 end,
-			"the barracks built from the sidebar stand where the ground was tapped",
+			"the barracks built from the build bar stand where the ground was tapped",
 			"no barracks were placed where the ground was tapped"),
 		Step("soldiers", function() return CountNear(tester, "e1", RallySpot, 1) >= SoldierCount end,
 			"the soldiers trained from the infantry tab gathered at the rally point tapped",

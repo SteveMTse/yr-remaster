@@ -1,0 +1,654 @@
+# The HUD of a touch screen, option A of docs/design/ios-layouts.md (D-291): the minimap in the top-left corner with the
+# credits and power below it, the game's menu in the top-right corner with the unit commands in a column below it, and
+# the build bar along the bottom edge. The engine's own widgets and logic make each part, laid out again; ra2's
+# sidebar art isn't drawn. The sizes are those of adaptive-ui.md's classes, counting the comparisons as
+# ingame-player.yaml's header says: `(WINDOW_HEIGHT >= 600)` is 1 on a regular screen, `(WINDOW_HEIGHT < 600)` on a
+# compact one, and `(WINDOW_WIDTH < 700)` adds the narrow screen's difference, the closed iPhone Duo's.
+# The margin from the safe area's edges is 16, 10 or 12 points, a button 48 or 44 points square.
+Container@TOUCH_HUD:
+	Width: WINDOW_WIDTH
+	Height: WINDOW_HEIGHT
+	Children:
+		Background@MINIMAP_FRAME:
+			X: 16 * (WINDOW_HEIGHT >= 600) + 10 * (WINDOW_HEIGHT < 600) + 2 * (WINDOW_WIDTH < 700)
+			Y: 16 * (WINDOW_HEIGHT >= 600) + 10 * (WINDOW_HEIGHT < 600) + 2 * (WINDOW_WIDTH < 700)
+			Width: 240 * (WINDOW_HEIGHT >= 600) + 148 * (WINDOW_HEIGHT < 600) - 24 * (WINDOW_WIDTH < 700)
+			Height: 170 * (WINDOW_HEIGHT >= 600) + 108 * (WINDOW_HEIGHT < 600) - 22 * (WINDOW_WIDTH < 700)
+			Background: dialog4
+			ClickThrough: False
+			Children:
+				Container@RADAR:
+					Logic: IngameRadarDisplayLogic
+					X: 4
+					Y: 4
+					Width: PARENT_WIDTH - 8
+					Height: PARENT_HEIGHT - 8
+					Children:
+						LogicTicker@RADAR_TICKER:
+						ColorBlock@RADAR_FADETOBLACK:
+							Width: PARENT_WIDTH
+							Height: PARENT_HEIGHT
+						Radar@RADAR_MINIMAP:
+							WorldInteractionController: INTERACTION_CONTROLLER
+							Width: PARENT_WIDTH
+							Height: PARENT_HEIGHT
+							SoundUp: RadarUp
+							SoundDown: RadarDown
+						# A mission's films in the radar play here, as in ra2's sidebar.
+						VideoPlayer@PLAYER:
+							Width: PARENT_WIDTH
+							Height: PARENT_HEIGHT
+							Skippable: false
+		Background@STATUS:
+			X: 16 * (WINDOW_HEIGHT >= 600) + 10 * (WINDOW_HEIGHT < 600) + 2 * (WINDOW_WIDTH < 700)
+			Y: 192 * (WINDOW_HEIGHT >= 600) + 124 * (WINDOW_HEIGHT < 600) - 20 * (WINDOW_WIDTH < 700)
+			Width: 240 * (WINDOW_HEIGHT >= 600) + 148 * (WINDOW_HEIGHT < 600) - 24 * (WINDOW_WIDTH < 700)
+			Height: 44 * (WINDOW_HEIGHT >= 600) + 40 * (WINDOW_HEIGHT < 600) - 2 * (WINDOW_WIDTH < 700)
+			Background: dialog4
+			ClickThrough: False
+			Children:
+				LabelWithTooltip@CASH:
+					Logic: IngameCashCounterLogic
+					X: 26
+					Y: (PARENT_HEIGHT - HEIGHT) / 2
+					Width: 50
+					Height: 23
+					Font: Bold
+					Text: labelwithtooltip-player-widgets-cash
+					TooltipContainer: TOOLTIP_CONTAINER
+					TooltipTemplate: SIMPLE_TOOLTIP
+					Children:
+						Image@CASH_ICON:
+							Logic: AddFactionSuffixLogic
+							X: 0 - 20
+							Y: 4
+							ImageCollection: cash-icons
+							ImageName: cash-normal
+				LabelWithTooltip@POWER:
+					Logic: IngamePowerCounterLogic
+					X: PARENT_WIDTH - WIDTH - 26
+					Y: (PARENT_HEIGHT - HEIGHT) / 2
+					Width: 50
+					Height: 23
+					Align: Right
+					Font: Bold
+					Text: labelwithtooltip-player-widgets-power
+					TooltipContainer: TOOLTIP_CONTAINER
+					TooltipTemplate: SIMPLE_TOOLTIP
+					Children:
+						Image@POWER_ICON:
+							Logic: AddFactionSuffixLogic
+							X: PARENT_WIDTH + 3
+							Y: 3
+							ImageCollection: power-icons
+							ImageName: power-normal
+		# The bar ends left of the command column, so that the two never meet on a short screen. On a compact screen the six
+		# production tabs fold behind one button that shows the chosen tab and opens the six above the bar; on a
+		# regular screen they stand in a row in the bar. The palette shows one row of cards, as many as fit.
+		Background@PRODUCTION_BAR:
+			Logic: ClassicProductionLogic, ProductionBarLogic, FlyoutLogic
+				Button: GROUP_BUTTON
+				Items: PRODUCTION_TYPES
+				CompactOnly: True
+			X: 16 * (WINDOW_HEIGHT >= 600) + 10 * (WINDOW_HEIGHT < 600) + 2 * (WINDOW_WIDTH < 700)
+			Y: WINDOW_HEIGHT - HEIGHT - 16 * (WINDOW_HEIGHT >= 600) - 10 * (WINDOW_HEIGHT < 600) - 2 * (WINDOW_WIDTH < 700)
+			Width: WINDOW_WIDTH - 86 * (WINDOW_HEIGHT >= 600) - 70 * (WINDOW_HEIGHT < 600) - 4 * (WINDOW_WIDTH < 700)
+			Height: 104 * (WINDOW_HEIGHT >= 600) + 80 * (WINDOW_HEIGHT < 600) - 4 * (WINDOW_WIDTH < 700)
+			Background: dialog4
+			ClickThrough: False
+			Children:
+				LogicTicker@PRODUCTION_TICKER:
+				Button@GROUP_BUTTON:
+					X: 8
+					Y: (PARENT_HEIGHT - HEIGHT) / 2
+					Width: 44
+					Height: 44
+					VisualHeight: 0
+					Background:
+					TooltipText: button-production-bar-groups-tooltip
+					TooltipContainer: TOOLTIP_CONTAINER
+					Children:
+						Button@ART:
+							Logic: ButtonArtLogic
+							X: (PARENT_WIDTH - WIDTH) / 2
+							Y: (PARENT_HEIGHT - HEIGHT) / 2
+							Width: 30
+							Height: 32
+							VisualHeight: 0
+							Children:
+								Image@ICON:
+									Logic: AddFactionSuffixLogic
+									X: 6
+									Y: 5
+									ImageCollection: production-icons
+				Container@PRODUCTION_TYPES:
+					X: 8
+					Y: (WINDOW_HEIGHT >= 600) * (PARENT_HEIGHT - HEIGHT) / 2 - 100 * (WINDOW_HEIGHT < 600)
+					Width: 308 * (WINDOW_HEIGHT >= 600) + 140 * (WINDOW_HEIGHT < 600)
+					Height: 48 * (WINDOW_HEIGHT >= 600) + 92 * (WINDOW_HEIGHT < 600)
+					Children:
+						Background@PRODUCTION_TYPES_BACKDROP:
+							Logic: ShowOnCompactScreenLogic
+							X: 0 - 6
+							Y: 0 - 6
+							Width: PARENT_WIDTH + 12
+							Height: PARENT_HEIGHT + 12
+							Background: dialog4
+							ClickThrough: False
+						ProductionTypeButton@BUILDING:
+							Width: 48 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Height: 48 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							VisualHeight: 0
+							Background:
+							TooltipText: button-production-types-building-tooltip
+							TooltipContainer: TOOLTIP_CONTAINER
+							ProductionGroup: Building
+							Key: ProductionTypeBuilding
+							Children:
+								Button@ART:
+									Logic: AddFactionSuffixLogic, ButtonArtLogic
+									X: (PARENT_WIDTH - WIDTH) / 2
+									Y: (PARENT_HEIGHT - HEIGHT) / 2
+									Width: 30
+									Height: 32
+									VisualHeight: 0
+									Background: buildings-button
+									Children:
+										Image@ICON:
+											Logic: AddFactionSuffixLogic
+											X: 6
+											Y: 4
+											ImageCollection: production-icons
+						ProductionTypeButton@SUPPORT:
+							X: 52 * (WINDOW_HEIGHT >= 600) + 48 * (WINDOW_HEIGHT < 600)
+							Width: 48 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Height: 48 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							VisualHeight: 0
+							Background:
+							TooltipText: button-production-types-support-tooltip
+							TooltipContainer: TOOLTIP_CONTAINER
+							ProductionGroup: Support
+							Key: ProductionTypeDefense
+							Children:
+								Button@ART:
+									Logic: AddFactionSuffixLogic, ButtonArtLogic
+									X: (PARENT_WIDTH - WIDTH) / 2
+									Y: (PARENT_HEIGHT - HEIGHT) / 2
+									Width: 30
+									Height: 32
+									VisualHeight: 0
+									Background: support-button
+									Children:
+										Image@ICON:
+											Logic: AddFactionSuffixLogic
+											X: 5
+											Y: 7
+											ImageCollection: production-icons
+						ProductionTypeButton@INFANTRY:
+							X: 104 * (WINDOW_HEIGHT >= 600) + 96 * (WINDOW_HEIGHT < 600)
+							Width: 48 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Height: 48 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							VisualHeight: 0
+							Background:
+							TooltipText: button-production-types-infantry-tooltip
+							TooltipContainer: TOOLTIP_CONTAINER
+							ProductionGroup: Infantry
+							Key: ProductionTypeInfantry
+							Children:
+								Button@ART:
+									Logic: AddFactionSuffixLogic, ButtonArtLogic
+									X: (PARENT_WIDTH - WIDTH) / 2
+									Y: (PARENT_HEIGHT - HEIGHT) / 2
+									Width: 30
+									Height: 32
+									VisualHeight: 0
+									Background: infantry-button
+									Children:
+										Image@ICON:
+											Logic: AddFactionSuffixLogic
+											X: 5
+											Y: 6
+											ImageCollection: production-icons
+						ProductionTypeButton@VEHICLE:
+							X: 156 * (WINDOW_HEIGHT >= 600)
+							Y: 48 * (WINDOW_HEIGHT < 600)
+							Width: 48 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Height: 48 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							VisualHeight: 0
+							Background:
+							TooltipText: button-production-types-vehicle-tooltip
+							TooltipContainer: TOOLTIP_CONTAINER
+							ProductionGroup: Vehicle
+							Key: ProductionTypeVehicle
+							Children:
+								Button@ART:
+									Logic: AddFactionSuffixLogic, ButtonArtLogic
+									X: (PARENT_WIDTH - WIDTH) / 2
+									Y: (PARENT_HEIGHT - HEIGHT) / 2
+									Width: 30
+									Height: 32
+									VisualHeight: 0
+									Background: vehicles-button
+									Children:
+										Image@ICON:
+											Logic: AddFactionSuffixLogic
+											X: 5
+											Y: 6
+											ImageCollection: production-icons
+						ProductionTypeButton@AIRCRAFT:
+							X: 208 * (WINDOW_HEIGHT >= 600) + 48 * (WINDOW_HEIGHT < 600)
+							Y: 48 * (WINDOW_HEIGHT < 600)
+							Width: 48 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Height: 48 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							VisualHeight: 0
+							Background:
+							TooltipText: button-production-types-aircraft-tooltip
+							TooltipContainer: TOOLTIP_CONTAINER
+							ProductionGroup: Aircraft
+							Key: ProductionTypeAircraft
+							Children:
+								Button@ART:
+									Logic: AddFactionSuffixLogic, ButtonArtLogic
+									X: (PARENT_WIDTH - WIDTH) / 2
+									Y: (PARENT_HEIGHT - HEIGHT) / 2
+									Width: 30
+									Height: 32
+									VisualHeight: 0
+									Background: aircrafts-button
+									Children:
+										Image@ICON:
+											Logic: AddFactionSuffixLogic
+											X: 5
+											Y: 7
+											ImageCollection: production-icons
+						ProductionTypeButton@NAVAL:
+							X: 260 * (WINDOW_HEIGHT >= 600) + 96 * (WINDOW_HEIGHT < 600)
+							Y: 48 * (WINDOW_HEIGHT < 600)
+							Width: 48 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Height: 48 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							VisualHeight: 0
+							Background:
+							TooltipText: button-production-types-naval-tooltip
+							TooltipContainer: TOOLTIP_CONTAINER
+							ProductionGroup: Ship
+							Key: ProductionTypeNaval
+							Children:
+								Button@ART:
+									Logic: AddFactionSuffixLogic, ButtonArtLogic
+									X: (PARENT_WIDTH - WIDTH) / 2
+									Y: (PARENT_HEIGHT - HEIGHT) / 2
+									Width: 30
+									Height: 32
+									VisualHeight: 0
+									Background: ships-button
+									Children:
+										Image@ICON:
+											Logic: AddFactionSuffixLogic
+											X: 6
+											Y: 4
+											ImageCollection: production-icons
+				# Right of the tabs, or of the button that opens them, up to the next row's button.
+				ProductionPalette@PRODUCTION_PALETTE:
+					X: 16 + 308 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+					Y: (PARENT_HEIGHT - HEIGHT) / 2
+					Width: PARENT_WIDTH - 40 - 452 * (WINDOW_HEIGHT >= 600) - 176 * (WINDOW_HEIGHT < 600)
+					Height: 48
+					TooltipContainer: TOOLTIP_CONTAINER
+					ReadyText: productionpalette-sidebar-production-palette.ready
+					HoldText: productionpalette-sidebar-production-palette.hold
+					IconSize: 60, 48
+					IconMargin: 4, 0
+					IconSpriteOffset: -1, -1
+					MinimumRows: 1
+					MaximumRows: 1
+					HotkeyPrefix: Production
+					HotkeyCount: 24
+				Button@NEXT_ROW_BUTTON:
+					X: PARENT_WIDTH - 20 - 144 * (WINDOW_HEIGHT >= 600) - 132 * (WINDOW_HEIGHT < 600)
+					Y: (PARENT_HEIGHT - HEIGHT) / 2
+					Width: 48 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+					Height: 48 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+					VisualHeight: 0
+					Text: button-production-bar-next-row
+					Font: Bold
+					TooltipText: button-production-bar-next-row-tooltip
+					TooltipContainer: TOOLTIP_CONTAINER
+				Button@SELL_BUTTON:
+					Logic: SellOrderButtonLogic
+					X: PARENT_WIDTH - 12 - 96 * (WINDOW_HEIGHT >= 600) - 88 * (WINDOW_HEIGHT < 600)
+					Y: (PARENT_HEIGHT - HEIGHT) / 2
+					Width: 48 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+					Height: 48 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+					VisualHeight: 0
+					Background:
+					Key: Sell
+					TooltipText: button-top-buttons-sell-tooltip
+					TooltipContainer: TOOLTIP_CONTAINER
+					Children:
+						Button@ART:
+							Logic: AddFactionSuffixLogic, ButtonArtLogic
+							X: (PARENT_WIDTH - WIDTH) / 2
+							Y: (PARENT_HEIGHT - HEIGHT) / 2
+							Width: 43
+							Height: 34
+							VisualHeight: 0
+							Background: sell-button
+							Children:
+								Image@ICON:
+									X: 6
+									Y: 7
+									ImageCollection: order-icons
+				Button@REPAIR_BUTTON:
+					Logic: RepairOrderButtonLogic
+					X: PARENT_WIDTH - 8 - WIDTH
+					Y: (PARENT_HEIGHT - HEIGHT) / 2
+					Width: 48 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+					Height: 48 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+					VisualHeight: 0
+					Background:
+					Key: Repair
+					TooltipText: button-top-buttons-repair-tooltip
+					TooltipContainer: TOOLTIP_CONTAINER
+					Children:
+						Button@ART:
+							Logic: AddFactionSuffixLogic, ButtonArtLogic
+							X: (PARENT_WIDTH - WIDTH) / 2
+							Y: (PARENT_HEIGHT - HEIGHT) / 2
+							Width: 44
+							Height: 34
+							VisualHeight: 0
+							Background: repair-button
+							Children:
+								Image@ICON:
+									X: 6
+									Y: 7
+									ImageCollection: order-icons
+		Container@MENU_BUTTONS:
+			Logic: MenuButtonsChromeLogic
+			Width: WINDOW_WIDTH
+			Height: WINDOW_HEIGHT
+			Children:
+				MenuButton@OPTIONS_BUTTON:
+					Key: escape
+					X: WINDOW_WIDTH - 64 * (WINDOW_HEIGHT >= 600) - 54 * (WINDOW_HEIGHT < 600) - 2 * (WINDOW_WIDTH < 700)
+					Y: 16 * (WINDOW_HEIGHT >= 600) + 10 * (WINDOW_HEIGHT < 600) + 2 * (WINDOW_WIDTH < 700)
+					Width: 48 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+					Height: 48 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+					Text: button-sidebar-rail-menu
+					Font: Bold
+		# Below the menu: deploy, stop, guard, attack-move and "more", which opens the other commands in a row and
+		# the stances in a row below it, left of the column; using one closes them again.
+		Container@COMMAND_BAR:
+			Logic: CommandBarLogic, FlyoutLogic
+				HighlightOnButtonPress: True
+				Button: MORE_BUTTON
+				Items: MORE_COMMANDS
+			Width: WINDOW_WIDTH
+			Height: WINDOW_HEIGHT
+			Children:
+				LogicKeyListener@MODIFIER_OVERRIDES:
+				Background@COMMAND_COLUMN_BACKDROP:
+					X: WINDOW_WIDTH - 64 * (WINDOW_HEIGHT >= 600) - 54 * (WINDOW_HEIGHT < 600) - 2 * (WINDOW_WIDTH < 700)
+					Y: 70 * (WINDOW_HEIGHT >= 600) + 60 * (WINDOW_HEIGHT < 600) + 2 * (WINDOW_WIDTH < 700)
+					Width: 48 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+					Height: 204 * (WINDOW_HEIGHT >= 600) + 188 * (WINDOW_HEIGHT < 600)
+					Background: dialog4
+				Container@COMMAND_COLUMN:
+					X: WINDOW_WIDTH - 64 * (WINDOW_HEIGHT >= 600) - 54 * (WINDOW_HEIGHT < 600) - 2 * (WINDOW_WIDTH < 700)
+					Y: 70 * (WINDOW_HEIGHT >= 600) + 60 * (WINDOW_HEIGHT < 600) + 2 * (WINDOW_WIDTH < 700)
+					Width: 48 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+					Height: 256 * (WINDOW_HEIGHT >= 600) + 236 * (WINDOW_HEIGHT < 600)
+					Children:
+						Button@DEPLOY:
+							Width: 48 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Height: 48 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							VisualHeight: 0
+							Background:
+							Key: Deploy
+							DisableKeyRepeat: true
+							DisableKeySound: true
+							TooltipText: button-command-bar-deploy.tooltip
+							TooltipDesc: button-command-bar-deploy.tooltipdesc
+							TooltipContainer: TOOLTIP_CONTAINER
+							TooltipTemplate: BUTTON_WITH_DESC_HIGHLIGHT_TOOLTIP
+							Children:
+								Image@ICON:
+									Logic: AddFactionSuffixLogic
+									X: 11 * (WINDOW_HEIGHT >= 600) + 9 * (WINDOW_HEIGHT < 600)
+									Y: 11 * (WINDOW_HEIGHT >= 600) + 9 * (WINDOW_HEIGHT < 600)
+									ImageCollection: command-icons
+									ImageName: deploy
+						Button@STOP:
+							Y: 52 * (WINDOW_HEIGHT >= 600) + 48 * (WINDOW_HEIGHT < 600)
+							Width: 48 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Height: 48 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							VisualHeight: 0
+							Background:
+							Key: Stop
+							DisableKeyRepeat: true
+							DisableKeySound: true
+							TooltipText: button-command-bar-stop.tooltip
+							TooltipDesc: button-command-bar-stop.tooltipdesc
+							TooltipContainer: TOOLTIP_CONTAINER
+							TooltipTemplate: BUTTON_WITH_DESC_HIGHLIGHT_TOOLTIP
+							Children:
+								Image@ICON:
+									Logic: AddFactionSuffixLogic
+									X: 11 * (WINDOW_HEIGHT >= 600) + 9 * (WINDOW_HEIGHT < 600)
+									Y: 11 * (WINDOW_HEIGHT >= 600) + 9 * (WINDOW_HEIGHT < 600)
+									ImageCollection: command-icons
+									ImageName: stop
+						Button@GUARD:
+							Y: 104 * (WINDOW_HEIGHT >= 600) + 96 * (WINDOW_HEIGHT < 600)
+							Width: 48 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Height: 48 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							VisualHeight: 0
+							Background:
+							Key: Guard
+							DisableKeySound: true
+							TooltipText: button-command-bar-guard.tooltip
+							TooltipDesc: button-command-bar-guard.tooltipdesc
+							TooltipContainer: TOOLTIP_CONTAINER
+							TooltipTemplate: BUTTON_WITH_DESC_HIGHLIGHT_TOOLTIP
+							Children:
+								Image@ICON:
+									Logic: AddFactionSuffixLogic
+									X: 11 * (WINDOW_HEIGHT >= 600) + 9 * (WINDOW_HEIGHT < 600)
+									Y: 11 * (WINDOW_HEIGHT >= 600) + 9 * (WINDOW_HEIGHT < 600)
+									ImageCollection: command-icons
+									ImageName: guard
+						Button@ATTACK_MOVE:
+							Y: 156 * (WINDOW_HEIGHT >= 600) + 144 * (WINDOW_HEIGHT < 600)
+							Width: 48 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Height: 48 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							VisualHeight: 0
+							Background:
+							Key: AttackMove
+							DisableKeySound: true
+							TooltipText: button-command-bar-attack-move.tooltip
+							TooltipDesc: button-command-bar-attack-move.tooltipdesc
+							TooltipContainer: TOOLTIP_CONTAINER
+							TooltipTemplate: BUTTON_WITH_DESC_HIGHLIGHT_TOOLTIP
+							Children:
+								Image@ICON:
+									Logic: AddFactionSuffixLogic
+									X: 7 * (WINDOW_HEIGHT >= 600) + 5 * (WINDOW_HEIGHT < 600)
+									Y: 11 * (WINDOW_HEIGHT >= 600) + 9 * (WINDOW_HEIGHT < 600)
+									ImageCollection: command-icons
+									ImageName: attack-move
+						Button@MORE_BUTTON:
+							Y: 208 * (WINDOW_HEIGHT >= 600) + 192 * (WINDOW_HEIGHT < 600)
+							Width: 48 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Height: 48 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							VisualHeight: 0
+							Text: button-command-column-more
+							Font: Bold
+							TooltipText: button-command-column-more-tooltip
+							TooltipContainer: TOOLTIP_CONTAINER
+				Container@MORE_COMMANDS:
+					X: WINDOW_WIDTH - 274 * (WINDOW_HEIGHT >= 600) - 248 * (WINDOW_HEIGHT < 600) - 2 * (WINDOW_WIDTH < 700)
+					Y: 70 * (WINDOW_HEIGHT >= 600) + 60 * (WINDOW_HEIGHT < 600) + 2 * (WINDOW_WIDTH < 700)
+					Width: 204 * (WINDOW_HEIGHT >= 600) + 188 * (WINDOW_HEIGHT < 600)
+					Height: 100 * (WINDOW_HEIGHT >= 600) + 92 * (WINDOW_HEIGHT < 600)
+					Children:
+						Background@MORE_COMMANDS_BACKDROP:
+							X: 0 - 6
+							Y: 0 - 6
+							Width: PARENT_WIDTH + 12
+							Height: PARENT_HEIGHT + 12
+							Background: dialog4
+							ClickThrough: False
+						Button@FORCE_MOVE:
+							Width: 48 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Height: 48 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							VisualHeight: 0
+							Background:
+							DisableKeySound: true
+							TooltipText: button-command-bar-force-move.tooltip
+							TooltipDesc: button-command-bar-force-move.tooltipdesc
+							TooltipContainer: TOOLTIP_CONTAINER
+							TooltipTemplate: BUTTON_WITH_DESC_HIGHLIGHT_TOOLTIP
+							Children:
+								Image@ICON:
+									Logic: AddFactionSuffixLogic
+									X: 11 * (WINDOW_HEIGHT >= 600) + 9 * (WINDOW_HEIGHT < 600)
+									Y: 11 * (WINDOW_HEIGHT >= 600) + 9 * (WINDOW_HEIGHT < 600)
+									ImageCollection: command-icons
+									ImageName: force-move
+						Button@FORCE_ATTACK:
+							X: 52 * (WINDOW_HEIGHT >= 600) + 48 * (WINDOW_HEIGHT < 600)
+							Width: 48 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Height: 48 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							VisualHeight: 0
+							Background:
+							DisableKeySound: true
+							TooltipText: button-command-bar-force-attack.tooltip
+							TooltipDesc: button-command-bar-force-attack.tooltipdesc
+							TooltipContainer: TOOLTIP_CONTAINER
+							TooltipTemplate: BUTTON_WITH_DESC_HIGHLIGHT_TOOLTIP
+							Children:
+								Image@ICON:
+									Logic: AddFactionSuffixLogic
+									X: 11 * (WINDOW_HEIGHT >= 600) + 9 * (WINDOW_HEIGHT < 600)
+									Y: 11 * (WINDOW_HEIGHT >= 600) + 9 * (WINDOW_HEIGHT < 600)
+									ImageCollection: command-icons
+									ImageName: force-attack
+						Button@SCATTER:
+							X: 104 * (WINDOW_HEIGHT >= 600) + 96 * (WINDOW_HEIGHT < 600)
+							Width: 48 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Height: 48 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							VisualHeight: 0
+							Background:
+							Key: Scatter
+							DisableKeyRepeat: true
+							DisableKeySound: true
+							TooltipText: button-command-bar-scatter.tooltip
+							TooltipDesc: button-command-bar-scatter.tooltipdesc
+							TooltipContainer: TOOLTIP_CONTAINER
+							TooltipTemplate: BUTTON_WITH_DESC_HIGHLIGHT_TOOLTIP
+							Children:
+								Image@ICON:
+									Logic: AddFactionSuffixLogic
+									X: 11 * (WINDOW_HEIGHT >= 600) + 9 * (WINDOW_HEIGHT < 600)
+									Y: 11 * (WINDOW_HEIGHT >= 600) + 9 * (WINDOW_HEIGHT < 600)
+									ImageCollection: command-icons
+									ImageName: scatter
+						Button@QUEUE_ORDERS:
+							X: 156 * (WINDOW_HEIGHT >= 600) + 144 * (WINDOW_HEIGHT < 600)
+							Width: 48 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Height: 48 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							VisualHeight: 0
+							Background:
+							DisableKeySound: true
+							TooltipText: button-command-bar-queue-orders.tooltip
+							TooltipDesc: button-command-bar-queue-orders.tooltipdesc
+							TooltipContainer: TOOLTIP_CONTAINER
+							TooltipTemplate: BUTTON_WITH_DESC_HIGHLIGHT_TOOLTIP
+							Children:
+								Image@ICON:
+									Logic: AddFactionSuffixLogic
+									X: 11 * (WINDOW_HEIGHT >= 600) + 9 * (WINDOW_HEIGHT < 600)
+									Y: 11 * (WINDOW_HEIGHT >= 600) + 9 * (WINDOW_HEIGHT < 600)
+									ImageCollection: command-icons
+									ImageName: queue-orders
+						Container@STANCE_BAR:
+							Logic: StanceSelectorLogic
+							Y: 52 * (WINDOW_HEIGHT >= 600) + 48 * (WINDOW_HEIGHT < 600)
+							Width: PARENT_WIDTH
+							Height: 48 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Children:
+								Button@STANCE_ATTACKANYTHING:
+									Width: 48 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+									Height: 48 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+									VisualHeight: 0
+									Background:
+									Key: StanceAttackAnything
+									DisableKeyRepeat: true
+									DisableKeySound: true
+									TooltipText: button-stance-bar-attackanything.tooltip
+									TooltipDesc: button-stance-bar-attackanything.tooltipdesc
+									TooltipContainer: TOOLTIP_CONTAINER
+									Children:
+										Image@ICON:
+											Logic: AddFactionSuffixLogic
+											X: 11 * (WINDOW_HEIGHT >= 600) + 9 * (WINDOW_HEIGHT < 600)
+											Y: 13 * (WINDOW_HEIGHT >= 600) + 11 * (WINDOW_HEIGHT < 600)
+											ImageCollection: stance-icons
+											ImageName: attack-anything
+								Button@STANCE_DEFEND:
+									X: 52 * (WINDOW_HEIGHT >= 600) + 48 * (WINDOW_HEIGHT < 600)
+									Width: 48 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+									Height: 48 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+									VisualHeight: 0
+									Background:
+									Key: StanceDefend
+									DisableKeyRepeat: true
+									DisableKeySound: true
+									TooltipText: button-stance-bar-defend.tooltip
+									TooltipDesc: button-stance-bar-defend.tooltipdesc
+									TooltipContainer: TOOLTIP_CONTAINER
+									Children:
+										Image@ICON:
+											Logic: AddFactionSuffixLogic
+											X: 11 * (WINDOW_HEIGHT >= 600) + 9 * (WINDOW_HEIGHT < 600)
+											Y: 13 * (WINDOW_HEIGHT >= 600) + 11 * (WINDOW_HEIGHT < 600)
+											ImageCollection: stance-icons
+											ImageName: defend
+								Button@STANCE_RETURNFIRE:
+									X: 104 * (WINDOW_HEIGHT >= 600) + 96 * (WINDOW_HEIGHT < 600)
+									Width: 48 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+									Height: 48 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+									VisualHeight: 0
+									Background:
+									Key: StanceReturnFire
+									DisableKeyRepeat: true
+									DisableKeySound: true
+									TooltipText: button-stance-bar-returnfire.tooltip
+									TooltipDesc: button-stance-bar-returnfire.tooltipdesc
+									TooltipContainer: TOOLTIP_CONTAINER
+									Children:
+										Image@ICON:
+											Logic: AddFactionSuffixLogic
+											X: 11 * (WINDOW_HEIGHT >= 600) + 9 * (WINDOW_HEIGHT < 600)
+											Y: 13 * (WINDOW_HEIGHT >= 600) + 11 * (WINDOW_HEIGHT < 600)
+											ImageCollection: stance-icons
+											ImageName: return-fire
+								Button@STANCE_HOLDFIRE:
+									X: 156 * (WINDOW_HEIGHT >= 600) + 144 * (WINDOW_HEIGHT < 600)
+									Width: 48 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+									Height: 48 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+									VisualHeight: 0
+									Background:
+									Key: StanceHoldFire
+									DisableKeyRepeat: true
+									DisableKeySound: true
+									TooltipText: button-stance-bar-holdfire.tooltip
+									TooltipDesc: button-stance-bar-holdfire.tooltipdesc
+									TooltipContainer: TOOLTIP_CONTAINER
+									Children:
+										Image@ICON:
+											Logic: AddFactionSuffixLogic
+											X: 11 * (WINDOW_HEIGHT >= 600) + 9 * (WINDOW_HEIGHT < 600)
+											Y: 13 * (WINDOW_HEIGHT >= 600) + 11 * (WINDOW_HEIGHT < 600)
+											ImageCollection: stance-icons
+											ImageName: hold-fire

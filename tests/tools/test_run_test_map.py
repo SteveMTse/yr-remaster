@@ -6,6 +6,7 @@ runner in view.
 
 from __future__ import annotations
 
+import argparse
 import contextlib
 import os
 import pathlib
@@ -106,6 +107,74 @@ def test_launch_args_puts_the_extra_ones_after_those_they_override(tmp_path: pat
     """The game takes the last value of an argument that it is given twice."""
     args = rt.launch_args(MAP, tmp_path, ["Game.Mod=/copy/yr"])
     assert args == [*rt.game_args(tmp_path), "Game.Mod=/copy/yr", f"Launch.Map={MAP}"]
+
+
+# --- the touch window --------------------------------------------------------------
+
+
+def test_extra_args_of_a_touch_window_lay_the_ui_out_for_touch_in_that_window() -> None:
+    assert rt.extra_args(headless_run=False, touch_window=(832, 419)) == [
+        "Graphics.TouchLayout=True",
+        "Graphics.WindowedSize=832,419",
+    ]
+
+
+def test_extra_args_of_a_plain_run_are_none() -> None:
+    assert rt.extra_args(headless_run=False) == []
+
+
+@pytest.mark.parametrize(
+    ("text", "size"),
+    [("832x419", (832, 419)), ("594x433", (594, 433)), ("1210x814", (1210, 814)), ("100x9999", (100, 9999))],
+)
+def test_window_size_reads_width_by_height(text: str, size: tuple[int, int]) -> None:
+    assert rt.window_size(text) == size
+
+
+@pytest.mark.parametrize(
+    "text", ["832", "832x", "x419", "832X419", "832 x 419", "99x419", "832x10000", "0832x419", ""]
+)
+def test_window_size_refuses_anything_else(text: str) -> None:
+    with pytest.raises(argparse.ArgumentTypeError):
+        rt.window_size(text)
+
+
+def test_main_dry_run_of_a_touch_window_prints_its_arguments(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(rt, "LAUNCHER", launcher_in(tmp_path))
+
+    assert rt.main([MAP, "--dry-run", "--touch-window", "594x433"]) == 0
+
+    out = capsys.readouterr().out
+    assert "Graphics.TouchLayout=True Graphics.WindowedSize=594,433" in out
+
+
+@pytest.mark.parametrize("other", [["--headless"], ["--app", "/Applications/YR Remaster.app"]])
+def test_main_refuses_a_touch_window_without_the_checkouts_window(
+    other: list[str], tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(rt, "LAUNCHER", launcher_in(tmp_path))
+
+    with pytest.raises(SystemExit) as raised:
+        rt.main([MAP, "--touch-window", "832x419", *other])
+
+    assert raised.value.code == 2
+
+
+def test_main_gives_each_run_the_touch_window(monkeypatch: pytest.MonkeyPatch) -> None:
+    given: list[tuple[int, int] | None] = []
+
+    def fake_run_once(*_: object, touch_window: tuple[int, int] | None, **__: object) -> rt.RunResult:
+        given.append(touch_window)
+        return passing_result()
+
+    monkeypatch.setattr(rt, "run_once", fake_run_once)
+    monkeypatch.setattr(rt, "refused", lambda **_: False)
+    monkeypatch.setattr(rt, "prepare_support_dir", lambda *_: None)
+
+    assert rt.main([MAP, "--touch-window", "832x419"]) == 0
+    assert given == [(832, 419)]
 
 
 # --- start_game ---------------------------------------------------------------------

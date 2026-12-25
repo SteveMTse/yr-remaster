@@ -162,6 +162,42 @@ namespace OpenRA.Mods.YR.Tests
 			Assert.That(logic.Calls, Is.EqualTo(new[] { (Closed, Open, 951) }));
 		}
 
+		[Test]
+		public void TheTouchLayoutIsPartOfTheWindowsLayout()
+		{
+			var touch = new WindowLayout(new Size(678, 466), new Rectangle(60, 0, 560, 432), true);
+			Assert.That(touch, Is.Not.EqualTo(Closed));
+			Assert.That(touch, Is.EqualTo(new WindowLayout(new Size(678, 466), new Rectangle(60, 0, 560, 432), true)));
+			Assert.That(touch.GetHashCode(), Is.Not.EqualTo(Closed.GetHashCode()));
+		}
+
+		[Test]
+		public void ALayoutThatTakesTheTouchLayoutMovesAsItChanges()
+		{
+			var widget = Make("100 * TOUCH_LAYOUT", "0", "10", "10", 0, 0, 10, 10);
+			var touch = new WindowLayout(new Size(678, 466), new Rectangle(60, 0, 560, 432), true);
+			WidgetRelayout.Relayout(widget, Closed, touch);
+			Assert.That(widget.Bounds.X, Is.EqualTo(100));
+		}
+
+		[Test]
+		public void TheSupportPowersStayBelowTheStripThroughAFold()
+		{
+			// mods/yr/chrome/ingame-player.yaml's Y of the support powers, which TouchControls puts below the strip:
+			// at 208 on the closed screen, where the strip stands below the credits, and 56 on the open one.
+			const string Y = "(10 + 54 * (WINDOW_WIDTH < 700)) * (1 - TOUCH_LAYOUT) + (56 * (WINDOW_HEIGHT >= 600) "
+				+ "+ 58 * (WINDOW_HEIGHT < 600) + 150 * (WINDOW_WIDTH < 700)) * TOUCH_LAYOUT";
+			var closed = new WindowLayout(new Size(678, 466), new Rectangle(60, 0, 560, 432), true);
+			var open = new WindowLayout(new Size(951, 669), new Rectangle(0, 0, 951, 635), true);
+			var powers = Make("12", Y, "48", "200", 12, 208, 48, 200);
+
+			WidgetRelayout.Relayout(powers, closed, open);
+			Assert.That(powers.Bounds.Y, Is.EqualTo(56));
+
+			WidgetRelayout.Relayout(powers, open, closed);
+			Assert.That(powers.Bounds.Y, Is.EqualTo(208));
+		}
+
 		static ContainerWidget Make(string x, string y, string width, string height, int left, int top, int w, int h)
 		{
 			return new ContainerWidget

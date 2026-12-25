@@ -17,17 +17,16 @@
      ring-attack-move  the same with the ring's attack-move;
      fold-hold         a hold on the strip's fold button leaves the group selected, and a tap sends it;
      minimap           a tap on the minimap moves the view there, and sends nothing;
-     placement         a tap on the sidebar's first build icon builds it, a tap on the icon once it is ready starts
-                       its placement, which closes an iPhone's drawer, and a tap on the ground places it there. On
-                       an iPhone that ground is under the open drawer (docs/design/adaptive-ui.md).
-   A base stands off the screen, so that the sidebar has icons to build and the radar shows the minimap; the
+     placement         a tap on the build bar's first card builds it, a tap on the card once it is ready starts
+                       its placement, and a tap on the ground places it there (docs/design/ios-layouts.md).
+   A base stands off the screen, so that the build bar has cards and the radar shows the minimap; the
    placement's case looks at it.
 ]]
 
 Centre = CPos.New(80, 40) --          0, 0
 TankCells = { CPos.New(76, 41), CPos.New(78, 43) } -- -150, -45 and -150, 15
 SoldierCells = { CPos.New(83, 43), CPos.New(84, 42), CPos.New(82, 44) } -- 0, 90; 60, 90 and -60, 90
-TapSpot = CPos.New(73, 43) --      -300, -60
+TapSpot = CPos.New(74, 42) --      -240, -60
 SoldierSpot = CPos.New(78, 48) --  -300, 90
 BoxSpot = CPos.New(76, 38) --       -60, -90
 DeselectSpot = CPos.New(82, 40) --   60, 30
@@ -168,7 +167,7 @@ WorldLoaded = function()
 			TestMap.Look(PlacementLook)
 			local before = #OwnedNear(tester, PlacementSpot, 2)
 			Arrival("placement", function() return #OwnedNear(tester, PlacementSpot, 2) > before end,
-				"the structure built from the sidebar stands where the ground was tapped",
+				"the structure built from the build bar stands where the ground was tapped",
 				"no structure was placed where the ground was tapped")(onPassed)
 		end,
 	})

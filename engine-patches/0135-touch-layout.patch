@@ -1,0 +1,85 @@
+Lets a mod lay its UI out for a touch screen, and fit a production
+palette's rows to their width (D-292).
+
+A new graphics setting, `TouchLayout`, says that the UI is laid out for
+a touch screen, where a mod has a layout for one, and a layout's
+expressions read it as `TOUCH_LAYOUT`, 1 where it is on and 0 where it
+isn't, beside the window's substitutions. A host on such a screen turns
+it on; on a computer it lets a mod's touch layout be drawn and tested. A
+production palette's number of icons in a row may now change after it is
+loaded, as a layout whose palette fills a bar as wide as the screen sets
+it from its width; the palette already reads it each time it lays its
+icons out. Elsewhere nothing changes.
+
+diff -ruN a/OpenRA.Game/Settings.cs b/OpenRA.Game/Settings.cs
+--- a/OpenRA.Game/Settings.cs
++++ b/OpenRA.Game/Settings.cs
+@@ -201,6 +201,9 @@
+ 		public WorldViewport ViewportDistance = WorldViewport.Medium;
+ 		public float UIScale = 1;
+ 
++		[Desc("Lay the UI out for a touch screen, where a mod has a layout for one.")]
++		public bool TouchLayout = false;
++
+ 		[Desc("Add a frame rate limiter.")]
+ 		public bool CapFramerate = false;
+ 
+diff -ruN a/OpenRA.Game/Widgets/Widget.cs b/OpenRA.Game/Widgets/Widget.cs
+--- a/OpenRA.Game/Widgets/Widget.cs
++++ b/OpenRA.Game/Widgets/Widget.cs
+@@ -291,7 +291,7 @@
+ 				new Dictionary<string, int>((Dictionary<string, int>)subs) :
+ 				new Dictionary<string, int>();
+ 
+-			AddWindowSubstitutions(substitutions, safeArea, Game.Renderer.Resolution);
++			AddWindowSubstitutions(substitutions, safeArea, Game.Renderer.Resolution, Game.Settings.Graphics.TouchLayout);
+ 			substitutions.Add("PARENT_WIDTH", parentBounds.Width);
+ 			substitutions.Add("PARENT_HEIGHT", parentBounds.Height);
+ 
+@@ -311,10 +311,11 @@
+ 		/// Adds the layout variables of a window of size <paramref name="window"/> with
+ 		/// <paramref name="safeArea"/>: WINDOW_WIDTH and WINDOW_HEIGHT, the safe area's size, in which the root
+ 		/// lays its windows out, and SAFE_INSET_LEFT, SAFE_INSET_TOP, SAFE_INSET_RIGHT and SAFE_INSET_BOTTOM, the
+-		/// window's edges that the safe area leaves out, to which a widget that fills the window reaches.
++		/// window's edges that the safe area leaves out, to which a widget that fills the window reaches; and
++		/// TOUCH_LAYOUT, 1 where <paramref name="touchLayout"/> lays the UI out for a touch screen and 0 where not.
+ 		/// </summary>
+ 		public static void AddWindowSubstitutions(
+-			Dictionary<string, int> substitutions, Rectangle safeArea, Size window)
++			Dictionary<string, int> substitutions, Rectangle safeArea, Size window, bool touchLayout)
+ 		{
+ 			substitutions.Add("WINDOW_WIDTH", safeArea.Width);
+ 			substitutions.Add("WINDOW_HEIGHT", safeArea.Height);
+@@ -322,6 +323,7 @@
+ 			substitutions.Add("SAFE_INSET_TOP", safeArea.Top);
+ 			substitutions.Add("SAFE_INSET_RIGHT", window.Width - safeArea.Right);
+ 			substitutions.Add("SAFE_INSET_BOTTOM", window.Height - safeArea.Bottom);
++			substitutions.Add("TOUCH_LAYOUT", touchLayout ? 1 : 0);
+ 		}
+ 
+ 		public void PostInit(WidgetArgs args)
+diff -ruN a/OpenRA.Mods.Common/Widgets/Logic/Settings/DisplaySettingsLogic.cs b/OpenRA.Mods.Common/Widgets/Logic/Settings/DisplaySettingsLogic.cs
+--- a/OpenRA.Mods.Common/Widgets/Logic/Settings/DisplaySettingsLogic.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/Settings/DisplaySettingsLogic.cs
+@@ -523,7 +523,7 @@
+ 				{ "PARENT_HEIGHT", parentBounds.Height }
+ 			};
+ 
+-			Widget.AddWindowSubstitutions(substitutions, safeArea, Game.Renderer.Resolution);
++			Widget.AddWindowSubstitutions(substitutions, safeArea, Game.Renderer.Resolution, Game.Settings.Graphics.TouchLayout);
+ 
+ 			var readOnlySubstitutions = new ReadOnlyDictionary<string, int>(substitutions);
+ 			var width = w.Width?.Evaluate(readOnlySubstitutions) ?? 0;
+diff -ruN a/OpenRA.Mods.Common/Widgets/ProductionPaletteWidget.cs b/OpenRA.Mods.Common/Widgets/ProductionPaletteWidget.cs
+--- a/OpenRA.Mods.Common/Widgets/ProductionPaletteWidget.cs
++++ b/OpenRA.Mods.Common/Widgets/ProductionPaletteWidget.cs
+@@ -44,7 +44,8 @@
+ 		public readonly ReadyTextStyleOptions ReadyTextStyle = ReadyTextStyleOptions.AlternatingColor;
+ 		public readonly Color TextColor = Color.White;
+ 		public readonly Color ReadyTextAltColor = Color.Gold;
+-		public readonly int Columns = 3;
++		[Desc("How many icons stand in a row. A logic may change it, as a layout that fits its width does.")]
++		public int Columns = 3;
+ 		public readonly int2 IconSize = new(64, 48);
+ 		public readonly int2 IconMargin = int2.Zero;
+ 		public readonly int2 IconSpriteOffset = int2.Zero;

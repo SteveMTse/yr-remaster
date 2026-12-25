@@ -63,7 +63,7 @@ final class TouchTests: GameTestCase {
 		// tap: a tap on a tank selects it, and a tap on open ground sends it there.
 		screen.map(-150, -45).tap()
 		wait(1)
-		screen.map(-300, -60).tap()
+		screen.map(-240, -60).tap()
 		wait(10)
 		keepScreen(named: "tap")
 
@@ -76,7 +76,7 @@ final class TouchTests: GameTestCase {
 		keepScreen(named: "double-tap")
 
 		// box: one finger dragged around both tanks, the first where the tap sent it, selects them, and a tap sends
-		// them. The drag starts at the box's right, on open ground: its left is under an iPhone's command column.
+		// them. The drag starts at the box's right, on open ground.
 		screen.map(-110, -100).press(forDuration: 0.1, thenDragTo: screen.map(-340, 45))
 		wait(1)
 		screen.map(-60, -90).tap()
@@ -123,20 +123,14 @@ final class TouchTests: GameTestCase {
 		keepScreen(named: "fold-hold")
 
 		// minimap: a tap on the minimap's centre moves the view there and sends nothing; the script waits five
-		// seconds after the view has moved before it looks at the group. On an iPhone the minimap is in the
-		// sidebar's drawer, which a tap on its tab opens.
-		if screen.isCompact {
-			screen.drawerTab(whileOpen: false).tap()
-			wait(1)
-			keepScreen(named: "drawer-open")
-		}
+		// seconds after the view has moved before it looks at the group.
 		minimapCentre.tap()
 		wait(7)
 		keepScreen(named: "minimap")
 
-		// placement: by now the script has moved the view beside the base. A tap on the sidebar's first build icon
-		// builds it, in a few seconds on the test map; a tap on the icon once it is ready starts its placement,
-		// which closes an iPhone's drawer, and a tap on the ground places it there, where the drawer was.
+		// placement: by now the script has moved the view beside the base. A tap on the build bar's first card
+		// builds it, in a few seconds on the test map; a tap on the card once it is ready starts its placement, and a
+		// tap on the ground places it.
 		screen.buildIcon(column: 0).tap()
 		wait(6)
 		screen.buildIcon(column: 0).tap()
@@ -146,8 +140,7 @@ final class TouchTests: GameTestCase {
 		wait(2)
 		keepScreen(named: "placement")
 
-		// A tap on the first build icon starts its production again, and a hold puts it on hold.
-		screen.openProduction()
+		// A tap on the first card starts its production again, and a hold puts it on hold.
 		screen.buildIcon(column: 0).tap()
 		wait(1)
 		screen.buildIcon(column: 0).press(forDuration: 1)
@@ -155,30 +148,30 @@ final class TouchTests: GameTestCase {
 		keepScreen(named: "production-held")
 		XCTAssertEqual(game.state, .runningForeground, "the game stopped during the gestures")
 
-		// Fingers spread apart zoom in. XCUITest pinches at the centre of the game's area, which an iPhone's drawer,
-		// open since the hold, covers: the drawer closes first.
-		screen.closeProduction()
+		// Fingers spread apart zoom in. XCUITest pinches at the centre of the game's area.
 		game.gameElement.pinch(withScale: 2, velocity: 1)
 		wait(2)
 		keepScreen(named: "pinched")
 	}
 
-	/// The strip's button of group 1, at the top left beside the support powers' column (mods/yr/chrome/touch.yaml):
-	/// on an iPhone right of the command column, with buttons of 44 points.
+	/// The strip's button of group 1 (mods/yr/chrome/touch.yaml): on an iPhone with buttons of 44 points, right of the
+	/// fold button's 44.
 	private var firstGroup: XCUICoordinate {
-		screen.isCompact ? screen.point(124 + 48 + 22, 10 + 22) : screen.point(80 + 28 + 19, 10 + 18)
+		screen.isCompact
+			? screen.point(screen.strip.x + 48 + 22, screen.strip.y + 22)
+			: screen.point(screen.strip.x + 28 + 19, screen.strip.y + 18)
 	}
 
 	/// The strip's fold button, left of its group buttons.
 	private var foldButton: XCUICoordinate {
-		screen.isCompact ? screen.point(124 + 22, 10 + 22) : screen.point(80 + 12, 10 + 18)
+		screen.isCompact
+			? screen.point(screen.strip.x + 22, screen.strip.y + 22)
+			: screen.point(screen.strip.x + 12, screen.strip.y + 18)
 	}
 
-	/// The centre of the minimap, in the top right corner of the sidebar's top part
-	/// (mods/yr/chrome/ingame-player.yaml): 219 to 17 points from the part's right edge, 49 to 206 from the top. In an
-	/// iPhone's drawer, 468 points wide, the part stands left of the production.
+	/// The centre of the minimap, in the top left corner (mods/yr/chrome/ingame-touch-hud.yaml).
 	private var minimapCentre: XCUICoordinate {
-		screen.fromRight(screen.isCompact ? 234 + 118 : 118, 127)
+		screen.point(screen.minimap.midX, screen.minimap.midY)
 	}
 }
 
@@ -422,10 +415,12 @@ final class LifecycleTests: GameTestCase {
 }
 
 /// A short skirmish by touch alone (D-261): on the touch-skirmish test map the player deploys the MCV, builds a power
-/// plant and barracks from the sidebar, trains soldiers, leaves the app for half a minute and comes back, then sends
+/// plant and barracks from the build bar, trains soldiers, leaves the app for half a minute and comes back, then sends
 /// the soldiers against the enemy's reactor until the game declares the victory. The map's script judges each step by
 /// what the game shows and writes its verdicts to lua.log, which device-test.sh reads; the test keeps the screens. Its
-/// points on the map are the script's cells, at 30 * (dx - dy) points across and 15 * (dx + dy) down from the centre.
+/// points on the map are the script's cells, at 30 * (dx - dy) points across and 15 * (dx + dy) down from the centre
+/// cell, which the camera shows 90 points above the screen's centre, so that the points fit between the HUD's top
+/// and its build bar.
 @MainActor
 final class SkirmishTests: GameTestCase {
 	/// Where the game lays its UI out (gameArea), read once it has started.
@@ -436,47 +431,54 @@ final class SkirmishTests: GameTestCase {
 		GameScreen(game: game, area: area)
 	}
 
-	/// How far right of the screen's centre the test's points reach: the box's first corner.
+	/// How far right of the centre cell the test's points reach: the box's first corner.
 	private static let rightmostPoint: CGFloat = 290
+
+	/// How far above and below the centre cell they reach: the enemy's reactor, and the box's first corner.
+	private static let topPoint: CGFloat = -60
+	private static let bottomPoint: CGFloat = 175
+
+	/// How far above the screen's centre the camera shows the centre cell (touch-skirmish.lua).
+	private static let centreAboveScreen: CGFloat = 90
 
 	func testSkirmishByTouch() throws {
 		game.launchForTest(with: ["Launch.Map=touch-skirmish"] + XCUIApplication.testLayout)
 		wait(20)
 		area = game.gameArea
-		// An iPhone's drawer keeps a rail 44 points wide at the game area's right edge, an iPad's sidebar 234 points
-		// (mods/yr/chrome/ingame-player.yaml): the points clear them on an iPhone Pro Max and on an iPad, not on a
-		// narrower screen, such as a closed iPhone Duo's.
-		let covered: CGFloat = area.isCompactGameArea ? 44 : 234
+		// The points clear the HUD's strip at the top, its build bar at the bottom and its command column at the right
+		// on an iPhone Pro Max and on an iPad, not on a smaller screen, such as a closed iPhone Duo's or an iPhone 18
+		// Pro's.
+		let centre = CGPoint(x: game.frame.width / 2, y: game.frame.height / 2 - Self.centreAboveScreen)
 		try XCTSkipIf(
-			game.frame.width / 2 + Self.rightmostPoint > area.maxX - covered,
-			"the skirmish's points don't fit beside the sidebar of a game area \(Int(area.width)) points wide")
+			centre.x + Self.rightmostPoint > screen.barRight
+				|| centre.y + Self.topPoint < screen.stripBottom
+				|| centre.y + Self.bottomPoint > screen.barTopOnScreen,
+			"the skirmish's points don't fit between the HUD's parts on a game area "
+				+ "\(Int(area.width)) by \(Int(area.height)) points")
 		keepScreen(named: "start")
 
-		// deploy: a tap selects the MCV, at the centre, and a tap on it once it is selected deploys it.
-		screen.map(0, 0).tap()
+		// deploy: a tap selects the MCV, at the centre cell, and a tap on it once it is selected deploys it.
+		cell(0, 0).tap()
 		wait(1)
-		screen.map(0, 0).tap()
+		cell(0, 0).tap()
 		wait(6)
 		keepScreen(named: "deploy")
 
-		// power-plant and barracks: the sidebar's first and second buildings, each placed right of the yard.
-		build(column: 0, at: screen.map(180, 0), named: "power-plant")
-		build(column: 1, at: screen.map(90, 105), named: "barracks")
+		// power-plant and barracks: the build bar's first and second buildings, each placed right of the yard.
+		build(column: 0, at: cell(180, 0), named: "power-plant")
+		build(column: 1, at: cell(90, 105), named: "barracks")
 
 		// soldiers: a tap selects the barracks and a tap on open ground sets their rally point; the infantry tab's
 		// first icon, tapped once for each soldier, trains them, and they gather at the rally point.
-		screen.map(90, 105).tap()
+		cell(90, 105).tap()
 		wait(1)
-		screen.map(210, 135).tap()
+		cell(210, 135).tap()
 		wait(1)
-		screen.openProduction()
-		screen.productionTab(.infantry).tap()
-		wait(1)
+		screen.choose(.infantry)
 		for _ in 1...5 {
 			screen.buildIcon(column: 0).tap()
 			wait(0.5)
 		}
-		screen.closeProduction()
 		wait(25)
 		keepScreen(named: "soldiers")
 
@@ -493,19 +495,23 @@ final class SkirmishTests: GameTestCase {
 
 		// victory: one finger's box around the rally point selects the soldiers, and a tap on the enemy's reactor sends
 		// them against it. The box starts at its bottom right, on open ground.
-		screen.map(Self.rightmostPoint, 175).press(forDuration: 0.1, thenDragTo: screen.map(130, 95))
+		cell(Self.rightmostPoint, Self.bottomPoint).press(forDuration: 0.1, thenDragTo: cell(130, 95))
 		wait(1)
-		screen.map(150, -105).tap()
+		cell(240, Self.topPoint).tap()
 		wait(40)
 		keepScreen(named: "victory")
 		XCTAssertEqual(game.state, .runningForeground, "the game stopped")
 	}
 
-	/// Builds the building in this column of the sidebar's first row and places it at the spot: a tap on its icon
-	/// starts it, in a few seconds on the test map, a tap once it is ready starts its placement, which closes an
-	/// iPhone's drawer, and a tap on the ground places it.
+	/// The point at an offset in points from the centre cell.
+	private func cell(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
+		screen.map(x, y - Self.centreAboveScreen)
+	}
+
+	/// Builds the building in this column of the build bar's cards and places it at the spot: a tap on its card starts
+	/// it, in a few seconds on the test map, a tap once it is ready starts its placement, and a tap on the ground
+	/// places it.
 	private func build(column: Int, at spot: XCUICoordinate, named name: String) {
-		screen.openProduction()
 		screen.buildIcon(column: column).tap()
 		wait(6)
 		screen.buildIcon(column: column).tap()
@@ -558,11 +564,12 @@ extension XCUIApplication {
 	}
 }
 
-/// Where the game's chrome puts what the tests tap, in its game area at a UI scale of 1 (mods/yr/chrome/
-/// ingame-player.yaml): an iPhone's compact layout keeps the sidebar in a drawer, which a tap on its tab opens.
+/// Where the game's chrome puts what the tests tap, in its game area at a UI scale of 1: the touch HUD
+/// (mods/yr/chrome/ingame-touch-hud.yaml, touch.yaml), whose build bar runs along the bottom. An iPhone folds the
+/// production tabs behind one button.
 @MainActor
 struct GameScreen {
-	/// The production tabs above the sidebar's palette, in their row's order.
+	/// The production tabs, in their order.
 	enum ProductionTab: Int {
 		case building, support, infantry, vehicle, aircraft, naval
 	}
@@ -572,9 +579,46 @@ struct GameScreen {
 	/// Where the game lays its UI out (XCUIApplication.gameArea).
 	let area: CGRect
 
-	/// Whether the game lays its chrome out for an iPhone, with the sidebar in a drawer.
+	/// Whether the game lays its chrome out for an iPhone: a game area under 600 points high (D-279).
 	var isCompact: Bool {
 		area.isCompactGameArea
+	}
+
+	/// Whether the screen is a closed iPhone Duo's too: compact, and under 700 points wide.
+	private var isNarrow: Bool {
+		isCompact && area.width < 700
+	}
+
+	/// The HUD's margin from the game area's edges.
+	private var margin: CGFloat {
+		isNarrow ? 12 : isCompact ? 10 : 16
+	}
+
+	/// The minimap's frame, in the game area's top left corner.
+	var minimap: CGRect {
+		CGRect(
+			x: margin, y: margin, width: isNarrow ? 124 : isCompact ? 148 : 240, height: isNarrow ? 86 : isCompact ? 108 : 170)
+	}
+
+	/// The control groups' strip's top left corner: right of the minimap at the top, or on a closed iPhone Duo below
+	/// the credits.
+	var strip: CGPoint {
+		isNarrow ? CGPoint(x: 12, y: 160) : isCompact ? CGPoint(x: 164, y: 10) : CGPoint(x: 264, y: 16)
+	}
+
+	/// The strip's bottom, from the app's top, with a few points to spare: the world below it is clear.
+	var stripBottom: CGFloat {
+		area.minY + strip.y + (isCompact ? 44 : 36) + 6
+	}
+
+	/// The build bar's top, from the app's top: the world above it is clear.
+	var barTopOnScreen: CGFloat {
+		area.minY + barTop
+	}
+
+	/// The build bar's right end, from the app's left, left of the command column.
+	var barRight: CGFloat {
+		area.maxX - (isNarrow ? 74 : isCompact ? 70 : 86) + margin
 	}
 
 	/// The point at an offset in points from the centre of the screen, where the map's centre cell is: the world's
@@ -588,52 +632,37 @@ struct GameScreen {
 		game.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: area.minX + x, dy: area.minY + y))
 	}
 
-	/// The point at points left of the game area's right edge and below its top.
-	func fromRight(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
-		point(area.width - x, y)
-	}
-
-	/// An icon in the first row of the sidebar's production palette, by its column: 60 by 48 points with 2 between,
-	/// the first 210 points from the right edge, 2 below the production's top.
+	/// A card in the build bar's row, by its column: 60 by 48 points with 4 between, the first 60 points right of the
+	/// bar's left end on an iPhone, past the tabs' button, and 324 on an iPad, past the six tabs.
 	func buildIcon(column: Int) -> XCUICoordinate {
-		fromRight(210 - 30 - CGFloat(column) * 62, productionTop + 2 + 24)
+		point(margin + (isCompact ? 60 : 324) + 30 + CGFloat(column) * 64, barTop + barHeight / 2)
 	}
 
-	/// A production tab's button, 30 by 32 points in the row that starts 207 points from the right edge, with its top
-	/// 30 points above the production's.
-	func productionTab(_ tab: ProductionTab) -> XCUICoordinate {
-		fromRight(207 - 15 - CGFloat(tab.rawValue) * 30, productionTop - 30 + 16)
-	}
-
-	/// The tab of an iPhone's drawer, in the middle of the rail at the right edge while the drawer is closed and at the
-	/// drawer's left edge while it is open (SidebarDrawerLogic).
-	func drawerTab(whileOpen open: Bool) -> XCUICoordinate {
-		fromRight((open ? 468 : 0) + 22, area.height / 2)
-	}
-
-	/// Opens an iPhone's drawer, which is closed, so that its production shows; a larger screen shows it always.
-	func openProduction() {
-		guard isCompact else {
-			return
+	/// Shows a production tab's cards. An iPad's six tabs stand in the bar, 48 points square with 4 between; an
+	/// iPhone's fold behind a button of 44 at the bar's left end, which opens them three by two 100 points above the
+	/// bar's top, and choosing one folds them again.
+	func choose(_ tab: ProductionTab) {
+		if isCompact {
+			point(margin + 8 + 22, barTop + barHeight / 2).tap()
+			Thread.sleep(forTimeInterval: 1)
+			let column = CGFloat(tab.rawValue % 3)
+			let row = CGFloat(tab.rawValue / 3)
+			point(margin + 8 + column * 48 + 22, barTop - 100 + row * 48 + 22).tap()
+		} else {
+			point(margin + 8 + CGFloat(tab.rawValue) * 52 + 24, barTop + barHeight / 2).tap()
 		}
 
-		drawerTab(whileOpen: false).tap()
 		Thread.sleep(forTimeInterval: 1)
 	}
 
-	/// Closes an iPhone's drawer, which is open.
-	func closeProduction() {
-		guard isCompact else {
-			return
-		}
-
-		drawerTab(whileOpen: true).tap()
-		Thread.sleep(forTimeInterval: 1)
+	/// The build bar's height: 80 points on an iPhone, 76 on a closed iPhone Duo, 104 on an iPad.
+	private var barHeight: CGFloat {
+		isNarrow ? 76 : isCompact ? 80 : 104
 	}
 
-	/// The top of the sidebar's production: 275 points from the top, or 30 in an iPhone's drawer.
-	private var productionTop: CGFloat {
-		isCompact ? 30 : 275
+	/// The build bar's top, in the game area.
+	private var barTop: CGFloat {
+		area.height - margin - barHeight
 	}
 }
 
