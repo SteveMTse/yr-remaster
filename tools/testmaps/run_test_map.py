@@ -212,8 +212,14 @@ def extra_args(*, headless_run: bool, touch_window: tuple[int, int] | None = Non
         return headless.game_args(HEADLESS_MOD)
 
     if touch_window is not None:
+        # A two-finger pan comes as a drag of the right button, which moves the view as far as the fingers go
+        # only with standard scrolling, as the iOS host sets it (platform/ios/YRHost/Program.cs).
         width, height = touch_window
-        return ["Graphics.TouchLayout=True", f"Graphics.WindowedSize={width},{height}"]
+        return [
+            "Graphics.TouchLayout=True",
+            f"Graphics.WindowedSize={width},{height}",
+            "Game.MouseScroll=Standard",
+        ]
 
     return []
 

@@ -112,10 +112,11 @@ def test_launch_args_puts_the_extra_ones_after_those_they_override(tmp_path: pat
 # --- the touch window --------------------------------------------------------------
 
 
-def test_extra_args_of_a_touch_window_lay_the_ui_out_for_touch_in_that_window() -> None:
+def test_extra_args_of_a_touch_window_lay_the_ui_out_for_touch_in_that_window_and_pan_as_ios_does() -> None:
     assert rt.extra_args(headless_run=False, touch_window=(832, 419)) == [
         "Graphics.TouchLayout=True",
         "Graphics.WindowedSize=832,419",
+        "Game.MouseScroll=Standard",
     ]
 
 

@@ -20,7 +20,7 @@ using OpenRA.Widgets;
 
 namespace OpenRA.Mods.YR.Traits
 {
-	public enum InterfaceStepKind { Click, Hidden, Disabled, Wait, Picture, Tap, Hold, TapCell, DragCell, Key }
+	public enum InterfaceStepKind { Click, Hidden, Disabled, Wait, Picture, Tap, Hold, Pan, TapCell, DragCell, Key }
 
 	public readonly struct InterfaceStep
 	{
@@ -33,7 +33,7 @@ namespace OpenRA.Mods.YR.Traits
 		// A tap's point in its widget, null for the widget's centre; or the map cell that a tap or a drag starts at.
 		public readonly int2? Point;
 
-		// The map cell that a drag ends at.
+		// The map cell that a drag ends at, or how far a pan moves from its widget's centre.
 		public readonly int2? To;
 
 		// The key that a key's step presses, and the modifiers that it holds meanwhile.
@@ -77,8 +77,9 @@ namespace OpenRA.Mods.YR.Traits
 			"These press as a finger does, through the interface's input, so whatever is on top at the point takes them:",
 			"\"tap <widget id> [<x> <y>]\" taps a widget on screen at a point from its top left corner, its centre where none",
 			"is given, and \"hold <widget id> [<x> <y>]\" holds a finger there, which comes as the context-menu key;",
-			"\"tap-cell <x> <y>\" taps the map at a cell's centre, and \"drag-cell <x> <y> <x> <y>\" drags one finger from a",
-			"cell's centre to another's. A cell must be on the screen.",
+			"\"pan <widget id> <x> <y>\" moves two fingers from a widget's centre by x and y points, either of them below 0,",
+			"which comes as a drag of the right button; \"tap-cell <x> <y>\" taps the map at a cell's centre, and",
+			"\"drag-cell <x> <y> <x> <y>\" drags one finger from a cell's centre to another's. A cell must be on the screen.",
 			"\"key <key>\" presses a key and lets it go, as a keyboard does, named as the engine's Keycode names it, such as UP",
 			"or RETURN, and \"key <modifier>+<key>\" holds modifiers meanwhile, named as the engine's Modifiers names them,",
 			"such as Meta+COMMA: the widget that holds the keyboard takes it, or else whatever is on top that answers it.")]
@@ -126,6 +127,12 @@ namespace OpenRA.Mods.YR.Traits
 						throw new YamlException($"InterfaceSteps: step `{step}` names a widget, and a point in it if two numbers follow.");
 
 					return new InterfaceStep(kind, tap[0], text, point: Point(step, tap[1], tap[2]));
+				case "pan":
+					var pan = argument.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+					if (pan.Length != 3)
+						throw new YamlException($"InterfaceSteps: step `{step}` names a widget and how far to move, in two numbers.");
+
+					return new InterfaceStep(InterfaceStepKind.Pan, pan[0], text, to: Offset(step, pan[1], pan[2]));
 				case "tap-cell":
 					var cell = Numbers(step, argument, 2);
 					return new InterfaceStep(InterfaceStepKind.TapCell, argument, text, point: Point(step, cell[0], cell[1]));
@@ -155,7 +162,8 @@ namespace OpenRA.Mods.YR.Traits
 					return new InterfaceStep(InterfaceStepKind.Picture, argument, text);
 				default:
 					throw new YamlException(
-						$"InterfaceSteps: step `{step}` is none of click, hidden, disabled, wait, picture, tap, tap-cell, drag-cell and key.");
+						$"InterfaceSteps: step `{step}` is none of click, hidden, disabled, wait, picture, tap, hold, pan, tap-cell, " +
+						"drag-cell and key.");
 			}
 		}
 
@@ -203,6 +211,15 @@ namespace OpenRA.Mods.YR.Traits
 				throw new YamlException($"InterfaceSteps: step `{step}` needs whole numbers of 0 or more.");
 
 			return new int2(px, py);
+		}
+
+		// A pan moves either way, but somewhere: one that stays where it went down would be a two-finger tap.
+		static int2 Offset(string step, string x, string y)
+		{
+			if (!Exts.TryParseInt32Invariant(x, out var dx) || !Exts.TryParseInt32Invariant(y, out var dy) || (dx == 0 && dy == 0))
+				throw new YamlException($"InterfaceSteps: step `{step}` needs whole numbers, not both 0.");
+
+			return new int2(dx, dy);
 		}
 	}
 
@@ -310,11 +327,15 @@ namespace OpenRA.Mods.YR.Traits
 				case InterfaceStepKind.Hold:
 					Hold(PointInWidget(index));
 					break;
+				case InterfaceStepKind.Pan:
+					var from = PointInWidget(index);
+					Drag(from, from + step.To.Value, MouseButton.Right);
+					break;
 				case InterfaceStepKind.TapCell:
 					Tap(CellOnScreen(index, step.Point.Value));
 					break;
 				case InterfaceStepKind.DragCell:
-					Drag(CellOnScreen(index, step.Point.Value), CellOnScreen(index, step.To.Value));
+					Drag(CellOnScreen(index, step.Point.Value), CellOnScreen(index, step.To.Value), MouseButton.Left);
 					break;
 				case InterfaceStepKind.Key:
 					Press(step.Key, step.Modifiers);
@@ -360,20 +381,21 @@ namespace OpenRA.Mods.YR.Traits
 			Press(Keycode.MENU, Modifiers.None);
 		}
 
-		// As it gives a drag: the left button goes down where the finger did, moves held, and goes up where it lifts.
-		static void Drag(int2 from, int2 to)
+		// As it gives a drag of one finger, with the left button, or of two, with the right one at their midpoint: the
+		// button goes down where the fingers did, moves held, and goes up where they lift.
+		static void Drag(int2 from, int2 to, MouseButton button)
 		{
 			Ui.HandleInput(new MouseInput(MouseInputEvent.Move, MouseButton.None, from, int2.Zero, Modifiers.None, 0));
-			Ui.HandleInput(new MouseInput(MouseInputEvent.Down, MouseButton.Left, from, int2.Zero, Modifiers.None, 1));
+			Ui.HandleInput(new MouseInput(MouseInputEvent.Down, button, from, int2.Zero, Modifiers.None, 1));
 			var last = from;
 			for (var move = 1; move <= DragMoves; move++)
 			{
 				var point = from + (to - from) * move / DragMoves;
-				Ui.HandleInput(new MouseInput(MouseInputEvent.Move, MouseButton.Left, point, point - last, Modifiers.None, 0));
+				Ui.HandleInput(new MouseInput(MouseInputEvent.Move, button, point, point - last, Modifiers.None, 0));
 				last = point;
 			}
 
-			Ui.HandleInput(new MouseInput(MouseInputEvent.Up, MouseButton.Left, to, int2.Zero, Modifiers.None, 1));
+			Ui.HandleInput(new MouseInput(MouseInputEvent.Up, button, to, int2.Zero, Modifiers.None, 1));
 		}
 
 		// As the keyboard gives a key's press, with the modifiers held: down, then up.

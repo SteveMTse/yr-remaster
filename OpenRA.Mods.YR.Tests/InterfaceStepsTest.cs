@@ -92,6 +92,35 @@ namespace OpenRA.Mods.YR.Tests
 		}
 
 		[Test]
+		public void APanIsReadWithHowFarItMovesEitherWay()
+		{
+			var steps = Loaded("pan PLACE_CONFIRM 0 -40, pan PLACE_CONFIRM 35 12").ParsedSteps;
+
+			Assert.That(steps.Select(s => s.Kind), Is.All.EqualTo(InterfaceStepKind.Pan));
+			Assert.That(steps[0].Argument, Is.EqualTo("PLACE_CONFIRM"));
+			Assert.That(steps[0].Point, Is.Null);
+			Assert.That(steps[0].To, Is.EqualTo(new int2(0, -40)));
+			Assert.That(steps[1].To, Is.EqualTo(new int2(35, 12)));
+			Assert.That(steps[1].Text, Is.EqualTo("pan PLACE_CONFIRM 35 12"));
+		}
+
+		[TestCase("pan PLACE_CONFIRM")]
+		[TestCase("pan PLACE_CONFIRM 0")]
+		[TestCase("pan PLACE_CONFIRM 0 -40 2")]
+		public void APanWithoutTwoNumbersIsRejected(string step)
+		{
+			Assert.That(() => Load(step), Throws.TypeOf<YamlException>().With.Message.Contains("how far to move, in two numbers"));
+		}
+
+		[TestCase("pan PLACE_CONFIRM 0 0")]
+		[TestCase("pan PLACE_CONFIRM 0 -4.5")]
+		[TestCase("pan PLACE_CONFIRM up 40")]
+		public void APanThatMovesNowhereOrNotByWholeNumbersIsRejected(string step)
+		{
+			Assert.That(() => Load(step), Throws.TypeOf<YamlException>().With.Message.Contains("whole numbers, not both 0"));
+		}
+
+		[Test]
 		public void AKeysStepsAreReadWithTheirKeys()
 		{
 			var steps = Loaded("key UP, key DOWN, key RETURN").ParsedSteps;
