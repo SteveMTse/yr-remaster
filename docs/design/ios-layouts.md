@@ -124,19 +124,103 @@ Sizes in points; every target is at least 44 by 44:
 
 ## Placing by drag, then confirm (M13f2)
 
-Today a tap on the ground places a structure at once. In the touch layout the start of a placement puts the
-structure's outline at the middle of the view, the outline follows a finger that drags it, and two buttons of 44
-points, a check mark and an X, stand beside it. The check mark places the structure where the outline stands,
-as the tap did, with its legality shown as now; the X cancels the placement. A second finger still pans the
-view, and the outline keeps its cell on the map while the view moves. The design of its order generator comes
-with M13f2.
+In the touch layout a tap on a ready building's card no longer waits for the tap that places it. The building's
+outline appears, the player moves it, and two buttons beside it place it or cancel:
+
+- **The start:** the outline stands at the middle of the view, its footprint centred there.
+- **A drag:** one finger moves the outline by as many cells as it moves, wherever it touched: on the outline, on
+  the building's picture, which rises above the footprint, or beside it, where it hides none of what it moves. A
+  second finger pans and pinches the view as everywhere, and the outline keeps its cells while the view moves.
+- **A tap** on the ground outside the footprint puts the footprint's lowest cell there, so that the building rises
+  from where the finger touched; a tap inside the footprint changes nothing.
+- **The buttons:** an X and a check mark, 44 points square and 8 apart, the X at the left, hang 8 points below the
+  outline's lowest point, centred under it. Where they would leave the screen at the bottom they stand 8 points
+  above its highest point instead, and they stay inside the screen at the sides. They follow the outline as it
+  moves or the view does. The game's font has no check mark, so both marks are drawn with lines.
+- **The check mark** places the building where the outline stands, as a click did: the same legality, the same
+  refusal with its speech where the ground is taken, and the same order to units that stand in the way to move off.
+  A placement that goes through ends the placing; one that doesn't leaves it on.
+- **The X** cancels the placing, as a two-finger tap, the touch scheme's right click, still does.
+
+The rest of placing stays the engine's: a building that stops being ready ends it, the outline shows each cell's
+legality, and a wall draws its line from the cell held. A keyboard on an iPad can still switch a building's
+variants, of which yr has none; the buttons and the taps keep the first variant's footprint.
+
+**How.** The engine's `PlaceBuildingOrderGenerator` puts the footprint under the mouse pointer
+(`Viewport.LastMousePos`) and places it at the left button's press, and the palette creates it with `new`. Engine
+patch 0136 (D-293) lets a subclass decide where the footprint stands and what the mouse does: `TopLeft` becomes
+`protected virtual` and `Order` `virtual`, and `ProductionPaletteWidget` creates its order generator in a
+`protected virtual` method. In the mod:
+
+- `TouchPlaceBuildingOrderGenerator` keeps the footprint's top left cell. Its `Order` takes the left button's press,
+  its held moves and its release for the drag and the tap, and passes every other input, the right button's release
+  among them, to the engine's. `Confirm` passes the engine's `Order` a left press at the footprint and issues what
+  that returns, so the check mark places through the engine's own code; `Cancel` ends the placing.
+- `TouchProductionPaletteWidget` creates it. The touch HUD's palette is one, so only the touch layout places this way.
+- `PlacementButtonsLogic`, on a container of the touch controls (`touch.yaml`), shows the two buttons while the
+  world's order generator is a touch one, and places them at each tick from the screen points of the footprint's
+  cells: each cell's top and bottom corners.
+- `PlacementButtonLayout`, pure: the lowest and the highest of an outline's points, where a tie takes the middle of
+  the tied, and the two buttons' rectangles from them and the screen.
+- `MarkButtonWidget`, a button that draws a check mark or an X with lines over its art.
 
 ## Main menu 2 (M13f2)
 
-The main menu in the touch layout lists its entries at the left (skirmish, the campaigns, multiplayer, settings,
-extras) and shows the chosen entry's preview at the right. While a game waits to be resumed, the preview's first
-card is "Last game": its map, "saved when you left it" and a Continue button. Its design comes with M13f2, from
-the canvas's iPhone and closed Duo boards.
+In the touch layout the main menu is a list at the left and the chosen entry's preview at the right, as on the
+canvas's boards "Main menu 2" for the iPhone and the closed Duo:
+
+```
++---------------+  +-----------------------------------------------+
+| (mod's title) |  |                                               |
+| > Continue    |  |               the menu's map                  |
+|   Campaign    |  |                                               |
+|   Skirmish    |  |-----------------------------------------------|
+|   Load game   |  | LAST GAME                                     |
+|   Settings    |  | (map's title)                  [  Continue  ] |
+|   Extras      |  | Skirmish, saved when you left it              |
++---------------+  +-----------------------------------------------+
+```
+
+- **The entries:** Continue, only while a game waits; Campaign; Skirmish; Load game; Settings; Extras. A tap
+  chooses one, shown in its button's highlighted state, and the preview shows what it does and a button that does
+  it. The first entry is chosen as the menu opens. The entries stand at the list's top, 4 apart, and close up
+  where Continue isn't.
+- **The preview** stands over the menu's map, its text and its button on a dark band at its bottom: the entry's kind
+  in small letters, a title, a line of text, and the button at the band's right, or on the closed Duo below the
+  text, as wide as the preview. Extras shows five buttons in the band instead of one.
+
+| Entry | Title, text | Button |
+|-------|-------------|--------|
+| Continue | the map's title; "Skirmish, saved when you left it", or "Mission, …" | Continue: loads the save (D-294) |
+| Campaign | "Campaign"; "Play the story missions" | Choose a mission: the missions' browser |
+| Skirmish | "Skirmish"; "Fight the AI on any map" | Play: the skirmish lobby |
+| Load game | "Load game"; "Pick up a saved game" | Open: the saved games |
+| Settings | "Settings"; "Display, audio and controls" | Open: the settings |
+| Extras | "Extras"; "Replays, network games, music and more" | Replays, Multiplayer, Music, Credits, Game files |
+
+- **Where the buttons lead:** each clicks the classic menu's button that does the same (Play clicks
+  `SKIRMISH_BUTTON`, Choose a mission `MISSIONS_BUTTON`, Game files `CONTENT_BUTTON` and so on), whose handler the
+  engine's `MainMenuLogic` has set, so every panel opens, and comes back to the menu, as from the classic menu, and
+  a button whose classic one is greyed out is greyed out too (D-295). The classic menus stay hidden in the touch
+  layout: the touch menu shows wherever one of them would, so it hides behind every panel and prompt as they do.
+- **Left out of the touch menu:** the news; the logo, 256 points square, which is more than a phone's list has
+  room for, so the mod's title stands at the list's top in its place; Quit, which an iOS app doesn't offer; and the
+  map editor and the asset browser, which need a mouse. The Mac's classic menu keeps them all.
+
+| | compact | narrow | regular |
+|-|---------|--------|---------|
+| list: left, width | 0, 280 | 0, 200 | 24, 320 |
+| an entry's height | 52 | 48 | 56 |
+| preview: left, right margin | 300, 0 | 212, 0 | 368, 24 |
+| margin at the top and the bottom | 18 | 12 | 24 |
+
+**The waiting game (D-294).** Until now the app's start loaded a game that iOS had ended the app with, at the tick
+after the menu's map had loaded. The menu offers it instead, as the picked boards show: its first entry, Continue,
+chosen as the menu opens. `ResumableGame.FindWaitingGame` reads the marked save, as the start did; a save that can't
+be read, or whose map has gone, is forgotten with its mark, as before. Continue loads it as the start did, and takes
+the mark. A game started another way leaves the mark: the card stays until the player continues that game, or
+leaves a later one in the background, whose save and mark take its place. The Mac never marks a game, so its menu
+never shows Continue unless a test puts a save and its mark in place.
 
 ## Interfaces
 
@@ -160,6 +244,41 @@ class ProductionBarLogic : ChromeLogic, INotifyRelayout
 }
 class FlyoutLogic : ChromeLogic          // Button, Items, CompactOnly: opens, closes after use
 class ButtonArtLogic : ChromeLogic       // a button that is its parent button's art
+
+// Engine patch 0136 (D-293): a placement that a subclass places, and a palette that makes it
+class PlaceBuildingOrderGenerator
+{
+	protected virtual CPos TopLeft { get; }    // was private: the cell under the mouse pointer
+	public virtual IEnumerable<Order> Order(World world, CPos cell, int2 worldPixel, MouseInput mi);
+}
+class ProductionPaletteWidget
+{
+	protected virtual IOrderGenerator CreatePlaceBuildingOrderGenerator(ProductionQueue queue, string actor);
+}
+
+// OpenRA.Mods.YR (M13f2)
+class TouchPlaceBuildingOrderGenerator : PlaceBuildingOrderGenerator
+{
+	public IEnumerable<CPos> Footprint { get; }   // the cells the outline stands on
+	public void Confirm();                        // places it as a left click at the outline would
+	public void Cancel();
+}
+class TouchProductionPaletteWidget : ProductionPaletteWidget
+static class PlacementButtonLayout
+{
+	public static (int2 Lowest, int2 Highest) Extremes(IReadOnlyList<int2> points);
+	public static (Rectangle Cancel, Rectangle Confirm) Place(int2 lowest, int2 highest, Rectangle area,
+		int size, int gap, int spacing);
+}
+class PlacementButtonsLogic : ChromeLogic       // PLACE_CANCEL, PLACE_CONFIRM
+class MarkButtonWidget : ButtonWidget           // Mark: Check or Cross
+class TouchMenuLogic : ChromeLogic, INotifyRelayout
+sealed class WaitingGame { public string SavePath; public MapPreview Map; public bool IsMission; }
+class ResumableGame
+{
+	public static WaitingGame FindWaitingGame(ModData modData);   // null where none waits, or it was forgotten
+	public static void Resume(WaitingGame game);
+}
 ```
 
 ## Tests
@@ -174,3 +293,20 @@ class ButtonArtLogic : ChromeLogic       // a button that is its parent button's
 - **The device tests:** `TouchTests` and `SkirmishTests` tapped the drawer's tab and the sidebar; they tap the bar's
   tabs and cards instead, and pass on Wenbo's iPhone and iPad.
 - **The simulators**, once the Mac has restarted: the same tests on the iPhone, iPad and Duo simulators.
+
+M13f2's:
+
+- **NUnit:** the buttons' rectangles below the outline, above it where the screen ends, kept inside the screen at
+  the sides, and the lowest and highest points of an outline with ties; the new interface steps' parsing; the menu's
+  entries closing up; the waiting game's save that can't be read, or whose map has gone, forgotten with its mark.
+- **Interface steps** that press as a finger does, through the UI's input: `tap <widget id> [<x>,<y>]`, at a point of
+  a widget, its centre by default; `tap-cell <x>,<y>` and `drag-cell <x>,<y> <x>,<y>`, on the world at map cells.
+- **A drawn test map, `touch-placing`,** at the three screens' sizes: a tap on a ready card puts the outline at the
+  middle; a drag moves it, the buttons with it; the X cancels; a tap puts the lowest cell where it touched; the check
+  mark on taken ground places nothing and leaves the placing on; on open ground it places the building, whose cell
+  the map's script checks.
+- **The menu, drawn on the Mac** at the three sizes with the touch layout, with a waiting game, a save and its mark
+  put in the Mac's support folder for the run, and without one.
+- **The device tests:** `SkirmishTests` places by a tap on the ground and the check mark; `KeyboardTests` and
+  `ListTests` open the lobby through the touch menu, Skirmish and then Play; `LifecycleTests` continues the
+  game from the menu after the app's end.

@@ -4367,3 +4367,53 @@ into its file the same way (`FilmPlayer.FileOf`).
 Rejected: an engine patch that finds a name missing from the list by its hash, as the game does. Lower case does
 the same for every name on the list, with no patch.
 Consequences: a film whose name the list lacks still isn't found by name; only such a patch would find it.
+
+## D-293 — Placing by drag, then confirm through a subclass of the engine's placement (2026-12-24, M13)
+Context: Wenbo picked placing by drag, then confirm for the touch layout (D-291): the outline follows a finger,
+a check mark places it and an X cancels. The engine's `PlaceBuildingOrderGenerator` puts the footprint under the
+mouse pointer, which a finger only moves while it is down, and places at the left button's press, which is what a
+tap gives; the production palette creates it with `new`. Its placing has many rules: legality and the base's
+reach, plugs, walls' lines, variants, the refusal's speech and the orders that move blockers off.
+Decision: engine patch 0136 makes the generator's `TopLeft` `protected virtual` and its `Order` `virtual`, and has
+the palette create its order generator in a `protected virtual` method. yr's `TouchPlaceBuildingOrderGenerator`
+keeps the footprint's cell, moves it by a finger's drag by as many cells as the finger moves, puts its lowest cell
+where a tap outside it lands, and places through the engine's `Order` with a left press at the footprint when the
+check mark is tapped; `TouchProductionPaletteWidget`, the touch HUD's palette, creates it. The buttons hang under
+the outline's lowest point, where they follow it, and above its highest where the screen ends below.
+Rejected: a generator of yr's own, a copy of the engine's 300 lines of placing rules; moving
+`Viewport.LastMousePos`, which every widget reads as the pointer; swapping the palette's generator a tick after it
+is made, which draws a frame of the engine's placing first and needs the queue's private item; the finger's cell
+always under the footprint's middle, which hides the footprint under the finger and makes the outline jump when
+the finger touches the building's picture above its footprint; fixed buttons in the command column, which Wenbo's
+pick puts beside the outline.
+Consequences: a mouse on an iPad places the same way, with the check mark; a mod without the touch HUD keeps
+the engine's placing.
+
+## D-294 — The main menu offers the game left in the background instead of loading it at the start (2026-12-24, M13)
+Context: since M13a the app's start loaded the save of a game that iOS had ended the app with (D-273,
+`ios-port.md`). Main menu 2, which Wenbo picked (D-291), opens on a "Last game" card with a Continue button,
+which a start that loads the game would never show.
+Decision: the start no longer loads the game. While a marked save waits, the touch menu's first entry is
+Continue, chosen as the menu opens, whose card names the map and whose button loads the save as the start did.
+The save is read when the menu opens; one that can't be read, or whose map has gone, is forgotten with its mark,
+as the start forgot it. Starting another game leaves the mark, so the card stays until that game is continued or a
+later game left in the background takes its place.
+Rejected: keeping the start's load and showing the card only when it was skipped, which no start does, so the
+card would never show; forgetting the waiting game whenever another starts, which loses a game the player only
+put aside; Apple's advice to restore an app's state at its start, which the card follows at one tap's distance.
+Consequences: `LifecycleTests` taps Continue after the app's end; the lobby's device tests still refuse to run while
+a game waits, as Continue moves the entries that they tap.
+
+## D-295 — Main menu 2's entries, and buttons that click the classic menu's (2026-12-24, M13)
+Context: the classic main menu nests its buttons in three menus (main, single player, extras) and a map editor's,
+and the engine's `MainMenuLogic` opens each panel and returns to the right menu with private methods. A phone's
+list has room for six entries of 52 points.
+Decision: the touch menu's entries are Continue, Campaign, Skirmish, Load game, Settings and Extras, whose preview
+holds Replays, Multiplayer, Music, Credits and the game's files. Each preview button clicks the hidden classic
+button that does the same, whose handler `MainMenuLogic` has set, and takes its greyed-out state; the touch menu
+shows wherever a classic menu would. The map editor, the asset browser, Quit and the news stay out of it.
+Rejected: a subclass of `MainMenuLogic`, whose panels open from private methods that a subclass can't call; a
+copy of those methods, about 150 lines that would drift from the engine's; the board's Replays as an entry of its
+own, which would push Settings or Extras off a phone's list.
+Consequences: a panel opened from the touch menu comes back to it, chosen entry and all; the classic menus stay
+the Mac's.
