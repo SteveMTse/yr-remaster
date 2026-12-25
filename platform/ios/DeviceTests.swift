@@ -254,7 +254,8 @@ class LobbyTestCase: GameTestCase {
 /// M13b's on-screen keyboard (docs/design/touch-input.md): it comes up for a tap on a text field, and not for a field
 /// that takes the keyboard's focus by itself, as the skirmish lobby's chat field does when the lobby opens, hidden
 /// on an iPhone; a tap elsewhere and the keyboard's return key put it away. iOS draws the keyboard, so XCUITest sees
-/// it; on a simulator with this Mac's keyboard connected iOS shows none, and XCUITest sees only that SDL takes text.
+/// it: iOS's own as a keyboard, and one from another app that the device types with, such as Google's, only as its
+/// keys. On a simulator with this Mac's keyboard connected iOS shows none, and XCUITest sees only that SDL takes text.
 @MainActor
 final class KeyboardTests: LobbyTestCase {
 	func testKeyboardFollowsTaps() throws {
@@ -279,7 +280,7 @@ final class KeyboardTests: LobbyTestCase {
 
 		// SDL's text field is hidden, so XCUITest can't type into it: the test taps the on-screen keyboard's return
 		// key, which a simulator with this Mac's keyboard connected lists but doesn't show.
-		let returnKey = game.keyboards.buttons.matching(NSPredicate(format: "label ==[c] %@", "return")).firstMatch
+		let returnKey = keyboardsReturnKey()
 		if returnKey.exists && returnKey.isHittable {
 			returnKey.tap()
 			XCTAssertFalse(keyboardShows(), "the return key left the keyboard up")
@@ -290,10 +291,18 @@ final class KeyboardTests: LobbyTestCase {
 		XCTAssertEqual(game.state, .runningForeground, "the game stopped")
 	}
 
-	/// Whether iOS shows its keyboard once it has had the time to bring it up or put it away.
+	/// Whether iOS shows a keyboard once it has had the time to bring it up or put it away: its own, or another app's,
+	/// of which XCUITest sees the keys but no keyboard.
 	private func keyboardShows() -> Bool {
 		wait(2)
-		return game.keyboards.count > 0
+		return game.keyboards.count > 0 || game.keys.count > 0
+	}
+
+	/// The return key of the keyboard that shows: a button of iOS's own keyboard, or a key of another app's.
+	private func keyboardsReturnKey() -> XCUIElement {
+		let isReturn = NSPredicate(format: "label ==[c] %@", "return")
+		let ownKeyboards = game.keyboards.buttons.matching(isReturn).firstMatch
+		return ownKeyboards.exists ? ownKeyboards : game.keys.matching(isReturn).firstMatch
 	}
 }
 
