@@ -362,11 +362,12 @@ final class ListTests: LobbyTestCase {
 		wait(2)
 		keepScreen(named: "list")
 
-		// Two drags of 200 points take the list to its end, from wherever it began: the lobby opens it at the faction
-		// chosen last. Each ends within the lobby, on an iPhone over its tabs.
+		// Three drags of 200 points take the list to its end, from wherever it began: the lobby opens it at the faction
+		// chosen last, and on an iPhone, whose rows are 44 points high, the list scrolls 474. Each ends within the
+		// lobby, on an iPhone over its tabs.
 		let dragStart = players(dropdownX + 50, listTop + 140)
 		let dragEnd = players(dropdownX + 50, listTop - 60)
-		for _ in 0..<2 {
+		for _ in 0..<3 {
 			dragStart.press(forDuration: 0.1, thenDragTo: dragEnd)
 			wait(1)
 		}
