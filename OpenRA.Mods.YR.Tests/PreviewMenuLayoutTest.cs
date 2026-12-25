@@ -103,5 +103,15 @@ namespace OpenRA.Mods.YR.Tests
 		{
 			Assert.That(PreviewMenuLayout.ButtonBesideText(width, 170, 16, 240), Is.EqualTo(beside));
 		}
+
+		// The touch list's six entries and the Mac's nine, Continue first in both.
+		[TestCase(3, 0, 6, 2, TestName = "An entry below the one that left keeps its choice, a row higher")]
+		[TestCase(2, 5, 9, 2, TestName = "An entry above the one that left keeps its place")]
+		[TestCase(0, 0, 6, 0, TestName = "Where the one that left was chosen, the entry that takes its place is")]
+		[TestCase(8, 8, 9, 7, TestName = "Where the last was chosen and left, the new last is")]
+		public void TheChoiceStaysWithItsEntryWhenAnotherLeaves(int chosen, int removed, int count, int expected)
+		{
+			Assert.That(PreviewMenuLayout.ChosenAfterRemoval(chosen, removed, count), Is.EqualTo(expected));
+		}
 	}
 }

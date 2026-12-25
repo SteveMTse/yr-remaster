@@ -59,7 +59,7 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 		readonly int minTextWidth;
 
 		// The entries shown, and the classic button that each one's preview button clicks, or null for the two above.
-		// Continue, the first entry while a game waits, leaves them if the waiting game's save goes.
+		// Continue, shown while a game waits, leaves them if the waiting game's save goes; the game is null without it.
 		MenuEntryWidget[] entries;
 		ButtonWidget[] classicButtons;
 		WaitingGame waiting;
@@ -112,6 +112,9 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 			}
 
 			entries = shownEntries.ToArray();
+			if (!entries.Any(e => e.Id == ContinueEntry))
+				waiting = null;
+
 			classicButtons = new ButtonWidget[entries.Length];
 			for (var i = 0; i < entries.Length; i++)
 			{
@@ -223,11 +226,19 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 				return;
 			}
 
-			// The Load game panel, which the menu opens, can delete or rename the save while the menu waits behind it.
+			// The Load game panel, which the menu opens, can delete or rename the save while the menu waits behind it,
+			// or give another save its name: the card then names that game before a tap loads it.
 			var game = ResumableGame.FindWaitingGame(modData);
 			if (game == null)
 			{
 				DropContinue();
+				return;
+			}
+
+			if (game.Map.Uid != waiting.Map.Uid || game.IsMission != waiting.IsMission)
+			{
+				waiting = game;
+				Choose(chosen);
 				return;
 			}
 
@@ -247,15 +258,17 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 			shownBefore = shown;
 		}
 
-		// Continue is the first entry while it shows, and comes back only with the next menu.
+		// Continue comes back only with the next menu.
 		void DropContinue()
 		{
-			entries[0].IsVisible = () => false;
-			entries = entries[1..];
-			classicButtons = classicButtons[1..];
+			var at = Array.FindIndex(entries, e => e.Id == ContinueEntry);
+			var nowChosen = PreviewMenuLayout.ChosenAfterRemoval(chosen, at, entries.Length);
+			entries[at].IsVisible = () => false;
+			entries = entries.Where((_, i) => i != at).ToArray();
+			classicButtons = classicButtons.Where((_, i) => i != at).ToArray();
 			waiting = null;
 			PlaceEntries();
-			Choose(0);
+			Choose(nowChosen);
 		}
 
 		bool HandleKey(KeyInput e)

@@ -9,6 +9,7 @@
  */
 #endregion
 
+using System;
 using System.Collections.Generic;
 
 namespace OpenRA.Mods.YR.Widgets
@@ -67,6 +68,19 @@ namespace OpenRA.Mods.YR.Widgets
 		public static bool ButtonBesideText(int width, int buttonWidth, int gap, int minTextWidth)
 		{
 			return width - buttonWidth - gap >= minTextWidth;
+		}
+
+		/// <summary>
+		/// The entry chosen once the entry at <paramref name="removed"/> leaves a list of <paramref name="count"/>, as
+		/// Continue does when its save goes: the entry that was chosen, wherever it now stands, or where the one that
+		/// left was chosen, the entry that takes its place, or the new last one where it was the last.
+		/// </summary>
+		public static int ChosenAfterRemoval(int chosen, int removed, int count)
+		{
+			if (chosen != removed)
+				return chosen < removed ? chosen : chosen - 1;
+
+			return Math.Min(removed, count - 2);
 		}
 	}
 }
