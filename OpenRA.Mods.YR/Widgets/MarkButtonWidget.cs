@@ -19,8 +19,9 @@ namespace OpenRA.Mods.YR.Widgets
 
 	/// <summary>
 	/// A button that shows a check mark or an X, drawn with lines on a dark square, as the game's font has neither: the
-	/// touch HUD's buttons that place a building or cancel its placing (docs/design/ios-layouts.md). A held finger
-	/// presses it too.
+	/// touch HUD's buttons that place a building or cancel its placing (docs/design/ios-layouts.md). A finger held on
+	/// it presses it too, which the command ring gives as a left click (CommandRingWidget). The right button goes
+	/// through to the map, where two fingers pan the view and a two-finger tap cancels the placing.
 	/// </summary>
 	public class MarkButtonWidget : ButtonWidget
 	{
@@ -62,21 +63,6 @@ namespace OpenRA.Mods.YR.Widgets
 			PressedFillColor = other.PressedFillColor;
 			MarkWidth = other.MarkWidth;
 			BorderWidth = other.BorderWidth;
-		}
-
-		// A held finger comes as a right click away from the map (docs/design/touch-input.md), which a plain button lets
-		// through to the map, where it would cancel the placing: here it presses the button, as a slow tap means to.
-		public override bool HandleMouseInput(MouseInput mi)
-		{
-			if (mi.Button != MouseButton.Right)
-				return base.HandleMouseInput(mi);
-
-			if (mi.Event == MouseInputEvent.Down)
-				Game.Sound.PlayNotification(ModRules, null, "Sounds", IsDisabled() ? ClickDisabledSound : ClickSound, null);
-			else if (mi.Event == MouseInputEvent.Up && !IsDisabled())
-				OnClick();
-
-			return true;
 		}
 
 		public override void Draw()
