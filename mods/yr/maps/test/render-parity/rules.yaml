@@ -4,9 +4,10 @@ World:
 	MissionData:
 		Briefing: Draws a fixed scene and saves screenshots of it, to compare renderers. Run tools/testmaps/render_parity.py.
 	# The scene's script times its events to these ticks: a still base, units on the move, a
-	# battle, and the battle under the nuke flash, which is drawn by a post-processing pass.
+	# battle, the battle under the nuke flash, which is drawn by a post-processing pass, and the
+	# shadows of voxel models on open ground.
 	CaptureFrames:
-		Ticks: 50, 200, 330, 400
+		Ticks: 50, 200, 330, 400, 460
 
 # A refinery's free harvester would drive across the scene at a time that depends on nothing
 # the script controls.
