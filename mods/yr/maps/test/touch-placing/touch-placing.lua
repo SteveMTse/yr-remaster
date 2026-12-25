@@ -2,13 +2,14 @@
    Drawn regression test for placing by drag, then confirm (docs/design/ios-layouts.md, D-293). It plays itself, in
    a window of a device's safe area with the touch layout. Run
      tools/testmaps/run_test_map.py touch-placing --touch-window 832x419
-   for the iPhone 17 Pro Max, 594x433 for the closed iPhone Duo or 1210x814 for the iPad Pro 11-inch. The map's
-   InterfaceSteps press as a finger would. The build bar's first card, the power plant, is built, and a tap on it
-   starts its placing, with the outline at the middle of the view, on the construction yard. A drag from the yard's
-   cell moves the outline two cells up and right, its buttons with it, and the X cancels the placing. A second tap on
-   the card starts it again; a tap on one of the yard's cells puts the outline's lowest cell there, over the yard,
-   where the check mark places nothing and the placing stays on; a tap on open ground puts it there, and the check
-   mark places the power plant and ends the placing. They leave pictures in Captures/Interface in the
+   for the iPhone 17 Pro Max, 594x433 for the closed iPhone Duo, 951x648 for the open one or 1210x814 for the iPad
+   Pro 11-inch. The map's InterfaceSteps press as a finger would. The build bar's first card, the power plant, is
+   built, and a tap on it starts its placing, with the outline at the middle of the view, on the construction yard.
+   A drag from the yard's cell moves the outline two cells up and right, its buttons with it, and the X cancels the
+   placing. A second tap on the card starts it again; a tap on one of the yard's cells puts the outline's lowest
+   cell there, over the yard, where the check mark places nothing and the placing stays on; two fingers that pan on
+   the X move the view and leave the placing on; a tap on open ground puts the outline there, and a finger held on
+   the check mark places the power plant and ends the placing. They leave pictures in Captures/Interface in the
    support folder, and a widget that isn't as they require stops the game. The script gives the verdict once the
    steps are past:
      placed  one power plant stands, its lowest cell the one tapped on open ground: the taps are at cells'
@@ -22,9 +23,10 @@ Centre = CPos.New(80, 40)
 Spot = CPos.New(84, 38)
 PlantTopLeft = CPos.New(83, 37)
 
--- The steps take about fifteen seconds; the game goes on while they run.
-StepsDone = DateTime.Seconds(25)
-StepsTimeout = DateTime.Seconds(45)
+-- The steps take up to about twenty-eight seconds, in the largest window, whose pictures take the longest to save;
+-- the game goes on while they run.
+StepsDone = DateTime.Seconds(40)
+StepsTimeout = DateTime.Seconds(60)
 
 WorldLoaded = function()
 	local tester = Player.GetPlayer("Tester")

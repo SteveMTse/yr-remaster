@@ -206,20 +206,25 @@ def app_args(map_name: str) -> list[str]:
     return ["Graphics.Mode=Windowed", "Game.ViewportEdgeScroll=False", f"Launch.Map={map_name}"]
 
 
+# The input settings that the iOS host gives at every launch (platform/ios/YRHost/Program.cs), which the
+# touch screen's gestures stand for: the classic mouse style's clicks, a drag of the right button that moves
+# the view as far as the fingers go, and a wheel that zooms without a key. Every run turns edge scrolling off.
+IOS_HOST_INPUT = (
+    "Game.UseClassicMouseStyle=True",
+    "Game.UseAlternateScrollButton=False",
+    "Game.MouseScroll=Standard",
+    "Game.ZoomModifier=None",
+)
+
+
 def extra_args(*, headless_run: bool, touch_window: tuple[int, int] | None = None) -> list[str]:
     """The launcher arguments that a run has beyond the usual ones."""
     if headless_run:
         return headless.game_args(HEADLESS_MOD)
 
     if touch_window is not None:
-        # A two-finger pan comes as a drag of the right button, which moves the view as far as the fingers go
-        # only with standard scrolling, as the iOS host sets it (platform/ios/YRHost/Program.cs).
         width, height = touch_window
-        return [
-            "Graphics.TouchLayout=True",
-            f"Graphics.WindowedSize={width},{height}",
-            "Game.MouseScroll=Standard",
-        ]
+        return ["Graphics.TouchLayout=True", f"Graphics.WindowedSize={width},{height}", *IOS_HOST_INPUT]
 
     return []
 
