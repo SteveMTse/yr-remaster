@@ -1,0 +1,68 @@
+#region Copyright & License Information
+/*
+ * Copyright (c) The OpenRA Developers and Contributors
+ * This file is part of OpenRA, which is free software. It is made
+ * available to you under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of
+ * the License, or (at your option) any later version. For more
+ * information, see COPYING.
+ */
+#endregion
+
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using NUnit.Framework;
+using OpenRA.Primitives;
+using OpenRA.Support;
+
+namespace OpenRA.Mods.YR.Tests
+{
+	/// <summary>Main menu 2's chrome (mods/yr/chrome/mainmenu.yaml) as each class of screen lays it out.</summary>
+	[TestFixture]
+	public class PreviewMenuChromeTest
+	{
+		static MiniYamlNode Child(MiniYamlNode parent, string key)
+		{
+			return parent.Value.NodeWithKey("Children").Value.NodeWithKey(key);
+		}
+
+		static int Evaluate(MiniYamlNode widget, string field, IReadOnlyDictionary<string, int> window)
+		{
+			return new IntegerExpression(widget.Value.NodeWithKey(field).Value.Value).Evaluate(window);
+		}
+
+		static Rectangle Bounds(MiniYamlNode widget, int width, int height)
+		{
+			var window = new Dictionary<string, int> { { "WINDOW_WIDTH", width }, { "WINDOW_HEIGHT", height } };
+			return new Rectangle(
+				Evaluate(widget, "X", window), Evaluate(widget, "Y", window),
+				Evaluate(widget, "Width", window), Evaluate(widget, "Height", window));
+		}
+
+		// The safe area's edges are the window's here: a screen with no insets at its sides, as the closed iPhone Duo's,
+		// or a Mac's window at a large UI scale, shows the preview's edge exactly where the chrome puts it. The sizes are
+		// an iPhone's, the closed and the open iPhone Duo's, an 11-inch iPad's and a Mac's window, then a Mac's window
+		// that a large UI scale makes compact, and one that it makes narrow as well.
+		[TestCase(832, 419)]
+		[TestCase(594, 433)]
+		[TestCase(951, 648)]
+		[TestCase(1210, 814)]
+		[TestCase(1280, 800)]
+		[TestCase(1024, 576)]
+		[TestCase(640, 480)]
+		public void ThePreviewStandsAsFarFromTheListAsFromEachEdge(int width, int height)
+		{
+			var path = Path.Combine(TestContext.CurrentContext.TestDirectory, "fixtures", "yr", "mainmenu.yaml");
+			var menu = Child(MiniYaml.FromFile(path).Single(n => n.Key == "Container@MAINMENU"), "Container@PREVIEW_MENU");
+			var list = Bounds(Child(menu, "Container@LIST"), width, height);
+			var preview = Bounds(Child(menu, "Container@PREVIEW"), width, height);
+
+			Assert.That(preview.Top, Is.Positive);
+			Assert.That(
+				new[] { preview.Left - list.Right, width - preview.Right, height - preview.Bottom },
+				Is.All.EqualTo(preview.Top),
+				"the preview's margins from the list, the right edge and the foot, which its margin at the top sets");
+		}
+	}
+}

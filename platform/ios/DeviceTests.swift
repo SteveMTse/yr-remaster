@@ -696,19 +696,20 @@ struct MainMenu {
 
 	let screen: GameScreen
 
-	/// An iPad's and an open iPhone Duo's layout, 40 in from the game area's edges; or an iPhone's, at its left edge,
-	/// with the preview out to its right edge, of which a closed iPhone Duo's, under 700 points wide, takes points off.
+	/// An iPad's and an open iPhone Duo's layout, 40 in from the game area's edges; or an iPhone's, the list at its
+	/// left edge and the preview 18 in from the others and from the list, of which a closed iPhone Duo's, under 700
+	/// points wide, takes points off.
 	private var layout: Layout {
 		guard screen.isCompact else {
 			return Layout(
-				listLeft: 40, listTop: 40, listWidth: 320, entriesTop: 68, entryHeight: 56, previewLeft: 392,
+				listLeft: 40, listTop: 40, listWidth: 320, entriesTop: 68, entryHeight: 56, previewLeft: 400,
 				previewRightInset: 40, previewBottomInset: 40, margin: 32, buttonWidth: 200, buttonHeight: 56)
 		}
 
 		let narrow: CGFloat = screen.area.width < 700 ? 1 : 0
 		return Layout(
 			listLeft: 0, listTop: 18 - 6 * narrow, listWidth: 280 - 80 * narrow, entriesTop: 46 - 6 * narrow,
-			entryHeight: 52 - 4 * narrow, previewLeft: 300 - 88 * narrow, previewRightInset: 0,
+			entryHeight: 52 - 4 * narrow, previewLeft: 298 - 86 * narrow, previewRightInset: 18 - 6 * narrow,
 			previewBottomInset: 18 - 6 * narrow, margin: 24 - 8 * narrow, buttonWidth: 170, buttonHeight: 52 - 8 * narrow)
 	}
 

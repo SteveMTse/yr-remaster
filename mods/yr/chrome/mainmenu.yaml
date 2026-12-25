@@ -9,6 +9,8 @@
 # that is.
 # The frame and the menu's dark ground stand at the window's edges, past the safe area that the menu keeps inside
 # (D-285), and the menu's FollowWindowLogic lays the UI out again as a foldable iPhone opens and closes (D-286).
+# The preview stands as far from the list as from the safe area's edges, on every side: a screen with no insets at its
+# sides, as the closed iPhone Duo's or a Mac's window at a large UI scale, would otherwise show its edge at the screen's.
 Container@MAINMENU:
 	Logic: MainMenuLogic, PreviewMenuLogic, FollowWindowLogic
 		Spacing: 4
@@ -361,9 +363,9 @@ Container@MAINMENU:
 									Font: Small
 									TextColor: 94A3B8
 				Container@PREVIEW:
-					X: 392 * (WINDOW_HEIGHT >= 600) + 300 * (WINDOW_HEIGHT < 600) - 88 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
+					X: 400 * (WINDOW_HEIGHT >= 600) + 298 * (WINDOW_HEIGHT < 600) - 86 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
 					Y: 40 * (WINDOW_HEIGHT >= 600) + 18 * (WINDOW_HEIGHT < 600) - 6 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
-					Width: WINDOW_WIDTH - 432 * (WINDOW_HEIGHT >= 600) - 300 * (WINDOW_HEIGHT < 600) + 88 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
+					Width: WINDOW_WIDTH - 440 * (WINDOW_HEIGHT >= 600) - 316 * (WINDOW_HEIGHT < 600) + 92 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
 					Height: WINDOW_HEIGHT - 80 * (WINDOW_HEIGHT >= 600) - 36 * (WINDOW_HEIGHT < 600) + 12 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
 					Children:
 						Container@CAPTION:

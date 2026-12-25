@@ -215,7 +215,7 @@ lays it out on both platforms by the screen's class:
   the screen, out to its edges past the safe area, is the list's dark ground, into which the map fades towards the
   preview's foot. There stand the entry's kind in small capitals, a headline, a line of detail and the button: at
   the right, or, where that would leave the text less than 240 points (the closed Duo, and the open one, whose
-  preview is 519 points wide), below the text and as wide as it. Extras shows its buttons there in as many rows as
+  preview is 511 points wide), below the text and as wide as it. Extras shows its buttons there in as many rows as
   they need, in place of one.
 - **The look** is the boards': flat fills drawn in code rather than ra2's button art; the chosen entry a lighter
   fill with an amber bar at its left edge; line icons drawn from the boards' shapes; the preview's button amber
@@ -251,12 +251,14 @@ lays it out on both platforms by the screen's class:
 |-|---------|--------|---------|
 | list: left, width | 0, 280 | 0, 200 | 40, 320 |
 | an entry's height | 52 | 48 | 56 |
-| preview: left, right margin | 300, 0 | 212, 0 | 392, 40 |
-| margin at the top and the bottom | 18 | 12 | 40 |
+| preview: left | 298 | 212 | 400 |
+| the preview's margin, on every side and from the list | 18 | 12 | 40 |
 | the headline's font | MediumBold, 18 | MediumBold, 18 | BigBold, 24 |
 
 The Mac's window and the iPad are regular. Within its class a screen gives the preview whatever width is left, so a
-wider window widens the map's window and nothing else.
+wider window widens the map's window and nothing else. The preview's margin is the same on every side, inside the
+safe area: a screen with no insets at its sides, as the closed Duo's or a Mac's window at a large UI scale, would
+otherwise show the preview's edge at its own (`PreviewMenuChromeTest`).
 
 **The waiting game (D-294).** Until now the app's start loaded a game that iOS had ended the app with, at the tick
 after the menu's map had loaded. The menu offers it instead, as the picked boards show: its first entry, Continue,
