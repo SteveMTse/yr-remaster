@@ -2,9 +2,11 @@
 # screen under 600 of the UI's units high takes the iPhone's options, which make room for the lobby's map beside them
 # (docs/design/adaptive-ui.md). On a screen that isn't compact every widget stands where common has it. The layout
 # expressions count a comparison as 1 where it holds and 0 where it doesn't, so
-# `a * (WINDOW_HEIGHT >= 600) + b * (WINDOW_HEIGHT < 600)` is a on a screen that isn't compact and b on one that is.
-# Its list's spacing at the top and bottom is 10, the margin that LobbyOptionsLogic leaves above the options, so that
-# they stay where the logic put them when WidgetRelayout stacks the list's rows again for a new window (D-286).
+# `a * (WINDOW_HEIGHT >= 600) + b * (WINDOW_HEIGHT < 600)` is a on a screen that isn't compact and b on one that is. On
+# a compact screen each option is a touch target high, and the checkboxes keep their boxes' size (TouchCheckbox;
+# docs/design/ios-layouts.md). Its list's spacing at the top and bottom is 10, the margin that LobbyOptionsLogic leaves
+# above the options, so that they stay where the logic put them when WidgetRelayout stacks the list's rows again for a
+# new window (D-286).
 Container@LOBBY_OPTIONS_BIN:
 	Width: PARENT_WIDTH * (WINDOW_HEIGHT >= 600) + (PARENT_WIDTH - 184) * (WINDOW_HEIGHT < 600)
 	Height: PARENT_HEIGHT
@@ -31,28 +33,28 @@ Container@LOBBY_OPTIONS_BIN:
 					Children:
 						Container@CHECKBOX_ROW_TEMPLATE:
 							Width: PARENT_WIDTH
-							Height: 30
+							Height: 30 * (WINDOW_HEIGHT >= 600) + 50 * (WINDOW_HEIGHT < 600)
 							Children:
-								Checkbox@A:
+								TouchCheckbox@A:
 									X: 10
 									Width: PARENT_WIDTH / 3 - 20
-									Height: 20
+									Height: 20 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 									Visible: False
 									TooltipContainer: TOOLTIP_CONTAINER
-								Checkbox@B:
+								TouchCheckbox@B:
 									X: PARENT_WIDTH / 3 + 10
 									Width: PARENT_WIDTH / 3 - 20
-									Height: 20
+									Height: 20 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 									Visible: False
 									TooltipContainer: TOOLTIP_CONTAINER
-								Checkbox@C:
+								TouchCheckbox@C:
 									X: (PARENT_WIDTH / 3) * 2 + 10
 									Width: PARENT_WIDTH / 3 - 20
-									Height: 20
+									Height: 20 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 									Visible: False
 									TooltipContainer: TOOLTIP_CONTAINER
 						Container@DROPDOWN_ROW_TEMPLATE:
-							Height: 60
+							Height: 60 * (WINDOW_HEIGHT >= 600) + 79 * (WINDOW_HEIGHT < 600)
 							Width: PARENT_WIDTH
 							Children:
 								LabelForInput@A_DESC:
@@ -65,7 +67,7 @@ Container@LOBBY_OPTIONS_BIN:
 									X: 10
 									Width: PARENT_WIDTH / 3 - 20
 									Y: 25
-									Height: 25
+									Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 									Visible: False
 									TooltipContainer: TOOLTIP_CONTAINER
 								LabelForInput@B_DESC:
@@ -78,7 +80,7 @@ Container@LOBBY_OPTIONS_BIN:
 									X: PARENT_WIDTH / 3 + 10
 									Width: PARENT_WIDTH / 3 - 20
 									Y: 25
-									Height: 25
+									Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 									Visible: False
 									TooltipContainer: TOOLTIP_CONTAINER
 								LabelForInput@C_DESC:
@@ -91,6 +93,6 @@ Container@LOBBY_OPTIONS_BIN:
 									X: (PARENT_WIDTH / 3) * 2 + 10
 									Width: PARENT_WIDTH / 3 - 20
 									Y: 25
-									Height: 25
+									Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 									Visible: False
 									TooltipContainer: TOOLTIP_CONTAINER

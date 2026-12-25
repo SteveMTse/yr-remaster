@@ -271,7 +271,7 @@ ChromeLayout:
 	yr|chrome/missionbrowser.yaml
 	common|chrome/confirmation-dialogs.yaml
 	common|chrome/color-picker.yaml
-	common|chrome/dropdowns.yaml
+	yr|chrome/dropdowns.yaml
 	common|chrome/editor.yaml
 	common|chrome/playerprofile.yaml
 	yr|chrome/gamesave-browser.yaml

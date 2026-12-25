@@ -245,6 +245,12 @@ class LobbyTestCase: GameTestCase {
 		lobby(20 + x, (area.isCompactGameArea ? 84 : 67) + y)
 	}
 
+	/// The height of a row of the lobby's players and of a dropdown's list, and of the controls in it: a touch
+	/// target's on an iPhone (mods/yr/chrome/lobby-players.yaml, dropdowns.yaml).
+	var rowHeight: CGFloat {
+		area.isCompactGameArea ? 44 : 25
+	}
+
 	/// The point at an offset in points from the top left corner of the game's area.
 	func screen(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
 		gameScreen.point(x, y)
@@ -263,10 +269,10 @@ final class KeyboardTests: LobbyTestCase {
 		try openLobby()
 		XCTAssertFalse(keyboardShows(), "the keyboard came up with the lobby, untapped")
 
-		// The local player's name, in the first row of the players' list: its field is 165 by 25 points, 15 into a row
-		// that stands 5 into the list (common's lobby-players.yaml). The keyboard leaves it in sight, as it comes up
-		// from the bottom of the screen.
-		let nameField = players(5 + 15 + 82, 5 + 12)
+		// The local player's name, in the first row of the players' list: its field is 165 points wide and as high as
+		// the row, 15 into a row that stands 5 into the list (lobby-players.yaml). The keyboard leaves it in sight, as
+		// it comes up from the bottom of the screen.
+		let nameField = players(5 + 15 + 82, 5 + rowHeight / 2)
 		nameField.tap()
 		XCTAssertTrue(keyboardShows(), "a tap on the name field raised no keyboard")
 		keepScreen(named: "keyboard")
@@ -322,11 +328,11 @@ final class ListTests: LobbyTestCase {
 	func testFingerDragsAList() throws {
 		try openLobby()
 
-		// The local player's row is the first of the players' list; its faction dropdown is 140 by 25 points. Its list
-		// hangs below it, as wide, with its scroll bar at its right (common's lobby-players.yaml).
+		// The local player's row is the first of the players' list; its faction dropdown is 140 points wide and as high
+		// as the row. Its list hangs below it, as wide, with its scroll bar at its right (lobby-players.yaml).
 		let dropdownX: CGFloat = 5 + 270
-		let listTop: CGFloat = 5 + 25
-		players(dropdownX + 70, listTop - 12).tap()
+		let listTop = 5 + rowHeight
+		players(dropdownX + 70, listTop - rowHeight / 2).tap()
 		wait(2)
 		keepScreen(named: "list")
 
@@ -341,9 +347,9 @@ final class ListTests: LobbyTestCase {
 		wait(1)
 		keepScreen(named: "list-dragged")
 
-		// The middle of the last row, 25 points high, which ends 2 points above the bottom of the list's 154: the
-		// scroll panel's spacing at its top and bottom.
-		players(dropdownX + 50, listTop + 154 - 2 - 12).tap()
+		// The middle of the last row, which ends 2 points above the bottom of the list's 154: the scroll panel's
+		// spacing at its top and bottom.
+		players(dropdownX + 50, listTop + 154 - 2 - rowHeight / 2).tap()
 		wait(2)
 		keepScreen(named: "list-chosen")
 		XCTAssertEqual(game.state, .runningForeground, "the game stopped")
