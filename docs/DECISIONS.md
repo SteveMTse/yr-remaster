@@ -4614,3 +4614,37 @@ at the devices' sizes; an iPad's keyboard has the three shortcuts too; the panel
 look. The panel still checks a key against every hotkey of the menu's context: one listed there, such as the
 screenshot's, given Cmd+O, Cmd+comma or Cmd+Q, reports a clash with a hotkey that the panel doesn't show, and
 overriding it leaves that shortcut without its key until the settings are reset.
+
+## D-298 — The panels take main menu 2's flat look through flat art for ra2's chrome collections (2026-12-25, M13)
+Context: Wenbo asked on 24 December for panels without red, and on 25 December picked the canvas's board 1A: the
+panels that the menu opens take main menu 2's flat look, dark navy with rounded corners and amber for what is
+chosen, rather than ra2's art re-tinted to steel (1B). Every panel draws its frames from a few chrome collections,
+which ra2 cuts from one sheet of red art.
+Decision: yr gives those collections flat art of its own drawing. `tools/art/flat_chrome.py` draws one sheet at
+1x, 2x and 3x into `mods/yr/uibits/generated/`; `mods/yr/chrome-flat.yaml`, loaded last, cuts the collections from
+it, and `mods/yr/metrics.yaml` gives the text menu 2's colours. The game menu dims the world with a veil in place
+of common's metal frame. The look changes on the Mac as on iOS: the menu that opens the panels is one on both
+(D-297), and the game menu and its info window are panels too. The sidebar, the touch HUD, the flags and the
+content installer keep their art.
+Rejected: ra2's art re-tinted (1B), not picked; panels drawn in code by widgets of yr's own, which would need a
+subclass of every widget type and a copy of every panel; one sheet at the largest density, scaled down, which
+blurs a 1x corner; the flat look on iOS alone, which would give the Mac's menu red panels.
+Consequences: `make` draws the sheets into an ignored folder, since the repository keeps no image of its own and
+the commit script refuses one; the collections are committed, and a test keeps them as the tool writes them;
+D-297's "the panels keep ra2's look" no longer holds; an upstream change to ra2's collections must be checked
+against the flat ones.
+
+## D-299 — On a compact screen the panels are full-screen sheets with the way back at the top left (2026-12-25, M13)
+Context: Wenbo picked the canvas's board 4A for an iPhone: each panel fills the screen with the way back at the top
+left, like an iOS app's screens, rather than larger dialogs over the dimmed menu (4B). M13c2 had made the lobby, the
+map chooser and the settings fill a compact screen; the missions, the saved games, the replays, the server browser,
+the music and the credits stayed dialogs too big for a phone.
+Decision: on a compact screen a flat ground, `Background@SHEET`, covers the screen past the safe area; the panel's
+own back or cancel button stands at the top left as a `SheetBackButton`, a chevron and its text in amber; the title
+stands at the top centre and the other buttons at the bottom right, 44 points high. yr takes copies of the six
+panels that M13c2 left (D-279) and lays them out by the compact rule; on a screen that isn't compact every panel
+stands as before. A panel's filters fold behind one button where its columns wouldn't fit, as the build bar's tabs.
+Rejected: larger dialogs (4B), not picked; a logic that lays common's panels out without copies, which can't give
+each panel its rows; a second back button of yr's own, which the engine's panel logics wouldn't wire.
+Consequences: six more copies to bring an engine update over by hand; the back button's look follows the screen's
+class at each frame, so a Duo that folds turns it as the panel relays out.
