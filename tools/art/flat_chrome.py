@@ -233,7 +233,7 @@ def _symbol(name: str, ink: Colour, *lines: tuple[Point, ...]) -> Icon:
 # collections'.
 PIECES: tuple[Piece, ...] = (
     Panel("window", GROUND, radius=12, corner=12, border=LINE, middle=LARGE_MIDDLE),
-    Panel("card", CARD, radius=10, corner=10, border=LINE, middle=LARGE_MIDDLE),
+    Panel("card", CARD, radius=6, corner=6, border=LINE, middle=LARGE_MIDDLE),
     Panel("inset", INSET, radius=8, corner=8, border=LINE, middle=LARGE_MIDDLE),
     Panel("tooltip", BUTTON_PRESSED, radius=8, corner=8, border=LINE_STRONG, middle=LARGE_MIDDLE),
     Panel("button", BUTTON, radius=8, corner=8, border=LINE_STRONG),

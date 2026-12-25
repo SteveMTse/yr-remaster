@@ -52,7 +52,7 @@ one colour in every state.
 | Collection | Its look |
 |------------|----------|
 | `dialog` | a window's ground, corners of 12 |
-| `dialog2`, `dialog3` | a card, corners of 10; an inset frame, corners of 8 |
+| `dialog2`, `dialog3` | a card, corners of 6; an inset frame, corners of 8 |
 | `dialog4` | a tooltip's or the film player's frame, corners of 8 |
 | `button` and its states; `button-highlighted` and its states | as in the colours above, corners of 8 |
 | `textfield` and its states | an inset field, corners of 6; amber border while focused |

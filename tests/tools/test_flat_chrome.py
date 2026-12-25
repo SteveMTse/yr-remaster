@@ -31,6 +31,7 @@ KEPT = {"dialog5", "mainmenu-border"}
 SMALLEST = {
     "thumb": 20,  # SliderWidget draws its thumb as a square of its height, 20 for every settings slider
     "bar": 16,  # the 20-point progress bar less ProgressBarWidget's BarMargin of 2 on each side
+    "card": 13,  # the colour picker's bands over its presets and its custom colour
     "scroll": 10,  # ScrollPanelWidget's MinimumThumbSize
     "track": 5,  # SliderWidget's TrackHeight
 }
