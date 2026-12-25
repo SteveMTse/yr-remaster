@@ -24,7 +24,8 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 	/// The control groups that a finger uses for the keys 1 to 0 (docs/design/touch-input.md): a strip of keys, where a
 	/// tap selects a group, a double tap also shows it and a hold makes the selection that group. On the closed iPhone
 	/// Duo a Groups button opens them in a pad instead, which folds after a pick; there a second tap on the group that is
-	/// the selection shows it (D-300). One logic keeps both, which a foldable iPhone swaps as it opens and closes.
+	/// the selection shows it (D-300). One logic keeps both, which a foldable iPhone swaps as it opens and closes
+	/// (GroupPad).
 	/// </summary>
 	public class ControlGroupStripLogic : ChromeLogic, INotifyRelayout
 	{
@@ -39,8 +40,7 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 		readonly int spacing;
 		readonly List<(ButtonWidget Button, Action Use)> otherFlyouts = new();
 		readonly CachedTransform<int, string> groupsInUseText = new(count => count.ToString(NumberFormatInfo.CurrentInfo));
-		bool foldsGroups;
-		bool padOpen;
+		readonly GroupPad pad;
 		bool stripShown = true;
 		int groupsInUse;
 
@@ -50,14 +50,16 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 			this.world = world;
 			this.worldRenderer = worldRenderer;
 			spacing = logicArgs.TryGetValue("Spacing", out var entry) ? FieldLoader.GetValue<int>("Spacing", entry.Value) : 4;
+			var safeArea = WindowLayout.Current.SafeArea;
+			pad = new GroupPad(FoldsGroups(safeArea.Width, safeArea.Height));
 
 			var strip = widget.Get("STRIP");
 			groups = strip.Get("GROUPS");
 			var stripKey = groups.Get<ControlGroupButtonWidget>("GROUP_TEMPLATE");
 			groups.RemoveChild(stripKey);
 
-			var pad = widget.Get("PAD");
-			padKeys = pad.Get("PAD_KEYS");
+			var padPanel = widget.Get("PAD");
+			padKeys = padPanel.Get("PAD_KEYS");
 			var padKey = padKeys.Get<ControlGroupButtonWidget>("PAD_KEY_TEMPLATE");
 			padKeys.RemoveChild(padKey);
 
@@ -83,7 +85,7 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 				onPad.OnRightClick = () =>
 				{
 					world.ControlGroups.CreateControlGroup(group);
-					padOpen = false;
+					pad.Close();
 				};
 
 				padKeys.AddChild(onPad);
@@ -96,12 +98,10 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 			fold.GetText = () => stripShown ? "<" : ">";
 			fold.OnClick = () => stripShown = !stripShown;
 
-			var safeArea = WindowLayout.Current.SafeArea;
-			foldsGroups = FoldsGroups(safeArea.Width, safeArea.Height);
-			strip.IsVisible = () => !foldsGroups;
-			pad.IsVisible = () => foldsGroups && padOpen;
+			strip.IsVisible = () => !pad.FoldsGroups;
+			padPanel.IsVisible = () => pad.IsOpen;
 			var holder = widget.Get("GROUPS_BUTTON_HOLDER");
-			holder.IsVisible = () => foldsGroups;
+			holder.IsVisible = () => pad.FoldsGroups;
 			SetUpGroupsButton(holder.Get<ButtonWidget>("GROUPS_BUTTON"));
 
 			// The pad opens where the other flyouts do: opening either folds the other.
@@ -117,7 +117,7 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 					other.OnClick = () =>
 					{
 						use();
-						padOpen = false;
+						pad.Close();
 					};
 
 					otherFlyouts.Add((other, use));
@@ -160,13 +160,7 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 		void INotifyRelayout.Relayout(WindowLayout before, WindowLayout after)
 		{
 			PlaceKeys();
-
-			// A Duo that opens or folds swaps the strip and the button, with the pad folded.
-			var folds = FoldsGroups(after.SafeArea.Width, after.SafeArea.Height);
-			if (folds != foldsGroups)
-				padOpen = false;
-
-			foldsGroups = folds;
+			pad.Relayout(FoldsGroups(after.SafeArea.Width, after.SafeArea.Height));
 		}
 
 		ControlGroupButtonWidget Key(ControlGroupButtonWidget template, int group, string label)
@@ -180,25 +174,25 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 
 		void SetUpGroupsButton(ButtonWidget button)
 		{
-			button.IsHighlighted = () => padOpen;
+			button.IsHighlighted = () => pad.IsOpen;
 			button.OnClick = TogglePad;
 
 			// Its label takes the ink of its icon, dark while the open pad makes the button amber.
 			var icon = button.Get<LineIconWidget>("ICON");
 			var label = button.Get<LabelWidget>("LABEL");
 			var light = label.TextColor;
-			label.GetColor = () => padOpen ? icon.DarkColor : light;
+			label.GetColor = () => pad.IsOpen ? icon.DarkColor : light;
 
 			var badge = button.Get("BADGE");
 			badge.IsVisible = () => groupsInUse > 0;
 			badge.Get<LabelWidget>("COUNT").GetText = () => groupsInUseText.Update(groupsInUse);
-			button.Get<ImageWidget>("CHEVRON").GetImageName = () => padOpen ? "chevron-up" : "chevron-down";
+			button.Get<ImageWidget>("CHEVRON").GetImageName = () => pad.IsOpen ? "chevron-up" : "chevron-down";
 		}
 
 		void TogglePad()
 		{
-			padOpen = !padOpen;
-			if (!padOpen)
+			pad.Toggle();
+			if (!pad.IsOpen)
 				return;
 
 			foreach (var (button, use) in otherFlyouts)
@@ -217,12 +211,12 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 			if (shows)
 				worldRenderer.Viewport.Center(actors);
 
-			padOpen = false;
+			pad.Close();
 		}
 
-		// The strip's keys in a row from where the template stands, each as wide as the layout makes it; the pad's in
-		// rows of five, as far apart as the width of the pad's keys leaves them. A relayout puts each back where its
-		// template stands.
+		// The strip's keys in a row from where the first stands, each as wide as the layout makes it; the pad's in rows
+		// of five, as far apart as the width of the pad's keys leaves them. A relayout places them again, as the keys'
+		// sizes change with the screen's class.
 		void PlaceKeys()
 		{
 			var x = groups.Children.Count > 0 ? groups.Children[0].Bounds.X : 0;
