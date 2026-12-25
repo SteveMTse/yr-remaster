@@ -1,0 +1,9 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, touch-hud.lua
+	MissionData:
+		Briefing: The touch HUD on a compact screen, drawn on the Mac: tools/testmaps/run_test_map.py touch-hud --touch-window 832x419.
+	# The bar starts on the buildings, more than its row holds; the tabs and the commands fold away (ios-layouts.md).
+	InterfaceSteps:
+		StartTick: 25
+		Steps: wait 1500, picture touch-hud, disabled DEPLOY, hidden MORE_COMMANDS, hidden PRODUCTION_TYPES, click NEXT_ROW_BUTTON, wait 300, picture touch-hud-next-row, click GROUP_BUTTON, wait 300, picture touch-hud-tabs, click INFANTRY, wait 300, hidden PRODUCTION_TYPES, click MORE_BUTTON, wait 300, disabled SCATTER, picture touch-hud-more, click MORE_BUTTON, wait 300, hidden MORE_COMMANDS
