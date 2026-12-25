@@ -2,11 +2,12 @@
 # screen under 600 of the UI's units high takes the iPhone's settings, a sheet that fills the screen (D-299), with the
 # way back at its top left, the reset at its top right and larger buttons (docs/design/adaptive-ui.md,
 # docs/design/flat-panels.md). On a screen that isn't compact every widget stands where common has it. On iOS the input
-# settings that the host gives at each start hide (ForcedInputSettingsLogic). The layout expressions count a comparison
-# as 1 where it holds and 0 where it doesn't, so `a * (WINDOW_HEIGHT >= 600) + b * (WINDOW_HEIGHT < 600)` is a on a
-# screen that isn't compact and b on one that is.
+# settings that the host gives at each start hide (ForcedInputSettingsLogic). Its tabs, which a compact screen makes a
+# touch target high, stand in a column 10 apart (StackLogic), where the settings' logic would stack them by a fixed
+# stride. The layout expressions count a comparison as 1 where it holds and 0 where it doesn't, so
+# `a * (WINDOW_HEIGHT >= 600) + b * (WINDOW_HEIGHT < 600)` is a on a screen that isn't compact and b on one that is.
 Background@SETTINGS_PANEL:
-	Logic: SettingsLogic, ForcedInputSettingsLogic
+	Logic: SettingsLogic, ForcedInputSettingsLogic, StackLogic
 		ForcedInputWidgets:
 			MOUSE_CONTROL_CONTAINER:
 			ZOOM_MODIFIER_CONTAINER:
@@ -22,6 +23,8 @@ Background@SETTINGS_PANEL:
 			MouseScroll:
 			ZoomModifier:
 		ButtonStride: 0, 35
+		Stack: SETTINGS_TAB_CONTAINER
+		StackGap: 10
 		Panels:
 			DISPLAY_PANEL: Display
 			AUDIO_PANEL: Audio
@@ -71,7 +74,7 @@ Background@SETTINGS_PANEL:
 			Children:
 				Button@BUTTON_TEMPLATE:
 					Width: 160
-					Height: 25 * (WINDOW_HEIGHT >= 600) + 31 * (WINDOW_HEIGHT < 600)
+					Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 					Font: Bold
 		Container@PANEL_CONTAINER:
 			Width: PARENT_WIDTH

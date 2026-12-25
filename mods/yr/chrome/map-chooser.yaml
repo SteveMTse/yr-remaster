@@ -54,7 +54,7 @@ Background@MAPCHOOSER_PANEL:
 			Font: Bold
 		Container@MAP_TAB_PANES:
 			Width: PARENT_WIDTH - 40
-			Height: 438 * (WINDOW_HEIGHT >= 600) + (PARENT_HEIGHT - 149) * (WINDOW_HEIGHT < 600)
+			Height: 438 * (WINDOW_HEIGHT >= 600) + (PARENT_HEIGHT - 166) * (WINDOW_HEIGHT < 600)
 			X: 20
 			Y: 77 * (WINDOW_HEIGHT >= 600) + 54 * (WINDOW_HEIGHT < 600)
 			Children:
@@ -126,42 +126,42 @@ Background@MAPCHOOSER_PANEL:
 					Font: Tiny
 		Container@FILTER_ORDER_CONTROLS:
 			X: 20
-			Y: (PARENT_HEIGHT - 80) * (WINDOW_HEIGHT >= 600) + (PARENT_HEIGHT - 87) * (WINDOW_HEIGHT < 600)
+			Y: (PARENT_HEIGHT - 80) * (WINDOW_HEIGHT >= 600) + (PARENT_HEIGHT - 104) * (WINDOW_HEIGHT < 600)
 			Width: PARENT_WIDTH - 40
 			Height: PARENT_HEIGHT
 			Children:
 				Label@FILTER_DESC:
 					Width: 40
-					Height: 24
+					Height: 24 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 					Font: Bold
 					Align: Right
 					Text: label-filter-order-controls-desc
 				TextField@MAPFILTER_INPUT:
 					X: 45
 					Width: 150 - 50 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
-					Height: 25
+					Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 				Label@FILTER_DESC_JOINER:
 					X: 195 - 50 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
 					Width: 30
-					Height: 24
+					Height: 24 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 					Font: Bold
 					Align: Center
 					Text: label-filter-order-controls-desc-joiner
 				DropDownButton@GAMEMODE_FILTER:
 					X: 225 - 50 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
 					Width: 200 - 60 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
-					Height: 25
+					Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 				Label@ORDERBY_LABEL:
 					X: PARENT_WIDTH - WIDTH - 205 + 60 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
 					Width: 100 - 25 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
-					Height: 24
+					Height: 24 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 					Font: Bold
 					Align: Right
 					Text: label-filter-order-controls-orderby
 				DropDownButton@ORDERBY:
 					X: PARENT_WIDTH - WIDTH
 					Width: 200 - 60 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
-					Height: 25
+					Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 		Button@RANDOMMAP_BUTTON:
 			X: 20
 			Y: (PARENT_HEIGHT - 45) * (WINDOW_HEIGHT >= 600) + (PARENT_HEIGHT - 54) * (WINDOW_HEIGHT < 600)
