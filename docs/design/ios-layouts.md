@@ -253,12 +253,14 @@ lays it out on both platforms by the screen's class:
 | an entry's height | 52 | 48 | 56 |
 | preview: left | 298 | 212 | 400 |
 | the preview's margin, on every side and from the list | 18 | 12 | 40 |
+| an extras button's width | 130 | 165, two to a row | 134 |
 | the headline's font | MediumBold, 18 | MediumBold, 18 | BigBold, 24 |
 
 The Mac's window and the iPad are regular. Within its class a screen gives the preview whatever width is left, so a
 wider window widens the map's window and nothing else. The preview's margin is the same on every side, inside the
 safe area: a screen with no insets at its sides, as the closed Duo's or a Mac's window at a large UI scale, would
-otherwise show the preview's edge at its own (`PreviewMenuChromeTest`).
+otherwise show the preview's edge at its own (`PreviewMenuChromeTest`). The closed Duo's extras are as wide as two
+fill the row that its margins and the text's inset leave, so a change to either changes their width as well.
 
 **The waiting game (D-294).** Until now the app's start loaded a game that iOS had ended the app with, at the tick
 after the menu's map had loaded. The menu offers it instead, as the picked boards show: its first entry, Continue,
