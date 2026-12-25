@@ -2,13 +2,14 @@
    Drawn regression test for the closed iPhone Duo's control groups (docs/design/ios-layouts.md, D-300). It plays
    itself in a window of the closed Duo's safe area with the touch layout:
      tools/testmaps/run_test_map.py touch-groups --touch-window 594x433
-   There a Groups button stands in place of the strip, and its tap opens the pad. A box drawn round two tanks
-   selects them, and a finger held on the pad's key 1 makes them group 1 and folds the pad; a tap on a third tank
-   selects it alone. Opened again, the pad's key 1 selects the group and folds it, and a tap on open ground sends
-   the two tanks there. Two fingers move the view away from them, and a second tap on key 1, whose group is now
-   the selection, shows the tanks again. The button folds the pad without a pick, and the "more" commands fold it
-   as it folds them. The steps leave pictures in Captures/Interface in the support folder, and a widget that isn't
-   as they require stops the game. The script gives the verdicts:
+   There a Groups button stands in place of the strip, and its tap opens the pad. A box drawn round two tanks selects
+   them, and a finger held on the pad's key 1 makes them group 1 and folds the pad; a tap on a third tank selects it
+   alone. Opened again by a tap on the button's badge of the groups in use, which a widget that took the tap would
+   leave closed, the pad's key 1 selects the group and folds it, and a tap on open ground sends the two tanks there.
+   Two fingers move the view away from them, and a second tap on key 1, whose group is now the selection, shows the
+   tanks again. The button folds the pad without a pick, and the "more" commands fold it as it folds them. The steps
+   leave pictures in Captures/Interface in the support folder, and a widget that isn't as they require stops the
+   game. The script gives the verdicts:
      group      both tanks arrive where the tap after the pad's key sent them: the hold made them the group, and
                 the tap selected it;
      first-tap  that tap, with the third tank selected, left the view where it was;

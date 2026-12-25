@@ -72,12 +72,14 @@ Container@TOUCH_CONTROLS:
 									Height: PARENT_HEIGHT
 									Font: Bold
 									Text: label-touch-groups
+								# A background takes a tap where it stands, which the button's would lose on the badge.
 								Background@BADGE:
 									X: 100
 									Y: 12
 									Width: 20
 									Height: 20
 									Background: hud-key-highlighted
+									ClickThrough: True
 									Children:
 										Label@COUNT:
 											Width: PARENT_WIDTH

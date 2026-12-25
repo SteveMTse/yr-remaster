@@ -5,9 +5,9 @@ World:
 		Briefing: The closed iPhone Duo's control groups, drawn on the Mac: tools/testmaps/run_test_map.py touch-groups --touch-window 594x433.
 	# The Groups button stands in place of the strip and opens the pad (touch-groups.lua has the cells and the points):
 	# a box round two tanks and a hold on key 1 make them group 1 and fold the pad; a tap on a third tank selects it
-	# alone; key 1 selects the group and folds the pad, and a tap on open ground sends it; two fingers move the view
-	# away, and a second tap on key 1 shows the tanks; the button folds the pad without a pick, and the "more" commands
-	# fold it as it folds them.
+	# alone; a tap on the button's badge of the groups in use opens the pad as the button's does, key 1 selects the
+	# group and folds the pad, and a tap on open ground sends it; two fingers move the view away, and a second tap on
+	# key 1 shows the tanks; the button folds the pad without a pick, and the "more" commands fold it as it folds them.
 	InterfaceSteps:
 		StartTick: 25
-		Steps: wait 1500, hidden STRIP, hidden PAD, picture touch-groups, tap GROUPS_BUTTON, wait 300, picture touch-groups-open, drag-cell 79 42 84 42, wait 300, hold PAD_KEYS 22 22, wait 1500, hidden PAD, tap-cell 85 40, wait 300, tap GROUPS_BUTTON, wait 300, picture touch-groups-used, tap PAD_KEYS 22 22, wait 300, hidden PAD, tap-cell 77 39, wait 8000, pan INTERACTION_CONTROLLER 0 -150, wait 2000, tap GROUPS_BUTTON, wait 300, tap PAD_KEYS 22 22, wait 1500, hidden PAD, picture touch-groups-shown, tap GROUPS_BUTTON, wait 300, tap GROUPS_BUTTON, wait 300, hidden PAD, tap GROUPS_BUTTON, wait 300, tap MORE_BUTTON, wait 300, hidden PAD, picture touch-groups-more, tap GROUPS_BUTTON, wait 300, hidden MORE_COMMANDS, tap GROUPS_BUTTON, wait 300, hidden PAD
+		Steps: wait 1500, hidden STRIP, hidden PAD, picture touch-groups, tap GROUPS_BUTTON, wait 300, picture touch-groups-open, drag-cell 79 42 84 42, wait 300, hold PAD_KEYS 22 22, wait 1500, hidden PAD, tap-cell 85 40, wait 300, tap BADGE, wait 300, picture touch-groups-used, tap PAD_KEYS 22 22, wait 300, hidden PAD, tap-cell 77 39, wait 8000, pan INTERACTION_CONTROLLER 0 -150, wait 2000, tap GROUPS_BUTTON, wait 300, tap PAD_KEYS 22 22, wait 1500, hidden PAD, picture touch-groups-shown, tap GROUPS_BUTTON, wait 300, tap GROUPS_BUTTON, wait 300, hidden PAD, tap GROUPS_BUTTON, wait 300, tap MORE_BUTTON, wait 300, hidden PAD, picture touch-groups-more, tap GROUPS_BUTTON, wait 300, hidden MORE_COMMANDS, tap GROUPS_BUTTON, wait 300, hidden PAD

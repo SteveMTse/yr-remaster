@@ -74,6 +74,16 @@ namespace OpenRA.Mods.YR.Tests
 
 		static string Field(MiniYamlNode widget, string name) => widget.Value.NodeWithKeyOrDefault(name)?.Value.Value;
 
+		// Whether a widget takes a tap within its bounds: a background does, as yr's ColorBackground does, unless the chrome
+		// lets taps through it, and any widget does where the chrome says it lets none through.
+		static bool TakesTaps(MiniYamlNode widget)
+		{
+			var clickThrough = Field(widget, "ClickThrough");
+			return clickThrough != null
+				? !bool.Parse(clickThrough)
+				: TypeOf(widget) is "Background" or "ColorBackground";
+		}
+
 		[TestCaseSource(nameof(Files))]
 		public void TheHudShowsNoFactionsArt(string file)
 		{
@@ -99,6 +109,17 @@ namespace OpenRA.Mods.YR.Tests
 				var frames = FramesOfButtons.GetValueOrDefault(TypeOf(button), "hud-button");
 				Assert.That(background.Value.Value ?? "", Is.EqualTo(frames), $"{button.Key} in {file}");
 			}
+		}
+
+		// The engine gives a tap to the deepest widget that takes it, so a part of a button that takes taps keeps them
+		// from the button where it stands.
+		[TestCaseSource(nameof(Files))]
+		public void NoPartOfAButtonTakesItsTaps(string file)
+		{
+			var buttons = Widgets(file).Where(w => TypeOf(w).EndsWith("Button", StringComparison.Ordinal));
+			foreach (var button in buttons)
+				foreach (var part in SelfAndDescendants(button).Skip(1))
+					Assert.That(TakesTaps(part), Is.False, $"{part.Key} takes the taps of {button.Key} in {file}");
 		}
 
 		[TestCaseSource(nameof(Files))]
