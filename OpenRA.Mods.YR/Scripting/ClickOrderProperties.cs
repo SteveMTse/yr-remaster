@@ -81,6 +81,13 @@ namespace OpenRA.Mods.YR.Scripting
 			Self.World.Selection.Combine(Self.World, new[] { Self }, false, true);
 		}
 
+		[Desc("Adds this actor to what is selected, as a player's box drawn with Shift held does: one already selected",
+			"stays so. Only for the player at this machine.")]
+		public void AddToSelection()
+		{
+			Self.World.Selection.Combine(Self.World, new[] { Self }, true, false);
+		}
+
 		// The script's own Guard only has the actor follow and gives no order, to which a trait such as Bunkerable would
 		// answer.
 		[Desc("Gives this actor the order that a player gives with the guard command and a click on the given actor,",
