@@ -831,6 +831,23 @@ trait = "SlaveMinerParent"
 field = "KickDelay"
 conversion = "frames"
 
+# How far a harvester looks for ore: around the cell it last took ore from, and, where it finds none there, around
+# its refinery (D-402). Upstream's 12 and 24 cells kept a harvester from ore further out, and it waited at an empty
+# field. A slave looks around its miner instead.
+[[general]]
+ini = "TiberiumShortScan"
+trait = "Harvester"
+field = "SearchFromHarvesterRadius"
+conversion = "integer"
+without_trait = "SlaveChild"
+
+[[general]]
+ini = "TiberiumLongScan"
+trait = "Harvester"
+field = "SearchFromProcRadius"
+conversion = "integer"
+without_trait = "SlaveChild"
+
 # Only a slave's harvester takes how far a slave looks for ore around its miner.
 [[general]]
 ini = "SlaveMinerSlaveScan"
