@@ -104,6 +104,15 @@ def test_launch_args_is_the_exact_command_line(tmp_path: pathlib.Path) -> None:
     ]
 
 
+def test_app_args_is_the_exact_command_line() -> None:
+    assert rt.app_args(MAP) == [
+        "Graphics.Mode=Windowed",
+        "Game.ViewportEdgeScroll=False",
+        "Debug.PerfText=False",
+        f"Launch.Map={MAP}",
+    ]
+
+
 def test_launch_args_puts_the_extra_ones_after_those_they_override(tmp_path: pathlib.Path) -> None:
     """The game takes the last value of an argument that it is given twice."""
     args = rt.launch_args(MAP, tmp_path, ["Game.Mod=/copy/yr"])
