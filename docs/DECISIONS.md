@@ -4452,10 +4452,9 @@ check mark is tapped; `TouchProductionPaletteWidget`, the touch HUD's palette, c
 widget lets the pointer go after each event of a placing, so `PlacingDragWidget`, over the map's widgets and under
 the HUD, holds a press on the map until it lets go and hands it over: a press lifted over a build card still ends,
 and a mouse's moves, given by the frame, still follow. It answers no cursor, which would hide the map's widgets'
-order cursors on every layout. The buttons hang under the outline's lowest point, where
-they follow it, and above its highest where the screen ends below. A finger held on them presses them, which the
-command ring gives as a left click there; the right button goes through them to the map, where two fingers pan
-and a two-finger tap cancels.
+order cursors on every layout. The buttons hang under the outline's lowest point, where they follow it, and above
+its highest where the screen ends below. A finger held on them presses them, which the command ring gives as a left
+click there; the right button goes through them to the map, where two fingers pan and a two-finger tap cancels.
 Rejected: a generator of yr's own, a copy of the engine's 300 lines of placing rules; telling a press's moves from
 another's by their deltas, which a mouse's moves don't keep; the buttons taking the right button as a press, which
 stopped a pan that started on them and confirmed at a two-finger tap; moving `Viewport.LastMousePos`, which every
