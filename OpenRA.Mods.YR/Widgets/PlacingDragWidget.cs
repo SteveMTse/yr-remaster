@@ -22,7 +22,8 @@ namespace OpenRA.Mods.YR.Widgets
 	/// so that a press lifted over a build card would end there and leave the placing waiting for its release, and a
 	/// mouse's moves, given by the frame, could not be told from another press's. It stands over the map's own widgets
 	/// and under the HUD, which still takes its presses first, and takes nothing else: the right button's pans and taps
-	/// and the pointer's rests go to the map's widgets, as the command ring's hold needs them to.
+	/// and the pointer's rests go to the map's widgets, as the command ring's hold needs them to, and the map's widgets
+	/// choose the cursor.
 	/// </summary>
 	public class PlacingDragWidget : Widget
 	{
@@ -49,6 +50,9 @@ namespace OpenRA.Mods.YR.Widgets
 		}
 
 		public override Widget Clone() { return new PlacingDragWidget(this); }
+
+		// A widget's default cursor would hide every order cursor of the map's widgets below, on every layout.
+		public override string GetCursor(int2 pos) { return null; }
 
 		public override bool HandleMouseInput(MouseInput mi)
 		{
