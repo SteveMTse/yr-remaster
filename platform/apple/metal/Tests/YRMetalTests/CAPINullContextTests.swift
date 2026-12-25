@@ -63,9 +63,15 @@ import Testing
 	var bottom: Float = 7
 	var right: Float = 7
 	yrm_window_safe_area(nil, &top, &left, &bottom, &right)
+	var gesture = yrm_gesture()
+	gesture.kind = 7
+	let watches = yrm_window_watch_gestures(nil)
+	let taken = yrm_window_take_gestures(nil, &gesture, 1)
 	#expect(stats.frames == 7)
 	#expect(width == 7 && height == 7)
 	#expect(!found)
 	#expect(info.stage == 7)
 	#expect([top, left, bottom, right] == [7, 7, 7, 7])
+	#expect(!watches)
+	#expect(taken == 0 && gesture.kind == 7)
 }

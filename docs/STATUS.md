@@ -9,9 +9,12 @@ _Claude Code updates this file at the end of every session and every milestone._
   port goes on in M13, in a session and worktree of its own, and M14, the films, in another. M11d, at his word
   of the same day, makes a disk image that installs the game on his other Macs, gives every game the cheats
   (D-249, D-246 amended), and stops the text input that made the pointer flicker on his second MacBook: a Mac's
-  window takes text only for the widget that has the keyboard's focus (D-262).
-- **Merged into `main`:** everything up to #125 (24 December): M0 to M4, M5a to M5k, M6a to M6g, M7 to M10, M11a
-  to M11d, M12, M13a to M13e, M13f1 and M14's two parts. Before M9's six PRs went in, each of their commits passed
+  window takes text only for the widget that has the keyboard's focus (D-262). M11e fixes what his play-test video
+  of 24 December showed: airships in a crowd that never bombed (D-263), the shadows of models in the air (D-264,
+  D-265), and a short game's victory, which a test map now proves; and it gives the Mac version trackpad controls
+  (D-266).
+- **Merged into `main`:** everything up to #127 (25 December): M0 to M4, M5a to M5k, M6a to M6g, M7 to M10, M11a
+  to M11e, M12, M13a to M13e, M13f1 and M14's two parts. Before M9's six PRs went in, each of their commits passed
   CI's checks on its own, and so did their merge with `main`.
 - **In a draft PR (#126):** M13f2 (`m13f2-placing-menu`), the rest of the iOS layouts that Wenbo picked (D-291):
   placing by drag, then confirm (D-293), and main menu 2 with its Continue entry (D-294, D-295), on the Mac as
@@ -62,6 +65,7 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M11 | macOS .app — Mac version complete | ✅ merged: M11a (#61); M11b (#120), the app's final check as a new account, by itself (D-248) | [M11a](reports/M11a.md), [M11b](reports/M11b.md) |
 | M11c | Cheats (D-246) | ✅ merged (#110): the game clicks through the Cheats tab by itself, in the development build and in the installed app (D-247); every game has them since M11d | [M11c](reports/M11c.md) |
 | M11d | A disk image for his other Macs (D-249); the cheats in every game (D-246, amended); text input only for the focused widget (D-262) | ✅ merged (#125): tried with the real tools on his second MacBook, where the swapping is gone outside text fields; typing in a lobby tried on this Mac; CI's checks ran on this Mac, as GitHub's free minutes had run out | [M11d](reports/M11d.md) |
+| M11e | Fixes from his play-test: airships in a crowd (D-263), shadows of models in the air (D-264, D-265), a short game's victory; trackpad controls (D-266) | ✅ merged (#127): each fix first reproduced by a test map or render parity; the trackpad's swipe and glide tried in the game by scrolls posted into its own queue, which found SDL 2 dropping the glide; CI's checks ran on this Mac | [M11e](reports/M11e.md) |
 | M12 | iOS feasibility spike | ✅ merged (#105): passes on the iPad and iPhone simulators and on Wenbo's iPhone, the menu, a map, units ordered by touch; a Go for M13 | [M12](reports/M12.md) |
 | M13 | iOS full port | 🟡 M13a (#107), M13b (#108), M13c1 (#109), M13c2 (#117), M13d (#119), M13e (#121) and M13f1, the touch HUD (#124), merged; M13f2, placing by drag and main menu 2, in a draft PR (#126) until its device runs; next: M13g, the touch screen and the Duo's outer screen | [M13a](reports/M13a.md), [M13b](reports/M13b.md), [M13c1](reports/M13c1.md), [M13c2](reports/M13c2.md), [M13d](reports/M13d.md), [M13e](reports/M13e.md), [M13f1](reports/M13f1.md), [M13f2](reports/M13f2.md) |
 | M14 | Cutscenes (stretch) | ✅ merged (#122, #123), in two stacked parts: part 1, the Bink decoder in C# (D-230), `m14a-bink-decoder`; part 2, the films' playing, `m14b-film-playback`: every film of both games passes the films' check, and a mission's films played in a drawn run | [M14](reports/M14.md) |

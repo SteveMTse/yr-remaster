@@ -1,0 +1,34 @@
+Keeps a voxel model's sprite and its shadow's on one sheet, as the
+renderer of models draws both into the sheet that holds the sprite
+(D-265).
+
+The renderer allocates a model's sprite and then its shadow's from the
+frame's sheets, and renders both passes while the sprite's sheet is
+bound. When the shadow's sprite didn't fit and started a new sheet, the
+shadow was drawn into the sprite's sheet at the place that it has in
+the new one: over the models drawn first in that sheet, which showed as
+a dark box over one unit whenever many were on the screen, while the
+unit whose shadow it was had none. A shadow that starts a new sheet now
+takes the sprite with it.
+
+diff -ruN a/OpenRA.Mods.Cnc/Traits/World/ModelRenderer.cs b/OpenRA.Mods.Cnc/Traits/World/ModelRenderer.cs
+--- a/OpenRA.Mods.Cnc/Traits/World/ModelRenderer.cs
++++ b/OpenRA.Mods.Cnc/Traits/World/ModelRenderer.cs
+@@ -180,8 +180,16 @@
+ 
+ 			sheetBuilderForFrame ??= new SheetBuilder(SheetType.BGRA, AllocateSheet);
+ 
+-			var sprite = sheetBuilderForFrame.Allocate(spriteSize, 0, 1f / renderScale * new float2(spriteOffset), 1f / renderScale);
++			var worldSpriteOffset = 1f / renderScale * new float2(spriteOffset);
++			var sprite = sheetBuilderForFrame.Allocate(spriteSize, 0, worldSpriteOffset, 1f / renderScale);
+ 			var shadowSprite = sheetBuilderForFrame.Allocate(shadowSpriteSize, 0, shadowSpriteOffset);
++
++			// Both passes render into the sheet that is bound for the sprite, so a shadow that started
++			// a new sheet takes the sprite with it. A fresh sheet holds both, as a model's sprites are
++			// far smaller than a sheet; were they not, the sprite would start yet another one.
++			if (shadowSprite.Sheet != sprite.Sheet)
++				sprite = sheetBuilderForFrame.Allocate(spriteSize, 0, worldSpriteOffset, 1f / renderScale);
++
+ 			var sb = sprite.Bounds;
+ 			var ssb = shadowSprite.Bounds;
+ 			var spriteCenter = new float2(sb.Left + sb.Width / 2, sb.Top + sb.Height / 2);

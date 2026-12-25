@@ -47,7 +47,7 @@ Container@INGAME_ROOT:
 					Y: 0 - SAFE_INSET_TOP
 					Width: WINDOW_WIDTH + SAFE_INSET_LEFT + SAFE_INSET_RIGHT
 					Height: WINDOW_HEIGHT + SAFE_INSET_TOP + SAFE_INSET_BOTTOM
-				ViewportController:
+				TrackpadViewportController:
 					X: 0 - SAFE_INSET_LEFT
 					Y: 0 - SAFE_INSET_TOP
 					Width: WINDOW_WIDTH + SAFE_INSET_LEFT + SAFE_INSET_RIGHT

@@ -32,6 +32,7 @@ unproven engineering.
 | M11 | macOS .app packaging and polish: **the Mac version is complete** | — | Opus 5.5, high |
 | M11c | Cheats: the engine's developer mode as a Cheats tab, with god mode, promotion and a mission's win | — | Opus 5.5, high |
 | M11d | A disk image that installs the game on Wenbo's other Macs; the cheats in every game; text input only for the focused widget | — | Opus 5.5, high |
+| M11e | Fixes from his play-test: airships in crowds, shadows of models in the air, a short game's victory, trackpad controls | — | Opus 5.5, max |
 | M12 | iOS feasibility spike: the engine boots to the main menu on iPad and iPhone | iOS runtime | Opus 5.5, **max** |
 | M13 | iOS full port: touch controls, adaptive UI, content import, performance | touch UX | Opus 5.5, **max** |
 | M14 | (stretch) Cutscenes and briefing videos | video playback | Opus 5.5, high |
@@ -496,6 +497,28 @@ and the installer's tests, `shellcheck` and `make test` pass; a drawn run of
 `cheats-tab-skirmish` opens the Cheats tab from the start of a skirmish; the
 game brings up no input UI before a text field has the focus, and the lobby's
 chat field still takes text; the window's tests pass.
+
+---
+
+## M11e — Fixes from his play-test
+
+Added at Wenbo's play-test video and requests of 24 December (D-263 to D-266;
+`docs/design/trackpad.md`).
+
+1. Airships bomb their target in a crowd: aircraft that push each other apart
+   kept them from coming close enough.
+2. The shadow of a model in the air falls straight below it, and a model's
+   shadow is drawn into the sheet that holds it.
+3. A short game's victory comes once the last enemy building and construction
+   vehicle are gone, whatever units are left: a test map proves it.
+4. A trackpad moves the map by a two-finger swipe and zooms it by a pinch; a
+   mouse wheel still zooms.
+
+**Acceptance:** `airship-crowd` passes, and failed before the fix; render parity
+passes with the airships' and tanks' shadows staged; `conquest` passes, and
+fails when units count for the short game; the trackpad's tests pass, and a
+trial that posts trackpad scrolls into the game's own queue moves the map;
+`make check` and `make test` pass.
 
 
 ---

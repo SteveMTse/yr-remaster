@@ -408,7 +408,7 @@ namespace OpenRA.Platforms.Metal
 
 				if (pinching && distance > 0)
 				{
-					var steps = (int)(Math.Log(distance / downDistance) / settings.ZoomStep) - stepsGiven;
+					var steps = ZoomSteps.Of(distance / downDistance, settings.ZoomStep) - stepsGiven;
 					if (steps != 0)
 					{
 						GiveWheelSteps(Round(midpoint), steps, input);
