@@ -4269,3 +4269,22 @@ mode; the commands in a row above the build bar while units are selected, or in 
 tap-to-place.
 Consequences: M13c's drawer from the right edge and its command column give way to the bottom bar on phones and
 the iPad; the menus' screens follow menu 2's list and preview.
+
+## D-292 — A touch layout that the engine's layout expressions can read, and a palette's columns set at run time (2026-12-24, M13)
+Context: option A (D-291) is a HUD unlike ra2's sidebar, on every touch screen and on no other, so the layout must
+know whether the screen is one; the phone's compact rule (D-279) can't say it, as an iPad and a Mac window of the
+same size want different HUDs. Its build bar shows one row of ra2's production palette as wide as the screen,
+whose number of columns ra2 reads from YAML once.
+Decision: engine patch 0135 adds a graphics setting, `TouchLayout`, which the iOS host turns on and a test run on
+the Mac may, and a layout substitution, `TOUCH_LAYOUT`, which `Widget.AddWindowSubstitutions` takes as a parameter
+beside patch 0132's window substitutions, so that yr's relayout of a foldable phone's change (D-286) evaluates it
+as the engine did; and it makes the palette's `Columns` settable, which `ProductionBarLogic` sets from the
+palette's width. yr loads the classic or the touch HUD by the setting, and its touch controls follow the setting
+rather than the platform.
+Rejected: a yr setting or a launch argument of the host's own, which the engine's layout expressions can't read;
+reading the setting inside `AddWindowSubstitutions`, which yr's unit tests call without the engine's settings; a
+palette widget of yr's own, a copy of about 500 lines of the engine's queue clocks, texts, hotkeys and clicks for
+one field's access; a fixed number of columns for each class of screen, which leaves a gap or cuts a card on
+screens of the same class.
+Consequences: the Mac draws a device's touch HUD in a window of its safe area (`run_test_map.py --touch-window`);
+a mod without a touch layout ignores the setting.

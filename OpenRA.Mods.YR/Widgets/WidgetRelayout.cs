@@ -17,32 +17,38 @@ using OpenRA.Widgets;
 
 namespace OpenRA.Mods.YR.Widgets
 {
-	/// <summary>A window's size and its safe area, in the UI's units: what the layout of the UI counts from.</summary>
+	/// <summary>
+	/// A window's size and its safe area, in the UI's units, and whether the UI is laid out for a touch screen: what the
+	/// layout of the UI counts from.
+	/// </summary>
 	public readonly struct WindowLayout : IEquatable<WindowLayout>
 	{
 		public readonly Size Window;
 		public readonly Rectangle SafeArea;
+		public readonly bool TouchLayout;
 
-		public WindowLayout(Size window, Rectangle safeArea)
+		public WindowLayout(Size window, Rectangle safeArea, bool touchLayout = false)
 		{
 			Window = window;
 			SafeArea = safeArea;
+			TouchLayout = touchLayout;
 		}
 
 		/// <summary>The game's window as it is now.</summary>
-		public static WindowLayout Current => new(Game.Renderer.Resolution, Game.Renderer.SafeArea);
+		public static WindowLayout Current => new(Game.Renderer.Resolution, Game.Renderer.SafeArea, Game.Settings.Graphics.TouchLayout);
 
-		public bool Equals(WindowLayout other) => Window == other.Window && SafeArea == other.SafeArea;
+		public bool Equals(WindowLayout other) =>
+			Window == other.Window && SafeArea == other.SafeArea && TouchLayout == other.TouchLayout;
 
 		public override bool Equals(object obj) => obj is WindowLayout other && Equals(other);
 
-		public override int GetHashCode() => HashCode.Combine(Window, SafeArea);
+		public override int GetHashCode() => HashCode.Combine(Window, SafeArea, TouchLayout);
 
 		public static bool operator ==(WindowLayout a, WindowLayout b) => a.Equals(b);
 
 		public static bool operator !=(WindowLayout a, WindowLayout b) => !a.Equals(b);
 
-		public override string ToString() => $"window {Window}, safe area {SafeArea}";
+		public override string ToString() => $"window {Window}, safe area {SafeArea}" + (TouchLayout ? ", touch layout" : "");
 	}
 
 	/// <summary>A chrome logic that places widgets in code, from the sizes that the layout gives them.</summary>
@@ -115,7 +121,7 @@ namespace OpenRA.Mods.YR.Widgets
 				{ "PARENT_HEIGHT", parent.Height }
 			};
 
-			Widget.AddWindowSubstitutions(substitutions, window.SafeArea, window.Window);
+			Widget.AddWindowSubstitutions(substitutions, window.SafeArea, window.Window, window.TouchLayout);
 			var width = widget.Width?.Evaluate(substitutions) ?? 0;
 			var height = widget.Height?.Evaluate(substitutions) ?? 0;
 			substitutions.Add("WIDTH", width);
