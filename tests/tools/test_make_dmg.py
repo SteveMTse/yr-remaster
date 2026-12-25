@@ -1,8 +1,8 @@
 """Tests of platform/macos/make-dmg.sh and of the installer that its disk image carries.
 
-Both run with stand-ins for the macOS tools they call, ditto, codesign, hdiutil, pgrep and sleep, so that they
-run on CI's Linux as well, through /bin/bash, as macOS runs them. The stand-in for hdiutil keeps an image as a
-tar of the folder that it is made from, and fails, or stops the script, as its environment says.
+Both run with stand-ins for the macOS tools they call, ditto, codesign, hdiutil, mv, pgrep and sleep, so that
+they run on CI's Linux as well, through /bin/bash, as macOS runs them. The stand-in for hdiutil keeps an image
+as a tar of the folder that it is made from, and fails, or stops the script, as its environment says.
 """
 
 from __future__ import annotations
