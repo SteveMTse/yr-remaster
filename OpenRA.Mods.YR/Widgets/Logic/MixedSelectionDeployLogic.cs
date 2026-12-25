@@ -35,30 +35,31 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 			if (button == null)
 				return;
 
-			// The key's press calls the click too, so both go through here.
+			// The key's press calls the click too, so both go through here. A queued press goes to the engine: its
+			// orders act on the states the units will be in by then, which a toggle's state now doesn't tell.
 			var engineClick = button.OnClick;
 			button.OnClick = () =>
 			{
-				if (!DeployOnlyTheUndeployed(Game.GetModifierKeys().HasModifier(Modifiers.Shift)))
+				if (Game.GetModifierKeys().HasModifier(Modifiers.Shift) || !DeployOnlyTheUndeployed())
 					engineClick();
 			};
 		}
 
 		/// <summary>Gives the deploy orders of a mixed selection and returns true, or returns false for any other.</summary>
-		bool DeployOnlyTheUndeployed(bool queued)
+		bool DeployOnlyTheUndeployed()
 		{
 			var deploys = world.Selection.Actors
 				.Where(a => a.Owner.IsCommandedBy(world.LocalPlayer) && a.IsInWorld && !a.IsDead)
 				.SelectMany(a => a.TraitsImplementing<IIssueDeployOrder>().Select(d => new TraitPair<IIssueDeployOrder>(a, d)))
-				.Where(p => p.Trait.CanIssueDeployOrder(p.Actor, queued))
+				.Where(p => p.Trait.CanIssueDeployOrder(p.Actor, false))
 				.ToList();
 
-			var chosen = Choose(deploys.ConvertAll(p => WouldUndeploy(p.Trait)));
+			var chosen = Choose(deploys.ConvertAll(p => Classify(p.Trait)));
 			if (chosen == null)
 				return false;
 
 			var orders = chosen
-				.Select(i => deploys[i].Trait.IssueDeployOrder(deploys[i].Actor, queued))
+				.Select(i => deploys[i].Trait.IssueDeployOrder(deploys[i].Actor, false))
 				.Where(o => o != null)
 				.ToArray();
 
@@ -70,29 +71,39 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 		}
 
 		/// <summary>
-		/// Which of a selection's deploy orders to give, by whether each would undeploy its unit: only those that don't
-		/// when the two kinds are mixed, or null when they aren't, for the engine's own button to give them all.
+		/// Which of a selection's deploy orders to give: where its toggles would both deploy some units and undeploy
+		/// others, every order but those that undeploy; otherwise null, for the engine's own button to give them all.
+		/// What isn't a toggle, as a transport's unloading or an aircraft's return, never makes a selection mixed.
 		/// </summary>
-		public static IReadOnlyList<int> Choose(IReadOnlyList<bool> wouldUndeploy)
+		public static IReadOnlyList<int> Choose(IReadOnlyList<DeployToggle> toggles)
 		{
-			if (!wouldUndeploy.Contains(true) || !wouldUndeploy.Contains(false))
+			if (!toggles.Contains(DeployToggle.Deploys) || !toggles.Contains(DeployToggle.Undeploys))
 				return null;
 
-			return Enumerable.Range(0, wouldUndeploy.Count).Where(i => !wouldUndeploy[i]).ToList();
+			return Enumerable.Range(0, toggles.Count).Where(i => toggles[i] != DeployToggle.Undeploys).ToList();
 		}
 
 		/// <summary>
-		/// Whether the deploy order takes the unit back: only the engine's toggle does that, once its unit has deployed
-		/// or will have by the time the order is carried out.
+		/// What the deploy order does to the unit: only the engine's toggle deploys or undeploys it, and it undeploys a
+		/// unit that has deployed or will have by the time the order is carried out.
 		/// </summary>
-		public static bool WouldUndeploy(IIssueDeployOrder deploy)
+		public static DeployToggle Classify(IIssueDeployOrder deploy)
 		{
-			return deploy is GrantConditionOnDeploy toggle && WouldUndeploy(toggle.DeployState);
+			return deploy is GrantConditionOnDeploy toggle ? Classify(toggle.DeployState) : DeployToggle.None;
 		}
 
-		public static bool WouldUndeploy(DeployState state)
+		public static DeployToggle Classify(DeployState state)
 		{
-			return state == DeployState.Deployed || state == DeployState.Deploying;
+			return state == DeployState.Deployed || state == DeployState.Deploying ? DeployToggle.Undeploys : DeployToggle.Deploys;
 		}
+	}
+
+	/// <summary>What a unit's deploy order does with its deploy toggle, if it has one.</summary>
+	public enum DeployToggle
+	{
+		/// <summary>The order isn't a toggle's: a transport's unloading, say, or an aircraft's return.</summary>
+		None,
+		Deploys,
+		Undeploys
 	}
 }

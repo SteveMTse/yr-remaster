@@ -18,37 +18,40 @@ namespace OpenRA.Mods.YR.Tests
 	[TestFixture]
 	public class MixedSelectionDeployLogicTest
 	{
+		const DeployToggle None = DeployToggle.None;
+		const DeployToggle Deploys = DeployToggle.Deploys;
+		const DeployToggle Undeploys = DeployToggle.Undeploys;
+
 		[Test]
 		public void AMixedSelectionDeploysOnlyThoseThatHaveNot()
 		{
-			Assert.That(MixedSelectionDeployLogic.Choose(new[] { true, false, true, false }), Is.EqualTo(new[] { 1, 3 }));
+			Assert.That(MixedSelectionDeployLogic.Choose(new[] { Undeploys, Deploys, Undeploys, Deploys }), Is.EqualTo(new[] { 1, 3 }));
 		}
 
 		[Test]
-		public void ASelectionThatAllHaveDeployedIsLeftToTheEngine()
+		public void WhatIsNoToggleGoesWithAMixedSelectionsDeployers()
 		{
-			Assert.That(MixedSelectionDeployLogic.Choose(new[] { true, true }), Is.Null);
+			Assert.That(MixedSelectionDeployLogic.Choose(new[] { None, Undeploys, Deploys, None }), Is.EqualTo(new[] { 0, 2, 3 }));
 		}
 
-		[Test]
-		public void ASelectionThatNoneHaveDeployedIsLeftToTheEngine()
+		[TestCase(new[] { Undeploys, Undeploys })]
+		[TestCase(new[] { Deploys, Deploys })]
+		[TestCase(new[] { Undeploys, None, Undeploys })]
+		[TestCase(new[] { None, Deploys })]
+		[TestCase(new[] { None, None })]
+		[TestCase(new DeployToggle[0])]
+		public void ASelectionWhoseTogglesAgreeIsLeftToTheEngine(DeployToggle[] toggles)
 		{
-			Assert.That(MixedSelectionDeployLogic.Choose(new[] { false, false }), Is.Null);
+			Assert.That(MixedSelectionDeployLogic.Choose(toggles), Is.Null);
 		}
 
-		[Test]
-		public void AnEmptySelectionIsLeftToTheEngine()
+		[TestCase(DeployState.Undeployed, ExpectedResult = Deploys)]
+		[TestCase(DeployState.Deploying, ExpectedResult = Undeploys)]
+		[TestCase(DeployState.Deployed, ExpectedResult = Undeploys)]
+		[TestCase(DeployState.Undeploying, ExpectedResult = Deploys)]
+		public DeployToggle AnOrderUndeploysAUnitThatHasOrWillHaveDeployed(DeployState state)
 		{
-			Assert.That(MixedSelectionDeployLogic.Choose(System.Array.Empty<bool>()), Is.Null);
-		}
-
-		[TestCase(DeployState.Undeployed, ExpectedResult = false)]
-		[TestCase(DeployState.Deploying, ExpectedResult = true)]
-		[TestCase(DeployState.Deployed, ExpectedResult = true)]
-		[TestCase(DeployState.Undeploying, ExpectedResult = false)]
-		public bool AnOrderUndeploysAUnitThatHasOrWillHaveDeployed(DeployState state)
-		{
-			return MixedSelectionDeployLogic.WouldUndeploy(state);
+			return MixedSelectionDeployLogic.Classify(state);
 		}
 	}
 }

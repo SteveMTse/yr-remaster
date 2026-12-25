@@ -26,8 +26,8 @@ namespace OpenRA.Mods.YR.Scripting
 			deploy = self.Trait<GrantConditionOnDeploy>();
 		}
 
-		[Desc("Whether the actor has deployed, and isn't on its way into or out of it.")]
-		public bool IsDeployed => deploy.DeployState == DeployState.Deployed;
+		[Desc("Where the actor's deploy toggle stands: Undeployed, Deploying, Deployed or Undeploying.")]
+		public string DeployState => deploy.DeployState.ToString();
 
 		// The engine's scripting can deploy only an actor that transforms, and a test should deploy as a player does.
 		[ScriptActorPropertyActivity]

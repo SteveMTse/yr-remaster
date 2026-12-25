@@ -4,7 +4,7 @@ World:
 	MissionData:
 		Briefing: Regression test for the deploy button with a mixed selection. Runs by itself and writes its results to lua.log.
 	# By the start the script has deployed one rifleman of three and selected them all. The first press must deploy the
-	# other two and leave the first deployed; the second, with all deployed, undeploys them all.
+	# other two and leave the first deployed, which the picture shows; the second, with all deployed, undeploys them all.
 	InterfaceSteps:
 		StartTick: 150
-		Steps: click DEPLOY, wait 6000, click DEPLOY
+		Steps: click DEPLOY, wait 2500, picture mixed-deploy, wait 3500, click DEPLOY

@@ -1017,9 +1017,9 @@ end
 TakesPersonsOwn = function()
 	TestMap.Report("has-rank", SpareSoldier.Level == 2 and OrderedSoldier.Level == 0, "it is " .. SpareSoldier.Level)
 	local spot, wasTold, wasTaken = SpareSoldier.Location, false, false
-	local refused, why = pcall(function() OrderedSoldier.PressStance("Nonsense") end)
+	local pressed, why = pcall(function() OrderedSoldier.PressStance("Nonsense") end)
 	local named = string.find(tostring(why), "Unknown stance type", 1, true) ~= nil
-	TestMap.Report("refuses-unknown-stance", not refused and named, "pressing an unknown stance: " .. tostring(why))
+	TestMap.Report("refuses-unknown-stance", not pressed and named, "pressing an unknown stance: " .. tostring(why))
 	OrderedSoldier.PressStance("holdfire")
 	OrderedSoldier.ClickAt(CPos.New(98, -67))
 	Mission.Force("called-elsewhere")
