@@ -148,7 +148,7 @@ as it left:
 - The game goes on, if the app paused it.
 
 iOS also reports the app as becoming active when it starts. With no game left, that changes nothing: a
-marker found then is the start's to resume.
+marker found then is the main menu's to offer.
 
 A single-player game talks to a server in the same app over a loopback socket, and iOS may take back a
 suspended app's sockets (Technical Note TN2277). If that happens, the game reports its connection lost, and
@@ -156,22 +156,25 @@ the autosave is still in the Load menu. On the iPhone 17 Pro Max it survived ten
 one run with the screen unlocked (M13e, "The life cycle on the device"). Loading the autosave by itself
 after a lost connection would be code that nothing here can test.
 
-**When the app starts** and finds the marker, it deletes the marker and loads the autosave, as the Load
-menu would (`Game.CreateAndStartLocalServer` with `LoadGameSave`), at the tick after the menu's map has
-loaded (`Game.OnShellmapLoaded`). The engine drops whatever was asked of its ticks before the mod loaded.
-Deleting first means a save that fails to load can't trap the app in a loop. It doesn't do this when the
-launch arguments start a game of their own. The game then opens on its in-game menu, as every loaded save
-does (`LoadWidgetAtGameStart`), and the player goes on with Resume.
+**When the main menu opens** and finds the marker, its first entry is Continue, which names the
+autosave's map (`ios-layouts.md`, "Main menu 2"; D-294, which replaced M13a's load at the app's start). A
+save that can't be read, or whose map has gone, is forgotten with its marker instead. Continue deletes the
+marker and loads the autosave, as the Load menu would (`Game.CreateAndStartLocalServer` with
+`LoadGameSave`); deleting first means a save that fails to load can't offer itself again. Starting another
+game leaves the marker, so Continue stays until that game is continued or a later game left in the
+background takes its place. The game then opens on its in-game menu, as every loaded save does
+(`LoadWidgetAtGameStart`), and the player goes on with Resume.
 
 The parts, all but the host's in `OpenRA.Mods.YR`, portable and inert where nothing calls them:
 - `TimeAway`, the game's side of the time away apart from the world: the save and the pause as the app
   leaves, the mark once the save is written, the return. It acts through an interface of steps and is
   tested with NUnit, as the audio session's state machine is with Swift's tests;
 - the world trait `ResumableGame`, which says whether the game can be saved, takes those steps on the
-  world and the files, and resumes a marked save at the start. The engine keeps its current world to
-  itself, so the trait names the one on the screen, from the moment it has loaded until it is disposed;
+  world and the files, finds the marked save that the main menu offers and continues it. The engine keeps
+  its current world to itself, so the trait names the one on the screen, from the moment it has loaded
+  until it is disposed;
 - `InterruptedGame`, the save's and the marker's files, tested with NUnit;
-- the event watch, the background time and the resume once the menu's map has loaded, in the host.
+- the event watch and the background time, in the host.
 
 **Restoring takes time.** An OpenRA save is the game's orders. Loading one plays the game again from its
 start, as fast as the device can, at five frames a second. M13's report gives the time per minute of

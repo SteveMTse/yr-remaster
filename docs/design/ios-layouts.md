@@ -11,7 +11,8 @@ closed iPhone Duo, and he picked (D-291):
 - **placing by drag, then confirm:** the building's outline follows the finger, and a check mark places it, an X
   cancels. It replaces the approved touch scheme's tap-to-place (`touch-controls.md`, D-274).
 
-The Mac keeps ra2's sidebar and menus: nothing here changes a screen without touch.
+The Mac keeps ra2's sidebar and its panels. Only its main menu changes: Wenbo picked menu 2 for the Mac as well
+(D-297), so one menu serves both, sized for each screen.
 
 It comes in two PRs, as together they would pass CLAUDE.md's 3,000 lines:
 
@@ -171,8 +172,9 @@ mends its search on isometric maps, which gave the cell below for a quarter of e
 
 ## Main menu 2 (M13f2)
 
-In the touch layout the main menu is a list at the left and the chosen entry's preview at the right, as on the
-canvas's boards "Main menu 2" for the iPhone and the closed Duo:
+The main menu is a list at the left and the chosen entry's preview at the right, as on the canvas's boards "Main
+menu 2" for the iPhone and the closed Duo and, at Wenbo's pick for the Mac, its board "Main" (D-297). One chrome
+lays it out on both platforms by the screen's class:
 
 ```
 +---------------+  +-----------------------------------------------+
@@ -186,38 +188,55 @@ canvas's boards "Main menu 2" for the iPhone and the closed Duo:
 +---------------+  +-----------------------------------------------+
 ```
 
-- **The entries:** Continue, only while a game waits; Campaign; Skirmish; Load game; Settings; Extras. A tap
-  chooses one, shown in its button's highlighted state, and the preview shows what it does and a button that does
-  it. The first entry is chosen as the menu opens. The entries stand at the list's top, 4 apart, and close up
-  where Continue isn't.
-- **The preview** stands over the menu's map, its text and its button on a dark band at its bottom: the entry's kind
-  in small letters, a title, a line of text, and the button at the band's right, or on the closed Duo below the
-  text, as wide as the preview. Extras shows five buttons in the band instead of one.
+- **The entries:** Continue, only while a game waits; Campaign; Skirmish; Load game; Settings; Extras. The Mac
+  adds Multiplayer after Skirmish, Replays after Load game and Quit at the end, as its board has them; on iOS,
+  Multiplayer and Replays stand in Extras, and an iOS app offers no Quit. A tap or a click chooses an entry, and
+  the preview shows what it does and a button that does it. The first entry is chosen as the menu opens. The arrow
+  keys choose as well, and Return presses the preview's button; on the Mac the list's foot says so, beside the
+  version. The entries stand at the list's top, 4 apart, and close up where Continue isn't.
+- **The preview** is a window onto the menu's map with a thin border. The rest of the screen, out to its edges past
+  the safe area, is the list's dark ground, into which the map fades towards the preview's foot. There stand the
+  entry's kind in small capitals, a headline, a line of detail and the button: at the right, or, where that would
+  leave the text less than 240 points (the closed Duo), below the text and as wide as it. Extras shows its buttons
+  there in as many rows as they need, in place of one.
+- **The look** is the boards': flat fills drawn in code rather than ra2's button art; the chosen entry a lighter
+  fill with an amber bar at its left edge; line icons drawn from the boards' shapes; the preview's button amber
+  with dark text, the extras' buttons dark. The accent is amber, never red, at Wenbo's word; the panels that the
+  menu opens keep ra2's look.
 
-| Entry | Title, text | Button |
-|-------|-------------|--------|
-| Continue | the map's title; "Skirmish, saved when you left it", or "Mission, …" | Continue: loads the save (D-294) |
-| Campaign | "Campaign"; "Play the story missions" | Choose a mission: the missions' browser |
-| Skirmish | "Skirmish"; "Fight the AI on any map" | Play: the skirmish lobby |
-| Load game | "Load game"; "Pick up a saved game" | Open: the saved games |
-| Settings | "Settings"; "Display, audio and controls" | Open: the settings |
-| Extras | "Extras"; "Replays, network games, music and more" | Replays, Multiplayer, Music, Credits, Game files |
+| Entry | Kind; headline; detail | Button |
+|-------|------------------------|--------|
+| Continue | LAST GAME; the map's title; "Skirmish, saved when you left it", or "Mission, …" | Continue: loads the save (D-294) |
+| Campaign | CAMPAIGN; "Play the story missions"; "Choose any mission to start" | Choose a mission: the missions' browser |
+| Skirmish | SKIRMISH; "Against the computer"; "Pick a map and your opponents" | Set up: the skirmish lobby |
+| Multiplayer, the Mac's | MULTIPLAYER; "Play on your network"; "Find a game or host one" | Find games: the server browser |
+| Load game | LOAD GAME; "Pick up a saved game"; "Every game you have saved" | Open: the saved games |
+| Replays, the Mac's | REPLAYS; "Watch past games"; "Your recorded games" | Watch: the replays |
+| Settings | SETTINGS; "Display, sound and controls"; "Kept for your next game" | Open: the settings |
+| Extras | EXTRAS; "Music, credits and more"; "Everything else, in one place" | iOS: Replays, Multiplayer, Music, Credits, Game files. The Mac: Music, Credits, New map, Edit a map, Asset browser, Game files |
+| Quit, the Mac's | QUIT; "Leave the game"; "Your settings are kept" | Quit |
 
-- **Where the buttons lead:** each clicks the classic menu's button that does the same (Play clicks
+- **Where the buttons lead:** each clicks the classic menu's button that does the same (Set up clicks
   `SKIRMISH_BUTTON`, Choose a mission `MISSIONS_BUTTON`, Game files `CONTENT_BUTTON` and so on), whose handler the
   engine's `MainMenuLogic` has set, so every panel opens, and comes back to the menu, as from the classic menu, and
-  a button whose classic one is greyed out is greyed out too (D-295). The classic menus stay hidden in the touch
-  layout: the touch menu shows wherever one of them would, so it hides behind every panel and prompt as they do.
-- **Left out of the touch menu:** the news; the logo, 256 points square, which is more than a phone's list has
-  room for, so the mod's title stands at the list's top in its place; Quit, which an iOS app doesn't offer; and the
-  map editor and the asset browser, which need a mouse. The Mac's classic menu keeps them all.
+  a button whose classic one is greyed out is greyed out too, as Load game's is with no game saved (D-295). The
+  classic menus stay hidden on both platforms: menu 2 shows wherever one of them would, so it hides behind every
+  panel and prompt as they do.
+- **Left out:** the news, whose panel would open over the menu; the logo, 256 points square, more than a phone's
+  list has room for, so the mod's title stands at the list's top in its place; the player's profile, which belongs
+  to the multiplayer server's accounts; and on iOS, the version, and the map editor and the asset browser, which
+  need a mouse.
 
 | | compact | narrow | regular |
 |-|---------|--------|---------|
-| list: left, width | 0, 280 | 0, 200 | 24, 320 |
+| list: left, width | 0, 280 | 0, 200 | 40, 320 |
 | an entry's height | 52 | 48 | 56 |
-| preview: left, right margin | 300, 0 | 212, 0 | 368, 24 |
-| margin at the top and the bottom | 18 | 12 | 24 |
+| preview: left, right margin | 300, 0 | 212, 0 | 392, 40 |
+| margin at the top and the bottom | 18 | 12 | 40 |
+| the headline's font | MediumBold, 18 | MediumBold, 18 | BigBold, 24 |
+
+The Mac's window and the iPad are regular. Within its class a screen gives the preview whatever width is left, so a
+wider window widens the map's window and nothing else.
 
 **The waiting game (D-294).** Until now the app's start loaded a game that iOS had ended the app with, at the tick
 after the menu's map had loaded. The menu offers it instead, as the picked boards show: its first entry, Continue,
@@ -277,7 +296,19 @@ static class PlacementButtonLayout
 }
 class PlacementButtonsWidget : Widget          // PLACE_CANCEL, PLACE_CONFIRM
 class MarkButtonWidget : ButtonWidget           // Mark: Check or Cross
-class TouchMenuLogic : ChromeLogic, INotifyRelayout
+class PreviewMenuLogic : ChromeLogic, INotifyRelayout    // after MainMenuLogic, on MAINMENU's root
+[Flags] enum MenuLayouts { Classic = 1, Touch = 2 }      // the layouts that show an entry or an extras button
+enum MenuIcon { None, Play, Flag, Swords, People, Folder, Replay, Gear, Power, Grid }
+static class MenuIcons { public static void Draw(MenuIcon icon, int2 topLeft, int size, Color color, float lineWidth); }
+class MenuEntryWidget : ButtonWidget    // Icon, Kicker, Headline, Detail, Action, Clicks, Layouts; drawn flat
+class FlatButtonWidget : ButtonWidget   // FillColor, HoverColor, PressedColor, DisabledColor, Clicks, Layouts
+class MenuBackdropWidget : Widget       // fills the screen around Window, fades it towards its foot, borders it
+static class PreviewMenuLayout
+{
+	public static int[] Stack(int top, int spacing, IReadOnlyList<int> heights);
+	public static int2[] Flow(IReadOnlyList<int> widths, int width, int height, int gap);
+	public static bool ButtonBesideText(int width, int buttonWidth, int gap, int minTextWidth);
+}
 sealed class WaitingGame { public string SavePath; public MapPreview Map; public bool IsMission; }
 class ResumableGame
 {
@@ -303,16 +334,26 @@ M13f2's:
 
 - **NUnit:** the buttons' rectangles below the outline, above it where the screen ends, kept inside the screen at
   the sides, and the lowest and highest points of an outline with ties; the new interface steps' parsing; the menu's
-  entries closing up; the waiting game's save that can't be read, or whose map has gone, forgotten with its mark.
+  sums, its entries stacked and closing up, the extras' buttons flowing into rows and the button beside the text or
+  below it at each screen's width; the waiting game's save that can't be read, or whose map has gone, forgotten with
+  its mark, and a readable one kept with it.
 - **Interface steps** that press as a finger does, through the UI's input: `tap <widget id> [<x> <y>]`, at a point of
   a widget, its centre by default; `tap-cell <x> <y>` and `drag-cell <x> <y> <x> <y>`, on the world at map cells. The
-  numbers take spaces, as a map's list of steps is split at its commas.
+  numbers take spaces, as a map's list of steps is split at its commas. And as a keyboard presses: `key <key>`,
+  named as the engine's `Keycode` names it, such as `UP` or `RETURN`.
 - **A drawn test map, `touch-placing`,** at the three screens' sizes: a tap on a ready card puts the outline at the
   middle; a drag moves it, the buttons with it; the X cancels; a tap puts the lowest cell where it touched; the check
   mark on taken ground places nothing and leaves the placing on; on open ground it places the building, whose cell
   the map's script checks.
-- **The menu, drawn on the Mac** at the three sizes with the touch layout, with a waiting game, a save and its mark
-  put in the Mac's support folder for the run, and without one.
+- **A drawn test map, `preview-menu`,** in the Mac's own window and at the three screens' sizes, which shows the
+  menu over its map in place of the HUD: with no game waiting the menu opens on Campaign; a tap chooses Skirmish,
+  and then Extras, whose buttons take the preview button's place; Load game's button is greyed out, with no game
+  saved; the up arrow chooses Settings, Return opens its panel, which hides the menu, and the panel's Back brings
+  the menu back.
+- **The menu with a game waiting,** drawn once at the three sizes by a scratch run that put a short save of a
+  skirmish map, and its mark, in the run's support folder, and once with a mission's: Continue stands first and
+  chosen, under the map's title, Load game's button is no longer greyed out, and the mark stays after the run.
+  `LifecycleTests` tries the real thing on the devices.
 - **The device tests:** `SkirmishTests` places by a tap on the ground and the check mark; `KeyboardTests` and
-  `ListTests` open the lobby through the touch menu, Skirmish and then Play; `LifecycleTests` continues the
-  game from the menu after the app's end.
+  `ListTests` open the lobby through the menu, Skirmish and then Set up; `LifecycleTests` continues the game
+  from the menu after the app's end.

@@ -4393,7 +4393,7 @@ the engine's placing.
 Context: since M13a the app's start loaded the save of a game that iOS had ended the app with (D-273,
 `ios-port.md`). Main menu 2, which Wenbo picked (D-291), opens on a "Last game" card with a Continue button,
 which a start that loads the game would never show.
-Decision: the start no longer loads the game. While a marked save waits, the touch menu's first entry is
+Decision: the start no longer loads the game. While a marked save waits, the main menu's first entry is
 Continue, chosen as the menu opens, whose card names the map and whose button loads the save as the start did.
 The save is read when the menu opens; one that can't be read, or whose map has gone, is forgotten with its mark,
 as the start forgot it. Starting another game leaves the mark, so the card stays until that game is continued or a
@@ -4415,8 +4415,8 @@ shows wherever a classic menu would. The map editor, the asset browser, Quit and
 Rejected: a subclass of `MainMenuLogic`, whose panels open from private methods that a subclass can't call; a
 copy of those methods, about 150 lines that would drift from the engine's; the board's Replays as an entry of its
 own, which would push Settings or Extras off a phone's list.
-Consequences: a panel opened from the touch menu comes back to it, chosen entry and all; the classic menus stay
-the Mac's.
+Consequences: a panel opened from the touch menu comes back to it, chosen entry and all. D-297 gives the Mac the
+same menu, so the classic menus are hidden there too.
 
 ## D-296 — An engine patch for the cell under a point of an isometric map (2026-12-24, M13)
 Context: the touch-placing test map's taps at cells' middles put the outline one cell lower than the cell tapped.
@@ -4430,3 +4430,21 @@ is above the point's. The added cells come last, after the lower ones that raise
 Rejected: a mod-side picker, which every widget and order generator that asks the viewport would bypass; the
 engine's tolerance of the device tests' checks, two cells, which hid the error rather than fixing it.
 Consequences: a tap or click picks the cell under it everywhere; the touch-placing map checks the exact cell.
+
+## D-297 — The Mac's main menu becomes main menu 2 as well (2026-12-24, M13)
+Context: Wenbo picked the list-and-preview menu for the Mac too, the canvas's board "Main", option 1: iOS's main
+menu 2 in the Mac's window, with Multiplayer, Replays and Quit among its entries, a hint for the keyboard at the
+list's foot, and amber, never red, as its accent.
+Decision: one chrome, `mainmenu.yaml`, lays the menu out on both platforms by the screen's classes, and hides the
+classic menus on both; each entry and each extras button names the layouts that show it. The Mac's entries are the
+board's (Continue, for which the Mac never marks a game; Campaign, Skirmish, Multiplayer, Load game, Replays,
+Settings and Quit) and Extras, whose buttons keep what the classic menu offered and the board leaves out: Music,
+Credits, the map editor's New map and Edit a map, the asset browser and the game's files. On both platforms the
+arrow keys choose and Return presses the preview's button; the Mac's list says so at its foot, beside the version.
+Rejected: keeping the classic menu on the Mac, against his pick; a second chrome for the Mac, which would repeat
+the menu's widgets and the ids that the logic looks up; leaving out what the board leaves out, which would make
+the map editor, the asset browser, the music player and the credits unreachable; entries of their own for them,
+which would push the list past the board's eight; shortcuts of their own for the entries, which would need places
+in the settings' hotkeys and would reach nothing that the arrows and Return don't.
+Consequences: D-295's touch menu is both platforms' menu; `preview-menu` draws it in the Mac's window as well as
+at the devices' sizes; the panels that the menu opens keep ra2's look.
