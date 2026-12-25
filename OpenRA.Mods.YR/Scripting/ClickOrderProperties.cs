@@ -9,7 +9,7 @@
  */
 #endregion
 
-using System;
+using Eluant;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Scripting;
 using OpenRA.Traits;
@@ -66,7 +66,11 @@ namespace OpenRA.Mods.YR.Scripting
 			"order: how it treats the enemies that it meets.")]
 		public void PressStance(string stance)
 		{
-			var order = new Order("SetUnitStance", Self, false) { ExtraData = (uint)Enum.Parse<UnitStance>(stance) };
+			// As the engine's Stance setter reads a name: any case, and an unknown one is the script's mistake.
+			if (!Enum<UnitStance>.TryParse(stance, true, out var unitStance))
+				throw new LuaException($"Unknown stance type '{stance}'");
+
+			var order = new Order("SetUnitStance", Self, false) { ExtraData = (uint)unitStance };
 			if (Self.AcceptsOrder(order.OrderString))
 				Self.ResolveOrder(order);
 		}
