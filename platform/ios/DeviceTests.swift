@@ -83,9 +83,11 @@ final class TouchTests: GameTestCase {
 		wait(10)
 		keepScreen(named: "box")
 
-		// strip and deselect: a hold on the strip's first button makes the tanks its group; a two-finger tap, at
-		// the centre of the game's area, deselects them, so the tap on open ground that follows sends nothing; a tap
-		// on the button selects the group again, and a tap on open ground sends it.
+		// strip and deselect: a hold on the first group's button makes the tanks its group; a two-finger tap, at the
+		// centre of the game's area, deselects them, so the tap on open ground that follows sends nothing; a tap on the
+		// button selects the group again, and a tap on open ground sends it. A closed iPhone Duo's group buttons are on
+		// the pad, which its Groups button opens and a pick folds again (D-300).
+		openGroups()
 		firstGroup.press(forDuration: 1)
 		wait(1)
 		game.gameElement.twoFingerTap()
@@ -93,6 +95,7 @@ final class TouchTests: GameTestCase {
 		screen.map(60, 30).tap()
 		// Long enough for a tank that the two-finger tap left selected to reach the ground tapped.
 		wait(10)
+		openGroups()
 		firstGroup.tap()
 		wait(1)
 		screen.map(120, -90).tap()
@@ -115,7 +118,8 @@ final class TouchTests: GameTestCase {
 		wait(10)
 		keepScreen(named: "ring-attack-move")
 
-		// fold-hold: a hold on the strip's fold button leaves the group selected, so a tap on open ground sends it.
+		// fold-hold: a hold on the strip's fold button, or on a closed iPhone Duo's Groups button, leaves the group
+		// selected, so a tap on open ground sends it.
 		foldButton.press(forDuration: 1)
 		wait(1)
 		screen.map(-60, 30).tap()
@@ -157,19 +161,41 @@ final class TouchTests: GameTestCase {
 		keepScreen(named: "pinched")
 	}
 
-	/// The strip's button of group 1 (mods/yr/chrome/touch.yaml): on an iPhone with buttons of 44 points, right of the
-	/// fold button's 44.
+	/// Group 1's button (mods/yr/chrome/touch.yaml): in the strip, on an iPhone with buttons of 44 points right of the
+	/// fold button's 44; on a closed iPhone Duo at the top left of the pad, which stands 6 points below the Groups button,
+	/// its keys 44 points square and 8 points in.
 	private var firstGroup: XCUICoordinate {
-		screen.isCompact
+		if screen.isNarrow {
+			return screen.point(screen.strip.x + 8 + 22, screen.strip.y + 44 + 6 + 8 + 22)
+		}
+
+		return screen.isCompact
 			? screen.point(screen.strip.x + 48 + 22, screen.strip.y + 22)
 			: screen.point(screen.strip.x + 28 + 19, screen.strip.y + 18)
 	}
 
-	/// The strip's fold button, left of its group buttons.
+	/// The strip's fold button, left of its group buttons, or on a closed iPhone Duo the Groups button: a hold on either
+	/// goes to the holder behind it rather than to the map.
 	private var foldButton: XCUICoordinate {
-		screen.isCompact
+		if screen.isNarrow {
+			return groupsButton
+		}
+
+		return screen.isCompact
 			? screen.point(screen.strip.x + 22, screen.strip.y + 22)
 			: screen.point(screen.strip.x + 12, screen.strip.y + 18)
+	}
+
+	/// A closed iPhone Duo's Groups button, 148 by 44 points where the strip stands elsewhere.
+	private var groupsButton: XCUICoordinate {
+		screen.point(screen.strip.x + 74, screen.strip.y + 22)
+	}
+
+	/// Opens a closed iPhone Duo's pad of groups with its Groups button; the strip elsewhere is always open.
+	private func openGroups() {
+		guard screen.isNarrow else { return }
+		groupsButton.tap()
+		wait(1)
 	}
 
 	/// The centre of the minimap, in the top left corner (mods/yr/chrome/ingame-touch-hud.yaml).
@@ -608,7 +634,7 @@ struct GameScreen {
 	}
 
 	/// Whether the screen is a closed iPhone Duo's too: compact, and under 700 points wide.
-	private var isNarrow: Bool {
+	var isNarrow: Bool {
 		isCompact && area.width < 700
 	}
 
