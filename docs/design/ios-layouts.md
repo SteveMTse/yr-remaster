@@ -144,6 +144,8 @@ outline appears, the player moves it, and two buttons beside it place it or canc
   refusal with its speech where the ground is taken, and the same order to units that stand in the way to move off.
   A placement that goes through ends the placing; one that doesn't leaves it on.
 - **The X** cancels the placing, as a two-finger tap, the touch scheme's right click, still does.
+- **A finger held** on either button presses it, as a slow tap means to. The right button goes through the buttons to
+  the map, so that two fingers that start on them still pan the view, and a two-finger tap on them still cancels.
 
 The rest of placing stays the engine's: a building that stops being ready ends it, the outline shows each cell's
 legality, and a wall draws its line from the cell held. A keyboard on an iPad can still switch a building's
@@ -155,10 +157,17 @@ patch 0136 (D-293) lets a subclass decide where the footprint stands and what th
 `protected virtual` and `Order` `virtual`, and `ProductionPaletteWidget` creates its order generator in a
 `protected virtual` method. In the mod:
 
-- `TouchPlaceBuildingOrderGenerator` keeps the footprint's top left cell. Its `Order` takes the left button's press,
-  its held moves and its release for the drag and the tap, and passes every other input, the right button's release
-  among them, to the engine's. `Confirm` passes the engine's `Order` a left press at the footprint and issues what
-  that returns, so the check mark places through the engine's own code; `Cancel` ends the placing.
+- `TouchPlaceBuildingOrderGenerator` keeps the footprint's top left cell in a `FootprintDrag`, pure, which moves it
+  by the cells that a press crosses and puts its lowest cell where a tap outside it lands. Its `Order` passes the
+  right button, whose release cancels, to the engine's, and ignores the left one, which comes from the map's drag
+  widget. `Confirm` passes the engine's `Order` a left press at the footprint and issues what that returns, so the
+  check mark places through the engine's own code; `Cancel` ends the placing.
+- `PlacingDragWidget`, over the map's widgets and under the HUD (`ingame.yaml`), takes a left press that reaches the
+  map while a touch placing is on and holds the pointer until it lets go, handing the press, its moves and its
+  release to the generator. The map's interaction widget lets the pointer go after each event of a placing, so a
+  press lifted over a build card would end there, and a mouse's moves, given by the frame, couldn't be told from
+  another press's. It takes nothing else: the HUD's presses come first, and the right button's and the pointer's
+  rests go to the map's widgets.
 - `TouchProductionPaletteWidget` creates it. The touch HUD's palette is one, so only the touch layout places this way.
 - `PlacementButtonsWidget`, a container of the touch controls (`touch.yaml`), shows the two buttons while the
   world's order generator is a touch one and places them at each frame, before they are drawn, from the screen points
@@ -167,7 +176,9 @@ patch 0136 (D-293) lets a subclass decide where the footprint stands and what th
   before it reads the child's id.
 - `PlacementButtonLayout`, pure: the lowest and the highest of an outline's points, where a tie takes the middle of
   the tied, and the two buttons' rectangles from them and the screen.
-- `MarkButtonWidget`, a button that draws a check mark or an X with lines over its art.
+- `MarkButtonWidget`, a button that draws a check mark or an X with lines over its art. A hold on it comes as the
+  context-menu key, whose right click elsewhere would reach the map and cancel the placing: the command ring gives
+  it as a left click on these buttons instead (`CommandRingWidget`).
 
 A tap puts a cell under the finger only if the engine finds the right cell under a point: engine patch 0137 (D-296)
 mends its search on isometric maps, which gave the cell below for a quarter of every cell, its middle included.
@@ -252,7 +263,10 @@ chosen as the menu opens. `ResumableGame.FindWaitingGame` reads the marked save,
 be read, or whose map has gone, is forgotten with its mark, as before. Continue loads it as the start did, and takes
 the mark. A game started another way leaves the mark: the card stays until the player continues that game, or
 leaves a later one in the background, whose save and mark take its place. The Mac never marks a game, so its menu
-never shows Continue unless a test puts a save and its mark in place.
+never shows Continue unless a test puts a save and its mark in place. The Load game panel can delete or rename the
+save while the menu waits behind it: Continue then leaves the list, and the entry that was chosen stays chosen
+(`PreviewMenuLayout.ChosenAfterRemoval`). Its button reads the save again before it loads, and a save that took
+the autosave's name shows its own map on the card first.
 
 ## Interfaces
 
@@ -292,9 +306,14 @@ class ProductionPaletteWidget
 class TouchPlaceBuildingOrderGenerator : PlaceBuildingOrderGenerator
 {
 	public IEnumerable<CPos> Footprint { get; }   // the cells the outline stands on
+	public void Press(CPos cell);                 // a press, its moves and its release, from PlacingDragWidget
+	public void DragTo(CPos cell);
+	public void Release(CPos cell);
 	public void Confirm();                        // places it as a left click at the outline would
 	public void Cancel();
 }
+sealed class FootprintDrag                      // pure: TopLeft; Down, Move, Up in cells
+class PlacingDragWidget : Widget                // PLACING_DRAG: holds a press on the map while placing
 class TouchProductionPaletteWidget : ProductionPaletteWidget
 static class PlacementButtonLayout
 {
@@ -316,11 +335,13 @@ static class PreviewMenuLayout
 	public static int[] Stack(int top, int spacing, IReadOnlyList<int> heights);
 	public static int2[] Flow(IReadOnlyList<int> widths, int width, int height, int gap);
 	public static bool ButtonBesideText(int width, int buttonWidth, int gap, int minTextWidth);
+	public static int ChosenAfterRemoval(int chosen, int removed, int count);   // as Continue leaves
 }
 sealed class WaitingGame { public string SavePath; public MapPreview Map; public bool IsMission; }
 class ResumableGame
 {
 	public static WaitingGame FindWaitingGame(ModData modData);   // null where none waits, or it was forgotten
+	public static WaitingGame FindWaitingGame(InterruptedGame files, Func<string, MapPreview> availableMap);   // tested
 	public static void Resume(WaitingGame game);
 }
 ```
@@ -348,14 +369,17 @@ M13f2's:
   which follows only a finger that it saw go down, and a new UI scale, which has the menu place its entries again.
 - **Interface steps** that press as a finger does, through the UI's input: `tap <widget id> [<x> <y>]`, at a point of
   a widget, its centre by default; `hold <widget id> [<x> <y>]`, a finger held there, which the touch screen gives as
-  the context-menu key; `tap-cell <x> <y>` and `drag-cell <x> <y> <x> <y>`, on the world at map cells. The
+  the context-menu key; `pan <widget id> <x> <y>`, two fingers moved from a widget's centre, which come as a drag of
+  the right button; `tap-cell <x> <y>` and `drag-cell <x> <y> <x> <y>`, on the world at map cells. The
   numbers take spaces, as a map's list of steps is split at its commas. And as a keyboard presses: `key <key>`,
   named as the engine's `Keycode` names it, such as `UP` or `RETURN`, and `key <modifier>+<key>` with modifiers
   held, named as `Modifiers` names them, such as `Meta+COMMA`.
 - **A drawn test map, `touch-placing`,** at the four screens' sizes, both of the Duo's included: a tap on a ready
   card puts the outline at the middle; a drag moves it, the buttons with it; the X cancels; a tap puts the lowest
-  cell where it touched; the check mark, tapped or held, on taken ground places nothing and leaves the placing on; on
-  open ground it places the building, whose cell the map's script checks.
+  cell where it touched; the check mark on taken ground places nothing and leaves the placing on; two fingers that
+  pan from the check mark move the view and leave the placing on; on open ground a finger held on the check mark
+  places the building, whose cell the map's script checks. The Mac's touch windows scroll as the iOS host sets it,
+  so that the pan moves the view as far as the fingers go.
 - **A drawn test map, `preview-menu`,** in the Mac's own window and at the four screens' sizes, the open Duo's about
   951 by 648 included, which shows the menu over its map in place of the HUD: with no game waiting the menu opens on
   Campaign; a tap chooses Skirmish, and then Extras, whose buttons take the preview button's place; Load game's
