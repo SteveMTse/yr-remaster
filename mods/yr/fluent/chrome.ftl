@@ -93,3 +93,8 @@ label-preview-menu-keys = Arrow keys to choose, Return to start
 hotkey-description-main-menu-load = Load game
 hotkey-description-main-menu-settings = Settings
 hotkey-description-main-menu-quit = Quit
+
+## GameSpeeds in mod.yaml: the two fastest say how much faster than Normal they are.
+game-speed =
+    .double = 2× speed
+    .triple = 3× speed
