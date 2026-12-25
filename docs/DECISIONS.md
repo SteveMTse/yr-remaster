@@ -2683,6 +2683,14 @@ Consequences: god mode doesn't stop what kills without harm, such as a crush, a 
 dropped where it can't stand, nor a takeover. Promote selected isn't announced in the chat, as the engine's
 level-up isn't. The engine's chat commands and its drawings for developers stay as they were. A mission shows
 the sidebar's button and the Cheats tab whether or not the player wants them.
+Amended on 24 December 2026 (M11d), which reverses the Decision's sentence on a skirmish and the Rejected item on
+ticking the checkbox by default: every game has the cheats. Told that a skirmish needed the checkbox ticked first,
+Wenbo answered "Cheat should be avaliable in game as well". `player.yaml` ticks the checkbox, hides it as a mission
+did, and locks it: the engine's skirmish lobby brings back each unlocked option as the account's last lobby left it
+(`SkirmishLogic`), so a checkbox only ticked by default stayed unticked on an account that had played a skirmish
+without it, as his second MacBook's had. `campaign.yaml` inherits it. A game with more humans has the cheats too,
+and no game is played without them. `cheats-tab-skirmish` leaves the checkbox to the rules, so its drawn run checks
+them; a test map opens no lobby, so the lock alone keeps a saved one from unticking it.
 
 ## D-247 — Test maps click the game's interface for a drawn run (2026-12-24, M11c)
 Context: M11c's acceptance asks for a drawn run that shows the Cheats tab in a skirmish and in a mission. Its
@@ -2723,6 +2731,68 @@ Consequences: nobody judges whether the game feels like Yuri's Revenge: the AI g
 end without an error, and the pictures show how it looks. The installer's buttons were clicked in M11a's
 rehearsal, with stand-ins for the archives, and not with his. Whatever he notes when he plays becomes an issue,
 as before.
+
+## D-249 — A disk image installs the game on his other Macs (2026-12-24, M11d)
+Context: on 24 December Wenbo asked that the Mac version "should be able to distributed and install on any mac
+though dmg". Asked who it was for, he chose his own Macs, and he chose that it carry the game's files, the
+classic archives and the HD art. The app is ad hoc signed, needs Apple silicon and macOS 15, and reads both
+from the content folder of the account that plays, which M11a's installer fills from a copy of the game.
+Decision: `platform/macos/make-dmg.sh` makes a compressed disk image of the app, a link to Applications, the
+account's `yr` and `yr-hd` content as `Game Files`, an `Install Game Files` script and a read-me
+(`design/mac-app.md`, "The disk image for his other Macs"). The script copies the game's files into the
+content folder of the account that opens it: a copy that differs is kept under a dated name, one that matches
+is left as it is, and nothing is touched while the game runs or another run is at work. The maker checks the
+app's signature before it copies it and the image's copy after, in a folder of its own beside the image's
+place, which also holds the stage with its copy of the game's files, so that those never sit in the system's
+temporary folder. It gives the image its name only once it has passed, so that no failed, stopped or cut-off run
+leaves an image there. The image is HFS+, not hdiutil's default APFS, whose features a read-only image has no use for;
+HFS+ is what the trial on his second MacBook passed with. Images are made on a Mac whose disk images work and
+are copied as files. Each holds files from his copy of the game, so none goes into git (the pre-commit hook
+refuses `*.dmg`) or online.
+Rejected: an image for any Mac, which would need the importers to run there on the player's own copy of the
+game, a Developer ID with notarization and an Intel build, and which the rules on game data forbid anyway;
+taking the quarantine flag away in the installer, which would go around Gatekeeper; a package installer,
+which asks for an administrator's password for what a copy does.
+Consequences: on a Mac that gets the image by AirDrop or a download, Gatekeeper asks once for "Open Anyway"
+in Privacy & Security, since the app isn't notarized. The image is made again after each change to the app
+or to the game's files. On the second MacBook's macOS, 27.3, hdiutil's `create`, `attach` and `detach` warn that
+they are deprecated in favour of `diskutil image`. They still make and check the image, so the maker keeps them
+until they stop, and lets their warnings through with the rest of hdiutil's messages.
+
+## D-262 — A Mac's window takes text only for the widget that has the keyboard's focus (2026-12-24, M11d)
+Context: on 24 December Wenbo sent a video of the game flickering on his second MacBook. The picture was steady;
+the pointer switched between the game's and the system's several times a second. That Mac's system log showed
+macOS making the game and another app the front app in turn, about seven times a second, and each time the game
+came to the front macOS brought up its input method's UI at the top-left corner of the game's window, where SDL
+placed its text caret. SDL 2 takes text from the start of its video on a desktop, so the game had been a text
+editor from its first frame, with its caret at that corner; the engine never asks for text itself. On that Mac
+the corner of the display that shows the game touches another display, the one whose app took the front in turn.
+A trial there with the pointer held over the game brought the swapping back with the game as it was; earlier ones
+with the pointer elsewhere, and one on this Mac, didn't. Which part of macOS turns the UI into a loop is unproven;
+each swap began with it.
+Decision: on a Mac the Metal platform stops SDL's text before it makes the window, in `SetWindowAttributes`, and
+a wrapper of the engine's window (`DesktopWindow`, `design/mac-app.md`, "Text input") takes text only while the
+window has the keyboard and a showing widget has its focus, a text field or the hotkey entry while it waits for a
+key, for that widget's bounds (`FocusedFieldText`). It starts SDL's text and then sets its place, since SDL keeps
+the place on a text editor that it makes only as text starts. While the window is away it takes none: SDL would
+start any text that it was taking anew as the window takes the keyboard back, with its caret at the corner until
+the frame's end. A window that loses the keyboard and takes it back within one frame's input, and a new UI scale,
+have the text started again with the field's place: the window watches SDL's focus events as SDL queues them. It
+shares a base class with the iPhone's and iPad's window, `SdlWindowWrapper`, which passes the rest through to the
+engine's, and both halves are gated on the same test, a Mac.
+Rejected: turning Game Mode off: the logs showed it pausing once the swapping began, not causing it; an SDL hint,
+since SDL 2 has none for the text it takes at the start; replacing SDL's text editor through the Objective-C
+runtime, which would patch SDL's internals; keeping SDL's text on and only placing its caret after each
+activation, which would still bring up macOS's input UI whenever the game became key, and let an input method
+catch letter hotkeys in a battle; the iPad's rule of taking text only for a field that was pressed, which would
+leave the lobby's chat field, which takes the focus by itself, unable to take what is typed.
+Consequences: screens where no widget has the keyboard's focus take no text, so macOS brings up no input UI
+there: most menus, and the battle while its chat is closed; the trial on the second MacBook saw neither the UI nor
+a swap with the fix from the game's launch on. The lobby, a skirmish's as well as a server's, takes text from the
+moment its chat field has the focus, which it gets as the lobby opens, with SDL's caret on that field, and so do a
+dialog that gives a field the focus as it opens and the battle's chat.
+A key typed in the same frame as the one that gives a field the focus reaches the game as a key press only. The
+OpenGL fallback takes text from the start, as upstream does.
 
 ## D-139 — A garrisoned building lets its soldiers in itself (2026-12-20, M5)
 Context: the original's soldiers walk into civilian buildings, which become theirs, fire from

@@ -35,11 +35,14 @@ announced as theirs is. Promote selected issues the engine's own `DevLevelUp`, w
 ## When the cheats show
 
 The engine enables developer mode in a game with one human, and in one with more when the lobby's checkbox is on, but
-shows its tab, and the sidebar's button that opens it, only when the checkbox is on. ra2 ticks the checkbox by default;
-our `player.yaml` unticks it, as OpenRA's finished mods (ra, cnc, d2k) leave it, so a skirmish shows the cheats once
-its lobby's Cheats is ticked. A mission is started from the mission browser, which turns its two dropdowns into a whole
-panel of options as soon as any other option is visible, so `campaign.yaml` hides the checkbox and ticks it instead
-(`CheckboxEnabled`): every mission shows the cheats, and Win mission is of use there.
+shows its tab, and the sidebar's button that opens it, only when the checkbox is on. Our `player.yaml` ticks the
+checkbox, locks it and hides it, so every game shows the cheats, and Win mission is of use in a mission (D-246,
+amended). Ticked by default isn't enough: a skirmish lobby brings back each unlocked option as the account's last
+lobby left it (`SkirmishLogic`), so an account that once played without the cheats would go on without them. A
+visible checkbox would also cost the mission browser its two dropdowns, which it turns into a whole panel of options
+as soon as any other option is visible. The checkbox was first visible and unticked in a skirmish, as OpenRA's
+finished mods (ra, cnc, d2k) leave it, and hidden and ticked in a mission, until Wenbo asked for the cheats in every
+game.
 
 `chrome/ingame-cheats.yaml` is ra2's `ingame-debug.yaml` with god mode in a fourth row of checkboxes and three buttons
 to a row, so that the tab still fits the game menu. Its logic, `CheatsMenuLogic`, runs beside the engine's
@@ -74,9 +77,9 @@ call. Test map `cheats` checks them.
 | Win, with the mission over | nothing: the order is refused before it is announced, and `MissionGoals.End` returns at once | no test: a second `End` changes nothing a script can see, as `MissionGoalBook` reaches each goal once; the guards keep a second chat line away |
 | Win in a skirmish | no `WinMissionCheat`, no button | `cheats-tab-skirmish`, its step `hidden WIN_MISSION` |
 | Promote, with nothing selected that can rise a rank | the button is disabled | `cheats-tab-skirmish`, its step `disabled PROMOTE_SELECTED` |
-| A skirmish | the lobby's Cheats starts unticked; ticked, the sidebar's button and the tab show | the button and the tab: `cheats-tab-skirmish`, with the checkbox ticked by its rules; the unticked start: no test, as a test map opens no lobby, and `player.yaml` sets it |
+| A skirmish | the sidebar's button and the tab show from the start, whatever the account's last lobby held | `cheats-tab-skirmish`, which leaves the checkbox to the rules, so its first step, a click on the sidebar's button, fails without them; the saved lobby: no test, as a test map opens no lobby, and the engine brings back no locked option |
 | A mission | the cheats are on, with no checkbox | the cheats: `cheats-tab`, `god-mode-on`; the missing checkbox: no test, as a test map opens no lobby |
-| Several humans, no cheats in the lobby | the orders do nothing, and the engine hides the tab | `DeveloperMode` |
+| Several humans | the cheats are on, as in every game, since the checkbox is locked | `player.yaml`; no test, as a test map has one human |
 | A drawn map's step meets a window that isn't drawn, or no window | the game stops with an error that names the step | `cheats-tab` run without a window, which stops at its first step |
 | A `hidden` step names an id that no widget has | the game stops with an error that names the step | a planted typo in `cheats-tab-skirmish`'s steps |
 | The game ends before the steps do | the next step stops the game with an error | no test: both maps take their last step long before a game over, and the check is a single comparison |
@@ -125,7 +128,8 @@ window, where the waits, on the clock, would also outlast the cases, timed in th
   traits on every unit. The cheat is about harm.
 - *Winning a skirmish*: a skirmish ends with every enemy gone, and destroying them is not the same cheat.
 - *The cheats ticked by default in a skirmish*, as ra2 and ts have them: both are still being made, and OpenRA's
-  finished mods start a skirmish without them.
+  finished mods start a skirmish without them. Reversed in M11d, at Wenbo's word: every game has the cheats (D-246,
+  amended).
 - *A visible Cheats checkbox in missions*: the mission browser would show every mission's options as a whole panel in
   place of its two dropdowns, a change of look that is Wenbo's to judge.
 - *Chat commands of our own*: the engine's are for developers, and `levelup` exists already.

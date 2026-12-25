@@ -24,11 +24,6 @@ Player:
 		Enabled: False
 		Locked: True
 		Visible: False
-	# The mission browser would trade its two dropdowns for a whole panel of options to show this checkbox, so it stays
-	# hidden, and ticked: every mission shows the sidebar's button and the game menu's Cheats tab (D-246).
-	DeveloperMode:
-		CheckboxVisible: False
-		CheckboxEnabled: True
 	# Only a mission is won by the cheats (D-246).
 	WinMissionCheat:
 	MissionTechLevels:

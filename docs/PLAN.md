@@ -31,6 +31,7 @@ unproven engineering.
 | M10 | RA2 Soviet campaign (12) | — | Opus 5.5, high |
 | M11 | macOS .app packaging and polish: **the Mac version is complete** | — | Opus 5.5, high |
 | M11c | Cheats: the engine's developer mode as a Cheats tab, with god mode, promotion and a mission's win | — | Opus 5.5, high |
+| M11d | A disk image that installs the game on Wenbo's other Macs; the cheats in every game; text input only for the focused widget | — | Opus 5.5, high |
 | M12 | iOS feasibility spike: the engine boots to the main menu on iPad and iPhone | iOS runtime | Opus 5.5, **max** |
 | M13 | iOS full port: touch controls, adaptive UI, content import, performance | touch UX | Opus 5.5, **max** |
 | M14 | (stretch) Cutscenes and briefing videos | video playback | Opus 5.5, high |
@@ -471,6 +472,30 @@ Added at Wenbo's request of 24 December (D-246, `docs/design/cheats.md`).
 **Acceptance:** test map `cheats` passes; a drawn run shows the Cheats tab in a
 skirmish and in a mission, god mode keeping the player's units unharmed, and a
 mission won by the cheat; `make check`, `make test` and the unit tests pass.
+
+## M11d — A disk image for his other Macs
+
+Added at Wenbo's requests of 24 December (D-249, D-246 amended, D-262; `docs/design/mac-app.md`).
+
+1. `platform/macos/make-dmg.sh` makes a disk image of the app, the game's files
+   from the account's content folder, a script that installs them for the
+   account that opens it, and a read-me. The image is for his own Macs: it
+   never goes into git or online.
+2. Signing and Gatekeeper stay as they are: the app is ad hoc signed, and
+   nothing takes the quarantine flag away.
+3. Every game has the cheats, a skirmish as well as a mission.
+4. On a Mac the game takes text only while it has the keyboard and a widget
+   has the keyboard's focus, with SDL's caret on that widget: it took text from
+   its start, with its caret at the window's corner, where macOS brought up its
+   input UI, and the pointer flickered on his second MacBook.
+
+**Acceptance:** an image made with the real tools installs the game on his
+second MacBook, into an account that hasn't got its files, and leaves them as
+they are on a second run; the app in the image is signed whole; the maker's
+and the installer's tests, `shellcheck` and `make test` pass; a drawn run of
+`cheats-tab-skirmish` opens the Cheats tab from the start of a skirmish; the
+game brings up no input UI before a text field has the focus, and the lobby's
+chat field still takes text; the window's tests pass.
 
 
 ---
