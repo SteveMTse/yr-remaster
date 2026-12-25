@@ -9,7 +9,6 @@
  */
 #endregion
 
-using System;
 using System.Collections.Generic;
 using OpenRA.Mods.Common.Widgets;
 using OpenRA.Widgets;
@@ -24,17 +23,12 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 	/// </summary>
 	public class FlyoutLogic : ChromeLogic
 	{
-		readonly Func<int> screenHeight;
 		readonly bool compactOnly;
 		bool open;
 
 		[ObjectCreator.UseCtor]
 		public FlyoutLogic(Widget widget, Dictionary<string, MiniYaml> logicArgs)
-			: this(widget, logicArgs, CompactScreen.ScreenHeight) { }
-
-		public FlyoutLogic(Widget widget, Dictionary<string, MiniYaml> logicArgs, Func<int> screenHeight)
 		{
-			this.screenHeight = screenHeight;
 			compactOnly = logicArgs.TryGetValue("CompactOnly", out var entry) && FieldLoader.GetValue<bool>("CompactOnly", entry.Value);
 
 			var button = widget.Get<ButtonWidget>(logicArgs["Button"].Value);
@@ -50,7 +44,7 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 			}
 		}
 
-		bool Folds() => !compactOnly || CompactScreen.IsCompact(screenHeight());
+		bool Folds() => !compactOnly || CompactScreen.IsCompact(CompactScreen.ScreenHeight());
 
 		// A button is used by its release, or by its click alone, as a key or a test may use it; a logic may take
 		// either of them, as the production logic takes both.

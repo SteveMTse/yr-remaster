@@ -30,6 +30,9 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 		readonly ImageWidget[] tabIcons;
 		readonly ButtonWidget groupArt;
 
+		// The tab whose cards the palette shows, found once a frame.
+		int chosenTab;
+
 		[ObjectCreator.UseCtor]
 		public ProductionBarLogic(Widget widget)
 		{
@@ -51,7 +54,7 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 			tabIcons = Array.ConvertAll(tabs, tab => tab.Get<ImageWidget>("ICON"));
 			var groupButton = widget.Get<ButtonWidget>("GROUP_BUTTON");
 			groupArt = groupButton.Get<ButtonWidget>("ART");
-			groupButton.Get<ImageWidget>("ICON").GetImageName = () => tabIcons[ChosenTab()].GetImageName();
+			groupButton.Get<ImageWidget>("ICON").GetImageName = () => tabIcons[chosenTab].GetImageName();
 			Tick();
 		}
 
@@ -88,7 +91,8 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 
 		public override void Tick()
 		{
-			groupArt.Background = tabArts[ChosenTab()].Background;
+			chosenTab = ChosenTab();
+			groupArt.Background = tabArts[chosenTab].Background;
 		}
 
 		// The index of the chosen tab, which the production logic highlights; the first's before one is chosen.

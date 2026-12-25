@@ -82,7 +82,7 @@ Container@TOUCH_HUD:
 							Y: 3
 							ImageCollection: power-icons
 							ImageName: power-normal
-		# The bar ends left of the command column, which reaches down to the bottom edge. On a compact screen the six
+		# The bar ends left of the command column, so that the two never meet on a short screen. On a compact screen the six
 		# production tabs fold behind one button that shows the chosen tab and opens the six above the bar; on a
 		# regular screen they stand in a row in the bar. The palette shows one row of cards, as many as fit.
 		Background@PRODUCTION_BAR:
@@ -486,7 +486,7 @@ Container@TOUCH_HUD:
 							TooltipText: button-command-column-more-tooltip
 							TooltipContainer: TOOLTIP_CONTAINER
 				Container@MORE_COMMANDS:
-					X: WINDOW_WIDTH - 272 * (WINDOW_HEIGHT >= 600) - 246 * (WINDOW_HEIGHT < 600) - 2 * (WINDOW_WIDTH < 700)
+					X: WINDOW_WIDTH - 274 * (WINDOW_HEIGHT >= 600) - 248 * (WINDOW_HEIGHT < 600) - 2 * (WINDOW_WIDTH < 700)
 					Y: 70 * (WINDOW_HEIGHT >= 600) + 60 * (WINDOW_HEIGHT < 600) + 2 * (WINDOW_WIDTH < 700)
 					Width: 204 * (WINDOW_HEIGHT >= 600) + 188 * (WINDOW_HEIGHT < 600)
 					Height: 100 * (WINDOW_HEIGHT >= 600) + 92 * (WINDOW_HEIGHT < 600)

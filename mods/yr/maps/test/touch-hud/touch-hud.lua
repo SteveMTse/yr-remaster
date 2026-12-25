@@ -6,8 +6,9 @@
    such as the iPad Pro 11-inch's 1210x814, with this script. The map's InterfaceSteps act as a finger would: with
    nothing selected the commands can't be used; the "more" commands, and on a compact screen the production tabs, stay
    folded until their buttons open them, and close again as one is used or the button is pressed again; on a compact
-   screen the bar's next row button shows, as the buildings are more than a row. They leave pictures in Captures/Interface in the support folder, and a
-   widget that isn't as they require stops the game. The script gives the verdict once the steps are past:
+   screen the bar's next row button shows, as the buildings are more than a row. They leave pictures in
+   Captures/Interface in the support folder, and a widget that isn't as they require stops the game. The script
+   gives the verdict once the steps are past:
      steps  the game went on after the HUD's steps.
 ]]
 

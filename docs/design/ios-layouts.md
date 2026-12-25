@@ -72,7 +72,7 @@ Sizes in points; every target is at least 44 by 44:
 | The minimap, top left | 148 × 108 | 124 × 86 | 240 × 170 |
 | The credits and power, below the minimap | 148 × 40 | 124 × 38 | 240 × 44 |
 | The menu button, top right | 44 × 44 | 44 × 44 | 48 × 48 |
-| The command column, below it to the bottom edge | 44 wide | 44 wide | 48 wide |
+| The command column, below it: five buttons | 44 wide | 44 wide | 48 wide |
 | The build bar, bottom, left of the column | 80 high | 76 high | 104 high |
 | The production tabs | folded behind one button of 44 | as compact | six of 48 in the bar |
 | A build card, ra2's icon | 60 × 48 | 60 × 48 | 60 × 48 |
