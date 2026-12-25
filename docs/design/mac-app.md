@@ -105,10 +105,11 @@ for a key, in the app and in the development build alike:
   moves to it, when it moves, and when the window takes the keyboard back; if not, it stops the text. With the
   text stopped while the window is away, SDL starts none of its own as the window comes back, which it would
   place at the corner. A window that loses the keyboard and takes it back within one frame's input still has it
-  at the frame's end, so `DesktopWindow` watches SDL's focus events as SDL queues them, and a new UI scale, which
-  moves a field's place in points, and has the text started again with the field's place after either;
-- the lobby's chat field takes the focus as chat opens, so the lobby takes text from then on, with SDL's caret on
-  the field.
+  at the frame's end, so `DesktopWindow` watches SDL's focus events as SDL queues them and has the text started
+  again with the field's place after one; it does the same after a new UI scale, which moves a field's place in
+  points;
+- the lobby's chat field, a skirmish's as well as a server's, takes the focus as the lobby opens, so the lobby
+  takes text from then on, with SDL's caret on the field.
 
 The iPhone and iPad keep their own rule, which raises the keyboard only for a field that a finger or a key gave
 the focus ([touch-input.md](touch-input.md)); both windows derive from `SdlWindowWrapper`, which passes every
@@ -278,8 +279,9 @@ app, and its file system is HFS+, not hdiutil's default APFS, whose features a r
   moving to another field, the window losing the keyboard and taking it back, with a field, without one and with a
   hidden one, and the text taken again, within one frame, with no field and while the window is away.
   `SdlWindowWrapperTest` covers a field's bounds in points with no UI scale, at larger ones, also where a float's
-  ratio would miss a point, and with parts of a point. The calls to SDL and their order have no case: the comments
-  in `DesktopWindow` and `TouchWindow` say why each platform's order is what it is.
+  ratio would miss a point, and with parts of a point. `DesktopWindowTest` covers which of SDL's events have the
+  text taken again. The calls to SDL and their order have no case: the comments in `DesktopWindow` and
+  `TouchWindow` say why each platform's order is what it is.
 - `tests/tools/test_make_dmg.py` runs the disk image's maker and installer through `/bin/bash`, with stand-ins
   for `ditto`, `codesign`, `hdiutil`, `pgrep`, `mv` and `sleep`, so that CI runs them too. For the maker: the
   image's contents and volume name, an account without the HD art, each refusal, each check and step of `hdiutil`

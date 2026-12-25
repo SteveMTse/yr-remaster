@@ -2788,8 +2788,9 @@ catch letter hotkeys in a battle; the iPad's rule of taking text only for a fiel
 leave the lobby's chat field, which takes the focus by itself, unable to take what is typed.
 Consequences: screens where no widget has the keyboard's focus take no text, so macOS brings up no input UI
 there: most menus, and the battle while its chat is closed; the trial on the second MacBook saw neither the UI nor
-a swap with the fix from the game's launch on. The lobby takes text from the moment its chat field has the focus,
-with SDL's caret on that field, and so do a dialog that gives a field the focus as it opens and the battle's chat.
+a swap with the fix from the game's launch on. The lobby, a skirmish's as well as a server's, takes text from the
+moment its chat field has the focus, which it gets as the lobby opens, with SDL's caret on that field, and so do a
+dialog that gives a field the focus as it opens and the battle's chat.
 A key typed in the same frame as the one that gives a field the focus reaches the game as a key press only. The
 OpenGL fallback takes text from the start, as upstream does.
 
