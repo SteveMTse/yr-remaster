@@ -18,28 +18,17 @@ using SDL2;
 namespace OpenRA.Ios
 {
 	// The app's life cycle on iOS (docs/design/ios-port.md): a single-player game is saved and paused as the app leaves the
-	// screen, goes on as it returns, and is resumed at the next start if iOS ended the app in the background. The world
-	// trait ResumableGame does the game's part.
+	// screen, goes on as it returns, and is offered by the main menu at the next start if iOS ended the app in the
+	// background (D-294). The world trait ResumableGame does the game's part.
 	static class Lifecycle
 	{
 		// SDL keeps the native pointer made from this delegate for as long as the app runs, so the delegate must live as long.
 		static readonly SDL.SDL_EventFilter WatchCallback = Watch;
 
-		// Before the engine starts. Unless the launch arguments start a game of their own, a game that iOS ended the app with
-		// is resumed once the menu's map has loaded, at the tick after it, as the Load menu would load it. The engine drops
-		// what was asked of its ticks before the mod loaded, but not who waits for the menu's map.
-		public static void Start(bool launchStartsAGame)
+		// Before the engine starts.
+		public static void Start()
 		{
 			SDL.SDL_AddEventWatch(WatchCallback, IntPtr.Zero);
-			if (!launchStartsAGame)
-				Game.OnShellmapLoaded += ResumeOnce;
-		}
-
-		// The menu's map loads again whenever a game ends; only the first time is the app's start.
-		static void ResumeOnce()
-		{
-			Game.OnShellmapLoaded -= ResumeOnce;
-			Game.RunAfterTick(() => ResumableGame.ResumeInterruptedGame(Game.ModData));
 		}
 
 		// SDL calls a watch as it queues each event. It queues the app's events inside UIKit's own calls to the app, on the main

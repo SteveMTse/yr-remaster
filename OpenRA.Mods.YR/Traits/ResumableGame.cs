@@ -22,7 +22,7 @@ namespace OpenRA.Mods.YR.Traits
 	[TraitLocation(SystemActors.World)]
 	[Desc("Lets a single-player game outlive the iOS app (docs/design/ios-port.md): the app's host has it saved and paused as",
 		"the app leaves the screen, and going on as the app returns. If iOS ends the app in the background meanwhile, the",
-		"next start resumes the save. Nothing calls it elsewhere.")]
+		"main menu offers the save at the next start (D-294). Nothing calls it elsewhere.")]
 	public class ResumableGameInfo : TraitInfo
 	{
 		public override object Create(ActorInitializer init) { return new ResumableGame(init.World); }
@@ -30,7 +30,7 @@ namespace OpenRA.Mods.YR.Traits
 
 	public class ResumableGame : IWorldLoaded, INotifyGameLoaded, INotifyGameSaved, INotifyActorDisposing, ITimeAwaySteps
 	{
-		// The save that ResumeInterruptedGame started to load, until it has loaded.
+		// The save that Resume started to load, until it has loaded.
 		static readonly PendingResume Resuming = new();
 
 		/// <summary>
@@ -81,8 +81,8 @@ namespace OpenRA.Mods.YR.Traits
 		{
 			Current = this;
 
-			// The menu's map loads before the app's start resumes a game (YRHost's Lifecycle waits for it) and again only once
-			// a game has ended, so a resume that hasn't loaded by then never will.
+			// The menu's map loads before the menu can continue a game and again only once a game has ended, so a resume that
+			// hasn't loaded by then never will.
 			if (w.Type == WorldType.Shellmap)
 				Resuming.Forget();
 		}
@@ -107,17 +107,34 @@ namespace OpenRA.Mods.YR.Traits
 		}
 
 		/// <summary>
-		/// At the app's start: resumes the game that iOS ended the app with in the background, as the Load menu would load its
-		/// save, if there is one.
+		/// The game that iOS ended the app with in the background, which the main menu offers to continue, or null where none
+		/// waits. A save that can't be read, as one cut short by the app's end, or whose map has gone, is forgotten with its
+		/// mark, so that the menu doesn't offer it again.
 		/// </summary>
-		public static void ResumeInterruptedGame(ModData modData)
+		public static WaitingGame FindWaitingGame(ModData modData)
 		{
-			var path = InterruptedGame.Of(modData).Take();
-			if (path == null)
-				return;
+			return FindWaitingGame(InterruptedGame.Of(modData), uid =>
+			{
+				var map = modData.MapCache[uid];
+				return map.Status == MapStatus.Available ? map : null;
+			});
+		}
 
-			// A save cut short, as by the app's end, fails in many ways as it is read; then the game is simply not resumed, as
-			// ReplayMetadata treats a replay it can't read.
+		/// <summary>
+		/// The game that waits among <paramref name="files"/>, as <see cref="FindWaitingGame(ModData)"/> finds it, where
+		/// <paramref name="availableMap"/> gives the map of a UID, or null where that map isn't available.
+		/// </summary>
+		public static WaitingGame FindWaitingGame(InterruptedGame files, Func<string, MapPreview> availableMap)
+		{
+			var path = files.Peek();
+			if (path == null)
+			{
+				// A mark whose save has gone has nothing to offer.
+				files.Clear();
+				return null;
+			}
+
+			// A save cut short fails in many ways as it is read, as ReplayMetadata treats a replay it can't read.
 			GameSave save;
 			try
 			{
@@ -126,25 +143,35 @@ namespace OpenRA.Mods.YR.Traits
 			catch (Exception e)
 			{
 				Log.Write("debug", $"The interrupted game's save {path} can't be read: {e}");
-				return;
+				files.Clear();
+				return null;
 			}
 
-			var map = modData.MapCache[save.GlobalSettings.Map];
-			if (map.Status != MapStatus.Available)
+			var map = availableMap(save.GlobalSettings.Map);
+			if (map == null)
 			{
 				Log.Write("debug", $"The interrupted game's map {save.GlobalSettings.Map} isn't available.");
-				return;
+				files.Clear();
+				return null;
 			}
+
+			return new WaitingGame(path, map);
+		}
+
+		/// <summary>Continues the waiting game, as the Load menu would load its save, and forgets its mark.</summary>
+		public static void Resume(WaitingGame game)
+		{
+			InterruptedGame.Of(Game.ModData).Clear();
 
 			// As GameSaveBrowserLogic.Load does.
 			var orders = new List<Order>
 			{
-				Order.FromTargetString("LoadGameSave", Path.GetFileName(path), true),
+				Order.FromTargetString("LoadGameSave", Path.GetFileName(game.SavePath), true),
 				Order.Command($"state {Session.ClientState.Ready}")
 			};
 
-			Log.Write("debug", Resuming.Start(path, map.Uid, Game.RunTime));
-			Game.CreateAndStartLocalServer(map.Uid, orders);
+			Log.Write("debug", Resuming.Start(game.SavePath, game.Map.Uid, Game.RunTime));
+			Game.CreateAndStartLocalServer(game.Map.Uid, orders);
 		}
 	}
 }

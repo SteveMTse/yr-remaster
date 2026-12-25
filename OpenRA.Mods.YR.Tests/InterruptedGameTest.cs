@@ -50,60 +50,62 @@ namespace OpenRA.Mods.YR.Tests
 		}
 
 		[Test]
-		public void AnEmptyFolderHasNothingToTake()
+		public void AnEmptyFolderHasNothingWaiting()
 		{
 			var game = new InterruptedGame(folder);
-			Assert.That(game.Take(), Is.Null);
+			Assert.That(game.Peek(), Is.Null);
 			Assert.That(Directory.GetFiles(folder), Is.Empty);
 		}
 
 		[Test]
-		public void AnUnmarkedSaveIsNotTaken()
+		public void AnUnmarkedSaveDoesntWait()
 		{
 			WriteSave("save data");
 			var game = new InterruptedGame(folder);
-			Assert.That(game.Take(), Is.Null);
+			Assert.That(game.Peek(), Is.Null);
 			Assert.That(File.Exists(game.SavePath), Is.True);
 		}
 
 		[Test]
-		public void TakingAMarkedSaveRemovesTheMarkAndKeepsTheSave()
+		public void AMarkedSaveWaitsWithItsMarkKept()
 		{
 			WriteSave("save data");
 			var game = new InterruptedGame(folder);
 			game.Mark();
-			Assert.That(game.Take(), Is.EqualTo(game.SavePath));
-			Assert.That(File.Exists(MarkPath), Is.False);
+			Assert.That(game.Peek(), Is.EqualTo(game.SavePath));
+			Assert.That(File.Exists(MarkPath), Is.True);
 			Assert.That(File.Exists(game.SavePath), Is.True);
 		}
 
 		[Test]
-		public void AMarkedSaveIsTakenOnlyOnce()
+		public void AMarkedSaveWaitsAtEveryLookUntilItsMarkIsCleared()
 		{
+			// The menu looks at each start, and a game started another way leaves the mark.
 			WriteSave("save data");
 			var game = new InterruptedGame(folder);
 			game.Mark();
-			game.Take();
-			Assert.That(game.Take(), Is.Null);
+			Assert.That(game.Peek(), Is.EqualTo(game.SavePath));
+			Assert.That(game.Peek(), Is.EqualTo(game.SavePath));
+			game.Clear();
+			Assert.That(game.Peek(), Is.Null);
 		}
 
 		[Test]
-		public void AMarkWithoutASaveIsDroppedWithNothingTaken()
+		public void AMarkWithoutASaveHasNothingWaiting()
 		{
 			var game = new InterruptedGame(folder);
 			game.Mark();
-			Assert.That(game.Take(), Is.Null);
-			Assert.That(File.Exists(MarkPath), Is.False);
+			Assert.That(game.Peek(), Is.Null);
 		}
 
 		[Test]
-		public void AClearedMarkLeavesTheSaveUntaken()
+		public void AClearedMarkLeavesTheSave()
 		{
 			WriteSave("save data");
 			var game = new InterruptedGame(folder);
 			game.Mark();
 			game.Clear();
-			Assert.That(game.Take(), Is.Null);
+			Assert.That(File.Exists(MarkPath), Is.False);
 			Assert.That(File.Exists(game.SavePath), Is.True);
 		}
 
@@ -123,21 +125,22 @@ namespace OpenRA.Mods.YR.Tests
 		}
 
 		[Test]
-		public void NothingIsTakenBeforeAnySave()
+		public void NothingWaitsBeforeAnySave()
 		{
 			var game = new InterruptedGame(Path.Combine(folder, "not made yet"));
-			Assert.That(game.Take(), Is.Null);
+			Assert.That(game.Peek(), Is.Null);
 		}
 
 		[Test]
-		public void MarkingTwiceStillTakesOnce()
+		public void MarkingTwiceIsOneMark()
 		{
 			WriteSave("save data");
 			var game = new InterruptedGame(folder);
 			game.Mark();
 			game.Mark();
-			Assert.That(game.Take(), Is.EqualTo(game.SavePath));
-			Assert.That(game.Take(), Is.Null);
+			Assert.That(game.Peek(), Is.EqualTo(game.SavePath));
+			game.Clear();
+			Assert.That(game.Peek(), Is.Null);
 		}
 
 		[Test]
