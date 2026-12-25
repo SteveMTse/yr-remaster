@@ -19,12 +19,12 @@ namespace OpenRA.Mods.YR.Orders
 {
 	/// <summary>
 	/// Places a building by drag, then confirm (docs/design/ios-layouts.md, D-293): the footprint stays where a finger's
-	/// drag or tap left it (FootprintDrag), and the touch HUD's check mark places it through the engine's own placing.
-	/// The buttons and the taps keep the first variant's footprint: yr's buildings have no variants.
+	/// drag or tap left it (FootprintDrag), which the map's PlacingDragWidget hands over, and the touch HUD's check mark
+	/// places it through the engine's own placing. The buttons and the taps keep the first variant's footprint: yr's
+	/// buildings have no variants.
 	/// </summary>
 	public class TouchPlaceBuildingOrderGenerator : PlaceBuildingOrderGenerator
 	{
-		readonly World world;
 		readonly BuildingInfo building;
 
 		// From the footprint's top left cell to the cell drawn lowest on the screen, which a tap puts under the finger.
@@ -34,7 +34,7 @@ namespace OpenRA.Mods.YR.Orders
 		public TouchPlaceBuildingOrderGenerator(ProductionQueue queue, string name, WorldRenderer worldRenderer)
 			: base(queue, name, worldRenderer)
 		{
-			world = queue.Actor.World;
+			var world = queue.Actor.World;
 			building = world.Map.Rules.Actors[name].TraitInfo<BuildingInfo>();
 
 			var middle = world.Map.CellContaining(worldRenderer.Viewport.CenterPosition);
@@ -48,26 +48,29 @@ namespace OpenRA.Mods.YR.Orders
 
 		protected override CPos TopLeft => drag.TopLeft;
 
+		// The left button's press comes from the map's PlacingDragWidget, which holds it until it lets go. The right
+		// button's release cancels the placing, as a two-finger tap is a right click.
 		public override IEnumerable<Order> Order(World world, CPos cell, int2 worldPixel, MouseInput mi)
 		{
-			// The right button's release cancels the placing, as a two-finger tap is a right click.
-			if (mi.Button != MouseButton.Left)
-				return base.Order(world, cell, worldPixel, mi);
+			return mi.Button == MouseButton.Left ? Enumerable.Empty<Order>() : base.Order(world, cell, worldPixel, mi);
+		}
 
-			switch (mi.Event)
-			{
-				case MouseInputEvent.Down:
-					drag.Down(cell, mi.Location);
-					break;
-				case MouseInputEvent.Move:
-					drag.Move(cell, mi.Location, mi.Delta);
-					break;
-				case MouseInputEvent.Up:
-					drag.Up(cell, mi.Location, Footprint, toLowestCell);
-					break;
-			}
+		/// <summary>A press went down on the map over <paramref name="cell"/>.</summary>
+		public void Press(CPos cell)
+		{
+			drag.Down(cell);
+		}
 
-			return Enumerable.Empty<Order>();
+		/// <summary>The press moved over <paramref name="cell"/>, wherever it is on the screen.</summary>
+		public void DragTo(CPos cell)
+		{
+			drag.Move(cell);
+		}
+
+		/// <summary>The press let go over <paramref name="cell"/>: a tap outside the footprint moves it there.</summary>
+		public void Release(CPos cell)
+		{
+			drag.Up(cell, Footprint, toLowestCell);
 		}
 
 		/// <summary>
@@ -77,6 +80,7 @@ namespace OpenRA.Mods.YR.Orders
 		public void Confirm()
 		{
 			// A keyboard's Shift places a single segment of a wall, as the outline shows it while Shift is held.
+			var world = Queue.Actor.World;
 			var press = new MouseInput(MouseInputEvent.Down, MouseButton.Left, int2.Zero, int2.Zero, Game.GetModifierKeys(), 1);
 			var orders = base.Order(world, drag.TopLeft, int2.Zero, press).ToArray();
 			orders.PlayVoiceForOrders();
@@ -87,7 +91,7 @@ namespace OpenRA.Mods.YR.Orders
 		/// <summary>Ends the placing, as the right button does.</summary>
 		public void Cancel()
 		{
-			world.CancelInputMode();
+			Queue.Actor.World.CancelInputMode();
 		}
 
 		// The footprint's cell drawn lowest on the flat ground, the middle one where a row of them is: the building's picture

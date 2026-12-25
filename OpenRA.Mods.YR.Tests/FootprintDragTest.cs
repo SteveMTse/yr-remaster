@@ -29,27 +29,27 @@ namespace OpenRA.Mods.YR.Tests
 					yield return topLeft + new CVec(x, y);
 		}
 
-		static void Up(FootprintDrag drag, CPos cell, int2 spot) => drag.Up(cell, spot, FootprintAt(drag.TopLeft), ToLowestCell);
+		static void Up(FootprintDrag drag, CPos cell) => drag.Up(cell, FootprintAt(drag.TopLeft), ToLowestCell);
 
 		[Test]
-		public void ADragMovesTheFootprintByTheCellsThatTheFingerCrosses()
+		public void ADragMovesTheFootprintByTheCellsThatThePressCrosses()
 		{
 			var drag = new FootprintDrag(Start);
-			drag.Down(new CPos(90, 50), new int2(300, 200));
-			drag.Move(new CPos(91, 50), new int2(330, 215), new int2(30, 15));
+			drag.Down(new CPos(90, 50));
+			drag.Move(new CPos(91, 50));
 			Assert.That(drag.TopLeft, Is.EqualTo(new CPos(81, 40)));
 
-			drag.Move(new CPos(92, 48), new int2(360, 170), new int2(30, -45));
-			Up(drag, new CPos(92, 48), new int2(360, 170));
+			drag.Move(new CPos(92, 48));
+			Up(drag, new CPos(92, 48));
 			Assert.That(drag.TopLeft, Is.EqualTo(new CPos(82, 38)));
 		}
 
 		[Test]
-		public void ATapOutsideTheFootprintPutsItsLowestCellUnderTheFinger()
+		public void ATapOutsideTheFootprintPutsItsLowestCellUnderThePress()
 		{
 			var drag = new FootprintDrag(Start);
-			drag.Down(new CPos(84, 38), new int2(420, 120));
-			Up(drag, new CPos(84, 38), new int2(420, 120));
+			drag.Down(new CPos(84, 38));
+			Up(drag, new CPos(84, 38));
 
 			Assert.That(drag.TopLeft, Is.EqualTo(new CPos(83, 37)));
 		}
@@ -58,8 +58,8 @@ namespace OpenRA.Mods.YR.Tests
 		public void ATapInsideTheFootprintLeavesIt()
 		{
 			var drag = new FootprintDrag(Start);
-			drag.Down(new CPos(81, 41), new int2(300, 200));
-			Up(drag, new CPos(81, 41), new int2(300, 200));
+			drag.Down(new CPos(81, 41));
+			Up(drag, new CPos(81, 41));
 
 			Assert.That(drag.TopLeft, Is.EqualTo(Start));
 		}
@@ -68,64 +68,69 @@ namespace OpenRA.Mods.YR.Tests
 		public void ADragThatComesBackToItsFirstCellIsNoTap()
 		{
 			var drag = new FootprintDrag(Start);
-			drag.Down(new CPos(90, 50), new int2(300, 200));
-			drag.Move(new CPos(91, 50), new int2(330, 215), new int2(30, 15));
-			drag.Move(new CPos(90, 50), new int2(300, 200), new int2(-30, -15));
-			Up(drag, new CPos(90, 50), new int2(300, 200));
+			drag.Down(new CPos(90, 50));
+			drag.Move(new CPos(91, 50));
+			drag.Move(new CPos(90, 50));
+			Up(drag, new CPos(90, 50));
 
 			Assert.That(drag.TopLeft, Is.EqualTo(Start));
 		}
 
 		[Test]
-		public void AFingerThatWentDownElsewhereMovesNothing()
+		public void AMoveOrAReleaseWithoutAPressMovesNothing()
 		{
 			var drag = new FootprintDrag(Start);
-			drag.Move(new CPos(91, 50), new int2(330, 215), new int2(30, 15));
-			Up(drag, new CPos(95, 45), new int2(330, 215));
+			drag.Move(new CPos(91, 50));
+			Up(drag, new CPos(95, 45));
 
 			Assert.That(drag.TopLeft, Is.EqualTo(Start));
 		}
 
-		// A drag lifted over a build card, which takes the lift: a later finger that goes down on the HUD and slides onto
-		// the map is no longer the drag's.
 		[Test]
-		public void AMoveThatDoesntGoOnFromWhereTheFingerWasLastSeenEndsTheDrag()
+		public void AReleaseEndsThePress()
 		{
 			var drag = new FootprintDrag(Start);
-			drag.Down(new CPos(90, 50), new int2(300, 200));
-			drag.Move(new CPos(91, 50), new int2(330, 215), new int2(30, 15));
+			drag.Down(new CPos(84, 38));
+			Up(drag, new CPos(84, 38));
+			drag.Move(new CPos(70, 30));
+			Up(drag, new CPos(70, 30));
 
-			drag.Move(new CPos(85, 45), new int2(200, 120), new int2(0, -20));
-			Assert.That(drag.TopLeft, Is.EqualTo(new CPos(81, 40)));
+			Assert.That(drag.TopLeft, Is.EqualTo(new CPos(83, 37)));
+		}
 
-			drag.Move(new CPos(86, 45), new int2(230, 135), new int2(30, 15));
-			Up(drag, new CPos(86, 45), new int2(230, 135));
-			Assert.That(drag.TopLeft, Is.EqualTo(new CPos(81, 40)));
+		// A mouse gives its moves by the frame, and lets go where the last of them may not have reached.
+		[Test]
+		public void AReleaseBeyondThePressesLastMoveTakesTheFootprintThere()
+		{
+			var drag = new FootprintDrag(Start);
+			drag.Down(new CPos(90, 50));
+			drag.Move(new CPos(91, 50));
+			Up(drag, new CPos(93, 51));
+
+			Assert.That(drag.TopLeft, Is.EqualTo(new CPos(83, 41)));
 		}
 
 		[Test]
-		public void ALiftAwayFromWhereTheFingerWasLastSeenEndsTheDragWithoutATap()
+		public void AReleaseInAnotherCellThanThePressIsADragWithoutAnyMove()
 		{
 			var drag = new FootprintDrag(Start);
-			drag.Down(new CPos(84, 38), new int2(420, 120));
-			Up(drag, new CPos(70, 30), new int2(100, 60));
-			Assert.That(drag.TopLeft, Is.EqualTo(Start));
+			drag.Down(new CPos(84, 38));
+			Up(drag, new CPos(86, 39));
 
-			Up(drag, new CPos(84, 38), new int2(420, 120));
-			Assert.That(drag.TopLeft, Is.EqualTo(Start));
+			Assert.That(drag.TopLeft, Is.EqualTo(new CPos(82, 41)));
 		}
 
 		[Test]
 		public void EachPressStartsFromWhereTheFootprintStands()
 		{
 			var drag = new FootprintDrag(Start);
-			drag.Down(new CPos(90, 50), new int2(300, 200));
-			drag.Move(new CPos(92, 50), new int2(360, 230), new int2(60, 30));
-			Up(drag, new CPos(92, 50), new int2(360, 230));
+			drag.Down(new CPos(90, 50));
+			drag.Move(new CPos(92, 50));
+			Up(drag, new CPos(92, 50));
 
-			drag.Down(new CPos(60, 20), new int2(100, 100));
-			drag.Move(new CPos(60, 21), new int2(85, 115), new int2(-15, 15));
-			Up(drag, new CPos(60, 21), new int2(85, 115));
+			drag.Down(new CPos(60, 20));
+			drag.Move(new CPos(60, 21));
+			Up(drag, new CPos(60, 21));
 			Assert.That(drag.TopLeft, Is.EqualTo(new CPos(82, 41)));
 		}
 	}
