@@ -65,6 +65,48 @@ namespace OpenRA.Mods.YR.Tests
 		}
 
 		[Test]
+		public void AFingersStepsAreReadWithTheirPoints()
+		{
+			var steps = Loaded("tap PLACE_CONFIRM, tap PRODUCTION_PALETTE 30 24, tap-cell 80 40, drag-cell 80 40 83 37").ParsedSteps;
+
+			var kinds = new[] { InterfaceStepKind.Tap, InterfaceStepKind.Tap, InterfaceStepKind.TapCell, InterfaceStepKind.DragCell };
+			Assert.That(steps.Select(s => s.Kind), Is.EqualTo(kinds));
+			Assert.That(steps[0].Argument, Is.EqualTo("PLACE_CONFIRM"));
+			Assert.That(steps[0].Point, Is.Null);
+			Assert.That(steps[1].Argument, Is.EqualTo("PRODUCTION_PALETTE"));
+			Assert.That(steps[1].Point, Is.EqualTo(new int2(30, 24)));
+			Assert.That(steps[2].Point, Is.EqualTo(new int2(80, 40)));
+			Assert.That(steps[3].Point, Is.EqualTo(new int2(80, 40)));
+			Assert.That(steps[3].To, Is.EqualTo(new int2(83, 37)));
+			Assert.That(steps[3].Text, Is.EqualTo("drag-cell 80 40 83 37"));
+		}
+
+		[TestCase("tap PRODUCTION_PALETTE 30")]
+		[TestCase("tap PRODUCTION_PALETTE 30 24 1")]
+		public void ATapWithOneNumberOrMoreThanTwoIsRejected(string step)
+		{
+			Assert.That(() => Load(step), Throws.TypeOf<YamlException>().With.Message.Contains("if two numbers follow"));
+		}
+
+		[TestCase("tap-cell 80", "2 numbers")]
+		[TestCase("tap-cell 80 40 1", "2 numbers")]
+		[TestCase("drag-cell 80 40 83", "4 numbers")]
+		[TestCase("drag-cell 80 40 83 37 2", "4 numbers")]
+		public void ACellsStepWithTheWrongCountOfNumbersIsRejected(string step, string count)
+		{
+			Assert.That(() => Load(step), Throws.TypeOf<YamlException>().With.Message.Contains(count));
+		}
+
+		[TestCase("tap-cell 80 -1")]
+		[TestCase("tap-cell 80 forty")]
+		[TestCase("drag-cell 80 40 83 3.5")]
+		[TestCase("tap PRODUCTION_PALETTE -2 24")]
+		public void ANumberThatIsntWholeAndAtLeastZeroIsRejected(string step)
+		{
+			Assert.That(() => Load(step), Throws.TypeOf<YamlException>().With.Message.Contains("whole numbers of 0 or more"));
+		}
+
+		[Test]
 		public void AnEmptyListIsRejected()
 		{
 			Assert.That(() => Load(""), Throws.TypeOf<YamlException>().With.Message.Contains("empty"));

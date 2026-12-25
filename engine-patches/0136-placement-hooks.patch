@@ -1,0 +1,66 @@
+Lets a subclass of the building placement's order generator decide
+where the footprint stands and what a mouse input does, and lets a
+production palette make an order generator of its own (D-293).
+
+The placement's order generator puts the footprint under the mouse
+pointer and places it at the left button's press. On a touch screen a
+finger moves the pointer only while it is down, and its tap is that
+press, so a mod may want the footprint to stay where a drag left it
+and a button beside it to place it. The footprint's cell becomes a
+protected virtual property and the generator's handling of mouse
+input a virtual method, so that a subclass keeps its own footprint and
+still places it through the generator's rules. The production palette
+makes its placement's order generator in a protected virtual method,
+which a palette for such a screen overrides. Elsewhere nothing changes.
+
+diff -ruN a/OpenRA.Mods.Common/Orders/PlaceBuildingOrderGenerator.cs b/OpenRA.Mods.Common/Orders/PlaceBuildingOrderGenerator.cs
+--- a/OpenRA.Mods.Common/Orders/PlaceBuildingOrderGenerator.cs
++++ b/OpenRA.Mods.Common/Orders/PlaceBuildingOrderGenerator.cs
+@@ -126,7 +126,7 @@
+ 			return cell;
+ 		}
+ 
+-		public IEnumerable<Order> Order(World world, CPos cell, int2 worldPixel, MouseInput mi)
++		public virtual IEnumerable<Order> Order(World world, CPos cell, int2 worldPixel, MouseInput mi)
+ 		{
+ 			if ((mi.Button == MouseButton.Left && mi.Event == MouseInputEvent.Down) || (mi.Button == MouseButton.Right && mi.Event == MouseInputEvent.Up))
+ 			{
+@@ -148,7 +148,7 @@
+ 			return Enumerable.Empty<Order>();
+ 		}
+ 
+-		CPos TopLeft
++		protected virtual CPos TopLeft
+ 		{
+ 			get
+ 			{
+diff -ruN a/OpenRA.Mods.Common/Widgets/ProductionPaletteWidget.cs b/OpenRA.Mods.Common/Widgets/ProductionPaletteWidget.cs
+--- a/OpenRA.Mods.Common/Widgets/ProductionPaletteWidget.cs
++++ b/OpenRA.Mods.Common/Widgets/ProductionPaletteWidget.cs
+@@ -19,6 +19,7 @@
+ using OpenRA.Mods.Common.Traits;
+ using OpenRA.Mods.Common.Traits.Render;
+ using OpenRA.Network;
++using OpenRA.Orders;
+ using OpenRA.Primitives;
+ using OpenRA.Widgets;
+ 
+@@ -302,11 +303,17 @@
+ 
+ 			if (item.Done && actor.HasTraitInfo<BuildingInfo>())
+ 			{
+-				World.OrderGenerator = new PlaceBuildingOrderGenerator(CurrentQueue, item.Item, worldRenderer);
++				World.OrderGenerator = CreatePlaceBuildingOrderGenerator(CurrentQueue, item.Item);
+ 				return true;
+ 			}
+ 
+ 			return false;
++		}
++
++		/// <summary>Makes the order generator that places a building which the queue has finished.</summary>
++		protected virtual IOrderGenerator CreatePlaceBuildingOrderGenerator(ProductionQueue queue, string actor)
++		{
++			return new PlaceBuildingOrderGenerator(queue, actor, worldRenderer);
+ 		}
+ 
+ 		public void PickUpCompletedBuilding()

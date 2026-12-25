@@ -157,12 +157,17 @@ patch 0136 (D-293) lets a subclass decide where the footprint stands and what th
   among them, to the engine's. `Confirm` passes the engine's `Order` a left press at the footprint and issues what
   that returns, so the check mark places through the engine's own code; `Cancel` ends the placing.
 - `TouchProductionPaletteWidget` creates it. The touch HUD's palette is one, so only the touch layout places this way.
-- `PlacementButtonsLogic`, on a container of the touch controls (`touch.yaml`), shows the two buttons while the
-  world's order generator is a touch one, and places them at each tick from the screen points of the footprint's
-  cells: each cell's top and bottom corners.
+- `PlacementButtonsWidget`, a container of the touch controls (`touch.yaml`), shows the two buttons while the
+  world's order generator is a touch one and places them at each frame, before they are drawn, from the screen points
+  of the footprint's cells: each cell's top and bottom corners. The UI's ticks, 25 a second, would leave them behind
+  a drag or a pan. It finds its buttons by their ids once they are first placed: the widget loader adds a child
+  before it reads the child's id.
 - `PlacementButtonLayout`, pure: the lowest and the highest of an outline's points, where a tie takes the middle of
   the tied, and the two buttons' rectangles from them and the screen.
 - `MarkButtonWidget`, a button that draws a check mark or an X with lines over its art.
+
+A tap puts a cell under the finger only if the engine finds the right cell under a point: engine patch 0137 (D-296)
+mends its search on isometric maps, which gave the cell below for a quarter of every cell, its middle included.
 
 ## Main menu 2 (M13f2)
 
@@ -270,7 +275,7 @@ static class PlacementButtonLayout
 	public static (Rectangle Cancel, Rectangle Confirm) Place(int2 lowest, int2 highest, Rectangle area,
 		int size, int gap, int spacing);
 }
-class PlacementButtonsLogic : ChromeLogic       // PLACE_CANCEL, PLACE_CONFIRM
+class PlacementButtonsWidget : Widget          // PLACE_CANCEL, PLACE_CONFIRM
 class MarkButtonWidget : ButtonWidget           // Mark: Check or Cross
 class TouchMenuLogic : ChromeLogic, INotifyRelayout
 sealed class WaitingGame { public string SavePath; public MapPreview Map; public bool IsMission; }
@@ -299,8 +304,9 @@ M13f2's:
 - **NUnit:** the buttons' rectangles below the outline, above it where the screen ends, kept inside the screen at
   the sides, and the lowest and highest points of an outline with ties; the new interface steps' parsing; the menu's
   entries closing up; the waiting game's save that can't be read, or whose map has gone, forgotten with its mark.
-- **Interface steps** that press as a finger does, through the UI's input: `tap <widget id> [<x>,<y>]`, at a point of
-  a widget, its centre by default; `tap-cell <x>,<y>` and `drag-cell <x>,<y> <x>,<y>`, on the world at map cells.
+- **Interface steps** that press as a finger does, through the UI's input: `tap <widget id> [<x> <y>]`, at a point of
+  a widget, its centre by default; `tap-cell <x> <y>` and `drag-cell <x> <y> <x> <y>`, on the world at map cells. The
+  numbers take spaces, as a map's list of steps is split at its commas.
 - **A drawn test map, `touch-placing`,** at the three screens' sizes: a tap on a ready card puts the outline at the
   middle; a drag moves it, the buttons with it; the X cancels; a tap puts the lowest cell where it touched; the check
   mark on taken ground places nothing and leaves the placing on; on open ground it places the building, whose cell

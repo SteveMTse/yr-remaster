@@ -287,8 +287,9 @@ Container@TOUCH_HUD:
 											X: 6
 											Y: 4
 											ImageCollection: production-icons
-				# Right of the tabs, or of the button that opens them, up to the next row's button.
-				ProductionPalette@PRODUCTION_PALETTE:
+				# Right of the tabs, or of the button that opens them, up to the next row's button. A building that it has finished
+				# is placed by drag, then confirm (D-293).
+				TouchProductionPalette@PRODUCTION_PALETTE:
 					X: 16 + 308 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 					Y: (PARENT_HEIGHT - HEIGHT) / 2
 					Width: PARENT_WIDTH - 40 - 452 * (WINDOW_HEIGHT >= 600) - 176 * (WINDOW_HEIGHT < 600)

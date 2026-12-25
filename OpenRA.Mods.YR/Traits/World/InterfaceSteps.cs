@@ -12,13 +12,15 @@
 using System;
 using System.IO;
 using System.Linq;
+using OpenRA.Graphics;
 using OpenRA.Mods.Common.Widgets;
+using OpenRA.Primitives;
 using OpenRA.Traits;
 using OpenRA.Widgets;
 
 namespace OpenRA.Mods.YR.Traits
 {
-	public enum InterfaceStepKind { Click, Hidden, Disabled, Wait, Picture }
+	public enum InterfaceStepKind { Click, Hidden, Disabled, Wait, Picture, Tap, TapCell, DragCell }
 
 	public readonly struct InterfaceStep
 	{
@@ -28,15 +30,24 @@ namespace OpenRA.Mods.YR.Traits
 		public readonly string Argument;
 		public readonly int Milliseconds;
 
+		// A tap's point in its widget, null for the widget's centre; or the map cell that a tap or a drag starts at.
+		public readonly int2? Point;
+
+		// The map cell that a drag ends at.
+		public readonly int2? To;
+
 		// The step as the map writes it, which the error of a step that can't be taken names.
 		public readonly string Text;
 
-		public InterfaceStep(InterfaceStepKind kind, string argument, string text, int milliseconds = 0)
+		public InterfaceStep(InterfaceStepKind kind, string argument, string text, int milliseconds = 0,
+			int2? point = null, int2? to = null)
 		{
 			Kind = kind;
 			Argument = argument;
 			Text = text;
 			Milliseconds = milliseconds;
+			Point = point;
+			To = to;
 		}
 	}
 
@@ -56,7 +67,11 @@ namespace OpenRA.Mods.YR.Traits
 			"widget of that id that isn't on screen, \"disabled <widget id>\" a button on screen that can't be clicked.",
 			"\"wait <milliseconds>\" waits, and",
 			"\"picture <name>\" saves the last drawn frame to Captures/Interface/<name>.png in the support folder and waits",
-			"until the file appears. A picture right after a click shows the frame before it: wait in between.")]
+			"until the file appears. A picture right after a click shows the frame before it: wait in between.",
+			"These press as a finger does, through the interface's input, so whatever is on top at the point takes them:",
+			"\"tap <widget id> [<x> <y>]\" taps a widget on screen at a point from its top left corner, its centre where none",
+			"is given; \"tap-cell <x> <y>\" taps the map at a cell's centre, and \"drag-cell <x> <y> <x> <y>\" drags one",
+			"finger from a cell's centre to another's. A cell must be on the screen.")]
 		public readonly string[] Steps = Array.Empty<string>();
 
 		// Parsed once, as the rules load.
@@ -90,6 +105,22 @@ namespace OpenRA.Mods.YR.Traits
 			var argument = parts[1];
 			switch (parts[0])
 			{
+				case "tap":
+					var tap = argument.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+					if (tap.Length == 1)
+						return new InterfaceStep(InterfaceStepKind.Tap, tap[0], text);
+
+					if (tap.Length != 3)
+						throw new YamlException($"InterfaceSteps: step `{step}` taps a widget, at a point in it if two numbers follow.");
+
+					return new InterfaceStep(InterfaceStepKind.Tap, tap[0], text, point: Point(step, tap[1], tap[2]));
+				case "tap-cell":
+					var cell = Numbers(step, argument, 2);
+					return new InterfaceStep(InterfaceStepKind.TapCell, argument, text, point: Point(step, cell[0], cell[1]));
+				case "drag-cell":
+					var cells = Numbers(step, argument, 4);
+					return new InterfaceStep(InterfaceStepKind.DragCell, argument, text,
+						point: Point(step, cells[0], cells[1]), to: Point(step, cells[2], cells[3]));
 				case "click":
 					return new InterfaceStep(InterfaceStepKind.Click, argument, text);
 				case "hidden":
@@ -108,22 +139,50 @@ namespace OpenRA.Mods.YR.Traits
 
 					return new InterfaceStep(InterfaceStepKind.Picture, argument, text);
 				default:
-					throw new YamlException($"InterfaceSteps: step `{step}` is none of click, hidden, disabled, wait and picture.");
+					throw new YamlException(
+						$"InterfaceSteps: step `{step}` is none of click, hidden, disabled, wait, picture, tap, tap-cell and drag-cell.");
 			}
+		}
+
+		static string[] Numbers(string step, string argument, int count)
+		{
+			var numbers = argument.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+			if (numbers.Length != count)
+				throw new YamlException($"InterfaceSteps: step `{step}` needs {count} numbers.");
+
+			return numbers;
+		}
+
+		// Points within a widget and cells of a map both start at 0.
+		static int2 Point(string step, string x, string y)
+		{
+			if (!Exts.TryParseInt32Invariant(x, out var px) || !Exts.TryParseInt32Invariant(y, out var py) || px < 0 || py < 0)
+				throw new YamlException($"InterfaceSteps: step `{step}` needs whole numbers of 0 or more.");
+
+			return new int2(px, py);
 		}
 	}
 
 	// A drawn run checks what a player sees and clicks, which a map's script can't reach: it runs inside the world, whose
 	// ticks stop while a menu pauses the game, and has no access to the interface.
-	public class InterfaceSteps : ITick
+	public class InterfaceSteps : ITick, IWorldLoaded
 	{
+		// The moves that a step's drag gives between its two cells, as a finger's does at each frame.
+		const int DragMoves = 8;
+
 		readonly InterfaceStepsInfo info;
 		readonly string directory;
+		WorldRenderer worldRenderer;
 
 		public InterfaceSteps(InterfaceStepsInfo info)
 		{
 			this.info = info;
 			directory = Path.Combine(Platform.SupportDir, "Captures", "Interface");
+		}
+
+		void IWorldLoaded.WorldLoaded(World w, WorldRenderer wr)
+		{
+			worldRenderer = wr;
 		}
 
 		void ITick.Tick(Actor self)
@@ -202,7 +261,62 @@ namespace OpenRA.Mods.YR.Traits
 						throw Failed(index, "found the button clickable");
 
 					break;
+				case InterfaceStepKind.Tap:
+					Tap(PointInWidget(index));
+					break;
+				case InterfaceStepKind.TapCell:
+					Tap(CellOnScreen(index, step.Point.Value));
+					break;
+				case InterfaceStepKind.DragCell:
+					Drag(CellOnScreen(index, step.Point.Value), CellOnScreen(index, step.To.Value));
+					break;
 			}
+		}
+
+		int2 PointInWidget(int index)
+		{
+			var step = info.ParsedSteps[index];
+			var widget = FindOnScreen(Ui.Root, step.Argument) ?? throw Failed(index, "found no widget of that id on screen");
+			var bounds = widget.RenderBounds;
+			var point = bounds.Location + (step.Point ?? new int2(bounds.Width / 2, bounds.Height / 2));
+			if (!bounds.Contains(point))
+				throw Failed(index, $"found the point outside the widget, which is {bounds.Width} by {bounds.Height}");
+
+			return point;
+		}
+
+		int2 CellOnScreen(int index, int2 cell)
+		{
+			var centre = worldRenderer.ScreenPxPosition(worldRenderer.World.Map.CenterOfCell(new CPos(cell.X, cell.Y)));
+			var point = worldRenderer.Viewport.WorldToViewPx(centre);
+			if (!new Rectangle(int2.Zero, Game.Renderer.Resolution).Contains(point))
+				throw Failed(index, $"found the cell {cell.X} {cell.Y} off the screen");
+
+			return point;
+		}
+
+		// As the touch screen's recognizer gives a tap: the pointer moves to it, then the left button goes down and up.
+		static void Tap(int2 point)
+		{
+			Ui.HandleInput(new MouseInput(MouseInputEvent.Move, MouseButton.None, point, int2.Zero, Modifiers.None, 0));
+			Ui.HandleInput(new MouseInput(MouseInputEvent.Down, MouseButton.Left, point, int2.Zero, Modifiers.None, 1));
+			Ui.HandleInput(new MouseInput(MouseInputEvent.Up, MouseButton.Left, point, int2.Zero, Modifiers.None, 1));
+		}
+
+		// As it gives a drag: the left button goes down where the finger did, moves held, and goes up where it lifts.
+		static void Drag(int2 from, int2 to)
+		{
+			Ui.HandleInput(new MouseInput(MouseInputEvent.Move, MouseButton.None, from, int2.Zero, Modifiers.None, 0));
+			Ui.HandleInput(new MouseInput(MouseInputEvent.Down, MouseButton.Left, from, int2.Zero, Modifiers.None, 1));
+			var last = from;
+			for (var move = 1; move <= DragMoves; move++)
+			{
+				var point = from + (to - from) * move / DragMoves;
+				Ui.HandleInput(new MouseInput(MouseInputEvent.Move, MouseButton.Left, point, point - last, Modifiers.None, 0));
+				last = point;
+			}
+
+			Ui.HandleInput(new MouseInput(MouseInputEvent.Up, MouseButton.Left, to, int2.Zero, Modifiers.None, 1));
 		}
 
 		ButtonWidget ButtonOnScreen(int index)
