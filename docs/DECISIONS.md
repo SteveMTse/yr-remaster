@@ -2828,6 +2828,19 @@ Consequences: aircraft cast their shadows under them; ground models look as befo
 darken each other, as each one darkens what is below it: eight airships on top of one another cast a shadow
 close to black.
 
+## D-265 — A model's sprite and its shadow's share a sheet (2026-12-24, M11e)
+Context: with a dozen voxel models on the screen a dark box covered the first airship drawn, and a unit lost its
+shadow. The model renderer allocates a model's sprite and then its shadow's from the frame's sheets, and renders
+both while the sheet of the sprite is bound. When the shadow's sprite started a new sheet, the shadow was drawn
+into the old one at the place that it has in the new one: over the models drawn first there. At a Retina
+display's scale a dozen airships fill a sheet of the default size, so the play-test's airship groups met it.
+Decision: engine patch 0124 gives the sprite a place beside its shadow when the shadow starts a new sheet. The
+render-parity map's last capture, eleven airships and two tanks, showed the box before the patch and shows none
+with it.
+Rejected: rendering each pass while its own sheet is bound, which would bind a sheet twice in a frame, where
+binding a sheet clears it; a larger sheet, which only moves the number of models that meets it.
+Consequences: the old sheet keeps an unused place for the sprite until the frame ends.
+
 ## D-139 — A garrisoned building lets its soldiers in itself (2026-12-20, M5)
 Context: the original's soldiers walk into civilian buildings, which become theirs, fire from
 them in turn, and leave them neutral again. The engine boards passengers only into allied
