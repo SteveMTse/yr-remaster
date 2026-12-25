@@ -19,10 +19,8 @@ namespace OpenRA.Mods.YR.Orders
 {
 	/// <summary>
 	/// Places a building by drag, then confirm (docs/design/ios-layouts.md, D-293): the footprint stays where a finger's
-	/// drag or tap left it, and the touch HUD's check mark places it through the engine's own placing. A finger's drag
-	/// moves it by as many cells as the finger moves, wherever the finger went down, and a tap outside it puts its lowest
-	/// cell on the screen where the finger touched. The buttons and the taps keep the first variant's footprint: yr's
-	/// buildings have no variants.
+	/// drag or tap left it (FootprintDrag), and the touch HUD's check mark places it through the engine's own placing.
+	/// The buttons and the taps keep the first variant's footprint: yr's buildings have no variants.
 	/// </summary>
 	public class TouchPlaceBuildingOrderGenerator : PlaceBuildingOrderGenerator
 	{
@@ -31,13 +29,7 @@ namespace OpenRA.Mods.YR.Orders
 
 		// From the footprint's top left cell to the cell drawn lowest on the screen, which a tap puts under the finger.
 		readonly CVec toLowestCell;
-
-		CPos topLeft;
-
-		// The cell where the finger that moves the footprint went down and the footprint's cell then, while it is down.
-		CPos? pressCell;
-		CPos topLeftAtPress;
-		bool dragged;
+		readonly FootprintDrag drag;
 
 		public TouchPlaceBuildingOrderGenerator(ProductionQueue queue, string name, WorldRenderer worldRenderer)
 			: base(queue, name, worldRenderer)
@@ -46,14 +38,15 @@ namespace OpenRA.Mods.YR.Orders
 			building = world.Map.Rules.Actors[name].TraitInfo<BuildingInfo>();
 
 			var middle = world.Map.CellContaining(worldRenderer.Viewport.CenterPosition);
-			topLeft = middle - new CVec(building.Dimensions.X / 2, building.Dimensions.Y / 2);
+			var topLeft = middle - new CVec(building.Dimensions.X / 2, building.Dimensions.Y / 2);
 			toLowestCell = LowestCell(worldRenderer, building, topLeft) - topLeft;
+			drag = new FootprintDrag(topLeft);
 		}
 
 		/// <summary>The cells that the footprint stands on.</summary>
-		public IEnumerable<CPos> Footprint => building.Tiles(topLeft);
+		public IEnumerable<CPos> Footprint => building.Tiles(drag.TopLeft);
 
-		protected override CPos TopLeft => topLeft;
+		protected override CPos TopLeft => drag.TopLeft;
 
 		public override IEnumerable<Order> Order(World world, CPos cell, int2 worldPixel, MouseInput mi)
 		{
@@ -64,22 +57,13 @@ namespace OpenRA.Mods.YR.Orders
 			switch (mi.Event)
 			{
 				case MouseInputEvent.Down:
-					pressCell = cell;
-					topLeftAtPress = topLeft;
-					dragged = false;
+					drag.Down(cell, mi.Location);
 					break;
-
-				// A press that another widget took, and a release that it took, leave no finger here to follow.
-				case MouseInputEvent.Move when pressCell.HasValue:
-					topLeft = topLeftAtPress + (cell - pressCell.Value);
-					dragged |= cell != pressCell.Value;
+				case MouseInputEvent.Move:
+					drag.Move(cell, mi.Location, mi.Delta);
 					break;
-
-				case MouseInputEvent.Up when pressCell.HasValue:
-					if (!dragged && !Footprint.Contains(cell))
-						topLeft = cell - toLowestCell;
-
-					pressCell = null;
+				case MouseInputEvent.Up:
+					drag.Up(cell, mi.Location, Footprint, toLowestCell);
 					break;
 			}
 
@@ -94,7 +78,7 @@ namespace OpenRA.Mods.YR.Orders
 		{
 			// A keyboard's Shift places a single segment of a wall, as the outline shows it while Shift is held.
 			var press = new MouseInput(MouseInputEvent.Down, MouseButton.Left, int2.Zero, int2.Zero, Game.GetModifierKeys(), 1);
-			var orders = base.Order(world, topLeft, int2.Zero, press).ToArray();
+			var orders = base.Order(world, drag.TopLeft, int2.Zero, press).ToArray();
 			orders.PlayVoiceForOrders();
 			foreach (var order in orders)
 				world.IssueOrder(order);
