@@ -131,6 +131,8 @@
 ^Infantry:
 	Inherits@industrialplant: ^IndustrialPlantDiscount
 	Inherits@erasable: ^Erasable
+	# The original's guard area (docs/design/original-commands.md).
+	AreaGuard:
 	# The share of a hit that a soldier takes lying down. The import names one of these for each weapon, and refuses
 	# a share that isn't among them (docs/design/blasts.md, D-149).
 	TakeCover:
@@ -272,6 +274,8 @@ ccomand:
 	Inherits@industrialplant: ^IndustrialPlantDiscount
 	Inherits@erasable: ^Erasable
 	Inherits@berserk: ^Berserkable
+	# The original's guard area (docs/design/original-commands.md).
+	AreaGuard:
 	# Its owner may send it into a grinder of theirs (docs/design/grinder.md).
 	Grindable:
 	# Every vehicle is in the crush class omnicrushable, which only the battle fortress's locomotor crushes; the
@@ -296,6 +300,8 @@ ccomand:
 	Inherits@industrialplant: ^IndustrialPlantDiscount
 	Inherits@erasable: ^Erasable
 	Inherits@berserk: ^Berserkable
+	# The original's guard area (docs/design/original-commands.md).
+	AreaGuard:
 	-Repairable:
 	RepairableNear:
 		Voice: Move

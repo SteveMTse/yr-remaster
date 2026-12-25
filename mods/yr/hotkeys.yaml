@@ -15,3 +15,53 @@ MainMenuQuit: Q Meta
 	Description: hotkey-description-main-menu-quit
 	Types: MainMenu
 	Contexts: menu
+
+# The original's key layout is the default (docs/design/original-commands.md): its keys override the engine's and
+# upstream ra2's definitions of the same commands, so the hotkeys panel's reset gives back the original's key. A command
+# of the engine's whose key the original gives to another loses its key (UNKNOWN). hotkey-layouts.yaml lists the engine's
+# keys for the same commands, which the panel's Key layout dropdown sets.
+Deploy: D
+
+Guard: F
+
+Scatter: X
+
+SelectAllUnits: P
+
+SelectUnitsByType: T
+
+Sell: L
+
+Repair: K
+
+ToggleMute: UNKNOWN
+
+CycleHarvesters: UNKNOWN
+
+ProductionTypeBuilding: Q
+
+ProductionTypeDefense: W
+
+ProductionTypeInfantry: E
+
+ProductionTypeVehicle: R
+
+NextUnit: N
+	Description: hotkey-description-next-unit
+	Types: World
+	Contexts: player
+
+PreviousUnit: M
+	Description: hotkey-description-previous-unit
+	Types: World
+	Contexts: player
+
+GuardArea: G
+	Description: hotkey-description-guard-area
+	Types: Unit
+	Contexts: player
+
+WaypointMode: Z
+	Description: hotkey-description-waypoint-mode
+	Types: Unit
+	Contexts: player

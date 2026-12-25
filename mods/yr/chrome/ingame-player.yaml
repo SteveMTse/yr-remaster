@@ -251,6 +251,7 @@ Container@CLASSIC_HUD:
 							ImageCollection: command-icons
 							ImageName: stop
 				Button@QUEUE_ORDERS:
+					Key: WaypointMode
 					X: 235 * (WINDOW_HEIGHT >= 600)
 					Y: 308 * (WINDOW_HEIGHT < 600)
 					Width: 35 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)

@@ -11,6 +11,7 @@
 
 using Eluant;
 using OpenRA.Mods.Common.Traits;
+using OpenRA.Mods.YR.Traits;
 using OpenRA.Scripting;
 using OpenRA.Traits;
 
@@ -96,6 +97,18 @@ namespace OpenRA.Mods.YR.Scripting
 		{
 			var order = new Order("Guard", Self, Target.FromActor(target), false);
 			if (!Self.AcceptsOrder(order.OrderString))
+				return false;
+
+			Self.ResolveOrder(order);
+			return true;
+		}
+
+		[Desc("Gives this actor the order that the original's guard area key gives, to guard the given cell, resolved as",
+			"the world resolves a player's order. False, giving nothing, when the actor refuses the order or can't guard.")]
+		public bool OrderGuardArea(CPos cell)
+		{
+			var order = new Order(AreaGuard.OrderName, Self, Target.FromCell(Self.World, cell), false);
+			if (!Self.Info.HasTraitInfo<AreaGuardInfo>() || !Self.AcceptsOrder(order.OrderString))
 				return false;
 
 			Self.ResolveOrder(order);
