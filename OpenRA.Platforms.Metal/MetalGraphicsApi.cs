@@ -27,8 +27,14 @@ namespace OpenRA.Platforms.Metal
 		// Metal has no OpenGL profile, so the display settings grey out the choice.
 		public GLProfile[] SupportedProfiles => Array.Empty<GLProfile>();
 
-		// Metal needs nothing before SDL starts.
-		public void Initialize() { }
+		// SDL 2 turns a trackpad's glide off for the whole app as it starts, and AppKit reads that setting as the
+		// app's first scroll comes, which may be while SDL makes the window, so a Mac turns the glide back on before
+		// SDL starts (D-266).
+		public void Initialize()
+		{
+			if (OperatingSystem.IsMacOS())
+				NativeMethods.AllowTrackpadGlides();
+		}
 
 		// SDL 2 takes text from the start of its video on a desktop, and a Mac's window that became key while it did would
 		// bring up macOS's input UI at once, so a Mac's window takes text only while a widget has the keyboard's focus

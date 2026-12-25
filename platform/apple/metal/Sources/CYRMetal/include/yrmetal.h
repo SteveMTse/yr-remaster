@@ -173,8 +173,13 @@ void yrm_present(yrm_context *context);
 // engine asks before UIKit's first; zero on a Mac and without a window. NULL out-pointers are skipped.
 void yrm_window_safe_area(yrm_context *context, float *top, float *left, float *bottom, float *right);
 
-// A trackpad's gestures in the game's window, on a Mac. Watching takes a trackpad's scrolls and pinches out of
-// AppKit's queue before SDL sees them, and keeps them, the newest 1024 at most, until taking copies the oldest
+// Lets a trackpad's glide, the scrolls that go on after the fingers leave it, reach the game on a Mac. SDL 2 turns it
+// off for the whole app as it starts, and AppKit reads that setting once, as the app's first scroll comes, which may
+// be while SDL makes the window; so this comes before SDL starts. It does nothing on iOS.
+void yrm_allow_trackpad_glides(void);
+
+// A trackpad's gestures in the game's window, on a Mac. Watching takes a trackpad's scrolls and pinches as AppKit
+// dispatches them, before SDL sees them, and keeps them, the newest 1024 at most, until taking copies the oldest
 // `capacity` into `gestures` and returns how many it copied. A mouse wheel's steps, which have no distance, still go
 // to SDL. Watching lasts as long as the context; it returns false on iOS and without a window.
 bool yrm_window_watch_gestures(yrm_context *context);

@@ -109,4 +109,21 @@ final class PointerGestureMonitor {
 		return nil
 	}
 }
+
+/// A trackpad's glide: the scrolls that go on after the fingers leave it.
+enum TrackpadGlide {
+	/// The user default by which an app tells AppKit that it takes a glide's scrolls.
+	static let defaultName = "AppleMomentumScrollSupported"
+
+	/// Lets a glide's scrolls reach the app. SDL 2 registers `defaultName` off as it starts, and AppKit then drops a
+	/// glide's scrolls as the app takes them from its queue, before any monitor sees them. AppKit reads the default
+	/// once, as the app's first scroll comes, which may be while SDL makes the window, before there is a monitor. Set
+	/// in the argument domain, which comes before the registration domain and is never written to disk, the default
+	/// holds whether SDL registers its own before or after.
+	static func allow() {
+		var arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+		arguments[defaultName] = true
+		UserDefaults.standard.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
+	}
+}
 #endif

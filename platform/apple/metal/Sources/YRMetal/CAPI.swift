@@ -119,6 +119,14 @@ private func drained<Result>(_ body: () throws -> Result) rethrows -> Result {
 	}
 }
 
+@c @implementation public func yrm_allow_trackpad_glides() {
+	drained {
+		#if os(macOS)
+		TrackpadGlide.allow()
+		#endif
+	}
+}
+
 @c @implementation public func yrm_window_watch_gestures(_ context: OpaquePointer?) -> Bool {
 	return drained {
 		Handle.object(context, as: Context.self)?.watchGestures() ?? false

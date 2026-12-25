@@ -131,6 +131,99 @@ private func hiddenWindow() -> NSWindow {
 	#expect(distances(takenFrom: monitor) == [4])
 }
 
+/// What a process of its own tells its test of a swipe's and its glide's scrolls (`glideOutcome()`).
+private enum GlideOutcome {
+	/// Every scroll of the swipe and of its glide reached the monitor.
+	static let reached: CInt = 0
+	/// The swipe's scrolls reached it, and none of the glide's.
+	static let dropped: CInt = 3
+	/// Anything else: the scrolls weren't posted or taken as the test means them to be.
+	static let unexpected: CInt = 4
+}
+
+/// Posts a swipe and its glide, three scrolls each, into the app's queue, takes them out as SDL's pump does, for two
+/// seconds at most, and says which reached a monitor of the game's window. AppKit reads the glide's default once in a
+/// process, as the first scroll comes, so only a process of its own, an exit test's, can call this.
+@MainActor
+private func glideOutcome() -> CInt {
+	let app = NSApplication.shared
+	let window = hiddenWindow()
+	let monitor = PointerGestureMonitor(window: window) { _ in window }
+	let phases: [(scroll: Int64, momentum: Int64)] = [(1, 0), (2, 0), (4, 0), (0, 1), (0, 2), (0, 3)]
+	for phase in phases {
+		guard let event = try? scrollEvent(.pixel, x: 0, y: 4, phase: phase.scroll, momentum: phase.momentum) else {
+			return GlideOutcome.unexpected
+		}
+
+		app.postEvent(event, atStart: false)
+	}
+
+	let deadline = Date(timeIntervalSinceNow: 2)
+	while Date() < deadline,
+		let event = app.nextEvent(matching: .any, until: Date(timeIntervalSinceNow: 0.2), inMode: .default,
+			dequeue: true) {
+		app.sendEvent(event)
+	}
+
+	var buffer = Array(repeating: scroll(0), count: phases.count + 1)
+	let taken = buffer.withUnsafeMutableBufferPointer { monitor.take(into: $0.baseAddress!, capacity: $0.count) }
+	let glides = buffer.prefix(taken).filter { $0.momentum_phase != 0 }.count
+	switch (taken - glides, glides) {
+	case (3, 3):
+		return GlideOutcome.reached
+	case (3, 0):
+		return GlideOutcome.dropped
+	default:
+		return GlideOutcome.unexpected
+	}
+}
+
+/// SDL 2 registers the glide's default off as it starts, and AppKit then drops a glide's scrolls before any monitor
+/// sees them, so that the game's view stopped where the fingers left it.
+@Test func aGlideIsDroppedOnceSDLTurnsItOff() async {
+	await #expect(processExitsWith: .exitCode(GlideOutcome.dropped)) {
+		exit(await MainActor.run {
+			UserDefaults.standard.register(defaults: [TrackpadGlide.defaultName: false])
+			// A default above the registration domain, such as a global one, would hide what SDL's does.
+			guard !UserDefaults.standard.bool(forKey: TrackpadGlide.defaultName) else {
+				return GlideOutcome.unexpected
+			}
+
+			return glideOutcome()
+		})
+	}
+}
+
+/// Turning the glide on brings its scrolls back to the monitor, whether SDL registers its default before or after.
+@Test func turningTheGlideOnBringsItBackWhicheverComesFirst() async {
+	await #expect(processExitsWith: .exitCode(GlideOutcome.reached)) {
+		exit(await MainActor.run {
+			UserDefaults.standard.register(defaults: [TrackpadGlide.defaultName: false])
+			yrm_allow_trackpad_glides()
+			return glideOutcome()
+		})
+	}
+	await #expect(processExitsWith: .exitCode(GlideOutcome.reached)) {
+		exit(await MainActor.run {
+			yrm_allow_trackpad_glides()
+			UserDefaults.standard.register(defaults: [TrackpadGlide.defaultName: false])
+			return glideOutcome()
+		})
+	}
+}
+
+/// Turning the glide on keeps what the argument domain held, such as the process's launch arguments.
+@Test func turningTheGlideOnKeepsTheArguments() async {
+	await #expect(processExitsWith: .success) {
+		let defaults = UserDefaults.standard
+		var arguments = defaults.volatileDomain(forName: UserDefaults.argumentDomain)
+		arguments["YRMetalTestsArgument"] = "kept"
+		defaults.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
+		yrm_allow_trackpad_glides()
+		exit(defaults.string(forKey: "YRMetalTestsArgument") == "kept" ? EXIT_SUCCESS : EXIT_FAILURE)
+	}
+}
+
 /// A smooth-scrolling mouse wheel gives a distance without a phase, which no trackpad does; it goes on to SDL, which
 /// gives the engine its steps, as any mouse wheel's.
 @Test func aSmoothMouseWheelGoesOnToSDL() throws {

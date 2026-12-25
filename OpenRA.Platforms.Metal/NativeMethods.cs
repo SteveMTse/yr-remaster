@@ -121,6 +121,9 @@ namespace OpenRA.Platforms.Metal
 		public static extern void WindowSafeArea(IntPtr context, out float top, out float left, out float bottom,
 			out float right);
 
+		[DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "yrm_allow_trackpad_glides")]
+		public static extern void AllowTrackpadGlides();
+
 		[DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "yrm_window_watch_gestures")]
 		[return: MarshalAs(UnmanagedType.U1)]
 		public static extern bool WindowWatchGestures(IntPtr context);

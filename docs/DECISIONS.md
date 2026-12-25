@@ -2844,22 +2844,31 @@ Consequences: the old sheet keeps an unused place for the sprite until the frame
 ## D-266 — A trackpad's swipe moves the map by its distance, and a pinch zooms it (2026-12-25, M11e)
 Context: Wenbo's play-test found the Mac version hard to use with a trackpad. SDL 2 hands a trackpad's scroll to
 the engine as mouse-wheel steps, which the game's view zooms by, and drops the pinch, so a swipe zoomed the map,
-nothing moved it but its edges and the keys, and nothing pinched.
+nothing moved it but its edges and the keys, and nothing pinched. It also registers `AppleMomentumScrollSupported`
+off as it starts, by which AppKit drops the glide after a flick for the whole app.
 Decision: a local NSEvent monitor in the Metal library stops a trackpad's precise scrolls and pinches as AppKit
-dispatches them, before SDL sees them (`design/trackpad.md`); the Mac window turns them into the engine's input:
-a scroll carries its distance in the new `MouseInput.ScrollDistance` (engine patch 0125) and the wheel steps it
-has made for lists, a pinch gives wheel steps with the zoom modifier held. The mod's in-game view moves by the
+dispatches them, before SDL sees them (`design/trackpad.md`); the Mac window turns them into the engine's input: a
+scroll carries its distance in the new `MouseInput.ScrollDistance` (engine patch 0125) and the wheel steps it has
+made for lists, a pinch gives wheel steps with the zoom modifier held. The mod's in-game view moves by the
 distance times the UI's scale, as the engine converts the UI's units to the window's points, keeping parts of a
-pixel for the next move. A mouse wheel still zooms as before, a smooth-scrolling one too, whose scrolls come
-without phases and go on to SDL. The feel defaults,
-swipe to move, pinch to zoom, the system's scroll direction and AppKit's glide, are flagged for Wenbo to judge.
+pixel for the next move. Before SDL starts, the Metal platform sets the glide's default on in the argument domain,
+which comes before SDL's registration, whenever that comes, and is never written to disk; AppKit reads the default
+once, as the first scroll comes, which may be while SDL makes the window. A mouse wheel still zooms as before, a
+smooth-scrolling one too, whose scrolls come without phases and go on to SDL. The feel defaults, swipe to move,
+pinch to zoom, the system's scroll direction and AppKit's glide, are flagged for Wenbo to judge.
 Rejected: SDL's fractional wheel values, which come without phases, glide or pinch and can't tell a trackpad from
 a smooth wheel; a made-up middle-button drag, which the engine's default joystick scrolling turns into a speed;
 wheel steps alone, which drop the distance between steps; moving the engine's own view by the distance, which
-would grow the patch.
-Consequences: the map editor's view still zooms on a swipe; the engine's middle-button drag, which hands the view
-the UI's units as they are, moves the map less far than the pointer at a UI scale above one, where a swipe follows
-the fingers; the monitor works on the main thread only, which is the game's on a Mac.
+would grow the patch; for the glide, registering the default on, which loses whenever SDL registers later, the
+app's own domain, which is written to disk and outlives the game, a launch argument, which depends on how the game
+is started, and setting it as the monitor starts, after SDL's switch to the full screen has run AppKit's queue.
+Consequences: the map editor's view still zooms on a swipe, on through the glide; the engine's middle-button drag,
+which hands the view the UI's units as they are, moves the map less far than the pointer at a UI scale above one,
+where a swipe follows the fingers; the monitor works on the main thread only, which is the game's on a Mac; since
+the argument domain also comes before the app's and the global domain, neither `defaults write` nor a launch
+argument can turn the glide off in the game, which only a setting of its own could; and should Metal fail after
+that call, the OpenGL window that the engine falls back to keeps the glide without the monitor, so that a flick
+zooms on through it, as in the editor.
 
 ## D-139 — A garrisoned building lets its soldiers in itself (2026-12-20, M5)
 Context: the original's soldiers walk into civilian buildings, which become theirs, fire from
