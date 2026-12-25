@@ -28,3 +28,63 @@ menu-game-info =
     .options = Options
     .debug = Cheats
     .chat = Chat
+
+## mainmenu.yaml, PreviewMenuLogic: main menu 2, its entries and the kind, headline, detail and button of each one's
+## preview.
+button-preview-menu-continue = Continue
+label-preview-menu-continue-kicker = LAST GAME
+label-preview-menu-skirmish-saved = Skirmish, saved when you left it
+label-preview-menu-mission-saved = Mission, saved when you left it
+
+button-preview-menu-campaign = Campaign
+label-preview-menu-campaign-kicker = CAMPAIGN
+label-preview-menu-campaign-headline = Play the story missions
+label-preview-menu-campaign-detail = Choose any mission to start
+button-preview-menu-choose-mission = Choose a mission
+
+button-preview-menu-skirmish = Skirmish
+label-preview-menu-skirmish-kicker = SKIRMISH
+label-preview-menu-skirmish-headline = Against the computer
+label-preview-menu-skirmish-detail = Pick a map and your opponents
+button-preview-menu-set-up = Set up
+
+button-preview-menu-multiplayer = Multiplayer
+label-preview-menu-multiplayer-kicker = MULTIPLAYER
+label-preview-menu-multiplayer-headline = Play on your network
+label-preview-menu-multiplayer-detail = Find a game or host one
+button-preview-menu-find-games = Find games
+
+button-preview-menu-load = Load game
+label-preview-menu-load-kicker = LOAD GAME
+label-preview-menu-load-headline = Pick up a saved game
+label-preview-menu-load-detail = Every game you have saved
+button-preview-menu-open = Open
+
+button-preview-menu-replays = Replays
+label-preview-menu-replays-kicker = REPLAYS
+label-preview-menu-replays-headline = Watch past games
+label-preview-menu-replays-detail = Your recorded games
+button-preview-menu-watch = Watch
+
+button-preview-menu-settings = Settings
+label-preview-menu-settings-kicker = SETTINGS
+label-preview-menu-settings-headline = Display, sound and controls
+label-preview-menu-settings-detail = Kept for your next game
+
+button-preview-menu-extras = Extras
+label-preview-menu-extras-kicker = EXTRAS
+label-preview-menu-extras-headline = Music, credits and more
+label-preview-menu-extras-detail = Everything else, in one place
+button-preview-menu-music = Music
+button-preview-menu-credits = Credits
+button-preview-menu-new-map = New map
+button-preview-menu-edit-map = Edit a map
+button-preview-menu-asset-browser = Asset browser
+button-preview-menu-game-files = Game files
+
+button-preview-menu-quit = Quit
+label-preview-menu-quit-kicker = QUIT
+label-preview-menu-quit-headline = Leave the game
+label-preview-menu-quit-detail = Your settings are kept
+
+label-preview-menu-keys = Arrow keys to choose, Return to start

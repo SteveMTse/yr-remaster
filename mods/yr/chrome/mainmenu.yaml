@@ -1,15 +1,20 @@
-# common's chrome/mainmenu.yaml as of the engine's release-20250330, laid out again by the compact rule of D-279: a
-# screen under 600 of the UI's units high takes the iPhone's main menu, with larger buttons at the left edge, the news
-# at the bottom right, and no player profile, which covers the menu's first button there (docs/design/adaptive-ui.md).
-# On a screen under 670 wide, the closed screen of a foldable iPhone, the news is as wide as the room right of the
-# menu (D-287).
-# On a screen that isn't compact every widget stands where common has it. The layout expressions count a comparison as 1
-# where it holds and 0 where it doesn't, so `a * (WINDOW_HEIGHT >= 600) + b * (WINDOW_HEIGHT < 600)` is a on a screen
-# that isn't compact and b on one that is.
-# The frame stands at the window's edges, past the safe area that the menu keeps inside (D-285), and the menu's
-# FollowWindowLogic lays the UI out again as a foldable iPhone opens and closes (D-286).
+# common's chrome/mainmenu.yaml as of the engine's release-20250330, with main menu 2 in place of its menus
+# (docs/design/ios-layouts.md): a list of entries at the left and the chosen entry's preview at the right, on the Mac and
+# in the touch layout of iOS alike, where each layout lists its own entries (D-295). The classic menus stay, as common
+# lays them out, but hidden, for the handlers that MainMenuLogic gives their buttons, which the new menu's buttons click.
+# The news, the logo, the version under it and the player's profile are left out.
+# The layout expressions count a comparison as 1 where it holds and 0 where it doesn't. A screen under 600 of the UI's
+# units high is compact (D-279), and a compact screen under 700 wide, the closed screen of a foldable iPhone, is narrow
+# (D-287), so `a * (WINDOW_HEIGHT >= 600) + b * (WINDOW_HEIGHT < 600)` is a on a screen that isn't compact and b on one
+# that is.
+# The frame and the menu's dark ground stand at the window's edges, past the safe area that the menu keeps inside
+# (D-285), and the menu's FollowWindowLogic lays the UI out again as a foldable iPhone opens and closes (D-286).
 Container@MAINMENU:
-	Logic: MainMenuLogic, FollowWindowLogic
+	Logic: MainMenuLogic, PreviewMenuLogic, FollowWindowLogic
+		Spacing: 4
+		Gap: 16
+		MinTextWidth: 240
+		CompactHeadlineFont: MediumBold
 	Children:
 		LogicKeyListener@GLOBAL_KEYHANDLER:
 			Logic: MusicHotkeyLogic, ScreenshotHotkeyLogic, MuteHotkeyLogic
@@ -25,25 +30,11 @@ Container@MAINMENU:
 			Y: 0 - SAFE_INSET_TOP - 15
 			Width: WINDOW_WIDTH + SAFE_INSET_LEFT + SAFE_INSET_RIGHT + 30
 			Height: WINDOW_HEIGHT + SAFE_INSET_TOP + SAFE_INSET_BOTTOM + 30
-		Image@LOGO:
-			X: WINDOW_WIDTH - 296
-			Y: 30
-			ImageCollection: logos
-			ImageName: logo
-		Label@VERSION_LABEL:
-			Logic: VersionLabelLogic
-			X: WINDOW_WIDTH - 296
-			Y: 296 - 20
-			Width: 296 - 20
-			Height: 25
-			Align: Center
-			Font: Regular
-			Shadow: true
 		Container@MENUS:
-			X: (13 + (WINDOW_WIDTH - 522) / 4 - WIDTH / 2) * (WINDOW_HEIGHT >= 600) + 20 * (WINDOW_HEIGHT < 600)
+			X: 13 + (WINDOW_WIDTH - 522) / 4 - WIDTH / 2
 			Y: WINDOW_HEIGHT / 2 - HEIGHT / 2
 			Width: 200
-			Height: 320 * (WINDOW_HEIGHT >= 600) + 350 * (WINDOW_HEIGHT < 600)
+			Height: 320
 			Children:
 				Background@MAIN_MENU:
 					Width: PARENT_WIDTH
@@ -51,7 +42,7 @@ Container@MAINMENU:
 					Children:
 						Label@MAINMENU_LABEL_TITLE:
 							X: 0
-							Y: 22 * (WINDOW_HEIGHT >= 600) + 12 * (WINDOW_HEIGHT < 600)
+							Y: 22
 							Width: 200
 							Height: 30
 							Text: label-openra
@@ -59,44 +50,44 @@ Container@MAINMENU:
 							Font: Bold
 						Button@SINGLEPLAYER_BUTTON:
 							X: PARENT_WIDTH / 2 - WIDTH / 2
-							Y: 60 * (WINDOW_HEIGHT >= 600) + 50 * (WINDOW_HEIGHT < 600)
+							Y: 60
 							Width: 140
-							Height: 30 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Height: 30
 							Text: label-singleplayer-title
 							Font: Bold
 						Button@MULTIPLAYER_BUTTON:
 							X: PARENT_WIDTH / 2 - WIDTH / 2
-							Y: 100 * (WINDOW_HEIGHT >= 600) + 98 * (WINDOW_HEIGHT < 600)
+							Y: 100
 							Width: 140
-							Height: 30 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Height: 30
 							Text: label-multiplayer-title
 							Font: Bold
 						Button@SETTINGS_BUTTON:
 							X: PARENT_WIDTH / 2 - WIDTH / 2
-							Y: 140 * (WINDOW_HEIGHT >= 600) + 146 * (WINDOW_HEIGHT < 600)
+							Y: 140
 							Width: 140
-							Height: 30 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Height: 30
 							Text: button-settings-title
 							Font: Bold
 						Button@EXTRAS_BUTTON:
 							X: PARENT_WIDTH / 2 - WIDTH / 2
-							Y: 180 * (WINDOW_HEIGHT >= 600) + 194 * (WINDOW_HEIGHT < 600)
+							Y: 180
 							Width: 140
-							Height: 30 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Height: 30
 							Text: button-extras-title
 							Font: Bold
 						Button@CONTENT_BUTTON:
 							X: PARENT_WIDTH / 2 - WIDTH / 2
-							Y: 220 * (WINDOW_HEIGHT >= 600) + 242 * (WINDOW_HEIGHT < 600)
+							Y: 220
 							Width: 140
-							Height: 30 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Height: 30
 							Text: button-main-menu-content
 							Font: Bold
 						Button@QUIT_BUTTON:
 							X: PARENT_WIDTH / 2 - WIDTH / 2
-							Y: 260 * (WINDOW_HEIGHT >= 600) + 290 * (WINDOW_HEIGHT < 600)
+							Y: 260
 							Width: 140
-							Height: 30 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Height: 30
 							Text: button-quit
 							Font: Bold
 				Background@SINGLEPLAYER_MENU:
@@ -105,7 +96,7 @@ Container@MAINMENU:
 					Children:
 						Label@SINGLEPLAYER_MENU_TITLE:
 							X: 0
-							Y: 20 * (WINDOW_HEIGHT >= 600) + 12 * (WINDOW_HEIGHT < 600)
+							Y: 20
 							Width: 200
 							Height: 30
 							Text: label-singleplayer-title
@@ -113,31 +104,31 @@ Container@MAINMENU:
 							Font: Bold
 						Button@SKIRMISH_BUTTON:
 							X: PARENT_WIDTH / 2 - WIDTH / 2
-							Y: 60 * (WINDOW_HEIGHT >= 600) + 50 * (WINDOW_HEIGHT < 600)
+							Y: 60
 							Width: 140
-							Height: 30 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Height: 30
 							Text: button-singleplayer-menu-skirmish
 							Font: Bold
 						Button@MISSIONS_BUTTON:
 							X: PARENT_WIDTH / 2 - WIDTH / 2
-							Y: 100 * (WINDOW_HEIGHT >= 600) + 98 * (WINDOW_HEIGHT < 600)
+							Y: 100
 							Width: 140
-							Height: 30 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Height: 30
 							Text: label-missions-title
 							Font: Bold
 						Button@LOAD_BUTTON:
 							X: PARENT_WIDTH / 2 - WIDTH / 2
-							Y: 140 * (WINDOW_HEIGHT >= 600) + 146 * (WINDOW_HEIGHT < 600)
+							Y: 140
 							Width: 140
-							Height: 30 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Height: 30
 							Text: button-singleplayer-menu-load
 							Font: Bold
 						Button@BACK_BUTTON:
 							X: PARENT_WIDTH / 2 - WIDTH / 2
 							Key: escape
-							Y: 260 * (WINDOW_HEIGHT >= 600) + 290 * (WINDOW_HEIGHT < 600)
+							Y: 260
 							Width: 140
-							Height: 30 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Height: 30
 							Text: button-back
 							Font: Bold
 				Background@EXTRAS_MENU:
@@ -146,7 +137,7 @@ Container@MAINMENU:
 					Children:
 						Label@EXTRAS_MENU_TITLE:
 							X: 0
-							Y: 20 * (WINDOW_HEIGHT >= 600) + 12 * (WINDOW_HEIGHT < 600)
+							Y: 20
 							Width: 200
 							Height: 30
 							Text: button-extras-title
@@ -154,45 +145,45 @@ Container@MAINMENU:
 							Font: Bold
 						Button@REPLAYS_BUTTON:
 							X: PARENT_WIDTH / 2 - WIDTH / 2
-							Y: 60 * (WINDOW_HEIGHT >= 600) + 50 * (WINDOW_HEIGHT < 600)
+							Y: 60
 							Width: 140
-							Height: 30 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Height: 30
 							Text: button-extras-menu-replays
 							Font: Bold
 						Button@MUSIC_BUTTON:
 							X: PARENT_WIDTH / 2 - WIDTH / 2
-							Y: 100 * (WINDOW_HEIGHT >= 600) + 98 * (WINDOW_HEIGHT < 600)
+							Y: 100
 							Width: 140
-							Height: 30 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Height: 30
 							Text: label-music-title
 							Font: Bold
 						Button@MAP_EDITOR_BUTTON:
 							X: PARENT_WIDTH / 2 - WIDTH / 2
-							Y: 140 * (WINDOW_HEIGHT >= 600) + 146 * (WINDOW_HEIGHT < 600)
+							Y: 140
 							Width: 140
-							Height: 30 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Height: 30
 							Text: label-map-editor-title
 							Font: Bold
 						Button@ASSETBROWSER_BUTTON:
 							X: PARENT_WIDTH / 2 - WIDTH / 2
-							Y: 180 * (WINDOW_HEIGHT >= 600) + 194 * (WINDOW_HEIGHT < 600)
+							Y: 180
 							Width: 140
-							Height: 30 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Height: 30
 							Text: button-extras-menu-assetbrowser
 							Font: Bold
 						Button@CREDITS_BUTTON:
 							X: PARENT_WIDTH / 2 - WIDTH / 2
-							Y: 220 * (WINDOW_HEIGHT >= 600) + 242 * (WINDOW_HEIGHT < 600)
+							Y: 220
 							Width: 140
-							Height: 30 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Height: 30
 							Text: label-credits-title
 							Font: Bold
 						Button@BACK_BUTTON:
 							X: PARENT_WIDTH / 2 - WIDTH / 2
 							Key: escape
-							Y: 260 * (WINDOW_HEIGHT >= 600) + 290 * (WINDOW_HEIGHT < 600)
+							Y: 260
 							Width: 140
-							Height: 30 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Height: 30
 							Text: button-back
 							Font: Bold
 				Background@MAP_EDITOR_MENU:
@@ -201,7 +192,7 @@ Container@MAINMENU:
 					Children:
 						Label@MAP_EDITOR_MENU_TITLE:
 							X: 0
-							Y: 20 * (WINDOW_HEIGHT >= 600) + 12 * (WINDOW_HEIGHT < 600)
+							Y: 20
 							Width: 200
 							Height: 30
 							Text: label-map-editor-title
@@ -209,26 +200,313 @@ Container@MAINMENU:
 							Font: Bold
 						Button@NEW_MAP_BUTTON:
 							X: PARENT_WIDTH / 2 - WIDTH / 2
-							Y: 60 * (WINDOW_HEIGHT >= 600) + 50 * (WINDOW_HEIGHT < 600)
+							Y: 60
 							Width: 140
-							Height: 30 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Height: 30
 							Text: button-map-editor-new-map
 							Font: Bold
 						Button@LOAD_MAP_BUTTON:
 							X: PARENT_WIDTH / 2 - WIDTH / 2
-							Y: 100 * (WINDOW_HEIGHT >= 600) + 98 * (WINDOW_HEIGHT < 600)
+							Y: 100
 							Width: 140
-							Height: 30 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Height: 30
 							Text: button-map-editor-load-map
 							Font: Bold
 						Button@BACK_BUTTON:
 							X: PARENT_WIDTH / 2 - WIDTH / 2
 							Key: escape
-							Y: 260 * (WINDOW_HEIGHT >= 600) + 290 * (WINDOW_HEIGHT < 600)
+							Y: 260
 							Width: 140
-							Height: 30 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							Height: 30
 							Text: button-back
 							Font: Bold
+		Container@PREVIEW_MENU:
+			Width: WINDOW_WIDTH
+			Height: WINDOW_HEIGHT
+			Children:
+				MenuBackdrop@BACKDROP:
+					X: 0 - SAFE_INSET_LEFT
+					Y: 0 - SAFE_INSET_TOP
+					Width: WINDOW_WIDTH + SAFE_INSET_LEFT + SAFE_INSET_RIGHT
+					Height: WINDOW_HEIGHT + SAFE_INSET_TOP + SAFE_INSET_BOTTOM
+					Window: PREVIEW
+				LogicKeyListener@KEYS:
+				Container@LIST:
+					X: 40 * (WINDOW_HEIGHT >= 600)
+					Y: 40 * (WINDOW_HEIGHT >= 600) + 18 * (WINDOW_HEIGHT < 600) - 6 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
+					Width: 320 * (WINDOW_HEIGHT >= 600) + 280 * (WINDOW_HEIGHT < 600) - 80 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
+					Height: WINDOW_HEIGHT - 80 * (WINDOW_HEIGHT >= 600) - 36 * (WINDOW_HEIGHT < 600) + 12 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
+					Children:
+						Label@TITLE:
+							X: 18
+							Width: PARENT_WIDTH - 18
+							Height: 48 * (WINDOW_HEIGHT >= 600) + 36 * (WINDOW_HEIGHT < 600) - 4 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
+							Font: BigBold
+							TextColor: F8FAFC
+							Text: mod-title
+						Container@ENTRIES:
+							Y: 68 * (WINDOW_HEIGHT >= 600) + 46 * (WINDOW_HEIGHT < 600) - 6 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
+							Width: PARENT_WIDTH
+							Children:
+								MenuEntry@CONTINUE:
+									Width: PARENT_WIDTH
+									Height: 56 * (WINDOW_HEIGHT >= 600) + 52 * (WINDOW_HEIGHT < 600) - 4 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
+									LeftMargin: 52
+									Font: Bold
+									Icon: Play
+									Text: button-preview-menu-continue
+									Kicker: label-preview-menu-continue-kicker
+									Action: button-preview-menu-continue
+								MenuEntry@CAMPAIGN:
+									Width: PARENT_WIDTH
+									Height: 56 * (WINDOW_HEIGHT >= 600) + 52 * (WINDOW_HEIGHT < 600) - 4 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
+									LeftMargin: 52
+									Font: Bold
+									Icon: Flag
+									Text: button-preview-menu-campaign
+									Kicker: label-preview-menu-campaign-kicker
+									Headline: label-preview-menu-campaign-headline
+									Detail: label-preview-menu-campaign-detail
+									Action: button-preview-menu-choose-mission
+									Clicks: MISSIONS_BUTTON
+								MenuEntry@SKIRMISH:
+									Width: PARENT_WIDTH
+									Height: 56 * (WINDOW_HEIGHT >= 600) + 52 * (WINDOW_HEIGHT < 600) - 4 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
+									LeftMargin: 52
+									Font: Bold
+									Icon: Swords
+									Text: button-preview-menu-skirmish
+									Kicker: label-preview-menu-skirmish-kicker
+									Headline: label-preview-menu-skirmish-headline
+									Detail: label-preview-menu-skirmish-detail
+									Action: button-preview-menu-set-up
+									Clicks: SKIRMISH_BUTTON
+								MenuEntry@MULTIPLAYER:
+									Width: PARENT_WIDTH
+									Height: 56 * (WINDOW_HEIGHT >= 600) + 52 * (WINDOW_HEIGHT < 600) - 4 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
+									LeftMargin: 52
+									Font: Bold
+									Icon: People
+									Text: button-preview-menu-multiplayer
+									Kicker: label-preview-menu-multiplayer-kicker
+									Headline: label-preview-menu-multiplayer-headline
+									Detail: label-preview-menu-multiplayer-detail
+									Action: button-preview-menu-find-games
+									Clicks: MULTIPLAYER_BUTTON
+									Layouts: Classic
+								MenuEntry@LOAD:
+									Width: PARENT_WIDTH
+									Height: 56 * (WINDOW_HEIGHT >= 600) + 52 * (WINDOW_HEIGHT < 600) - 4 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
+									LeftMargin: 52
+									Font: Bold
+									Icon: Folder
+									Text: button-preview-menu-load
+									Kicker: label-preview-menu-load-kicker
+									Headline: label-preview-menu-load-headline
+									Detail: label-preview-menu-load-detail
+									Action: button-preview-menu-open
+									Clicks: LOAD_BUTTON
+								MenuEntry@REPLAYS:
+									Width: PARENT_WIDTH
+									Height: 56 * (WINDOW_HEIGHT >= 600) + 52 * (WINDOW_HEIGHT < 600) - 4 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
+									LeftMargin: 52
+									Font: Bold
+									Icon: Replay
+									Text: button-preview-menu-replays
+									Kicker: label-preview-menu-replays-kicker
+									Headline: label-preview-menu-replays-headline
+									Detail: label-preview-menu-replays-detail
+									Action: button-preview-menu-watch
+									Clicks: REPLAYS_BUTTON
+									Layouts: Classic
+								MenuEntry@SETTINGS:
+									Width: PARENT_WIDTH
+									Height: 56 * (WINDOW_HEIGHT >= 600) + 52 * (WINDOW_HEIGHT < 600) - 4 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
+									LeftMargin: 52
+									Font: Bold
+									Icon: Gear
+									Text: button-preview-menu-settings
+									Kicker: label-preview-menu-settings-kicker
+									Headline: label-preview-menu-settings-headline
+									Detail: label-preview-menu-settings-detail
+									Action: button-preview-menu-open
+									Clicks: SETTINGS_BUTTON
+								MenuEntry@EXTRAS:
+									Width: PARENT_WIDTH
+									Height: 56 * (WINDOW_HEIGHT >= 600) + 52 * (WINDOW_HEIGHT < 600) - 4 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
+									LeftMargin: 52
+									Font: Bold
+									Icon: Grid
+									Text: button-preview-menu-extras
+									Kicker: label-preview-menu-extras-kicker
+									Headline: label-preview-menu-extras-headline
+									Detail: label-preview-menu-extras-detail
+								MenuEntry@QUIT:
+									Width: PARENT_WIDTH
+									Height: 56 * (WINDOW_HEIGHT >= 600) + 52 * (WINDOW_HEIGHT < 600) - 4 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
+									LeftMargin: 52
+									Font: Bold
+									Icon: Power
+									Text: button-preview-menu-quit
+									Kicker: label-preview-menu-quit-kicker
+									Headline: label-preview-menu-quit-headline
+									Detail: label-preview-menu-quit-detail
+									Action: button-preview-menu-quit
+									Clicks: QUIT_BUTTON
+									Layouts: Classic
+						Container@FOOTER:
+							Y: PARENT_HEIGHT - HEIGHT
+							Width: PARENT_WIDTH
+							Height: 44
+							Children:
+								Label@KEYS_HINT:
+									X: 18
+									Width: PARENT_WIDTH - 18
+									Height: 20
+									Font: Small
+									TextColor: 94A3B8
+									Text: label-preview-menu-keys
+								Label@VERSION:
+									Logic: VersionLabelLogic
+									X: 18
+									Y: 22
+									Width: PARENT_WIDTH - 18
+									Height: 20
+									Font: Small
+									TextColor: 64748B
+				Container@PREVIEW:
+					X: 392 * (WINDOW_HEIGHT >= 600) + 300 * (WINDOW_HEIGHT < 600) - 88 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
+					Y: 40 * (WINDOW_HEIGHT >= 600) + 18 * (WINDOW_HEIGHT < 600) - 6 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
+					Width: WINDOW_WIDTH - 432 * (WINDOW_HEIGHT >= 600) - 300 * (WINDOW_HEIGHT < 600) + 88 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
+					Height: WINDOW_HEIGHT - 80 * (WINDOW_HEIGHT >= 600) - 36 * (WINDOW_HEIGHT < 600) + 12 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
+					Children:
+						Container@CAPTION:
+							Width: PARENT_WIDTH
+							Children:
+								Label@KICKER:
+									X: 32 * (WINDOW_HEIGHT >= 600) + 24 * (WINDOW_HEIGHT < 600) - 8 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
+									Height: 20
+									Font: Small
+									TextColor: CBD5E1
+								Label@HEADLINE:
+									X: 32 * (WINDOW_HEIGHT >= 600) + 24 * (WINDOW_HEIGHT < 600) - 8 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
+									Height: 34 * (WINDOW_HEIGHT >= 600) + 26 * (WINDOW_HEIGHT < 600)
+									Font: BigBold
+									TextColor: F8FAFC
+								Label@DETAIL:
+									X: 32 * (WINDOW_HEIGHT >= 600) + 24 * (WINDOW_HEIGHT < 600) - 8 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
+									Height: 22
+									Font: Regular
+									TextColor: CBD5E1
+								FlatButton@ACTION:
+									Width: 200 * (WINDOW_HEIGHT >= 600) + 170 * (WINDOW_HEIGHT < 600)
+									Height: 56 * (WINDOW_HEIGHT >= 600) + 52 * (WINDOW_HEIGHT < 600) - 8 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
+									Font: Bold
+									TextColor: 111827
+									TextColorDisabled: 94A3B8
+								Container@EXTRAS_BUTTONS:
+									Children:
+										FlatButton@EXTRAS_REPLAYS:
+											Width: 134 * (WINDOW_HEIGHT >= 600) + 130 * (WINDOW_HEIGHT < 600) + 41 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
+											Height: 44 * (WINDOW_HEIGHT >= 600) + 40 * (WINDOW_HEIGHT < 600)
+											Font: Bold
+											FillColor: 1F2937
+											HoverColor: 273449
+											PressedColor: 111827
+											DisabledColor: 1F2937
+											TextColor: F8FAFC
+											TextColorDisabled: 64748B
+											Text: button-preview-menu-replays
+											Clicks: REPLAYS_BUTTON
+											Layouts: Touch
+										FlatButton@EXTRAS_MULTIPLAYER:
+											Width: 134 * (WINDOW_HEIGHT >= 600) + 130 * (WINDOW_HEIGHT < 600) + 41 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
+											Height: 44 * (WINDOW_HEIGHT >= 600) + 40 * (WINDOW_HEIGHT < 600)
+											Font: Bold
+											FillColor: 1F2937
+											HoverColor: 273449
+											PressedColor: 111827
+											DisabledColor: 1F2937
+											TextColor: F8FAFC
+											TextColorDisabled: 64748B
+											Text: button-preview-menu-multiplayer
+											Clicks: MULTIPLAYER_BUTTON
+											Layouts: Touch
+										FlatButton@EXTRAS_MUSIC:
+											Width: 134 * (WINDOW_HEIGHT >= 600) + 130 * (WINDOW_HEIGHT < 600) + 41 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
+											Height: 44 * (WINDOW_HEIGHT >= 600) + 40 * (WINDOW_HEIGHT < 600)
+											Font: Bold
+											FillColor: 1F2937
+											HoverColor: 273449
+											PressedColor: 111827
+											DisabledColor: 1F2937
+											TextColor: F8FAFC
+											TextColorDisabled: 64748B
+											Text: button-preview-menu-music
+											Clicks: MUSIC_BUTTON
+										FlatButton@EXTRAS_CREDITS:
+											Width: 134 * (WINDOW_HEIGHT >= 600) + 130 * (WINDOW_HEIGHT < 600) + 41 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
+											Height: 44 * (WINDOW_HEIGHT >= 600) + 40 * (WINDOW_HEIGHT < 600)
+											Font: Bold
+											FillColor: 1F2937
+											HoverColor: 273449
+											PressedColor: 111827
+											DisabledColor: 1F2937
+											TextColor: F8FAFC
+											TextColorDisabled: 64748B
+											Text: button-preview-menu-credits
+											Clicks: CREDITS_BUTTON
+										FlatButton@EXTRAS_NEW_MAP:
+											Width: 134 * (WINDOW_HEIGHT >= 600) + 130 * (WINDOW_HEIGHT < 600) + 41 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
+											Height: 44 * (WINDOW_HEIGHT >= 600) + 40 * (WINDOW_HEIGHT < 600)
+											Font: Bold
+											FillColor: 1F2937
+											HoverColor: 273449
+											PressedColor: 111827
+											DisabledColor: 1F2937
+											TextColor: F8FAFC
+											TextColorDisabled: 64748B
+											Text: button-preview-menu-new-map
+											Clicks: NEW_MAP_BUTTON
+											Layouts: Classic
+										FlatButton@EXTRAS_EDIT_MAP:
+											Width: 134 * (WINDOW_HEIGHT >= 600) + 130 * (WINDOW_HEIGHT < 600) + 41 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
+											Height: 44 * (WINDOW_HEIGHT >= 600) + 40 * (WINDOW_HEIGHT < 600)
+											Font: Bold
+											FillColor: 1F2937
+											HoverColor: 273449
+											PressedColor: 111827
+											DisabledColor: 1F2937
+											TextColor: F8FAFC
+											TextColorDisabled: 64748B
+											Text: button-preview-menu-edit-map
+											Clicks: LOAD_MAP_BUTTON
+											Layouts: Classic
+										FlatButton@EXTRAS_ASSET_BROWSER:
+											Width: 134 * (WINDOW_HEIGHT >= 600) + 130 * (WINDOW_HEIGHT < 600) + 41 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
+											Height: 44 * (WINDOW_HEIGHT >= 600) + 40 * (WINDOW_HEIGHT < 600)
+											Font: Bold
+											FillColor: 1F2937
+											HoverColor: 273449
+											PressedColor: 111827
+											DisabledColor: 1F2937
+											TextColor: F8FAFC
+											TextColorDisabled: 64748B
+											Text: button-preview-menu-asset-browser
+											Clicks: ASSETBROWSER_BUTTON
+											Layouts: Classic
+										FlatButton@EXTRAS_GAME_FILES:
+											Width: 134 * (WINDOW_HEIGHT >= 600) + 130 * (WINDOW_HEIGHT < 600) + 41 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
+											Height: 44 * (WINDOW_HEIGHT >= 600) + 40 * (WINDOW_HEIGHT < 600)
+											Font: Bold
+											FillColor: 1F2937
+											HoverColor: 273449
+											PressedColor: 111827
+											DisabledColor: 1F2937
+											TextColor: F8FAFC
+											TextColorDisabled: 64748B
+											Text: button-preview-menu-game-files
+											Clicks: CONTENT_BUTTON
 		Container@PERFORMANCE_INFO:
 			Logic: PerfDebugLogic
 			Children:
@@ -251,39 +529,3 @@ Container@MAINMENU:
 							Y: 5
 							Width: 200
 							Height: 200
-		Background@NEWS_BG:
-			X: (WINDOW_WIDTH - WIDTH) / 2 * (WINDOW_HEIGHT >= 600) + (WINDOW_WIDTH - WIDTH - 10) * (WINDOW_HEIGHT < 600)
-			Y: 35 * (WINDOW_HEIGHT >= 600) + (WINDOW_HEIGHT - HEIGHT - 10) * (WINDOW_HEIGHT < 600)
-			Width: 430 * (WINDOW_WIDTH >= 670) + (WINDOW_WIDTH - 240) * (WINDOW_WIDTH < 670)
-			Height: 55
-			Children:
-				DropDownButton@NEWS_BUTTON:
-					Background: newsbutton
-					X: 15
-					Y: 15
-					Width: PARENT_WIDTH - 30
-					Height: 25
-					Text: dropdownbutton-news-bg-button
-					Font: Bold
-		Container@UPDATE_NOTICE:
-			X: (WINDOW_WIDTH - WIDTH) / 2
-			Y: 95
-			Width: 128
-			Children:
-				Label@A:
-					Width: PARENT_WIDTH
-					Height: 25
-					Align: Center
-					Shadow: true
-					Text: label-update-notice-a
-				Label@B:
-					Y: 20
-					Width: PARENT_WIDTH
-					Height: 25
-					Align: Center
-					Shadow: true
-					Text: label-update-notice-b
-		Container@PLAYER_PROFILE_CONTAINER:
-			Logic: LoadLocalPlayerProfileLogic, HideOnCompactScreenLogic
-			X: 25
-			Y: 25

@@ -1,0 +1,107 @@
+#region Copyright & License Information
+/*
+ * Copyright (c) The OpenRA Developers and Contributors
+ * This file is part of OpenRA, which is free software. It is made
+ * available to you under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of
+ * the License, or (at your option) any later version. For more
+ * information, see COPYING.
+ */
+#endregion
+
+using NUnit.Framework;
+using OpenRA.Mods.YR.Widgets;
+
+namespace OpenRA.Mods.YR.Tests
+{
+	// Main menu 2's list and its preview's buttons (docs/design/ios-layouts.md), at the sizes that its chrome gives them
+	// on the iPhone (a preview 484 wide inside its margins), the closed Duo (350) and the iPad (714).
+	[TestFixture]
+	public class PreviewMenuLayoutTest
+	{
+		[Test]
+		public void EntriesStackFromTheTopSpacingApart()
+		{
+			Assert.That(PreviewMenuLayout.Stack(0, 4, new[] { 52, 52, 52 }), Is.EqualTo(new[] { 0, 56, 112 }));
+		}
+
+		[Test]
+		public void EntriesOfDifferentHeightsStackByTheirOwn()
+		{
+			Assert.That(PreviewMenuLayout.Stack(10, 4, new[] { 56, 40, 48 }), Is.EqualTo(new[] { 10, 70, 114 }));
+		}
+
+		[Test]
+		public void AListWithoutContinueClosesUp()
+		{
+			// The menu stacks only the entries that it shows, so the first of them stands at the top.
+			var withContinue = PreviewMenuLayout.Stack(0, 4, new[] { 48, 48, 48, 48, 48, 48 });
+			var without = PreviewMenuLayout.Stack(0, 4, new[] { 48, 48, 48, 48, 48 });
+			Assert.That(without, Is.EqualTo(withContinue[..5]));
+		}
+
+		[Test]
+		public void NoEntriesHaveNoTops()
+		{
+			Assert.That(PreviewMenuLayout.Stack(0, 4, System.Array.Empty<int>()), Is.Empty);
+		}
+
+		[Test]
+		public void ButtonsFillARowFromTheLeft()
+		{
+			Assert.That(PreviewMenuLayout.Flow(new[] { 130, 130, 130 }, 484, 40, 8),
+				Is.EqualTo(new[] { new int2(0, 0), new int2(138, 0), new int2(276, 0) }));
+		}
+
+		[Test]
+		public void AButtonThatDoesntFitStartsTheNextRow()
+		{
+			// The iPhone's five extras: three in the first row, two below.
+			Assert.That(PreviewMenuLayout.Flow(new[] { 130, 130, 130, 130, 130 }, 484, 40, 8), Is.EqualTo(new[]
+			{
+				new int2(0, 0), new int2(138, 0), new int2(276, 0), new int2(0, 48), new int2(138, 48)
+			}));
+		}
+
+		[Test]
+		public void AButtonThatEndsAtTheEdgeStaysInTheRow()
+		{
+			// The closed Duo's extras are as wide as two fill its row.
+			Assert.That(PreviewMenuLayout.Flow(new[] { 171, 171, 171 }, 350, 40, 8),
+				Is.EqualTo(new[] { new int2(0, 0), new int2(179, 0), new int2(0, 48) }));
+		}
+
+		[Test]
+		public void AButtonWiderThanTheAreaHasARowOfItsOwn()
+		{
+			Assert.That(PreviewMenuLayout.Flow(new[] { 100, 400, 100 }, 300, 40, 8),
+				Is.EqualTo(new[] { new int2(0, 0), new int2(0, 48), new int2(0, 96) }));
+		}
+
+		[Test]
+		public void TheFirstButtonNeverStartsARow()
+		{
+			Assert.That(PreviewMenuLayout.Flow(new[] { 400 }, 300, 40, 8), Is.EqualTo(new[] { new int2(0, 0) }));
+		}
+
+		[Test]
+		public void TheButtonStandsBesideTheTextOnTheIPhoneAndTheIPad()
+		{
+			Assert.That(PreviewMenuLayout.ButtonBesideText(484, 170, 16, 240), Is.True);
+			Assert.That(PreviewMenuLayout.ButtonBesideText(714, 200, 16, 240), Is.True);
+		}
+
+		[Test]
+		public void TheButtonStandsBelowTheTextOnTheClosedDuo()
+		{
+			Assert.That(PreviewMenuLayout.ButtonBesideText(350, 170, 16, 240), Is.False);
+		}
+
+		[TestCase(426, true)]
+		[TestCase(425, false)]
+		public void TheTextKeepsAtLeastItsLeastWidth(int width, bool beside)
+		{
+			Assert.That(PreviewMenuLayout.ButtonBesideText(width, 170, 16, 240), Is.EqualTo(beside));
+		}
+	}
+}
