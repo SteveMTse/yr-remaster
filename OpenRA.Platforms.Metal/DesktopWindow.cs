@@ -50,14 +50,16 @@ namespace OpenRA.Platforms.Metal
 		[UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
 		static unsafe int WatchFocus(IntPtr userdata, IntPtr sdlEvent)
 		{
-			var e = (SDL.SDL_Event*)sdlEvent;
-			if (e->type == SDL.SDL_EventType.SDL_WINDOWEVENT
-				&& e->window.windowEvent == SDL.SDL_WindowEventID.SDL_WINDOWEVENT_FOCUS_GAINED)
+			if (TakesTheKeyboardBack(in *(SDL.SDL_Event*)sdlEvent))
 				((DesktopWindow)GCHandle.FromIntPtr(userdata).Target).fieldText.TakeTextAgain();
 
 			// SDL ignores what a watch returns.
 			return 1;
 		}
+
+		internal static bool TakesTheKeyboardBack(in SDL.SDL_Event e)
+			=> e.type == SDL.SDL_EventType.SDL_WINDOWEVENT
+				&& e.window.windowEvent == SDL.SDL_WindowEventID.SDL_WINDOWEVENT_FOCUS_GAINED;
 
 		// A new scale moves a field's place in the window's points, though not in the UI's units.
 		public override void SetScaleModifier(float scale)

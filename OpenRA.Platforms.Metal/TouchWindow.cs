@@ -72,6 +72,9 @@ namespace OpenRA.Platforms.Metal
 		// The world fills the whole window, and the UI is laid out in its safe area (D-285).
 		public override Rectangle SafeArea => safeArea;
 
+		// The UI's units to a point, which the UI's scale sets.
+		float UnitsPerPoint => (float)Inner.EffectiveWindowSize.Width / Inner.NativeWindowSize.Width;
+
 		public override void PumpInput(IInputHandler inputHandler)
 		{
 			UpdateSettings();

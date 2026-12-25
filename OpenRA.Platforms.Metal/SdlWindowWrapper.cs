@@ -49,9 +49,6 @@ namespace OpenRA.Platforms.Metal
 			remove => Inner.OnWindowScaleChanged -= value;
 		}
 
-		// The UI's units to a point, which the UI's scale sets.
-		protected float UnitsPerPoint => (float)Inner.EffectiveWindowSize.Width / Inner.NativeWindowSize.Width;
-
 		public abstract void PumpInput(IInputHandler inputHandler);
 
 		public string GetClipboardText() => Inner.GetClipboardText();
