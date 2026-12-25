@@ -2794,6 +2794,23 @@ dialog that gives a field the focus as it opens and the battle's chat.
 A key typed in the same frame as the one that gives a field the focus reaches the game as a key press only. The
 OpenGL fallback takes text from the start, as upstream does.
 
+## D-263 — Airships keep no distance from other aircraft (2026-12-24, M11e)
+Context: Wenbo's play-test of 24 December showed airships sent together at one target stopping short of it and
+turning in place. The engine keeps aircraft that cruise at one height apart: each tick, after its activity, it
+moves an aircraft away from every repulsable aircraft at its height within `IdealSeparation`, 1c682 by default, at
+its full speed (`Aircraft.Repulse`). Upstream's airship bomb reaches only a quarter of a cell, so its neighbours'
+push undid each step an airship took towards the target: only the one nearest the target bombed it, while the rest
+hovered out of reach, sliding and turning. The original's airships overlap freely over a target.
+Decision: the airship isn't repulsable (`Repulsable: false` in `rules/aircraft.yaml`), as the spy plane isn't: no
+aircraft pushes it, and it pushes none. The test map `airship-crowd` sends eight at one target: on `main` seven of
+them never bombed it in a minute and a half; with the change each bombs it, none moves while bombing, and all
+hover where they are once it is gone.
+Rejected: a smaller `IdealSeparation` with a slower `RepulsionSpeed`, which would still push an airship out of a
+reach that short, so that it jitters at its edge; an engine patch that stops the push while an aircraft aims at
+its target, which would reach every mod's aircraft, where the airship alone needs it.
+Consequences: airships stack over a target, as the original's do, their bodies overlapping. Other aircraft keep
+the engine's separation; the disc keeps a quarter of a cell.
+
 ## D-139 — A garrisoned building lets its soldiers in itself (2026-12-20, M5)
 Context: the original's soldiers walk into civilian buildings, which become theirs, fire from
 them in turn, and leave them neutral again. The engine boards passengers only into allied

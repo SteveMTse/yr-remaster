@@ -1,0 +1,18 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, airship-crowd.lua
+	MissionData:
+		Briefing: Regression test for airships that crowd over one target. Runs by itself and writes its results to lua.log.
+
+# The numbers the cases rely on, so that no case depends on the import: upstream's flight, and in weapons.yaml its
+# bomb.
+zep:
+	Aircraft:
+		Speed: 25
+		TurnSpeed: 20
+		CruiseAltitude: 5600
+
+# A target that outlasts every case and can't fire at aircraft.
+nalasr:
+	Health:
+		HP: 1000000

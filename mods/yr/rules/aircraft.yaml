@@ -31,6 +31,13 @@ spyp:
 camera.spyplane:
 	Inherits: CAMERA
 
+# Upstream's airship, which keeps no distance from other aircraft, as the original's doesn't (D-263). The engine
+# pushed it away from every aircraft at its height at its full speed, so airships sent at one target pushed one
+# another out of their bombs' short reach for as long as they flew, and turned in place there.
+zep:
+	Aircraft:
+		Repulsable: false
+
 # The Soviet siege chopper: a helicopter that fights from the air like upstream's Night Hawk and, deployed, lands and
 # shells the ground through a turret. It is one actor (D-035): its deploy condition pauses its flight, which lands it
 # where it can land and leaves it in the air where it can't, and swaps its weapon and model for the landed ones that
