@@ -265,7 +265,7 @@ trigger's.
 | | `FlashBuildings`, `FlashCameo` (`Type`, `Ticks`), `OpenSidebarTab` (`Tab`), `RadarEvent` (`Waypoint`), `BlackoutRadar` (`Ticks`), `ChronoScreen` (`Ticks`) | to the player alone |
 | `MediaActions.cs` | `ShowText` (`Text`), `PlaySpeech` (`Speech`), `PlaySound` (`Sound`), `PlaySoundAt` (`Sound`, `Waypoint`), `StopSoundsAt` (`Waypoint`) | to the player alone |
 | | `PlayMusic` (`Music`) | the music track plays, if installed |
-| | `PlayMovie`, `PlayMovieInGame`, `PlayMoviePaused` (`Movie`) | nothing until M14 decides about movies |
+| | `PlayMovie`, `PlayMovieInGame`, `PlayMoviePaused` (`Movie`) | full screen with the game held, in the radar with the game going on, in the radar with the game held until the film ends (`MissionFilms`, [bink-films.md](bink-films.md), D-234) |
 | `EffectActions.cs` | `PlayAnimation` (`Animation`, `Waypoint`, `Sound` if it starts with one), `Explosion` (`Waypoint`), `Damage100` (`Waypoint`), `CreateCrate` (`Crate`, `Waypoint`), `ClearSmudges` | in the world. An animation's sound plays once at its waypoint, and `StopSoundsAt` doesn't stop it (docs/design/mission-pieces.md). The blast is our weapon `MissionBlast`, the explosion `MissionExplosion`, the crate with money our `crate.money` (D-192), the one with a unit our `crate.unit` (D-213) |
 | `StormActions.cs` | `LightningStorm` (`Waypoint`), `StartStorm` (`Ticks`), `LightningStrike` (`Waypoint`) | the lightning of the weather device that `StormDevice` names, which nobody need have: a storm at the waypoint for as long as the device's lasts, a storm over a random cell of the map for `Ticks`, one bolt at the waypoint |
 

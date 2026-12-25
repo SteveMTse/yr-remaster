@@ -7,8 +7,8 @@ _Claude Code updates this file at the end of every session and every milestone._
 - **Milestone:** the Mac version is complete (24 December). M11b, the app's final check, ran by itself at Wenbo's
   word (D-248): the app in `/Applications` played test maps and two skirmishes of AIs as a new account. The iOS
   port goes on in M13, in a session and worktree of its own, and M14, the films, in another.
-- **Merged into `main`:** everything up to #121 (24 December): M0 to M4, M5a to M5k, M6a to M6g, M7 to M10, M11a
-  to M11c, M12 and M13a to M13e. Before M9's six PRs went in, each of their commits passed CI's checks on its own,
+- **Merged into `main`:** everything up to #123 (24 December): M0 to M4, M5a to M5k, M6a to M6g, M7 to M10, M11a
+  to M11c, M12, M13a to M13e and M14's two parts. Before M9's six PRs went in, each of their commits passed CI's checks on its own,
   and so did their merge with `main`.
 - **In progress:** M13f, the iOS layouts that Wenbo picked (D-291). M13f1 (`m13f-layouts`), the touch HUD of
   option A on every touch screen, is ready for review: the touch and skirmish device tests pass on his iPhone and
@@ -55,7 +55,7 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M11c | Cheats (D-246) | ✅ merged (#110): the game clicks through the Cheats tab by itself, in the development build and in the installed app (D-247) | [M11c](reports/M11c.md) |
 | M12 | iOS feasibility spike | ✅ merged (#105): passes on the iPad and iPhone simulators and on Wenbo's iPhone, the menu, a map, units ordered by touch; a Go for M13 | [M12](reports/M12.md) |
 | M13 | iOS full port | 🟡 M13a (#107), M13b (#108), M13c1 (#109), M13c2 (#117), M13d (#119) and M13e (#121) merged; M13f1, the touch HUD, ready for review; left: M13f2's placing, main menu and the import's runs | [M13a](reports/M13a.md), [M13b](reports/M13b.md), [M13c1](reports/M13c1.md), [M13c2](reports/M13c2.md), [M13d](reports/M13d.md), [M13e](reports/M13e.md), [M13f1](reports/M13f1.md) |
-| M14 | Cutscenes (stretch) | ⬜ | |
+| M14 | Cutscenes (stretch) | 🟡 in review, in two stacked parts: part 1, the Bink decoder in C# (D-230), `m14a-bink-decoder`; part 2, the films' playing, `m14b-film-playback`: every film of both games passes the films' check, and a mission's films played in a drawn run | [M14](reports/M14.md) |
 
 ## Current milestone tasks (M4d)
 
@@ -257,6 +257,22 @@ the rest. Its parts are PRs of their own, in this order:
         iPad's sizes; the touch and skirmish device tests pass on the iPhone and the iPad; the review
         approves on its second round; report (`reports/M13f1.md`); PR
   - [ ] M13f2: placing by drag and confirm, main menu 2, the import's runs
+
+## M14 tasks
+
+The films, by a Bink decoder in C# (`design/bink-films.md`, D-230 to D-235).
+
+- [x] The options with estimates brought to Wenbo; he chose the decoder in C# (24 December)
+- [x] Design note `design/bink-films.md`, decisions D-230 to D-233, FFmpeg in `CREDITS.md`
+- [x] The bit reader, the Huffman trees, the tables and the inverse DCT, with tests
+- [x] The header and the frame index, with tests
+- [x] The picture's decoder, with tests on synthetic streams
+- [x] The sound's decoder and the inverse real DFT, with tests
+- [x] `BinkVideo` and `BinkLoader`, registered in `mod.yaml`
+- [x] The films' archives as optional content, in both installers
+- [x] The missions' films: `MissionData`, `MissionFilms`, the film actions; a test map
+- [x] Every film decoded headless; a mission's films played and pictured
+- [x] The report and the review; FEATURES lists the rules' types, to which the films add none
 
 ## M5 tasks
 

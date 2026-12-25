@@ -79,24 +79,47 @@ namespace OpenRA.Mods.YR.Missions
 		}
 	}
 
-	/// <summary>An action that shows a film in the original. Until ours can, the mission goes on without it.</summary>
+	/// <summary>An action that plays a film. One that can't play to its end is passed over, and the mission goes on.</summary>
 	public abstract class MovieAction : MissionAction
 	{
 		[FieldLoader.Require]
-		[Desc("The film.")]
+		[Desc("The film, by its name in the game's list of films.")]
 		public readonly string Movie = null;
 
-		public override void Run(MissionTrigger trigger) { }
+		public override void Run(MissionTrigger trigger)
+		{
+			Play(trigger.Mission.World.WorldActor.Trait<MissionFilms>(), FilmPlayer.FileOf(Movie));
+		}
+
+		protected abstract void Play(MissionFilms films, string file);
 	}
 
-	[Desc("Stands for a film that fills the screen.")]
-	public sealed class PlayMovieAction : MovieAction { }
+	[Desc("A film fills the screen, the game held until it ends.")]
+	public sealed class PlayMovieAction : MovieAction
+	{
+		protected override void Play(MissionFilms films, string file)
+		{
+			films.PlayFullscreen(file);
+		}
+	}
 
-	[Desc("Stands for a film in the corner of the screen.")]
-	public sealed class PlayMovieInGameAction : MovieAction { }
+	[Desc("A film plays in the radar as the game goes on.")]
+	public sealed class PlayMovieInGameAction : MovieAction
+	{
+		protected override void Play(MissionFilms films, string file)
+		{
+			films.PlayInRadar(file, false);
+		}
+	}
 
-	[Desc("Stands for a film in the corner of the screen during which the game stands still.")]
-	public sealed class PlayMoviePausedAction : MovieAction { }
+	[Desc("A film plays in the radar, the game held until it ends.")]
+	public sealed class PlayMoviePausedAction : MovieAction
+	{
+		protected override void Play(MissionFilms films, string file)
+		{
+			films.PlayInRadar(file, true);
+		}
+	}
 
 	[Desc("The player hears a music track.")]
 	public sealed class PlayMusicAction : MissionAction

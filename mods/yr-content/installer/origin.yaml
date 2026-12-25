@@ -31,3 +31,10 @@ origin: C&C The Ultimate Collection (Origin version, English)
 					^SupportDir|Content/yr/maps01.mix: maps01.mix
 					^SupportDir|Content/yr/maps02.mix: maps02.mix
 					^SupportDir|Content/yr/mapsmd03.mix: mapsmd03.mix
+		ContentPackage@films:
+			Name: films
+			Actions:
+				CopyWhole: .
+					^SupportDir|Content/yr/movies01.mix: movies01.mix
+					^SupportDir|Content/yr/movies02.mix: movies02.mix
+					^SupportDir|Content/yr/movmd03.mix: movmd03.mix
