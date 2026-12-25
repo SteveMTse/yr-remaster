@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import functools
 import pathlib
+import re
 import sys
 
 import pytest
@@ -393,6 +394,52 @@ def test_disabled_text_stands_out_from_its_ground(metric: str, ground: str) -> N
 def test_marked_text_stands_out_from_a_window_and_a_chosen_row() -> None:
     for ground in ("window", "row-chosen"):
         assert _contrast(_metric("TextHighlightColor"), PANELS[ground].fill) >= 4.5
+
+
+def _colours_of(nodes: list[YamlNode], key: str) -> list[str]:
+    """Every Color of a widget of that key among these nodes and their children, as a layout nests them."""
+    colours = []
+    for node in nodes:
+        if node.key == key:
+            colour = _child(node, "Color")
+            assert colour is not None and colour.value is not None
+            colours.append(colour.value)
+        colours += _colours_of(node.children, key)
+    return colours
+
+
+def _yr_chrome_colours(key: str) -> list[str]:
+    layouts = sorted((REPO_ROOT / "mods" / "yr" / "chrome").glob("*.yaml"))
+    return [
+        colour
+        for path in layouts
+        for colour in _colours_of(list(_collections(str(path.relative_to(REPO_ROOT))).values()), key)
+    ]
+
+
+def test_every_sheet_is_a_windows_ground() -> None:
+    sheets = _yr_chrome_colours("ColorBackground@SHEET")
+    assert sheets
+    assert {fc.colour(sheet) for sheet in sheets} == {fc.GROUND}
+
+
+def test_the_game_menus_veil_is_a_windows_ground_seen_through() -> None:
+    (veil,) = _yr_chrome_colours("ColorBackground@BORDER")
+    assert fc.colour(veil[:6]) == fc.GROUND
+    assert 0 < int(veil[6:], 16) < 255
+
+
+def test_a_sheets_bar_buttons_have_the_palettes_colours() -> None:
+    widget = REPO_ROOT / "OpenRA.Mods.YR" / "Widgets" / "SheetBarButtonWidget.cs"
+    source = widget.read_text(encoding="utf-8")
+    pattern = r"^\t+public Color (\w+) = Color\.FromArgb\(0x(\w\w), 0x(\w\w), 0x(\w\w)\);$"
+    found = re.findall(pattern, source, re.M)
+    colours = {name: fc.colour(red + green + blue) for name, red, green, blue in found}
+    assert colours == {
+        "SheetColor": fc.AMBER_LIGHT,
+        "SheetPressedColor": fc.AMBER_DARK,
+        "SheetDisabledColor": fc.INK_GREY,
+    }
 
 
 def test_check_passes_on_the_repository() -> None:
