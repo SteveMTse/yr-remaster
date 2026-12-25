@@ -1,0 +1,70 @@
+Draws the shadow of a voxel model above the ground straight below it,
+as the original games draw an aircraft's, and no longer off to one side
+by a ratio of the light's direction that no projection gives (D-264).
+
+A model's shadow moved down by the model's height on the screen and
+across by -v.z / v.y of the light's direction in the camera's space,
+which would leave even a light straight overhead with a shadow to one
+side, and gave the airships of the Red Alert 2 mods shadows far to their
+right. The shadow now moves straight down by the height; a model on the
+ground, whose height is nought, is drawn as before. The debug outline of
+the shadow follows it, and measures the height by the grid's scale where
+it took a cell for 1024. The render proxy's shadow direction goes, as
+nothing else reads it.
+
+diff -ruN a/OpenRA.Mods.Cnc/Graphics/ModelRenderable.cs b/OpenRA.Mods.Cnc/Graphics/ModelRenderable.cs
+--- a/OpenRA.Mods.Cnc/Graphics/ModelRenderable.cs
++++ b/OpenRA.Mods.Cnc/Graphics/ModelRenderable.cs
+@@ -154,7 +154,8 @@
+ 				if (map.Ramp.Contains(cell) && map.Ramp[cell] == 7)
+ 					pxOrigin += new float3(0, 0, 0.5f * map.Grid.TileSize.Height);
+ 
+-				var shadowOrigin = pxOrigin - groundZ * new float2(renderProxy.ShadowDirection, 1);
++				// The shadow of a model above the ground falls on the ground straight below it.
++				var shadowOrigin = pxOrigin - new float2(0, groundZ);
+ 
+ 				var psb = renderProxy.ProjectedShadowBounds;
+ 				var sa = shadowOrigin + psb[0];
+@@ -179,9 +180,9 @@
+ 			public void RenderDebugGeometry(WorldRenderer wr)
+ 			{
+ 				var groundPos = model.Pos - new WVec(0, 0, wr.World.Map.DistanceAboveTerrain(model.Pos).Length);
+-				var groundZ = wr.World.Map.Grid.TileSize.Height * (groundPos.Z - model.Pos.Z) / 1024f;
++				var groundZ = (float)wr.World.Map.Grid.TileSize.Height * (groundPos.Z - model.Pos.Z) / wr.World.Map.Grid.TileScale;
+ 				var pxOrigin = wr.Screen3DPosition(model.Pos);
+-				var shadowOrigin = pxOrigin - groundZ * new float2(renderProxy.ShadowDirection, 1);
++				var shadowOrigin = pxOrigin - new float2(0, groundZ);
+ 
+ 				// Draw sprite rect
+ 				var offset = pxOrigin + renderProxy.Sprite.Offset - 0.5f * renderProxy.Sprite.Size;
+diff -ruN a/OpenRA.Mods.Cnc/Traits/World/ModelRenderer.cs b/OpenRA.Mods.Cnc/Traits/World/ModelRenderer.cs
+--- a/OpenRA.Mods.Cnc/Traits/World/ModelRenderer.cs
++++ b/OpenRA.Mods.Cnc/Traits/World/ModelRenderer.cs
+@@ -22,15 +22,13 @@
+ 	{
+ 		public readonly Sprite Sprite;
+ 		public readonly Sprite ShadowSprite;
+-		public readonly float ShadowDirection;
+ 		public readonly float3[] ProjectedShadowBounds;
+ 
+-		public ModelRenderProxy(Sprite sprite, Sprite shadowSprite, float3[] projectedShadowBounds, float shadowDirection)
++		public ModelRenderProxy(Sprite sprite, Sprite shadowSprite, float3[] projectedShadowBounds)
+ 		{
+ 			Sprite = sprite;
+ 			ShadowSprite = shadowSprite;
+ 			ProjectedShadowBounds = projectedShadowBounds;
+-			ShadowDirection = shadowDirection;
+ 		}
+ 	}
+ 
+@@ -239,9 +237,7 @@
+ 
+ 			doRender.Add((sprite.Sheet, RenderFunc));
+ 
+-			var screenLightVector = Util.MatrixVectorMultiply(invShadowTransform, ZVector);
+-			screenLightVector = Util.MatrixVectorMultiply(cameraTransform, screenLightVector);
+-			return new ModelRenderProxy(sprite, shadowSprite, screenCorners, -screenLightVector[2] / screenLightVector[1]);
++			return new ModelRenderProxy(sprite, shadowSprite, screenCorners);
+ 		}
+ 
+ 		static void CalculateSpriteGeometry(float2 tl, float2 br, float scale, out Size size, out int2 offset)

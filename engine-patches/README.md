@@ -35,6 +35,7 @@ alternatives didn't work.
 | `0120-built-in-assemblies.patch` | Lets a host that runs no code loaded from files, such as one on iOS, give the engine the mods' and the renderer's assemblies that it has built in | D-252 |
 | `0121-map-folders-without-watcher.patch` | Lets the map cache start on a platform that can't watch a folder for changes, such as iOS, where each map folder shows the maps that it holds at startup | D-255 |
 | `0122-gc-without-heap-compaction.patch` | Lets a game start on a runtime that can't compact the large object heap, such as Mono on iOS, where the collection after loading runs without the compaction | D-256 |
+| `0123-airborne-model-shadows-below.patch` | Draws the shadow of a voxel model above the ground straight below it, as the original draws an aircraft's, where the engine put it off to one side | D-264 |
 | `0130-sdl-points-on-ios.patch` | Has the engine measure an SDL window in points on iOS as it does on macOS, so that the game is drawn at the screen's own density and input positions stay in points | D-270 |
 | `0131-drag-scroll-panels.patch` | Lets a host have a scroll panel's list scrolled by dragging its items, as on a touch screen, with a press held back from the items until it is clearly not such a drag | D-275 |
 | `0132-safe-area.patch` | Lets a window keep the UI inside a safe area, clear of what covers a phone's screen, while the world is drawn to its edges: the UI's root at the safe area's corner, `WINDOW_WIDTH` and `WINDOW_HEIGHT` its size, and `SAFE_INSET_*` to reach the window's edges | D-285 |

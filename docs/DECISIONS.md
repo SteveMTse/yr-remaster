@@ -2811,6 +2811,23 @@ its target, which would reach every mod's aircraft, where the airship alone need
 Consequences: airships stack over a target, as the original's do, their bodies overlapping. Other aircraft keep
 the engine's separation; the disc keeps a quarter of a cell.
 
+## D-264 — The shadow of a model in the air falls straight below it (2026-12-24, M11e)
+Context: Wenbo's play-test showed airships with their shadows far below them and to their right. The engine moves
+the shadow of a voxel model down the screen by the model's height above the ground and across by -v.z / v.y of
+the light's direction in the camera's space (`ModelRenderable.Render`). With the light of the Red Alert 2 mods
+that is about four fifths of the height to the right, and no light gives that projection: a light straight
+overhead would leave a shadow to one side all the same. A model on the ground, whose height is nought, isn't moved.
+Decision: engine patch 0123 moves the shadow straight down by the height, as the original draws an aircraft's. The
+debug outline of the shadow follows it, and measures the height by the grid's scale, where it took a cell for
+1024. The render-parity map's last capture stages an airship alone, two that overlap, eight on top of one
+another and two tanks, and both renderers draw it alike.
+Rejected: another light in the YAML, which would relight every voxel model and keep the formula; a separate light
+straight overhead for shadows, which would give tanks top-down footprints too, a change of look that is Wenbo's
+to judge.
+Consequences: aircraft cast their shadows under them; ground models look as before. Shadows that overlap still
+darken each other, as each one darkens what is below it: eight airships on top of one another cast a shadow
+close to black.
+
 ## D-139 — A garrisoned building lets its soldiers in itself (2026-12-20, M5)
 Context: the original's soldiers walk into civilian buildings, which become theirs, fire from
 them in turn, and leave them neutral again. The engine boards passengers only into allied
