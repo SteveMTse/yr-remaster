@@ -19,7 +19,8 @@ namespace OpenRA.Mods.YR.Widgets
 {
 	/// <summary>
 	/// What a held finger does (docs/design/touch-input.md): it comes as the context-menu key, which opens a ring of
-	/// the command bar's four commands at the spot held on the map, and gives a right click anywhere else.
+	/// the command bar's four commands at the spot held on the map, presses a button that places a building or cancels
+	/// its placing, and gives a right click anywhere else.
 	/// </summary>
 	public class CommandRingWidget : Widget
 	{
@@ -35,7 +36,7 @@ namespace OpenRA.Mods.YR.Widgets
 		Widget commandBar;
 		bool isOpen;
 		int2 heldSpot;
-		int2? pendingRightClick;
+		(int2 Spot, MouseButton Button)? pendingClick;
 		string pendingCommand;
 
 		[ObjectCreator.UseCtor]
@@ -105,11 +106,11 @@ namespace OpenRA.Mods.YR.Widgets
 			if (world.Selection.Actors.Count == 0 || world.OrderGenerator is not UnitOrderGenerator)
 				isOpen = false;
 
-			if (pendingRightClick.HasValue)
+			if (pendingClick.HasValue)
 			{
-				var spot = pendingRightClick.Value;
-				pendingRightClick = null;
-				ClickAt(spot, MouseButton.Right);
+				var (spot, button) = pendingClick.Value;
+				pendingClick = null;
+				ClickAt(spot, button);
 			}
 
 			if (pendingCommand != null)
@@ -129,14 +130,16 @@ namespace OpenRA.Mods.YR.Widgets
 			}
 
 			// Over the map a hold is for the selection's commands, and does nothing in another mode, such as
-			// placing a building, whose right click would cancel it. Elsewhere it is a right click, as on a build icon.
+			// placing a building, whose right click would cancel it. On the placing's buttons it presses them, as
+			// a slow tap means to: they let the right button through to the map. Elsewhere it is a right click, as
+			// on a build icon.
 			if (Ui.MouseOverWidget is WorldInteractionControllerWidget or ViewportControllerWidget)
 			{
 				if (world.Selection.Actors.Count > 0 && world.OrderGenerator is UnitOrderGenerator)
 					OpenAt(at);
 			}
 			else
-				pendingRightClick = at;
+				pendingClick = (at, Ui.MouseOverWidget is MarkButtonWidget ? MouseButton.Left : MouseButton.Right);
 		}
 
 		void OpenAt(int2 at)

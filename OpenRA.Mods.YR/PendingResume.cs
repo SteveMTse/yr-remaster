@@ -14,10 +14,10 @@ using System;
 namespace OpenRA.Mods.YR
 {
 	/// <summary>
-	/// The save that the app's start resumes (Traits.ResumableGame), until a world of its map has loaded it. The lines
-	/// that it gives go to debug.log, which every start writes anew, so that the device test can tell a start that
-	/// resumed the game from one that didn't or hadn't finished, and read how long the restore took
-	/// (docs/design/ios-port.md).
+	/// The save that the main menu's Continue started to load (Traits.ResumableGame, D-294), until a world of its map
+	/// has loaded it. The lines that it gives go to debug.log, which every start writes anew, so that the device test
+	/// can tell a Continue that resumed the game from one that didn't or hadn't finished, and read how long the restore
+	/// took (docs/design/ios-port.md).
 	/// </summary>
 	public sealed class PendingResume
 	{

@@ -129,14 +129,17 @@ final class TouchTests: GameTestCase {
 		keepScreen(named: "minimap")
 
 		// placement: by now the script has moved the view beside the base. A tap on the build bar's first card
-		// builds it, in a few seconds on the test map; a tap on the card once it is ready starts its placement, and a
-		// tap on the ground places it.
+		// builds it, in a few seconds on the test map; a tap on the card once it is ready shows its outline, a tap on
+		// the ground moves the outline's lowest cell there, and the check mark below the outline places it.
 		screen.buildIcon(column: 0).tap()
 		wait(6)
 		screen.buildIcon(column: 0).tap()
 		wait(1)
 		keepScreen(named: "placing")
-		screen.map(60, 0).tap()
+		let placementSpot = screen.map(60, 0)
+		placementSpot.tap()
+		wait(1)
+		screen.placingConfirm(under: placementSpot).tap()
 		wait(2)
 		keepScreen(named: "placement")
 
@@ -203,6 +206,11 @@ class LobbyTestCase: GameTestCase {
 	/// Where the game lays its UI out (gameArea), read once it has started.
 	private(set) var area = CGRect.zero
 
+	/// Where the chrome puts what the test taps, in the game's area.
+	private var gameScreen: GameScreen {
+		GameScreen(game: game, area: area)
+	}
+
 	func openLobby() throws {
 		game.launchForTest(with: XCUIApplication.testLayout)
 		wait(20)
@@ -211,26 +219,16 @@ class LobbyTestCase: GameTestCase {
 			area.isCompactGameArea && area.width < 700,
 			"a compact screen under 700 points wide lays the lobby out narrower (D-287), where these tests don't play")
 
-		// A build that isn't a development one warns that it is a preview at each start (mods/yr/chrome/
-		// mainmenu-prerelease-notification.yaml): its button is at the bottom right of a box 520 points wide, 195 high
-		// or on an iPhone 214, where the button is 44 high.
-		if area.isCompactGameArea {
-			centred(520, 214, 380 + 60, 160 + 22).tap()
-		} else {
-			centred(520, 195, 380 + 60, 150 + 12).tap()
-		}
+		let menu = MainMenu(screen: gameScreen)
+		menu.closePreviewWarning()
 		wait(2)
 		keepScreen(named: "menu")
 
-		// The main menu's singleplayer button, and in its place then the skirmish button (mods/yr/chrome/
-		// mainmenu.yaml): the first in a box 200 points wide, 50 below its top on an iPhone, where the box is 350 high
-		// and 20 from the left edge.
-		let menuButton = area.isCompactGameArea
-			? screen(20 + 100, (area.height - 350) / 2 + 50 + 22)
-			: screen(13 + (area.width - 522) / 4, area.height / 2 - 85)
-		menuButton.tap()
-		wait(2)
-		menuButton.tap()
+		// Skirmish, the menu's second entry, as no game waits (device-test.sh makes sure of it), and then its preview's
+		// button, Set up.
+		menu.entry(1).tap()
+		wait(1)
+		menu.button.tap()
 		wait(5)
 		keepScreen(named: "lobby")
 	}
@@ -238,7 +236,7 @@ class LobbyTestCase: GameTestCase {
 	/// The point at an offset in points from the top left corner of the lobby, which fills an iPhone's game area and
 	/// stands 900 by 600 in a larger one's centre.
 	func lobby(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
-		area.isCompactGameArea ? screen(x, y) : centred(900, 600, x, y)
+		area.isCompactGameArea ? screen(x, y) : gameScreen.centred(900, 600, x, y)
 	}
 
 	/// The point at an offset in points from the top left corner of the lobby's players' list, which stands 20 into
@@ -249,19 +247,16 @@ class LobbyTestCase: GameTestCase {
 
 	/// The point at an offset in points from the top left corner of the game's area.
 	func screen(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
-		GameScreen(game: game, area: area).point(x, y)
-	}
-
-	/// The point at an offset in points from the top left corner of a box of this size in the game area's centre.
-	private func centred(_ width: CGFloat, _ height: CGFloat, _ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
-		screen((area.width - width) / 2 + x, (area.height - height) / 2 + y)
+		gameScreen.point(x, y)
 	}
 }
 
 /// M13b's on-screen keyboard (docs/design/touch-input.md): it comes up for a tap on a text field, and not for a field
 /// that takes the keyboard's focus by itself, as the skirmish lobby's chat field does when the lobby opens, hidden
 /// on an iPhone; a tap elsewhere and the keyboard's return key put it away. iOS draws the keyboard, so XCUITest sees
-/// it; on a simulator with this Mac's keyboard connected iOS shows none, and XCUITest sees only that SDL takes text.
+/// it: iOS's own as a keyboard, and one from another app that the device types with, such as Google's, only as its
+/// keys. With a hardware keyboard, as on a simulator with this Mac's keyboard connected, iOS lists its keyboard off
+/// the screen while SDL takes text, so the checks follow SDL's text input rather than a keyboard on the screen.
 @MainActor
 final class KeyboardTests: LobbyTestCase {
 	func testKeyboardFollowsTaps() throws {
@@ -285,22 +280,35 @@ final class KeyboardTests: LobbyTestCase {
 		keepScreen(named: "keyboard-again")
 
 		// SDL's text field is hidden, so XCUITest can't type into it: the test taps the on-screen keyboard's return
-		// key, which a simulator with this Mac's keyboard connected lists but doesn't show.
-		let returnKey = game.keyboards.buttons.matching(NSPredicate(format: "label ==[c] %@", "return")).firstMatch
-		if returnKey.exists && returnKey.isHittable {
+		// key, which iOS lists off the screen with a hardware keyboard.
+		let returnKey = shownReturnKey()
+		if !returnKey.exists {
+			let labels = game.keys.allElementsBoundByIndex.map(\.label)
+			XCTFail("the keyboard that shows has no return key the test knows; its keys: \(labels)")
+		} else if returnKey.isHittable {
 			returnKey.tap()
 			XCTAssertFalse(keyboardShows(), "the return key left the keyboard up")
 			keepScreen(named: "returned")
+		} else if game.frame.intersects(returnKey.frame) {
+			XCTFail("the return key is on the screen, but something covers it")
 		} else {
 			XCTContext.runActivity(named: "No on-screen keyboard, so the return key isn't played") { _ in }
 		}
 		XCTAssertEqual(game.state, .runningForeground, "the game stopped")
 	}
 
-	/// Whether iOS shows its keyboard once it has had the time to bring it up or put it away.
+	/// Whether iOS shows a keyboard once it has had the time to bring it up or put it away: its own, or another app's,
+	/// of which XCUITest sees the keys but no keyboard.
 	private func keyboardShows() -> Bool {
 		wait(2)
-		return game.keyboards.count > 0
+		return game.keyboards.count > 0 || game.keys.count > 0
+	}
+
+	/// The return key of the keyboard that shows: a button of iOS's own keyboard, or a key of another app's.
+	private func shownReturnKey() -> XCUIElement {
+		let isReturn = NSPredicate(format: "label ==[c] %@", "return")
+		let ownReturnKey = game.keyboards.buttons.matching(isReturn).firstMatch
+		return ownReturnKey.exists ? ownReturnKey : game.keys.matching(isReturn).firstMatch
 	}
 }
 
@@ -373,8 +381,9 @@ final class PerformanceTests: GameTestCase {
 
 /// M13a's life cycle on the device (docs/design/ios-port.md, "The app's life cycle"): a skirmish of four AIs,
 /// perf-skirmish, spends ten minutes in the background and goes on once the app is back, which the run's log shows by
-/// its ticks; then, sent to the background again and ended there, as iOS ends a suspended app, the game is resumed from
-/// its autosave at the next start, and a screen every ten seconds shows how long the restore of its minutes takes.
+/// its ticks; then, sent to the background again and ended there, as iOS ends a suspended app, the game is continued
+/// from its autosave by the next start's main menu, and a screen every ten seconds shows how long the restore of its
+/// minutes takes.
 @MainActor
 final class LifecycleTests: GameTestCase {
 	private static let timeAway: TimeInterval = 10 * 60
@@ -401,11 +410,17 @@ final class LifecycleTests: GameTestCase {
 		wait(15)
 		game.terminate()
 
-		// The next start names no game of its own, so it resumes the autosave once the menu's map has loaded. The
-		// restore ends as the game opens on its in-game menu: the screens, named by the seconds since the launch,
-		// show when.
+		// The next start opens on the main menu, whose first entry, Continue, chosen as the menu opens, offers the
+		// autosave, and the preview's button loads it (D-294). The restore ends as the game opens on its in-game menu:
+		// the screens, named by the seconds since the launch, show when.
 		let launched = Date()
-		game.launchForTest(with: [])
+		game.launchForTest(with: XCUIApplication.testLayout)
+		wait(20)
+		let menu = MainMenu(screen: GameScreen(game: game, area: game.gameArea))
+		menu.closePreviewWarning()
+		wait(2)
+		keepScreen(named: "menu")
+		menu.button.tap()
 		while Date().timeIntervalSince(launched) < 4 * 60 {
 			wait(10)
 			keepScreen(named: "restore-\(Int(Date().timeIntervalSince(launched)))s")
@@ -509,14 +524,16 @@ final class SkirmishTests: GameTestCase {
 	}
 
 	/// Builds the building in this column of the build bar's cards and places it at the spot: a tap on its card starts
-	/// it, in a few seconds on the test map, a tap once it is ready starts its placement, and a tap on the ground
-	/// places it.
+	/// it, in a few seconds on the test map; a tap once it is ready shows its outline, a tap on the ground moves the
+	/// outline's lowest cell there, and the check mark below the outline places it.
 	private func build(column: Int, at spot: XCUICoordinate, named name: String) {
 		screen.buildIcon(column: column).tap()
 		wait(6)
 		screen.buildIcon(column: column).tap()
 		wait(1)
 		spot.tap()
+		wait(1)
+		screen.placingConfirm(under: spot).tap()
 		wait(3)
 		keepScreen(named: name)
 	}
@@ -632,6 +649,19 @@ struct GameScreen {
 		game.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: area.minX + x, dy: area.minY + y))
 	}
 
+	/// The point at an offset in points from the top left corner of a box of this size in the game area's centre.
+	func centred(_ width: CGFloat, _ height: CGFloat, _ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
+		point((area.width - width) / 2 + x, (area.height - height) / 2 + y)
+	}
+
+	/// The check mark that places a building whose outline's lowest cell has its middle at this point
+	/// (docs/design/ios-layouts.md, "Placing by drag, then confirm"): the X and the check mark, 44 points square and 8
+	/// apart, hang 8 below the outline's lowest point, the cell's foot 15 below its middle, centred under it
+	/// (mods/yr/chrome/touch.yaml).
+	func placingConfirm(under cellMiddle: XCUICoordinate) -> XCUICoordinate {
+		cellMiddle.withOffset(CGVector(dx: 8 / 2 + 44 / 2, dy: 15 + 8 + 44 / 2))
+	}
+
 	/// A card in the build bar's row, by its column: 60 by 48 points with 4 between, the first 60 points right of the
 	/// bar's left end on an iPhone, past the tabs' button, and 324 on an iPad, past the six tabs.
 	func buildIcon(column: Int) -> XCUICoordinate {
@@ -663,6 +693,72 @@ struct GameScreen {
 	/// The build bar's top, in the game area.
 	private var barTop: CGFloat {
 		area.height - margin - barHeight
+	}
+}
+
+/// Main menu 2 as the touch layout lays it out at a UI scale of 1 (mods/yr/chrome/mainmenu.yaml,
+/// docs/design/ios-layouts.md, "Main menu 2"): the list of entries at the left, and the chosen entry's preview at the
+/// right, whose button stands at the preview's bottom right beside its text, or under the text and as wide as it where
+/// standing beside it would leave the text less than 240 points.
+@MainActor
+struct MainMenu {
+	/// Where the chrome puts the list, its entries, the preview and its button, by the screen's class.
+	private struct Layout {
+		let listLeft, listTop, listWidth, entriesTop, entryHeight: CGFloat
+		let previewLeft, previewRightInset, previewBottomInset, margin: CGFloat
+		let buttonWidth, buttonHeight: CGFloat
+	}
+
+	let screen: GameScreen
+
+	/// An iPad's and an open iPhone Duo's layout, 40 in from the game area's edges; or an iPhone's, the list at its
+	/// left edge and the preview 18 in from the others and from the list, of which a closed iPhone Duo's, under 700
+	/// points wide, takes points off.
+	private var layout: Layout {
+		guard screen.isCompact else {
+			return Layout(
+				listLeft: 40, listTop: 40, listWidth: 320, entriesTop: 68, entryHeight: 56, previewLeft: 400,
+				previewRightInset: 40, previewBottomInset: 40, margin: 32, buttonWidth: 200, buttonHeight: 56)
+		}
+
+		let narrow: CGFloat = screen.area.width < 700 ? 1 : 0
+		return Layout(
+			listLeft: 0, listTop: 18 - 6 * narrow, listWidth: 280 - 80 * narrow, entriesTop: 46 - 6 * narrow,
+			entryHeight: 52 - 4 * narrow, previewLeft: 298 - 86 * narrow, previewRightInset: 18 - 6 * narrow,
+			previewBottomInset: 18 - 6 * narrow, margin: 24 - 8 * narrow, buttonWidth: 170, buttonHeight: 52 - 8 * narrow)
+	}
+
+	/// Closes the warning that a build which isn't a development one shows over the menu at each start, that it is a
+	/// preview (mods/yr/chrome/mainmenu-prerelease-notification.yaml): its button is at the bottom right of a box 520
+	/// points wide, 195 high or on an iPhone 214, where the button is 44 high.
+	func closePreviewWarning() {
+		if screen.isCompact {
+			screen.centred(520, 214, 380 + 60, 160 + 22).tap()
+		} else {
+			screen.centred(520, 195, 380 + 60, 150 + 12).tap()
+		}
+	}
+
+	/// The middle of the entry at this place in the list, from 0: Continue while a game waits, then Campaign, Skirmish,
+	/// Load game, Settings and Extras, 4 points apart.
+	func entry(_ index: Int) -> XCUICoordinate {
+		let layout = layout
+		return screen.point(
+			layout.listLeft + layout.listWidth / 2,
+			layout.listTop + layout.entriesTop + CGFloat(index) * (layout.entryHeight + 4) + layout.entryHeight / 2)
+	}
+
+	/// The middle of the preview's button, which does what the chosen entry offers. Its foot is as far above the
+	/// preview's foot as the text starts in from the preview's left edge; beside the text, 16 points from it, it ends as
+	/// far in from the preview's right edge.
+	var button: XCUICoordinate {
+		let layout = layout
+		let previewRight = screen.area.width - layout.previewRightInset
+		let textWidth = previewRight - layout.previewLeft - 2 * layout.margin
+		let middleY = screen.area.height - layout.previewBottomInset - layout.margin - layout.buttonHeight / 2
+		return textWidth - layout.buttonWidth - 16 >= 240
+			? screen.point(previewRight - layout.margin - layout.buttonWidth / 2, middleY)
+			: screen.point(layout.previewLeft + layout.margin + textWidth / 2, middleY)
 	}
 }
 

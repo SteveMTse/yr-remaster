@@ -17,8 +17,9 @@
      ring-attack-move  the same with the ring's attack-move;
      fold-hold         a hold on the strip's fold button leaves the group selected, and a tap sends it;
      minimap           a tap on the minimap moves the view there, and sends nothing;
-     placement         a tap on the build bar's first card builds it, a tap on the card once it is ready starts
-                       its placement, and a tap on the ground places it there (docs/design/ios-layouts.md).
+     placement         a tap on the build bar's first card builds it, a tap on the card once it is ready shows
+                       its outline, a tap on the ground moves the outline there, and the check mark places it
+                       (docs/design/ios-layouts.md).
    A base stands off the screen, so that the build bar has cards and the radar shows the minimap; the
    placement's case looks at it.
 ]]

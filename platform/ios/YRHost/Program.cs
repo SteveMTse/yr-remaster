@@ -87,7 +87,7 @@ namespace OpenRA.Ios
 					typeof(MetalPlatform));
 
 				StartServices();
-				Lifecycle.Start(launchStartsAGame: launchArguments.Any(a => a.StartsWith("Launch.", StringComparison.Ordinal)));
+				Lifecycle.Start();
 				PerformanceLog.Start(launchArguments);
 				var screen = LandscapeScreenSize();
 

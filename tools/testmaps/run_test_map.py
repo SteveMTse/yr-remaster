@@ -189,6 +189,8 @@ def game_args(support: pathlib.Path) -> list[str]:
         "Graphics.Mode=Windowed",
         # Edge scrolling would drag the view as soon as the window opens under the mouse.
         "Game.ViewportEdgeScroll=False",
+        # The perf text, which a support folder's settings may turn on, would cover the foot of every picture.
+        "Debug.PerfText=False",
     ]
 
 
@@ -201,9 +203,27 @@ def app_args(map_name: str) -> list[str]:
     """The launcher arguments of a packaged app's run of map_name.
 
     The app names its own mod and finds its support folder in the home folder, as for a new account. The
-    window keeps the game off the rest of the screen, as in game_args.
+    window keeps the game off the rest of the screen, and the perf text off its pictures, as in game_args.
     """
-    return ["Graphics.Mode=Windowed", "Game.ViewportEdgeScroll=False", f"Launch.Map={map_name}"]
+    return [
+        "Graphics.Mode=Windowed",
+        "Game.ViewportEdgeScroll=False",
+        "Debug.PerfText=False",
+        f"Launch.Map={map_name}",
+    ]
+
+
+# The input settings that the iOS host gives at every launch (platform/ios/YRHost/Program.cs), which the
+# touch screen's gestures stand for: the classic mouse style's clicks, a drag of the right button that moves
+# the view as far as the fingers go, and a wheel that zooms without a key. Every run turns edge scrolling off.
+# A touch window doesn't copy what the host sets otherwise: lists that scroll as a finger drags their items,
+# which it sets in code (D-275), and an iPad's first UI scale.
+IOS_HOST_INPUT = (
+    "Game.UseClassicMouseStyle=True",
+    "Game.UseAlternateScrollButton=False",
+    "Game.MouseScroll=Standard",
+    "Game.ZoomModifier=None",
+)
 
 
 def extra_args(*, headless_run: bool, touch_window: tuple[int, int] | None = None) -> list[str]:
@@ -213,7 +233,7 @@ def extra_args(*, headless_run: bool, touch_window: tuple[int, int] | None = Non
 
     if touch_window is not None:
         width, height = touch_window
-        return ["Graphics.TouchLayout=True", f"Graphics.WindowedSize={width},{height}"]
+        return ["Graphics.TouchLayout=True", f"Graphics.WindowedSize={width},{height}", *IOS_HOST_INPUT]
 
     return []
 

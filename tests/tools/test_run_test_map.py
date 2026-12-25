@@ -99,6 +99,7 @@ def test_launch_args_is_the_exact_command_line(tmp_path: pathlib.Path) -> None:
         "Graphics.VSync=False",
         "Graphics.Mode=Windowed",
         "Game.ViewportEdgeScroll=False",
+        "Debug.PerfText=False",
         f"Launch.Map={MAP}",
     ]
 
@@ -112,11 +113,27 @@ def test_launch_args_puts_the_extra_ones_after_those_they_override(tmp_path: pat
 # --- the touch window --------------------------------------------------------------
 
 
-def test_extra_args_of_a_touch_window_lay_the_ui_out_for_touch_in_that_window() -> None:
+def test_extra_args_of_a_touch_window_lay_the_ui_out_for_touch_in_it_with_the_ios_hosts_input() -> None:
     assert rt.extra_args(headless_run=False, touch_window=(832, 419)) == [
         "Graphics.TouchLayout=True",
         "Graphics.WindowedSize=832,419",
+        "Game.UseClassicMouseStyle=True",
+        "Game.UseAlternateScrollButton=False",
+        "Game.MouseScroll=Standard",
+        "Game.ZoomModifier=None",
     ]
+
+
+def test_a_touch_window_plays_with_every_game_setting_that_the_ios_host_gives() -> None:
+    # Without the host's classic mouse style, for one, a drag of the right button doesn't move the view, and a
+    # two-finger pan cancels a placing. The platform is the one the Mac picks by itself.
+    host = (rt.REPO / "platform" / "ios" / "YRHost" / "Program.cs").read_text(encoding="utf-8")
+    given = set(re.findall(r'"(Game\.\w+=\w+)"', host)) - {"Game.Platform=Metal"}
+    extra = rt.extra_args(headless_run=False, touch_window=(832, 419))
+    args = rt.launch_args("touch-placing", pathlib.Path("support"), extra)
+
+    assert "Game.UseClassicMouseStyle=True" in given
+    assert given <= set(args)
 
 
 def test_extra_args_of_a_plain_run_are_none() -> None:
@@ -1548,6 +1565,15 @@ def test_app_args_leave_the_mod_and_the_support_folder_to_the_app() -> None:
     assert args[-1] == f"Launch.Map={MAP}"
     assert "Graphics.Mode=Windowed" in args
     assert not [arg for arg in args if arg.startswith(("Game.Mod=", "Engine.SupportDir="))]
+
+
+def test_app_args_is_the_exact_command_line() -> None:
+    assert rt.app_args(MAP) == [
+        "Graphics.Mode=Windowed",
+        "Game.ViewportEdgeScroll=False",
+        "Debug.PerfText=False",
+        f"Launch.Map={MAP}",
+    ]
 
 
 def test_user_map_folder_reads_the_entry_for_the_players_maps() -> None:

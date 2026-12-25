@@ -9,6 +9,7 @@
  */
 #endregion
 
+using System.Collections.Generic;
 using NUnit.Framework;
 using OpenRA.Mods.YR.Widgets;
 using OpenRA.Mods.YR.Widgets.Logic;
@@ -94,6 +95,25 @@ namespace OpenRA.Mods.YR.Tests
 		}
 
 		[Test]
+		public void ANewScaleHasTheLogicsThatPlaceWidgetsInCodePlaceThemAgain()
+		{
+			// The engine's layout for a new scale counts from the expressions alone, as main menu 2's list has none
+			// for its entries' places.
+			var scaled = new WindowLayout(new Size(542, 372), new Rectangle(48, 0, 448, 345));
+			var logic = new RecordsRelayouts();
+			typeof(Widget).GetProperty(nameof(Widget.LogicObjects)).SetValue(window, new ChromeLogic[] { logic });
+			follower.Follow(root, Closed, 1);
+			window.Bounds.Width = 448;
+
+			follower.Follow(root, scaled, 1.25f);
+			Assert.That(window.Bounds.Width, Is.EqualTo(448));
+			Assert.That(logic.Calls, Is.EqualTo(new[] { (scaled, scaled) }));
+
+			follower.Follow(root, scaled, 1.25f);
+			Assert.That(logic.Calls, Has.Count.EqualTo(1));
+		}
+
+		[Test]
 		public void AfterANewScaleTheWindowIsLaidOutFromWhatTheEngineMadeOfIt()
 		{
 			var closed = new WindowLayout(new Size(542, 372), new Rectangle(48, 0, 448, 345));
@@ -125,6 +145,17 @@ namespace OpenRA.Mods.YR.Tests
 			follower.Follow(root, Closed, 1);
 			Assert.That(window.Bounds.Width, Is.EqualTo(560));
 			Assert.That(later.Bounds.Width, Is.EqualTo(560));
+		}
+
+		sealed class RecordsRelayouts : ChromeLogic, INotifyRelayout
+		{
+			// The windows that each call placed the widgets again for.
+			public List<(WindowLayout Before, WindowLayout After)> Calls { get; } = new();
+
+			void INotifyRelayout.Relayout(WindowLayout before, WindowLayout after)
+			{
+				Calls.Add((before, after));
+			}
 		}
 	}
 }

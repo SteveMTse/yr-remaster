@@ -8,8 +8,8 @@
    and a cell's place is its offset from the centre cell, 30 * (dx - dy) points across and 15 * (dx + dy) down; the
    device test keeps the same table. The steps, in the order that the device test plays them:
      deploy       two taps on the MCV select it and deploy it into a construction yard;
-     power-plant  the build bar builds a power plant, and a tap on the ground places it;
-     barracks     the build bar builds barracks, and a tap places them;
+     power-plant  the build bar builds a power plant, and a tap on the ground and the check mark place it;
+     barracks     the build bar builds barracks, and a tap and the check mark place them;
      soldiers     a tap on the barracks and one on open ground set their rally point, and the infantry tab trains
                   soldiers, who gather there;
      victory      after the app has been in the background and back, one finger's box selects the soldiers and a

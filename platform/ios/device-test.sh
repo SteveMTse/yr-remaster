@@ -18,17 +18,18 @@
 #                   kept and put back (D-260). The run's logs go to build/perf/ios/, named after the test, the
 #                   device's model and the run's start, and tools/perf/device_summary.py sums them up there; the
 #                   script fails if the game didn't reach its end
-#   LifecycleTests  M13a's life cycle on the same map: ten minutes in the background, then the restore after iOS ends
-#                   the app. The run's log goes to build/perf/ios/ as for PerformanceTests, and the script fails if
-#                   the game stood still after the return, or if the next start's debug.log lacks the line that the
-#                   game writes once it has resumed the save, which also gives the restore's time
+#   LifecycleTests  M13a's life cycle on the same map: ten minutes in the background, then, after iOS ends the app,
+#                   the restore by the next start's main menu, whose Continue loads the save (D-294). The run's log
+#                   goes to build/perf/ios/ as for PerformanceTests, and the script fails if the game stood still
+#                   after the return, or if the next start's debug.log lacks the line that the game writes once it
+#                   has resumed the save, which also gives the restore's time
 # A game that a test plays saves itself whenever the app leaves the screen, as for a call, an alert or Control
 # Center, over the player's autosave, so each test keeps the autosave and its mark to be resumed aside, with its
 # settings, and puts them back; the test ends the app after it, without that save.
 # The lobby's two play an iPhone's compact lobby as well as a larger screen's (D-283). They also keep aside the
-# skirmish lobby that the engine saves at each change in it, so that they start from the engine's own lobby. Their
-# start names no game, so it would resume a game that the player left in the background in place of the menu: they
-# refuse to run while one is marked.
+# skirmish lobby that the engine saves at each change in it, so that they start from the engine's own lobby. The main
+# menu offers a game that the player left in the background as its first entry, which moves the entries that they
+# tap: they refuse to run while one is marked.
 # The game's content must be in its Documents already: run-simulator.sh puts it there on a simulator, and on a
 # device see docs/design/ios-spike.md, "On a device". The app that runs the tests is signed for TEAM as the game
 # is; on a device Xcode makes its profile on the first run, which needs this Mac unlocked. A device must be
@@ -254,8 +255,8 @@ empty=$project/empty
 # A game saves itself as the app leaves the screen, over the player's autosave, and marks the save to be resumed
 # until the app comes back (InterruptedGame). Without an autosave of the player's to put back, a device keeps the
 # test's: the Load menu lists it and passes over it, as its map is gone (GameSaveBrowserLogic). An empty file in its
-# place would be a save that can't load. A mark that a test which failed in the background leaves on a device stays
-# until the app's next start, which resumes the autosave then in place.
+# place would be a save that can't load. A mark that a test which failed in the background leaves on a device stays,
+# and the main menu offers the autosave then in place until it is continued.
 autosave=Documents/Saves/yr/$version/autosave.orasav
 autosave_mark=Documents/Saves/yr/$version/autosave.resume
 kept_files=("$settings" "$autosave" "$autosave_mark")
@@ -466,11 +467,12 @@ ran=false
 testing=false
 interrupted=false
 list_documents
-# A lobby test's start names no game, so it would resume one that the player left in the background, in place of
-# the menu that the test plays; on a device nothing can take the mark away for the test.
+# A game that waits stands first in the menu, as Continue (D-294), above the entries that a lobby test taps at
+# their places; on a device nothing can take the mark away for the test.
 if [[ $lobby_test == true ]] && app_file_exists "$autosave_mark"; then
-	echo "$device has a game to resume, which $test would open in place of the menu: start the game there and" \
-		"end that game from its menu, then run the test again. Nothing was changed" >&2
+	echo "$device has a game waiting, which the menu offers as Continue above the entries that $test taps: open" \
+		"the game there, tap Continue and end that game from its menu, then run the test again. Nothing was" \
+		"changed" >&2
 	exit 1
 fi
 mkdir -p "$kept.partial"

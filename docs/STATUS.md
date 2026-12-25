@@ -13,15 +13,18 @@ _Claude Code updates this file at the end of every session and every milestone._
   of 24 December showed: airships in a crowd that never bombed (D-263), the shadows of models in the air (D-264,
   D-265), and a short game's victory, which a test map now proves; and it gives the Mac version trackpad controls
   (D-266).
-- **Merged into `main`:** everything up to #125 (24 December): M0 to M4, M5a to M5k, M6a to M6g, M7 to M10, M11a
-  to M11d, M12, M13a to M13e, M13f1 and M14's two parts. Before M9's six PRs went in, each of their commits passed
-  CI's checks on its own, and so did their merge with `main`.
-- **Up for merge:** M11e, the fixes from his play-test and the trackpad's controls. GitHub runs no CI this month,
-  as the account's free Actions minutes for December ran out on 24 December: CI's checks run on this Mac instead.
-- **In progress:** M13f, the iOS layouts that Wenbo picked (D-291). M13f1 (`m13f-layouts`), the touch HUD of
-  option A on every touch screen, is merged (#124): the touch and skirmish device tests pass on his iPhone and
-  iPad through the new build bar. M13f2 has left placing by drag and confirm, main menu 2, and the import's runs,
-  which wait for a restart of the Mac and for the game's folder in iCloud Drive.
+- **Merged into `main`:** everything up to #127 (25 December): M0 to M4, M5a to M5k, M6a to M6g, M7 to M10, M11a to
+  M11e, M12, M13a to M13f and M14's two parts. Before M9's six PRs went in, each of their commits passed CI's checks
+  on its own, and so did their merge with `main`.
+- **Merged last, as #126 (25 December):** M13f2 (`m13f2-placing-menu`), the rest of the iOS layouts that Wenbo
+  picked (D-291): placing by drag, then confirm (D-293), and main menu 2 with its Continue entry (D-294, D-295), on
+  the Mac as well, after the Mac's board (D-297). The lead session approved the Mac's menu, and every device test
+  passed on the iPhone and the iPad, with `main`'s M11e merged in. GitHub runs no CI while the account's free
+  Actions minutes for December are spent: CI's checks ran on this Mac, on every commit.
+- **Next:** M13g, from Wenbo's two requests of 24 December: the iOS version made for the touch screen, and the
+  iPhone Duo's outer screen with buttons and menus of its own; the HUD and the panels without red; then the import's
+  runs, which wait for a restart of the Mac and for the game's folder in iCloud Drive. Four of its choices go to him
+  first, with drawn previews.
 - **Played again after the true speeds:** on `main`, every mission of both campaigns of Yuri's Revenge is still won
   and lost on hard, now that units move at the original's speeds (task 112).
 - **Left for the Mac version:** nothing. What Wenbo notes when he plays becomes an issue (D-248); the known gaps
@@ -62,9 +65,9 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M11 | macOS .app — Mac version complete | ✅ merged: M11a (#61); M11b (#120), the app's final check as a new account, by itself (D-248) | [M11a](reports/M11a.md), [M11b](reports/M11b.md) |
 | M11c | Cheats (D-246) | ✅ merged (#110): the game clicks through the Cheats tab by itself, in the development build and in the installed app (D-247); every game has them since M11d | [M11c](reports/M11c.md) |
 | M11d | A disk image for his other Macs (D-249); the cheats in every game (D-246, amended); text input only for the focused widget (D-262) | ✅ merged (#125): tried with the real tools on his second MacBook, where the swapping is gone outside text fields; typing in a lobby tried on this Mac; CI's checks ran on this Mac, as GitHub's free minutes had run out | [M11d](reports/M11d.md) |
-| M11e | Fixes from his play-test: airships in a crowd (D-263), shadows of models in the air (D-264, D-265), a short game's victory; trackpad controls (D-266) | 🔄 up for merge: each fix first reproduced by a test map or render parity; the trackpad's swipe and glide tried in the game by scrolls posted into its own queue, which found SDL 2 dropping the glide; CI's checks ran on this Mac | [M11e](reports/M11e.md) |
+| M11e | Fixes from his play-test: airships in a crowd (D-263), shadows of models in the air (D-264, D-265), a short game's victory; trackpad controls (D-266) | ✅ merged (#127): each fix first reproduced by a test map or render parity; the trackpad's swipe and glide tried in the game by scrolls posted into its own queue, which found SDL 2 dropping the glide; CI's checks ran on this Mac | [M11e](reports/M11e.md) |
 | M12 | iOS feasibility spike | ✅ merged (#105): passes on the iPad and iPhone simulators and on Wenbo's iPhone, the menu, a map, units ordered by touch; a Go for M13 | [M12](reports/M12.md) |
-| M13 | iOS full port | 🟡 M13a (#107), M13b (#108), M13c1 (#109), M13c2 (#117), M13d (#119), M13e (#121) and M13f1, the touch HUD (#124), merged; left: M13f2's placing, main menu and the import's runs | [M13a](reports/M13a.md), [M13b](reports/M13b.md), [M13c1](reports/M13c1.md), [M13c2](reports/M13c2.md), [M13d](reports/M13d.md), [M13e](reports/M13e.md), [M13f1](reports/M13f1.md) |
+| M13 | iOS full port | 🟡 M13a (#107), M13b (#108), M13c1 (#109), M13c2 (#117), M13d (#119), M13e (#121), M13f1, the touch HUD (#124), and M13f2, placing by drag and main menu 2 (#126), merged; next: M13g, the touch screen and the Duo's outer screen | [M13a](reports/M13a.md), [M13b](reports/M13b.md), [M13c1](reports/M13c1.md), [M13c2](reports/M13c2.md), [M13d](reports/M13d.md), [M13e](reports/M13e.md), [M13f1](reports/M13f1.md), [M13f2](reports/M13f2.md) |
 | M14 | Cutscenes (stretch) | ✅ merged (#122, #123), in two stacked parts: part 1, the Bink decoder in C# (D-230), `m14a-bink-decoder`; part 2, the films' playing, `m14b-film-playback`: every film of both games passes the films' check, and a mission's films played in a drawn run | [M14](reports/M14.md) |
 
 ## Current milestone tasks (M4d)
@@ -173,10 +176,10 @@ the rest. Its parts are PRs of their own, in this order:
         nine cases on both simulators, the lobby's two tests on the iPad's; every commit checked
   - [x] report (`reports/M13b.md`)
   - [x] PR #108, against main
-  - [ ] every gesture on Wenbo's iPhone and iPad: the touch test's nine cases pass on his iPhone
+  - [x] every gesture on Wenbo's iPhone and iPad: the touch test's nine cases pass on his iPhone
         (23 Dec, 21:58), after M13c1 fixed the device test, whose copies with devicectl's removal
-        option emptied the game's whole container on a device (D-281). The iPad waits to be paired
-        with this Mac
+        option emptied the game's whole container on a device (D-281); on both devices since M13e
+        (24 Dec), and M13f2's ten cases on both on 25 Dec
 - [x] M13c, the adaptive UI: the iPhone's drawer, 44-point targets, the safe area, the iPad's
       layout, and the iPad's UI scale, 125 % at Wenbo's pick. Design note
       `design/adaptive-ui.md` (D-278–D-282); two PRs:
@@ -261,12 +264,17 @@ the rest. Its parts are PRs of their own, in this order:
         Mac, and from iCloud Drive on a device once Wenbo puts the game's folder there
   - [x] report (`reports/M13e.md`)
   - [x] PR #121, against main; merged on 24 Dec
-- [ ] M13f, the layouts that Wenbo picked in the canvas (D-291, `design/ios-layouts.md`):
+- [x] M13f, the layouts that Wenbo picked in the canvas (D-291, `design/ios-layouts.md`):
   - [x] M13f1, branch `m13f-layouts`, on main after #121: the touch HUD of option A on every touch
         screen (engine patch 0135, D-292); drawn on the Mac at the iPhone's, the closed Duo's and the
         iPad's sizes; the touch and skirmish device tests pass on the iPhone and the iPad; the review
-        approves on its second round; report (`reports/M13f1.md`); PR
-  - [ ] M13f2: placing by drag and confirm, main menu 2, the import's runs
+        approves on its second round; report (`reports/M13f1.md`); PR #124, merged on 24 Dec
+  - [x] M13f2, branch `m13f2-placing-menu`, on main after #125: placing by drag, then confirm, main menu 2
+        on iOS and the Mac, and Continue (D-293–D-297, engine patches 0136 and 0137); drawn on the Mac at its
+        window and four screens' sizes, both of the Duo's included; every device test passes on the iPhone
+        and the iPad; the review approves on its seventh round; report (`reports/M13f2.md`); PR #126, merged
+        on 25 Dec
+- [ ] M13g, Wenbo's requests of 24 Dec: made for the touch screen, the Duo's outer screen, no red; the import's runs
 
 ## M14 tasks
 

@@ -1,0 +1,29 @@
+Finds the cell under a point of an isometric map that lies in the
+middle of the cell's lower half (D-296).
+
+The viewport looks for the cell under a point among the cells from
+half a cell to the left of the point down to the lowest that the
+highest terrain could raise over it. Half a cell to the left of a
+point in the middle of a cell's lower half lies in the cell below and
+to the left, a row lower, so the cell itself was left out: no cell's
+outline held the point, and of the others the nearest middle won, the
+cell below. A tap at a cell's middle, and a click on a quarter of
+every cell, gave the cell below it. The search now starts half a cell
+up as well, at the cell up and to the left, whose row is above the
+point's; the cells that this adds come last, so where raised ground
+covers the point the nearer cell still wins.
+
+diff -ruN a/OpenRA.Game/Graphics/Viewport.cs b/OpenRA.Game/Graphics/Viewport.cs
+--- a/OpenRA.Game/Graphics/Viewport.cs
++++ b/OpenRA.Game/Graphics/Viewport.cs
+@@ -298,7 +298,9 @@
+ 			if (map.Grid.Type == MapGridType.RectangularIsometric)
+ 			{
+ 				// TODO: this generates too many cells.
+-				a = map.CellContaining(minPos - new WVec(tileScale, 0, 0)).ToMPos(map.Grid.Type);
++				// Half a cell up as well as to the left: half a cell to the left of a point in the middle of a cell's
++				// lower half lies in the next row down, which would leave the cell itself out.
++				a = map.CellContaining(minPos - new WVec(tileScale, tileScale, 0)).ToMPos(map.Grid.Type);
+ 				b = map.CellContaining(minPos + new WVec(tileScale, tileScale * map.Grid.MaximumTerrainHeight, 0)).ToMPos(map.Grid.Type);
+ 			}
+ 			else

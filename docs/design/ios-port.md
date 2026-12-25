@@ -148,7 +148,7 @@ as it left:
 - The game goes on, if the app paused it.
 
 iOS also reports the app as becoming active when it starts. With no game left, that changes nothing: a
-marker found then is the start's to resume.
+marker found then is the main menu's to offer.
 
 A single-player game talks to a server in the same app over a loopback socket, and iOS may take back a
 suspended app's sockets (Technical Note TN2277). If that happens, the game reports its connection lost, and
@@ -156,22 +156,30 @@ the autosave is still in the Load menu. On the iPhone 17 Pro Max it survived ten
 one run with the screen unlocked (M13e, "The life cycle on the device"). Loading the autosave by itself
 after a lost connection would be code that nothing here can test.
 
-**When the app starts** and finds the marker, it deletes the marker and loads the autosave, as the Load
-menu would (`Game.CreateAndStartLocalServer` with `LoadGameSave`), at the tick after the menu's map has
-loaded (`Game.OnShellmapLoaded`). The engine drops whatever was asked of its ticks before the mod loaded.
-Deleting first means a save that fails to load can't trap the app in a loop. It doesn't do this when the
-launch arguments start a game of their own. The game then opens on its in-game menu, as every loaded save
-does (`LoadWidgetAtGameStart`), and the player goes on with Resume.
+**When the main menu opens** and finds the marker, its first entry is Continue, which names the
+autosave's map (`ios-layouts.md`, "Main menu 2"; D-294, which replaced M13a's load at the app's start). A
+save that can't be read, or whose map has gone, is forgotten with its marker instead. Continue deletes the
+marker and loads the autosave, as the Load menu would (`Game.CreateAndStartLocalServer` with
+`LoadGameSave`); deleting first means a save that fails to load can't offer itself again. Starting another
+game leaves the marker, so Continue stays until that game is continued or a later game left in the
+background takes its place. There is one autosave: a later game that leaves the screen even for a moment, as for
+a call, saves itself over the waiting game's save, and its return takes the marker away, so the waiting game is
+gone without the app's end (D-294). The Load game panel, which the menu opens, can delete or rename the autosave
+while the menu waits behind it: Continue leaves the list as the panel closes, and its button looks for the save
+again before it loads, showing on the card first a save that took the autosave's name (`ios-layouts.md`). The
+game then opens on its in-game menu, as every loaded save does (`LoadWidgetAtGameStart`), and the player goes on
+with Resume.
 
 The parts, all but the host's in `OpenRA.Mods.YR`, portable and inert where nothing calls them:
 - `TimeAway`, the game's side of the time away apart from the world: the save and the pause as the app
   leaves, the mark once the save is written, the return. It acts through an interface of steps and is
   tested with NUnit, as the audio session's state machine is with Swift's tests;
 - the world trait `ResumableGame`, which says whether the game can be saved, takes those steps on the
-  world and the files, and resumes a marked save at the start. The engine keeps its current world to
-  itself, so the trait names the one on the screen, from the moment it has loaded until it is disposed;
+  world and the files, finds the marked save that the main menu offers and continues it. The engine keeps
+  its current world to itself, so the trait names the one on the screen, from the moment it has loaded
+  until it is disposed;
 - `InterruptedGame`, the save's and the marker's files, tested with NUnit;
-- the event watch, the background time and the resume once the menu's map has loaded, in the host.
+- the event watch and the background time, in the host.
 
 **Restoring takes time.** An OpenRA save is the game's orders. Loading one plays the game again from its
 start, as fast as the device can, at five frames a second. M13's report gives the time per minute of
@@ -284,9 +292,10 @@ its mark) and lets each copy go once it is back. A game that a test plays saves 
 screen, for the test's own trip to the background or for a call, an alert or Control Center over the game, so every
 test keeps the autosave and its mark, and ends the app after it without that save (`GameTestCase`): left running, its
 game would save itself over the autosave that the script had put back, the next time the app left the screen. The
-lobby's two start with no game of their own, so they would resume one that the player left in the background in place
-of their menu: they refuse to run while a game is marked, as nothing can take a mark away on a device. The copies go
-to `~/Library/Application Support/yr-remaster/device-test-kept/`, under each file's path in the game's container:
+main menu offers a game that the player left in the background as its first entry, Continue, which moves the entries
+that the lobby's two tap: they refuse to run while a game is marked, as the script can't take a mark away on a
+device. The copies go to `~/Library/Application Support/yr-remaster/device-test-kept/`, under each file's path in
+the game's container:
 outside any checkout, which removing a worktree would delete with its ignored files, and in a folder for each device,
 named by its model, or a simulator's name, and a hash of its identifier, which stays the same whether the run names
 the device or gives its identifier. No run empties that folder: a file that a run couldn't put back stays there, the
@@ -369,8 +378,9 @@ takes far longer than a test should.
 M13a left three checks for the devices: whether the game's loopback connection survives a long time in the
 background, how long a restore takes, and an interruption. `LifecycleTests` plays the benchmark map for four
 minutes, sends the app to the background for ten, brings it back for one, then sends it away again and ends it
-there, as iOS ends a suspended app. The next start resumes the autosave, and a screen every ten seconds, named by
-the seconds since the launch, shows when the restore ends.
+there, as iOS ends a suspended app. The next start opens on the main menu, whose first entry, Continue, offers the
+autosave (D-294): the test taps the preview's button, and a screen every ten seconds, named by the seconds since the
+launch, shows when the restore ends.
 
 The host's log stops while iOS suspends the app. Under `xcodebuild test-without-building` on the iPhone 17 Pro Max
 and the iPad Pro 11-inch (M4), iOS didn't suspend it: the log went on through the ten minutes without a frame. The
@@ -410,16 +420,16 @@ xcrun devicectl device process terminate --device DEVICE --pid PID
 # python3 tools/perf/device_summary.py PREFIX --logs <folder> --require-return.
 ```
 
-As a start begins to resume the save, the game writes a line in that start's `debug.log` (`PendingResume`), and
-another once the save has loaded (`INotifyGameLoaded`), with the game's tick, the milliseconds since the engine's
-start (the launch from there until the game plays) and those since its load began (the restore's own time). Every
-start writes `debug.log` anew, so the second line is there only if that start resumed the game, and the script fails
-without it, saying whether the restore began and hadn't finished within the test's four minutes, whose end waits for
-the log's five-second flush, or didn't begin. `lua.log` wouldn't do: the engine writes it anew only for a map with a
-script, which the menu isn't, so a start that didn't resume would leave the first start's in place. A resume whose
-load never ends, as when its server fails, is forgotten when the menu's map loads again, which happens before the
-app's start resumes a game and otherwise only after a game; a later save of the same map, loaded from the menu, gives
-no line.
+As the menu's Continue begins to resume the save, the game writes a line in that start's `debug.log`
+(`PendingResume`), and another once the save has loaded (`INotifyGameLoaded`), with the game's tick, the milliseconds
+since the engine's start (the launch from there until the game plays, the menu's time before the tap included) and
+those since its load began (the restore's own time). Every start writes `debug.log` anew, so the second line is there
+only if that start resumed the game, and the script fails without it, saying whether the restore began and hadn't
+finished within the test's four minutes, whose end waits for the log's five-second flush, or didn't begin. `lua.log`
+wouldn't do: the engine writes it anew only for a map with a script, which the menu isn't, so a start that didn't
+resume would leave the first start's in place. A resume whose load never ends, as when its server fails, is
+forgotten when the menu's map loads again, which happens before the menu can continue a game and otherwise only after
+a game; a later save of the same map, loaded from the Load menu, gives no line.
 
 The interruption is the skirmish's fourth step. A test can't place a call, and to the app a call is what the home
 button is: it resigns active.
@@ -432,7 +442,7 @@ button is: it resigns active.
 | Frame pacing | Swift tests of the interval the presenter chooses. Then frame rates on the device, normally and in Low Power Mode, which only Wenbo can turn on |
 | Backups | A Swift test on the Mac: a folder's mark, read back. On the simulator, the mark on `Documents/Content` |
 | Audio session | Swift tests of the state machine. By hand on the device: sound after a timer's alarm |
-| Life cycle | NUnit tests of the state machine and of the save's and the marker's files. On the simulators, driven by `simctl`: home and back (the save and its marker, the marker gone again, the game timer going on, the pause and unpause in the next save's orders), then home and ended (the next start resumes the game). Then the same on the iPhone |
+| Life cycle | NUnit tests of the state machine and of the save's and the marker's files. On the simulators, driven by `simctl`: home and back (the save and its marker, the marker gone again, the game timer going on, the pause and unpause in the next save's orders), then home and ended (the next start resumed the game, which since D-294 the main menu offers as Continue). Then the same on the iPhone |
 | Re-signing | `resign.sh` on a copy of the device build, with the profile's renewal and the install left out. Then on Wenbo's iPhone: the app starts, its files still there |
 | The Files app | NUnit tests of the resolver with a stand-in for the host: the picker after the folders, a cancel, a folder that isn't the release, a host that fails, the ID files downloaded before they are read, also from a hidden stand-in by the name in its own case; of the action: each file downloaded before it is copied, also from a stand-in, and named meanwhile; both inside a folder that can't be listed. CI's Linux job runs them on a disk that minds case, as an iPhone's does and the Mac's doesn't; they ran so here on a disk image too. Swift tests of a download on the Mac. By hand on the iPhone's and the iPad's simulators: the game without its files, a cancel, an empty folder, and a copy of the game's folder in "On My iPhone" chosen, copied, and the main menu. On Wenbo's devices by hand, from iCloud Drive |
 | Frame rate and memory | Swift tests of `yrs_read_device_load` on the Mac; pytest for `device_summary.py`; `PerformanceTests` on Wenbo's iPhone and iPad |

@@ -1,9 +1,9 @@
 # The touch controls (docs/design/touch-input.md), which the world's TouchControls trait loads where the UI is laid out
-# for a touch screen: the strip of control groups, the minimap's taps, which move the view, and the ring of commands
-# that a hold opens. The strip stands right of the touch HUD's minimap, or on a compact screen under 700 wide, the
-# closed screen of a foldable iPhone, below its credits and power (docs/design/ios-layouts.md); the support powers
-# stand below it. Its buttons are 44 points square on a compact screen (docs/design/adaptive-ui.md). Its sizes count
-# the comparisons as ingame-player.yaml's header says.
+# for a touch screen: the strip of control groups, the minimap's taps, which move the view, the ring of commands that a
+# hold opens, and the buttons that place a building or cancel its placing. The strip stands right of the touch HUD's
+# minimap, or on a compact screen under 700 wide, the closed screen of a foldable iPhone, below its credits and power
+# (docs/design/ios-layouts.md); the support powers stand below it. Its buttons are 44 points square on a compact screen
+# (docs/design/adaptive-ui.md). Its sizes count the comparisons as ingame-player.yaml's header says.
 Container@TOUCH_CONTROLS:
 	Width: WINDOW_WIDTH
 	Height: WINDOW_HEIGHT
@@ -98,3 +98,23 @@ Container@TOUCH_CONTROLS:
 									Y: 9
 									ImageCollection: command-icons
 									ImageName: guard
+		# The buttons that cancel and confirm a building's placing, beside its outline while it is placed by drag, then
+		# confirm (docs/design/ios-layouts.md, D-293), over the HUD. Their widget puts them there at each frame.
+		PlacementButtons@PLACEMENT_BUTTONS:
+			Width: WINDOW_WIDTH
+			Height: WINDOW_HEIGHT
+			Children:
+				MarkButton@PLACE_CANCEL:
+					Width: 44
+					Height: 44
+					Background:
+					VisualHeight: 0
+					Mark: Cross
+					MarkColor: E2E8F0
+				MarkButton@PLACE_CONFIRM:
+					Width: 44
+					Height: 44
+					Background:
+					VisualHeight: 0
+					Mark: Check
+					MarkColor: FBBF24

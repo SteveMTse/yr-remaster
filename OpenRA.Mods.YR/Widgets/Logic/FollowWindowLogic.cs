@@ -34,7 +34,8 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 
 		/// <summary>
 		/// Once a tick: lays each of <paramref name="root"/>'s children out again for <paramref name="window"/>, at the
-		/// UI's scale <paramref name="scale"/>, if it was laid out for another window. One that shows for the first
+		/// UI's scale <paramref name="scale"/>, if it was laid out for another window, and has the logics inside one
+		/// that the engine laid out afresh for a new scale place their widgets again. One that shows for the first
 		/// time was made for this window.
 		/// </summary>
 		public void Follow(Widget root, WindowLayout window, float scale)
@@ -47,8 +48,12 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 					continue;
 				}
 
-				// The engine lays every widget that shows out afresh for a new scale (DisplaySettingsLogic).
-				if (was.Scale == scale && was.Window != window)
+				// The engine lays every widget that shows out afresh for a new scale, from its expressions
+				// (DisplaySettingsLogic), which undoes what a logic placed in code: it places them again, where
+				// nothing moves.
+				if (was.Scale != scale)
+					WidgetRelayout.Relayout(child, window, window);
+				else if (was.Window != window)
 					WidgetRelayout.Relayout(child, was.Window, window);
 
 				was.Window = window;

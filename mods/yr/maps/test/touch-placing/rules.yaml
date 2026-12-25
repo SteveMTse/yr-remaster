@@ -1,0 +1,21 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, touch-placing.lua
+	MissionData:
+		Briefing: Placing by drag, then confirm, drawn on the Mac: tools/testmaps/run_test_map.py touch-placing --touch-window 832x419.
+	# First the cursor over the construction yard must be the one that selects it, as the map's widgets choose it: a
+	# widget over them that answered the cursor would hide every order cursor. The bar's first card is the power plant
+	# (touch-placing.lua has the cells): its outline starts on the yard, a drag moves it, the X cancels; a tap on one of
+	# the yard's cells and the check mark place nothing and leave the placing on; two fingers that pan on the X, past
+	# the scroll's dead zone and no further than its edge, move the view and leave the placing on, where a button that
+	# took the right button would cancel it at their lift; a tap on open ground and a finger held on the check mark,
+	# which presses it, place the power plant. The taps are at cells' middles, where the engine's search for the cell
+	# under a point used to give the cell below (engine patch 0137).
+	InterfaceSteps:
+		StartTick: 25
+		Steps: wait 1500, cursor-cell 81 41 select, tap PRODUCTION_PALETTE 30 24, wait 6000, tap PRODUCTION_PALETTE 30 24, wait 500, picture touch-placing-start, drag-cell 80 40 82 38, wait 500, picture touch-placing-dragged, tap PLACE_CANCEL, wait 500, hidden PLACE_CONFIRM, tap PRODUCTION_PALETTE 30 24, wait 500, tap-cell 81 41, wait 500, tap PLACE_CONFIRM, wait 1000, picture touch-placing-refused, pan PLACE_CANCEL 20 0, wait 500, picture touch-placing-panned, tap-cell 84 38, wait 500, picture touch-placing-moved, hold PLACE_CONFIRM, wait 1500, hidden PLACE_CONFIRM, picture touch-placing-placed
+
+# The power plant comes within the steps' wait.
+gapowr:
+	Buildable:
+		BuildDuration: 100

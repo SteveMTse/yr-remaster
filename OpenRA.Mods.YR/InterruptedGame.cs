@@ -16,7 +16,7 @@ namespace OpenRA.Mods.YR
 	/// <summary>
 	/// The files that let a single-player game outlive the iOS app (docs/design/ios-port.md): the save written as the app
 	/// left the screen, and a mark that says the app may not have come back to it. iOS ends apps in the background
-	/// without warning, so the next start looks for the mark to resume the game.
+	/// without warning, so the main menu looks for the mark to offer the game (D-294).
 	/// </summary>
 	public sealed class InterruptedGame
 	{
@@ -51,7 +51,10 @@ namespace OpenRA.Mods.YR
 			File.WriteAllText(MarkPath, "");
 		}
 
-		/// <summary>Forgets the mark: the app came back to the game, which it still has.</summary>
+		/// <summary>
+		/// Forgets the mark: the app came back to the game, which it still has, or the game is continued, or its save can't
+		/// be.
+		/// </summary>
 		public void Clear()
 		{
 			// The server makes the folder with its first save, which may still be on its way, and File.Delete fails in a
@@ -61,16 +64,12 @@ namespace OpenRA.Mods.YR
 		}
 
 		/// <summary>
-		/// The save to resume, or null if nothing is marked or the save has gone. Either way the mark goes, so that a save
-		/// which can't be loaded isn't tried again at every start.
+		/// The save that waits to be continued, or null if nothing is marked or the save has gone. The mark stays until
+		/// the game is continued or the save forgotten, which <see cref="Clear"/> does, or until a later game replaces both.
 		/// </summary>
-		public string Take()
+		public string Peek()
 		{
-			if (!File.Exists(MarkPath))
-				return null;
-
-			File.Delete(MarkPath);
-			return File.Exists(SavePath) ? SavePath : null;
+			return File.Exists(MarkPath) && File.Exists(SavePath) ? SavePath : null;
 		}
 	}
 }
