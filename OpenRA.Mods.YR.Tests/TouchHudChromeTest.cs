@@ -74,14 +74,19 @@ namespace OpenRA.Mods.YR.Tests
 
 		static string Field(MiniYamlNode widget, string name) => widget.Value.NodeWithKeyOrDefault(name)?.Value.Value;
 
-		// Whether a widget takes a tap within its bounds: a background does, as yr's ColorBackground does, unless the chrome
-		// lets taps through it, and any widget does where the chrome says it lets none through.
+		// Whether a widget takes a tap within its bounds, as the engine's widgets and yr's do: a label never; a container or
+		// an image, a line icon among them, only where the chrome lets no tap through; a background unless the chrome lets
+		// taps through it; and any other, a button, another input or yr's ColorBackground, whatever the chrome says.
 		static bool TakesTaps(MiniYamlNode widget)
 		{
 			var clickThrough = Field(widget, "ClickThrough");
-			return clickThrough != null
-				? !bool.Parse(clickThrough)
-				: TypeOf(widget) is "Background" or "ColorBackground";
+			return TypeOf(widget) switch
+			{
+				"Label" => false,
+				"Container" or "Image" or "LineIcon" => clickThrough != null && !bool.Parse(clickThrough),
+				"Background" => clickThrough == null || !bool.Parse(clickThrough),
+				_ => true,
+			};
 		}
 
 		[TestCaseSource(nameof(Files))]
