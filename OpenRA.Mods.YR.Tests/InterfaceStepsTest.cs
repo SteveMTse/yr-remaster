@@ -88,7 +88,18 @@ namespace OpenRA.Mods.YR.Tests
 
 			Assert.That(steps.Select(s => s.Kind), Is.All.EqualTo(InterfaceStepKind.Key));
 			Assert.That(steps.Select(s => s.Key), Is.EqualTo(new[] { Keycode.UP, Keycode.DOWN, Keycode.RETURN }));
+			Assert.That(steps.Select(s => s.Modifiers), Is.All.EqualTo(Modifiers.None));
 			Assert.That(steps[2].Text, Is.EqualTo("key RETURN"));
+		}
+
+		[Test]
+		public void AKeysStepsAreReadWithTheModifiersThatTheyHold()
+		{
+			var steps = Loaded("key Meta+COMMA, key Ctrl+Shift+S").ParsedSteps;
+
+			Assert.That(steps.Select(s => s.Key), Is.EqualTo(new[] { Keycode.COMMA, Keycode.S }));
+			Assert.That(steps.Select(s => s.Modifiers), Is.EqualTo(new[] { Modifiers.Meta, Modifiers.Ctrl | Modifiers.Shift }));
+			Assert.That(steps[0].Text, Is.EqualTo("key Meta+COMMA"));
 		}
 
 		// Keycode reads a number as a key's code, and a name only as the enum spells it.
@@ -97,9 +108,24 @@ namespace OpenRA.Mods.YR.Tests
 		[TestCase("key -1")]
 		[TestCase("key ENTER_KEY")]
 		[TestCase("key UP DOWN")]
+		[TestCase("key Meta+")]
+		[TestCase("key Meta+comma")]
+		[TestCase("key Meta+44")]
 		public void AKeyThatTheEngineDoesntNameIsRejected(string step)
 		{
 			Assert.That(() => Load(step), Throws.TypeOf<YamlException>().With.Message.Contains("as the engine's Keycode does"));
+		}
+
+		// Modifiers reads a number as their sum; None holds nothing, and a modifier named twice is a slip.
+		[TestCase("key +UP")]
+		[TestCase("key meta+UP")]
+		[TestCase("key Command+UP")]
+		[TestCase("key 8+UP")]
+		[TestCase("key None+UP")]
+		[TestCase("key Meta+Meta+UP")]
+		public void AModifierThatTheEngineDoesntNameOnceIsRejected(string step)
+		{
+			Assert.That(() => Load(step), Throws.TypeOf<YamlException>().With.Message.Contains("as the engine's Modifiers does"));
 		}
 
 		[TestCase("tap PRODUCTION_PALETTE 30")]

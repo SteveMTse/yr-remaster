@@ -36,14 +36,15 @@ namespace OpenRA.Mods.YR.Traits
 		// The map cell that a drag ends at.
 		public readonly int2? To;
 
-		// The key that a key's step presses.
+		// The key that a key's step presses, and the modifiers that it holds meanwhile.
 		public readonly Keycode Key;
+		public readonly Modifiers Modifiers;
 
 		// The step as the map writes it, which the error of a step that can't be taken names.
 		public readonly string Text;
 
 		public InterfaceStep(InterfaceStepKind kind, string argument, string text, int milliseconds = 0,
-			int2? point = null, int2? to = null, Keycode key = Keycode.UNKNOWN)
+			int2? point = null, int2? to = null, Keycode key = Keycode.UNKNOWN, Modifiers modifiers = Modifiers.None)
 		{
 			Kind = kind;
 			Argument = argument;
@@ -52,6 +53,7 @@ namespace OpenRA.Mods.YR.Traits
 			Point = point;
 			To = to;
 			Key = key;
+			Modifiers = modifiers;
 		}
 	}
 
@@ -77,7 +79,8 @@ namespace OpenRA.Mods.YR.Traits
 			"is given; \"tap-cell <x> <y>\" taps the map at a cell's centre, and \"drag-cell <x> <y> <x> <y>\" drags one",
 			"finger from a cell's centre to another's. A cell must be on the screen.",
 			"\"key <key>\" presses a key and lets it go, as a keyboard does, named as the engine's Keycode names it, such as UP",
-			"or RETURN: the widget that holds the keyboard takes it, or else whatever is on top that answers it.")]
+			"or RETURN, and \"key <modifier>+<key>\" holds modifiers meanwhile, named as the engine's Modifiers names them,",
+			"such as Meta+COMMA: the widget that holds the keyboard takes it, or else whatever is on top that answers it.")]
 		public readonly string[] Steps = Array.Empty<string>();
 
 		// Parsed once, as the rules load.
@@ -139,11 +142,8 @@ namespace OpenRA.Mods.YR.Traits
 
 					return new InterfaceStep(InterfaceStepKind.Wait, argument, text, milliseconds);
 				case "key":
-					// Keycode would also read a number, as the key's code, which nobody reading the map could tell apart.
-					if (!char.IsLetter(argument[0]) || !Enum.TryParse<Keycode>(argument, out var key) || !Enum.IsDefined(key))
-						throw new YamlException($"InterfaceSteps: step `{step}` must name a key as the engine's Keycode does, such as UP or RETURN.");
-
-					return new InterfaceStep(InterfaceStepKind.Key, argument, text, key: key);
+					var key = ParseKey(step, argument, out var modifiers);
+					return new InterfaceStep(InterfaceStepKind.Key, argument, text, key: key, modifiers: modifiers);
 				case "picture":
 					// The name becomes a file's: a separator or a dot could put it outside the captures' folder.
 					if (!argument.All(c => char.IsLetterOrDigit(c) || c == '-'))
@@ -154,6 +154,34 @@ namespace OpenRA.Mods.YR.Traits
 					throw new YamlException(
 						$"InterfaceSteps: step `{step}` is none of click, hidden, disabled, wait, picture, tap, tap-cell, drag-cell and key.");
 			}
+		}
+
+		// A key, after the modifiers that are held with it, joined by plus signs. Each is named as the engine names it:
+		// Keycode would also read a number, as the key's code, and both enums a list of names, which nobody reading the
+		// map could tell apart from a name.
+		static Keycode ParseKey(string step, string argument, out Modifiers modifiers)
+		{
+			var names = argument.Split('+');
+			modifiers = Modifiers.None;
+			for (var i = 0; i < names.Length - 1; i++)
+			{
+				if (!IsName(names[i]) || !Enum.TryParse<Modifiers>(names[i], out var modifier) || !Enum.IsDefined(modifier) ||
+						modifier == Modifiers.None || modifiers.HasModifier(modifier))
+					throw new YamlException(
+						$"InterfaceSteps: step `{step}` must name each modifier once as the engine's Modifiers does, such as Meta or Shift.");
+
+				modifiers |= modifier;
+			}
+
+			if (!IsName(names[^1]) || !Enum.TryParse<Keycode>(names[^1], out var key) || !Enum.IsDefined(key))
+				throw new YamlException($"InterfaceSteps: step `{step}` must name a key as the engine's Keycode does, such as UP or RETURN.");
+
+			return key;
+		}
+
+		static bool IsName(string name)
+		{
+			return name.Length > 0 && char.IsLetter(name[0]) && name.All(c => char.IsLetterOrDigit(c) || c == '_');
 		}
 
 		static string[] Numbers(string step, string argument, int count)
@@ -283,7 +311,7 @@ namespace OpenRA.Mods.YR.Traits
 					Drag(CellOnScreen(index, step.Point.Value), CellOnScreen(index, step.To.Value));
 					break;
 				case InterfaceStepKind.Key:
-					Press(step.Key);
+					Press(step.Key, step.Modifiers);
 					break;
 			}
 		}
@@ -334,11 +362,11 @@ namespace OpenRA.Mods.YR.Traits
 			Ui.HandleInput(new MouseInput(MouseInputEvent.Up, MouseButton.Left, to, int2.Zero, Modifiers.None, 1));
 		}
 
-		// As the keyboard gives a key's press, with no modifier held: down, then up.
-		static void Press(Keycode key)
+		// As the keyboard gives a key's press, with the modifiers held: down, then up.
+		static void Press(Keycode key, Modifiers modifiers)
 		{
-			Ui.HandleKeyPress(new KeyInput { Event = KeyInputEvent.Down, Key = key });
-			Ui.HandleKeyPress(new KeyInput { Event = KeyInputEvent.Up, Key = key });
+			Ui.HandleKeyPress(new KeyInput { Event = KeyInputEvent.Down, Key = key, Modifiers = modifiers });
+			Ui.HandleKeyPress(new KeyInput { Event = KeyInputEvent.Up, Key = key, Modifiers = modifiers });
 		}
 
 		ButtonWidget ButtonOnScreen(int index)
