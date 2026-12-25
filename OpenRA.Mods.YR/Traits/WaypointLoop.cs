@@ -10,6 +10,7 @@
 #endregion
 
 using System.Collections.Generic;
+using System.Linq;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Traits;
 
@@ -27,10 +28,13 @@ namespace OpenRA.Mods.YR.Traits
 
 		public bool IsLoop { get; private set; }
 
-		/// <summary>Takes in a move to the cell: one not queued begins a path, a queued one goes on it.</summary>
-		public void Moved(CPos cell, bool queued)
+		/// <summary>
+		/// Takes in a move to the cell: one that begins a path, as one not queued or one queued after the actor has
+		/// finished its last, or one that goes on the path.
+		/// </summary>
+		public void Moved(CPos cell, bool begins)
 		{
-			if (!queued)
+			if (begins)
 				Forget();
 			else if (IsLoop)
 				return;
@@ -68,12 +72,18 @@ namespace OpenRA.Mods.YR.Traits
 		public override object Create(ActorInitializer init) { return new WaypointLoop(this); }
 	}
 
-	public class WaypointLoop : IIssueOrder, IResolveOrder, INotifyIdle, INotifyOwnerChanged, ISync
+	public class WaypointLoop : INotifyCreated, IIssueOrder, IResolveOrder, INotifyIdle, INotifyOwnerChanged,
+		INotifyRemovedFromWorld, ISync
 	{
 		public const string OrderName = "LoopWaypoints";
 
+		// The ticks before a loop whose moves all ended at once, as for a unit that can't move, gives them again.
+		const int RetryTicks = 25;
+
 		readonly WaypointLoopInfo info;
 		readonly WaypointPath path = new();
+		RejectsOrders[] rejects;
+		int nextLapTick;
 
 		// The loop gives the moves again through the engine's own order, which this trait must not take for a new path.
 		bool moving;
@@ -85,6 +95,14 @@ namespace OpenRA.Mods.YR.Traits
 
 		[Sync]
 		public bool IsLooping => path.IsLoop;
+
+		void INotifyCreated.Created(Actor self)
+		{
+			rejects = self.TraitsImplementing<RejectsOrders>().ToArray();
+		}
+
+		// The loop gives moves on its own, so it holds back while the actor refuses them, as a berserk one does.
+		bool TakesMoves => OrderRefusal.Accepts(rejects, "Move");
 
 		public IReadOnlyList<CPos> Cells => path.Cells;
 
@@ -106,16 +124,25 @@ namespace OpenRA.Mods.YR.Traits
 			if (order.OrderString == OrderName)
 				path.Close();
 			else if (order.OrderString == "Move")
-				path.Moved(self.World.Map.Clamp(self.World.Map.CellContaining(order.Target.CenterPosition)), order.Queued);
+			{
+				if (order.Target.Type == TargetType.Invalid)
+					return;
+
+				// A queued click on an idle actor begins a path too: its last path has run out, and only the waypoints
+				// clicked from now on are the one that a click on the first would close.
+				var cell = self.World.Map.Clamp(self.World.Map.CellContaining(order.Target.CenterPosition));
+				path.Moved(cell, !order.Queued || (self.IsIdle && !path.IsLoop));
+			}
 			else if (!order.Queued && order.OrderString != "SetUnitStance")
 				path.Forget();
 		}
 
 		void INotifyIdle.TickIdle(Actor self)
 		{
-			if (!path.IsLoop)
+			if (!path.IsLoop || self.World.WorldTick < nextLapTick || !TakesMoves)
 				return;
 
+			nextLapTick = self.World.WorldTick + RetryTicks;
 			moving = true;
 			foreach (var cell in path.Cells)
 				self.ResolveOrder(new Order("Move", self, Target.FromCell(self.World, cell), true));
@@ -124,6 +151,12 @@ namespace OpenRA.Mods.YR.Traits
 		}
 
 		void INotifyOwnerChanged.OnOwnerChanged(Actor self, Player oldOwner, Player newOwner)
+		{
+			path.Forget();
+		}
+
+		// A unit that enters a transport or a building comes out somewhere else, with its path over.
+		void INotifyRemovedFromWorld.RemovedFromWorld(Actor self)
 		{
 			path.Forget();
 		}
@@ -146,7 +179,7 @@ namespace OpenRA.Mods.YR.Traits
 
 			public bool CanTarget(Actor self, in Target target, ref TargetModifiers modifiers, ref string cursor)
 			{
-				if (target.Type != TargetType.Terrain)
+				if (target.Type != TargetType.Terrain || !loop.TakesMoves)
 					return false;
 
 				var cell = self.World.Map.Clamp(self.World.Map.CellContaining(target.CenterPosition));
@@ -157,9 +190,10 @@ namespace OpenRA.Mods.YR.Traits
 				return true;
 			}
 
+			// As the engine's move: a click on a cell where an actor stands selects it, unless the move is forced.
 			public bool TargetOverridesSelection(Actor self, in Target target, List<Actor> actorsAt, CPos xy, TargetModifiers modifiers)
 			{
-				return true;
+				return modifiers.HasModifier(TargetModifiers.ForceMove);
 			}
 		}
 	}

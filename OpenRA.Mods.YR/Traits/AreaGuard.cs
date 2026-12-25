@@ -29,7 +29,7 @@ namespace OpenRA.Mods.YR.Traits
 		public override object Create(ActorInitializer init) { return new AreaGuard(init.Self, this); }
 	}
 
-	public class AreaGuard : INotifyCreated, INotifyIdle, INotifyOwnerChanged, IResolveOrder, ITick, ISync
+	public class AreaGuard : INotifyCreated, INotifyIdle, INotifyOwnerChanged, INotifyRemovedFromWorld, IResolveOrder, ITick, ISync
 	{
 		public const string OrderName = "AreaGuard";
 
@@ -37,10 +37,15 @@ namespace OpenRA.Mods.YR.Traits
 		readonly IMove move;
 		AutoTarget autoTarget;
 		AttackBase[] attacks;
+		RejectsOrders[] rejects;
 
 		// The stance the actor had before it began to guard, which it gets back when the guard ends.
 		UnitStance stanceBefore;
 		int leashTicks;
+
+		// The world's tick before which an idle actor away from its post doesn't set off for it again: a post it can't
+		// reach would otherwise have it ask for a path on every tick.
+		int nextHomeTick;
 
 		public AreaGuard(Actor self, AreaGuardInfo info)
 		{
@@ -58,20 +63,29 @@ namespace OpenRA.Mods.YR.Traits
 		{
 			autoTarget = self.TraitOrDefault<AutoTarget>();
 			attacks = self.TraitsImplementing<AttackBase>().ToArray();
+			rejects = self.TraitsImplementing<RejectsOrders>().ToArray();
 		}
+
+		// The guard acts on its own, so it holds back while the actor refuses the player's orders, as a berserk one does.
+		bool MayAct => OrderRefusal.Accepts(rejects, OrderName) && OrderRefusal.Accepts(rejects, "Move");
 
 		void IResolveOrder.ResolveOrder(Actor self, Order order)
 		{
 			if (order.OrderString == OrderName)
 			{
-				var cell = self.World.Map.CellContaining(order.Target.CenterPosition);
+				if (order.Target.Type != TargetType.Terrain)
+					return;
+
+				// The original's guard begins where the order is given: whatever the actor was doing ends, queued or not.
+				var cell = self.World.Map.Clamp(self.World.Map.CellContaining(order.Target.CenterPosition));
 				if (!IsGuarding && autoTarget != null)
 					stanceBefore = autoTarget.Stance;
 
 				Post = cell;
 				autoTarget?.SetStance(self, UnitStance.AttackAnything);
+				self.CancelActivity();
 				if (GuardPost.IsAwayFrom(self, cell))
-					self.QueueActivity(order.Queued, move.MoveTo(cell, GuardPost.HomeRange));
+					self.QueueActivity(move.MoveTo(cell, GuardPost.HomeRange));
 
 				return;
 			}
@@ -81,7 +95,12 @@ namespace OpenRA.Mods.YR.Traits
 				return;
 
 			// A stance the player chooses is the one the actor keeps.
-			if (order.OrderString != "SetUnitStance")
+			End(self, order.OrderString != "SetUnitStance");
+		}
+
+		void End(Actor self, bool restoreStance)
+		{
+			if (restoreStance)
 				autoTarget?.SetStance(self, stanceBefore);
 
 			Post = null;
@@ -89,8 +108,11 @@ namespace OpenRA.Mods.YR.Traits
 
 		void INotifyIdle.TickIdle(Actor self)
 		{
-			if (Post is CPos post && GuardPost.IsAwayFrom(self, post))
-				self.QueueActivity(move.MoveTo(post, GuardPost.HomeRange));
+			if (Post is not CPos post || self.World.WorldTick < nextHomeTick || !MayAct || !GuardPost.IsAwayFrom(self, post))
+				return;
+
+			nextHomeTick = self.World.WorldTick + info.LeashInterval;
+			self.QueueActivity(move.MoveTo(post, GuardPost.HomeRange));
 		}
 
 		void ITick.Tick(Actor self)
@@ -99,7 +121,7 @@ namespace OpenRA.Mods.YR.Traits
 				return;
 
 			leashTicks = info.LeashInterval;
-			if (self.IsInWorld && GuardPost.IsAttacking(self)
+			if (self.IsInWorld && MayAct && GuardPost.IsAttacking(self)
 				&& GuardPost.IsTooFar(self, post, GuardPost.GuardRange(autoTarget, attacks), info.Leash))
 				self.QueueActivity(false, move.MoveTo(post, GuardPost.HomeRange));
 		}
@@ -108,6 +130,13 @@ namespace OpenRA.Mods.YR.Traits
 		{
 			// The engine gives the actor its new owner's stance.
 			Post = null;
+		}
+
+		// A unit that enters a transport or a building comes out somewhere else, with the guard over.
+		void INotifyRemovedFromWorld.RemovedFromWorld(Actor self)
+		{
+			if (IsGuarding)
+				End(self, true);
 		}
 	}
 }

@@ -9,4 +9,4 @@ World:
 	# dropdown opens as a finger presses it; its second item is the engine's layout, its first the original's.
 	InterfaceSteps:
 		StartTick: 25
-		Steps: wait 1000, key Meta+COMMA, wait 800, click HOTKEYS_PANEL, wait 600, picture hotkey-layouts-original, tap KEY_LAYOUT_DROPDOWN, wait 400, tap LABEL_DROPDOWN_TEMPLATE 60 42, wait 2500, picture hotkey-layouts-openra, tap KEY_LAYOUT_DROPDOWN, wait 400, tap LABEL_DROPDOWN_TEMPLATE 60 12, wait 2500
+		Steps: wait 1000, key Meta+COMMA, wait 800, click HOTKEYS_PANEL, wait 600, picture hotkey-layouts-original, tap KEY_LAYOUT_DROPDOWN, wait 400, tap LABEL_DROPDOWN_TEMPLATE 50 42, wait 2500, picture hotkey-layouts-openra, tap KEY_LAYOUT_DROPDOWN, wait 400, tap LABEL_DROPDOWN_TEMPLATE 50 12, wait 2500, picture hotkey-layouts-back

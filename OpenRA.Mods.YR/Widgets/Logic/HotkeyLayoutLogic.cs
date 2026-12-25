@@ -9,7 +9,6 @@
  */
 #endregion
 
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using OpenRA.Mods.Common.Widgets;
@@ -26,19 +25,33 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 	{
 		public enum KeyLayout { Original, OpenRA, Custom }
 
+		[FluentReference]
+		const string OriginalLayout = "options-key-layout.original";
+
+		[FluentReference]
+		const string OpenRALayout = "options-key-layout.openra";
+
+		[FluentReference]
+		const string CustomLayout = "options-key-layout.custom";
+
 		readonly HotkeyManager manager;
 		readonly Dictionary<string, Hotkey> openra;
+		readonly Widget panel;
 
 		[ObjectCreator.UseCtor]
 		public HotkeyLayoutLogic(Widget widget, ModData modData, Dictionary<string, MiniYaml> logicArgs)
 		{
 			manager = modData.Hotkeys;
+			panel = widget;
 			openra = ReadLayout(modData, logicArgs["KeyLayouts"].Value, nameof(KeyLayout.OpenRA));
 
 			var dropdown = widget.Get<DropDownButtonWidget>("KEY_LAYOUT_DROPDOWN");
-			var names = new Dictionary<KeyLayout, string>();
-			foreach (var layout in Enum.GetValues<KeyLayout>())
-				names[layout] = FluentProvider.GetMessage("options-key-layout." + layout.ToString().ToLowerInvariant());
+			var names = new Dictionary<KeyLayout, string>
+			{
+				{ KeyLayout.Original, FluentProvider.GetMessage(OriginalLayout) },
+				{ KeyLayout.OpenRA, FluentProvider.GetMessage(OpenRALayout) },
+				{ KeyLayout.Custom, FluentProvider.GetMessage(CustomLayout) },
+			};
 
 			dropdown.GetText = () => names[Current()];
 			dropdown.OnMouseDown = _ =>
@@ -90,11 +103,23 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 			return LayoutOf(keys, defaults, openra);
 		}
 
+		// The panel's list writes each key on its button once, so a choice rewrites the buttons as the engine's reset does.
 		void Choose(KeyLayout layout)
 		{
 			foreach (var definition in manager.Definitions)
-				if (openra.TryGetValue(definition.Name, out var key))
-					manager.Set(definition.Name, layout == KeyLayout.OpenRA ? key : definition.Default);
+			{
+				if (!openra.TryGetValue(definition.Name, out var key))
+					continue;
+
+				// The engine saves a key that isn't its command's default, and two without keys are unequal to it.
+				var chosen = layout == KeyLayout.OpenRA ? key : definition.Default;
+				if (!Same(manager[definition.Name].GetValue(), chosen))
+					manager.Set(definition.Name, chosen);
+
+				var button = panel.GetOrNull(definition.Name)?.GetOrNull<ButtonWidget>("HOTKEY");
+				if (button != null)
+					WidgetUtils.TruncateButtonToTooltip(button, chosen.DisplayString());
+			}
 
 			Game.Settings.Save();
 		}

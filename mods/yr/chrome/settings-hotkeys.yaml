@@ -1,5 +1,5 @@
 # The engine's panel (common|chrome/settings-hotkeys.yaml) with a choice of key layout, the original's or the engine's,
-# between the filter and the context (docs/design/original-commands.md).
+# between the filter, narrower than the engine's to make room, and the context (docs/design/original-commands.md).
 Container@HOTKEYS_PANEL:
 	Logic: HotkeysSettingsLogic, HotkeyLayoutLogic
 		KeyLayouts: yr|hotkey-layouts.yaml
@@ -36,18 +36,18 @@ Container@HOTKEYS_PANEL:
 			Text: label-hotkeys-panel-filter-input
 		TextField@FILTER_INPUT:
 			X: 108
-			Width: 180
+			Width: 115
 			Height: 25
 		Label@KEY_LAYOUT_DROPDOWN_LABEL:
-			X: 298
-			Width: 90
+			X: 228
+			Width: 85
 			Height: 25
 			Font: Bold
 			Text: label-hotkeys-panel-key-layout-dropdown
 			Align: Right
 		DropDownButton@KEY_LAYOUT_DROPDOWN:
-			X: 393
-			Width: 130
+			X: 318
+			Width: 100
 			Height: 25
 			Font: Bold
 		Label@CONTEXT_DROPDOWN_LABEL:
