@@ -24,6 +24,10 @@ included, stays there: a run never changes the player's own settings.
 ``--headless`` plays the same game without a window, a picture or a sound, as fast as its ticks can be
 worked out: see ``headless.py``. Nothing is drawn, so a mistake in the code that draws stays hidden.
 
+``--touch-window WxH`` plays in a window of W by H points with the UI laid out for a touch screen, as
+the iOS app has it (``docs/design/ios-layouts.md``): a phone's safe area in a window draws that phone's
+touch HUD on the Mac.
+
 ``--app`` plays the map in a packaged app (``platform/macos/package-app.sh``) as a new account of the Mac
 would have it: from a home folder of its own under ``build/testmaps/app-home``, which holds the content and
 the map in the app's folder for the player's maps and nothing else, in an environment that names none of
@@ -202,9 +206,25 @@ def app_args(map_name: str) -> list[str]:
     return ["Graphics.Mode=Windowed", "Game.ViewportEdgeScroll=False", f"Launch.Map={map_name}"]
 
 
-def extra_args(*, headless_run: bool) -> list[str]:
+def extra_args(*, headless_run: bool, touch_window: tuple[int, int] | None = None) -> list[str]:
     """The launcher arguments that a run has beyond the usual ones."""
-    return headless.game_args(HEADLESS_MOD) if headless_run else []
+    if headless_run:
+        return headless.game_args(HEADLESS_MOD)
+
+    if touch_window is not None:
+        width, height = touch_window
+        return ["Graphics.TouchLayout=True", f"Graphics.WindowedSize={width},{height}"]
+
+    return []
+
+
+def window_size(text: str) -> tuple[int, int]:
+    """The width and height of `text`, such as ``832x419``, for argparse."""
+    match = re.fullmatch(r"([1-9][0-9]{2,3})x([1-9][0-9]{2,3})", text)
+    if match is None:
+        raise argparse.ArgumentTypeError(f"expected a size such as 832x419, 100 to 9999 points, got {text!r}")
+
+    return int(match.group(1)), int(match.group(2))
 
 
 @dataclass(frozen=True)
@@ -537,6 +557,7 @@ def run_once(
     timeout: float,
     stamp: str,
     headless_run: bool = False,
+    touch_window: tuple[int, int] | None = None,
     app: AppRun | None = None,
 ) -> RunResult:
     """Play map_name once, and print its TEST lines and verdict.
@@ -551,7 +572,9 @@ def run_once(
 
     with output_log.open("wb") as output:
         if app is None:
-            process = launch(map_name, output, support, extra_args(headless_run=headless_run))
+            process = launch(
+                map_name, output, support, extra_args(headless_run=headless_run, touch_window=touch_window)
+            )
         else:
             process = start_app(app, app_args(map_name), output)
         try:
@@ -659,6 +682,12 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="with --app: give the new account the HD art too, which no installer gives it",
     )
+    parser.add_argument(
+        "--touch-window",
+        type=window_size,
+        metavar="WxH",
+        help="play in a window of W by H points with the UI laid out for touch, such as a phone's safe area",
+    )
     parser.add_argument("--dry-run", action="store_true", help="print what would run and exit")
 
     args = parser.parse_args(argv)
@@ -668,6 +697,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.app is not None and args.headless:
         parser.error("--app plays in a window: a packaged app has no headless platform")
+
+    if args.touch_window is not None and (args.headless or args.app is not None):
+        parser.error("--touch-window draws in the checkout's own window: not with --headless or --app")
 
     if args.hd_art and args.app is None:
         parser.error("--hd-art gives HD art to a packaged app's new account: it needs --app")
@@ -681,7 +713,7 @@ def main(argv: list[str] | None = None) -> int:
         )
 
     if args.dry_run:
-        extra = extra_args(headless_run=args.headless)
+        extra = extra_args(headless_run=args.headless, touch_window=args.touch_window)
         print(" ".join([str(LAUNCHER), *launch_args(args.map, SUPPORT, extra)]))
         print(f"support folder: {SUPPORT}")
         print(f"keep: {args.keep}")
@@ -707,6 +739,7 @@ def main(argv: list[str] | None = None) -> int:
             timeout=args.timeout,
             stamp=stamp,
             headless_run=args.headless,
+            touch_window=args.touch_window,
         )
 
     return play(args.runs, one)
