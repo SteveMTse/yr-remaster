@@ -28,6 +28,7 @@ copy at import time and run time.
 | OpenAL Soft (Chris Robinson and contributors) | The iOS app's audio: release 1.23.1, built from its source release by `platform/ios/native/build-openal.sh` (M12) | LGPL-2.0-or-later (`COPYING` and the source headers, checked 2026-12-22) | https://openal-soft.org |
 | FreeType (The FreeType Project) | The iOS app's font rendering: release 2.13.0, built from its source release by `platform/ios/native/build-freetype.sh` (M12) | FreeType License or GPL-2.0-or-later, at the user's choice; we take the GPL (`LICENSE.TXT`, checked 2026-12-22) | https://freetype.org |
 | Lua 5.1 (Lua.org, PUC-Rio) | The iOS app's script runtime: release 5.1.5, built from its source release by `platform/ios/native/build-lua.sh` (M12) | MIT (`COPYRIGHT`, checked 2026-12-22) | https://www.lua.org |
+| FFmpeg (Konstantin Shishkov, Peter Ross, Daniel Verkamp and the FFmpeg developers) | `OpenRA.Mods.YR/FileFormats/Bink/` ports the Bink 1 demuxer (`libavformat/bink.c`), video decoder (`libavcodec/bink.c`, `binkdsp.c`, `binkdata.h`) and RDFT sound decoder (`libavcodec/binkaudio.c`, with the critical frequencies it takes from `libavcodec/wma_freqs.c`) at revision ae122d90 (M14, D-230) | LGPL-2.1-or-later (the files' headers, checked 2026-12-24), carried as GPL-3.0 under its section 3 | https://github.com/FFmpeg/FFmpeg |
 
 ## Tools run, not shipped (M6)
 

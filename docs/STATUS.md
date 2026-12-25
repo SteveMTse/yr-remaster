@@ -55,7 +55,7 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M11c | Cheats (D-246) | ✅ merged (#110): the game clicks through the Cheats tab by itself, in the development build and in the installed app (D-247) | [M11c](reports/M11c.md) |
 | M12 | iOS feasibility spike | ✅ merged (#105): passes on the iPad and iPhone simulators and on Wenbo's iPhone, the menu, a map, units ordered by touch; a Go for M13 | [M12](reports/M12.md) |
 | M13 | iOS full port | 🟡 M13a (#107), M13b (#108), M13c1 (#109), M13c2 (#117) and M13d (#119) merged; M13e on the devices ready in #121; left: the import's runs and the layouts Wenbo picks | [M13a](reports/M13a.md), [M13b](reports/M13b.md), [M13c1](reports/M13c1.md), [M13c2](reports/M13c2.md), [M13d](reports/M13d.md), [M13e](reports/M13e.md) |
-| M14 | Cutscenes (stretch) | ⬜ | |
+| M14 | Cutscenes (stretch) | 🟡 in review, in two stacked parts: part 1, the Bink decoder in C# (D-230), `m14a-bink-decoder`; part 2, the films' playing, `m14b-film-playback` | |
 
 ## Current milestone tasks (M4d)
 
@@ -251,6 +251,22 @@ the rest. Its parts are PRs of their own, in this order:
         Mac, and from iCloud Drive on a device once Wenbo puts the game's folder there
   - [x] report (`reports/M13e.md`)
   - [x] PR #121, against main
+
+## M14 tasks
+
+The films, by a Bink decoder in C# (`design/bink-films.md`, D-230 to D-235).
+
+- [x] The options with estimates brought to Wenbo; he chose the decoder in C# (24 December)
+- [x] Design note `design/bink-films.md`, decisions D-230 to D-233, FFmpeg in `CREDITS.md`
+- [x] The bit reader, the Huffman trees, the tables and the inverse DCT, with tests
+- [x] The header and the frame index, with tests
+- [x] The picture's decoder, with tests on synthetic streams
+- [x] The sound's decoder and the inverse real DFT, with tests
+- [ ] `BinkVideo` and `BinkLoader`, registered in `mod.yaml`
+- [ ] The films' archives as optional content, in both installers
+- [ ] The missions' films: `MissionData`, `MissionFilms`, the film actions; a test map
+- [ ] Every film decoded headless; a mission's films played and pictured
+- [ ] The report and the review; FEATURES lists the rules' types, to which the films add none
 
 ## M5 tasks
 
