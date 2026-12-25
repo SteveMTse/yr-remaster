@@ -14,7 +14,7 @@ takes the sprite with it.
 diff -ruN a/OpenRA.Mods.Cnc/Traits/World/ModelRenderer.cs b/OpenRA.Mods.Cnc/Traits/World/ModelRenderer.cs
 --- a/OpenRA.Mods.Cnc/Traits/World/ModelRenderer.cs
 +++ b/OpenRA.Mods.Cnc/Traits/World/ModelRenderer.cs
-@@ -180,8 +180,15 @@
+@@ -180,8 +180,16 @@
  
  			sheetBuilderForFrame ??= new SheetBuilder(SheetType.BGRA, AllocateSheet);
  
@@ -24,7 +24,8 @@ diff -ruN a/OpenRA.Mods.Cnc/Traits/World/ModelRenderer.cs b/OpenRA.Mods.Cnc/Trai
  			var shadowSprite = sheetBuilderForFrame.Allocate(shadowSpriteSize, 0, shadowSpriteOffset);
 +
 +			// Both passes render into the sheet that is bound for the sprite, so a shadow that started
-+			// a new sheet takes the sprite with it, which then fits beside it.
++			// a new sheet takes the sprite with it. A fresh sheet holds both, as a model's sprites are
++			// far smaller than a sheet; were they not, the sprite would start yet another one.
 +			if (shadowSprite.Sheet != sprite.Sheet)
 +				sprite = sheetBuilderForFrame.Allocate(spriteSize, 0, worldSpriteOffset, 1f / renderScale);
 +
