@@ -88,6 +88,8 @@
                                leaves a vehicle alone that is nearer and can carry some;
      escorts-spent             a plane that nothing will arm again flies along with a tank that goes for a soldier;
      has-rank                  a soldier has the rank from the start that the map gives it;
+     refuses-unknown-stance    a stance button pressed by a name no stance has is the script's error, and a name
+                               is read in any case;
      takes-again-from-hunt     once a trigger has sent the whole house hunting, one of them can still be taken;
      keeps-stance              who was told to hold fire does so again after the next order, and once his team is over.
 
@@ -1015,7 +1017,10 @@ end
 TakesPersonsOwn = function()
 	TestMap.Report("has-rank", SpareSoldier.Level == 2 and OrderedSoldier.Level == 0, "it is " .. SpareSoldier.Level)
 	local spot, wasTold, wasTaken = SpareSoldier.Location, false, false
-	OrderedSoldier.PressStance("HoldFire")
+	local pressed, why = pcall(function() OrderedSoldier.PressStance("Nonsense") end)
+	local named = string.find(tostring(why), "Unknown stance type", 1, true) ~= nil
+	TestMap.Report("refuses-unknown-stance", not pressed and named, "pressing an unknown stance: " .. tostring(why))
+	OrderedSoldier.PressStance("holdfire")
 	OrderedSoldier.ClickAt(CPos.New(98, -67))
 	Mission.Force("called-elsewhere")
 	OwnBarracks.Produce("e1")
@@ -1111,6 +1116,7 @@ WorldLoaded = function()
 		"enters-grinder", "goes-round", "changes-house", "settles-and-vanishes", "breaks-up", "goes-on-off-map",
 		"chooses-building", "faces-scatters-panics", "visits-bases", "regroups-elsewhere", "visits-enemy", "fights-back",
 		"patrols", "flies-on-spent", "asks-each-of-a-type", "takes-again-from-hunt", "has-rank",
+		"refuses-unknown-stance",
 		"ignores-attacks", "attacks-on-its-way",
 		"takes-persons-own", "takes-persons-yard", "breaches", "escorts-spent", "keeps-stance"
 	})

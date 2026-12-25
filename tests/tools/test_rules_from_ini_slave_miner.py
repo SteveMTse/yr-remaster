@@ -92,6 +92,30 @@ def test_a_general_row_whose_trait_to_have_no_actor_has_sets_nothing() -> None:
     ]
 
 
+def test_a_general_row_with_a_trait_not_to_have_sets_only_the_actors_without_it() -> None:
+    row = SLAVE_SCAN.replace('with_trait = "SlaveChild"', 'without_trait = "SlaveChild"')
+    actor_tree, _, summary = _import_with(LISTS + row, RULES, _index())
+    assert actor_tree == {"tharv": {"Harvester": {"SearchFromProcRadius": "9"}}}
+    assert (summary.values, summary.changed, summary.kept) == (1, 1, [])
+
+
+def test_a_general_row_whose_every_actor_has_the_trait_not_to_have_sets_nothing() -> None:
+    row = SLAVE_SCAN.replace('with_trait = "SlaveChild"', 'without_trait = "Harvester"')
+    actor_tree, _, summary = _import_with(LISTS + row, RULES, _index())
+    assert actor_tree == {}
+    assert summary.kept == [
+        "[General] SlaveMinerSlaveScan: no mapped actor has Harvester without Harvester, so it sets nothing"
+    ]
+
+
+def test_a_general_row_for_one_actor_with_a_trait_not_to_have_is_refused() -> None:
+    row = SLAVE_SCAN.replace('with_trait = "SlaveChild"', 'without_trait = "SlaveChild"\nactor = "tharv"')
+    with pytest.raises(
+        r.RulesImportError, match=r"^mapping: general: SlaveMinerSlaveScan names both an actor and a trait"
+    ):
+        r.load_mapping(LISTS + row)
+
+
 NOT_A_NAME = r"^mapping: general row 1: with_trait must be a non-empty string$"
 
 
@@ -99,6 +123,15 @@ NOT_A_NAME = r"^mapping: general row 1: with_trait must be a non-empty string$"
 def test_a_general_row_whose_trait_to_have_isnt_a_name_is_refused(value: str) -> None:
     row = SLAVE_SCAN.replace('"SlaveChild"', value)
     with pytest.raises(r.RulesImportError, match=NOT_A_NAME):
+        r.load_mapping(LISTS + row)
+
+
+@pytest.mark.parametrize("value", ['""', "1", '["SlaveChild"]'])
+def test_a_general_row_whose_trait_not_to_have_isnt_a_name_is_refused(value: str) -> None:
+    row = SLAVE_SCAN.replace('with_trait = "SlaveChild"', f"without_trait = {value}")
+    with pytest.raises(
+        r.RulesImportError, match=r"^mapping: general row 1: without_trait must be a non-empty string$"
+    ):
         r.load_mapping(LISTS + row)
 
 
@@ -117,6 +150,15 @@ def test_the_committed_mapping_gives_the_miner_its_slaves_timing_and_search() ->
     }
     assert actor_tree["tslave"] == {"Harvester": {"SearchFromProcRadius": "9"}}
     assert "tharv" not in actor_tree
+
+
+def test_the_committed_mapping_gives_a_harvester_that_is_no_slave_the_harvesters_search() -> None:
+    rules = RULES + "TiberiumShortScan=5\nTiberiumLongScan=40\n"
+    actor_tree, _, _ = _import_with(COMMITTED, rules, _index())
+    assert actor_tree["tharv"] == {
+        "Harvester": {"SearchFromHarvesterRadius": "5", "SearchFromProcRadius": "40"}
+    }
+    assert actor_tree["tslave"] == {"Harvester": {"SearchFromProcRadius": "9"}}
 
 
 def test_the_committed_mapping_gives_a_slave_and_a_harvester_their_loads() -> None:

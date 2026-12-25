@@ -531,6 +531,46 @@ Added at Wenbo's question of 25 December, "Is there a way to play with fastward.
 speed's name, passes; a four-AI game's simulation runs faster than the new speed asks.
 
 
+## M11g — What a friend of Wenbo's found
+
+Added at Wenbo's messages of 25 December, "More bugs found by my friend", with his friend's notes. Each finding
+gets an automated test that would have caught it.
+
+1. The deploy button deploys a selection's undeployed units first, and undeploys only a selection that has all
+   deployed (D-401).
+2. A harvester whose field runs out looks for ore as far as the original's scans say (D-402).
+3. A unit ranks up as the original's rule says, also by what it destroys from inside a building.
+4. What keeps a player in the game is what the original counts: defences do, types it calls insignificant
+   don't (D-403).
+5. A script that presses a stance by a name no stance has gets a script error, as the engine's own setter gives.
+
+**Acceptance:** `mixed-deploy`, `harvester-reach`, `conquest`'s `defences-hold`, `promotion`'s
+`garrison-earns-rank` and `mission-teams`' `refuses-unknown-stance` pass; `harvester-reach` fails with
+upstream's search radii; the importer's tests cover the new row option and rows.
+
+## M11h — The original's commands
+
+Added at Wenbo's word of 25 December, "You will need to recover all features, actions, 玩法 from the original
+game", after an audit of every command and mechanic against the original.
+
+1. The original's key layout is the default, the engine's stays as a choice.
+2. Waypoint mode, with paths that loop; follow a unit; next and previous unit; guard an area.
+3. A building's power can be switched off and on.
+
+**Acceptance:** a test map gives each command through its key or button and checks what the units do.
+
+## M11i — The original's mechanics
+
+Added with M11h, from the same audit.
+
+1. Ore fields grow and spread as the original's rules say.
+2. High bridges can be destroyed and repaired.
+3. Random deals the Yuri side too; a skirmish starts without fog, and the lobby has the original's options.
+4. A spy in each building does what the original's does, the Yuri side's included; low power slows building by
+   the original's rule; skirmish crates are the original's kinds; promotion is announced.
+
+**Acceptance:** each mechanic has a test map that passes, and the faithfulness harness finds no new difference.
+
 ---
 
 ## M12 — iOS feasibility spike

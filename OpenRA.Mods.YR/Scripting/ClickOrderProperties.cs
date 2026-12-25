@@ -9,7 +9,7 @@
  */
 #endregion
 
-using System;
+using Eluant;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Scripting;
 using OpenRA.Traits;
@@ -66,7 +66,11 @@ namespace OpenRA.Mods.YR.Scripting
 			"order: how it treats the enemies that it meets.")]
 		public void PressStance(string stance)
 		{
-			var order = new Order("SetUnitStance", Self, false) { ExtraData = (uint)Enum.Parse<UnitStance>(stance) };
+			// As the engine's Stance setter reads a name: any case, and an unknown one is the script's mistake.
+			if (!Enum<UnitStance>.TryParse(stance, true, out var unitStance))
+				throw new LuaException($"Unknown stance type '{stance}'");
+
+			var order = new Order("SetUnitStance", Self, false) { ExtraData = (uint)unitStance };
 			if (Self.AcceptsOrder(order.OrderString))
 				Self.ResolveOrder(order);
 		}
@@ -75,6 +79,13 @@ namespace OpenRA.Mods.YR.Scripting
 		public void Select()
 		{
 			Self.World.Selection.Combine(Self.World, new[] { Self }, false, true);
+		}
+
+		[Desc("Adds this actor to what is selected, as a player's box drawn with Shift held does: one already selected",
+			"stays so. Only for the player at this machine.")]
+		public void AddToSelection()
+		{
+			Self.World.Selection.Combine(Self.World, new[] { Self }, true, false);
 		}
 
 		// The script's own Guard only has the actor follow and gives no order, to which a trait such as Bunkerable would

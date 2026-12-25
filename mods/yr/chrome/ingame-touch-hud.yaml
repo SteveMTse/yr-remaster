@@ -286,7 +286,7 @@ Container@TOUCH_HUD:
 		# Below the menu: deploy, stop, guard, attack-move and "more", which opens the other commands in a row and
 		# the stances in a row below it, left of the column; using one closes them again.
 		Container@COMMAND_BAR:
-			Logic: CommandBarLogic, FlyoutLogic
+			Logic: CommandBarLogic, MixedSelectionDeployLogic, FlyoutLogic
 				HighlightOnButtonPress: True
 				Button: MORE_BUTTON
 				Items: MORE_COMMANDS

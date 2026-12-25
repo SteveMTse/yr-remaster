@@ -32,7 +32,7 @@ keys = [
 	"AIBasePlanningSide", "AIBuildThis", "AIDefendAgainst", "Anti*Value", "ThreatPosed",
 	"ThreatAvoidanceCoefficient", "SpecialThreatValue", "Points", "DontScore", "LeadershipRating", "IsBase",
 	"IsBaseDefense", "ToProtect", "ProtectWithWall", "Assaulter", "StupidHunt", "HasStupidGuardMode",
-	"*IfLimboed", "EligibleForDelayKill", "Insignificant", "Fraidycat", "SuppressionThreshold",
+	"*IfLimboed", "EligibleForDelayKill", "Fraidycat", "SuppressionThreshold",
 	"DefaultToGuardArea", "CloseRange", "CanPassiveAquire", "CanRetaliate", "OpportunityFire",
 	"DistributedFire", "VHPScan",
 ]

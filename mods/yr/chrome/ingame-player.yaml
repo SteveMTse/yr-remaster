@@ -109,7 +109,7 @@ Container@CLASSIC_HUD:
 			Height: 44
 			Background: dialog4
 		Container@COMMAND_BAR:
-			Logic: CommandBarLogic
+			Logic: CommandBarLogic, MixedSelectionDeployLogic
 				HighlightOnButtonPress: True
 			X: 36 * (WINDOW_HEIGHT >= 600)
 			Y: WINDOW_HEIGHT - HEIGHT - 10 * (WINDOW_HEIGHT >= 600)

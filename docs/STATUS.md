@@ -13,15 +13,15 @@ _Claude Code updates this file at the end of every session and every milestone._
   of 24 December showed: airships in a crowd that never bombed (D-263), the shadows of models in the air (D-264,
   D-265), and a short game's victory, which a test map now proves; and it gives the Mac version trackpad controls
   (D-266).
-- **Merged into `main`:** everything up to #127 (25 December): M0 to M4, M5a to M5k, M6a to M6g, M7 to M10, M11a to
-  M11e, M12, M13a to M13f and M14's two parts. Before M9's six PRs went in, each of their commits passed CI's checks
+- **Merged into `main`:** everything up to #129 (25 December): M0 to M4, M5a to M5k, M6a to M6g, M7 to M10, M11a to
+  M11f, M12, M13a to M13f, M13g1 and M14's two parts. Before M9's six PRs went in, each of their commits passed CI's checks
   on its own, and so did their merge with `main`.
 - **Merged last, as #126 (25 December):** M13f2 (`m13f2-placing-menu`), the rest of the iOS layouts that Wenbo
   picked (D-291): placing by drag, then confirm (D-293), and main menu 2 with its Continue entry (D-294, D-295), on
   the Mac as well, after the Mac's board (D-297). The lead session approved the Mac's menu, and every device test
   passed on the iPhone and the iPad, with `main`'s M11e merged in. GitHub runs no CI while the account's free
   Actions minutes for December are spent: CI's checks ran on this Mac, on every commit.
-- **M13g1 is in review (PR #129):** M13g, from Wenbo's two requests of 24 December, goes in two parts, after
+- **M13g1 was merged (#129):** M13g, from Wenbo's two requests of 24 December, goes in two parts, after
   his four picks of 25 December (D-298, D-299). The first makes the panels flat, dark navy with amber for what is
   chosen and no red (1A), and on a phone every panel that the menus open is a sheet that fills the screen, its way
   back at the top left (4A); the iPad keeps dialogs. Drawn at the iPhone's, the closed Duo's and the iPad's sizes;
@@ -70,9 +70,12 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M11c | Cheats (D-246) | ✅ merged (#110): the game clicks through the Cheats tab by itself, in the development build and in the installed app (D-247); every game has them since M11d | [M11c](reports/M11c.md) |
 | M11d | A disk image for his other Macs (D-249); the cheats in every game (D-246, amended); text input only for the focused widget (D-262) | ✅ merged (#125): tried with the real tools on his second MacBook, where the swapping is gone outside text fields; typing in a lobby tried on this Mac; CI's checks ran on this Mac, as GitHub's free minutes had run out | [M11d](reports/M11d.md) |
 | M11e | Fixes from his play-test: airships in a crowd (D-263), shadows of models in the air (D-264, D-265), a short game's victory; trackpad controls (D-266) | ✅ merged (#127): each fix first reproduced by a test map or render parity; the trackpad's swipe and glide tried in the game by scrolls posted into its own queue, which found SDL 2 dropping the glide; CI's checks ran on this Mac | [M11e](reports/M11e.md) |
-| M11f | A speed at three times Normal; the two fastest speeds say 2× and 3× (D-400) | 🟡 PR open | [M11f](reports/M11f.md) |
+| M11f | A speed at three times Normal; the two fastest speeds say 2× and 3× (D-400) | ✅ merged (#128) | [M11f](reports/M11f.md) |
+| M11g | A friend's findings: mixed-selection deploy (D-401, D-404), harvesters' reach (D-402), what keeps a player in (D-403), a garrison's promotions and the stance button's names, each with a test | 🟡 PR open | [M11g](reports/M11g.md) |
+| M11h | The original's commands: its keys, waypoints, follow, next unit, guard area, power switch | ⬜ next | — |
+| M11i | The original's mechanics: ore growth, high bridges, Random's Yuri, fog and lobby options, spies, low power, crates | ⬜ planned | — |
 | M12 | iOS feasibility spike | ✅ merged (#105): passes on the iPad and iPhone simulators and on Wenbo's iPhone, the menu, a map, units ordered by touch; a Go for M13 | [M12](reports/M12.md) |
-| M13 | iOS full port | 🟡 M13a (#107), M13b (#108), M13c1 (#109), M13c2 (#117), M13d (#119), M13e (#121), M13f1, the touch HUD (#124), and M13f2, placing by drag and main menu 2 (#126), merged; M13g1, the flat panels and sheets (#129), in review; next: M13g2, the lively menu and the Duo's group pad | [M13a](reports/M13a.md), [M13b](reports/M13b.md), [M13c1](reports/M13c1.md), [M13c2](reports/M13c2.md), [M13d](reports/M13d.md), [M13e](reports/M13e.md), [M13f1](reports/M13f1.md), [M13f2](reports/M13f2.md), [M13g1](reports/M13g1.md) |
+| M13 | iOS full port | 🟡 M13a (#107), M13b (#108), M13c1 (#109), M13c2 (#117), M13d (#119), M13e (#121), M13f1, the touch HUD (#124), and M13f2, placing by drag and main menu 2 (#126), merged; M13g1, the flat panels and sheets (#129), merged; next: M13g2, the lively menu and the Duo's group pad | [M13a](reports/M13a.md), [M13b](reports/M13b.md), [M13c1](reports/M13c1.md), [M13c2](reports/M13c2.md), [M13d](reports/M13d.md), [M13e](reports/M13e.md), [M13f1](reports/M13f1.md), [M13f2](reports/M13f2.md), [M13g1](reports/M13g1.md) |
 | M14 | Cutscenes (stretch) | ✅ merged (#122, #123), in two stacked parts: part 1, the Bink decoder in C# (D-230), `m14a-bink-decoder`; part 2, the films' playing, `m14b-film-playback`: every film of both games passes the films' check, and a mission's films played in a drawn run | [M14](reports/M14.md) |
 
 ## Current milestone tasks (M4d)

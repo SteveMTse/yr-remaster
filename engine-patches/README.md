@@ -46,6 +46,7 @@ alternatives didn't work.
 | `0135-touch-layout.patch` | Lets a mod lay its UI out for a touch screen: a graphics setting, `TouchLayout`, that a layout reads as `TOUCH_LAYOUT` beside the window's substitutions, and a production palette's `Columns` settable at run time, as a bar as wide as the screen sets it | D-292 |
 | `0136-placement-hooks.patch` | Lets a subclass of the building placement's order generator decide where the footprint stands and what a mouse input does, and a production palette make its placement's order generator itself | D-293 |
 | `0137-isometric-mouseover-cell.patch` | Finds the cell under a point of an isometric map that lies in the middle of the cell's lower half, which the viewport's search left out | D-296 |
+| `0138-undeploying-state.patch` | Has a deploy toggle that is undeploying say so, where its state said Deploying on the way out as on the way in | D-404 |
 | `0139-own-shellmap.patch` | Lets a mod that plays another mod's maps show a shellmap of its own: a map's preview keeps the mod that the map requires, and the shellmap is chosen among the running mod's where it has any | D-302 |
 
 `fetch-engine.sh` applies every `*.patch` here, in name order, right after it extracts

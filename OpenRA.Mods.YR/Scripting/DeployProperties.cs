@@ -18,13 +18,16 @@ namespace OpenRA.Mods.YR.Scripting
 	[ScriptPropertyGroup("General")]
 	public class DeployProperties : ScriptActorProperties, Requires<GrantConditionOnDeployInfo>
 	{
-		readonly IResolveOrder deploy;
+		readonly GrantConditionOnDeploy deploy;
 
 		public DeployProperties(ScriptContext context, Actor self)
 			: base(context, self)
 		{
 			deploy = self.Trait<GrantConditionOnDeploy>();
 		}
+
+		[Desc("Where the actor's deploy toggle stands: Undeployed, Deploying, Deployed or Undeploying.")]
+		public string DeployState => deploy.DeployState.ToString();
 
 		// The engine's scripting can deploy only an actor that transforms, and a test should deploy as a player does.
 		[ScriptActorPropertyActivity]
