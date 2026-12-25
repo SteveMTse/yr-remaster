@@ -11,6 +11,7 @@
 
 using System;
 using System.Globalization;
+using OpenRA.Graphics;
 using OpenRA.Mods.Common.Widgets;
 using OpenRA.Primitives;
 using OpenRA.Widgets;
@@ -19,16 +20,14 @@ namespace OpenRA.Mods.YR.Widgets
 {
 	/// <summary>
 	/// A control group's key (docs/design/touch-input.md), which also takes the right button that a touch screen's hold
-	/// gives off the map: the groups' logic makes the selection a group with it. Its label dims while its group holds no
-	/// units, and on the closed iPhone Duo's pad it shows how many the group holds (D-300).
+	/// gives off the map: the groups' logic makes the selection a group with it. Its label takes a disabled button's
+	/// colour while its group holds no units, and on the closed iPhone Duo's pad it shows how many the group holds
+	/// (D-300). It draws its text as a button does, but centred whatever its alignment, with the count below the label.
 	/// </summary>
 	public class ControlGroupButtonWidget : ButtonWidget
 	{
 		[Desc("Whether the key shows how many units its group holds, below its label, where the group holds any.")]
 		public readonly bool ShowsCount = false;
-
-		[Desc("The colour of the label while the group holds no units.")]
-		public readonly Color TextColorEmpty = Color.FromArgb(0x7C, 0x8B, 0xA1);
 
 		[Desc("The colour of the count of the group's units.")]
 		public readonly Color CountColor = Color.FromArgb(0xFB, 0xBF, 0x24);
@@ -51,7 +50,6 @@ namespace OpenRA.Mods.YR.Widgets
 			: base(other)
 		{
 			ShowsCount = other.ShowsCount;
-			TextColorEmpty = other.TextColorEmpty;
 			CountColor = other.CountColor;
 			CountFont = other.CountFont;
 			OnRightClick = other.OnRightClick;
@@ -79,29 +77,42 @@ namespace OpenRA.Mods.YR.Widgets
 		public override void Draw()
 		{
 			var bounds = RenderBounds;
-			var hover = Ui.MouseOverWidget == this;
-			DrawBackground(bounds, IsDisabled(), Depressed, hover, IsHighlighted());
+			var disabled = IsDisabled();
+			DrawBackground(bounds, disabled, Depressed, Ui.MouseOverWidget == this, IsHighlighted());
 
+			// An empty group's label dims, though its key takes taps: a hold makes the selection that group.
 			var count = GetUnitCount();
+			var color = disabled || count == 0 ? GetColorDisabled() : GetColor();
 			var font = Game.Renderer.Fonts[Font];
 			var label = GetText();
 			var labelSize = font.Measure(label);
-			var labelColor = count > 0 ? TextColor : TextColorEmpty;
+			var pressed = Depressed ? new int2(VisualHeight, VisualHeight) : int2.Zero;
 
 			// Alone, the label stands where a button's does; with the count below it, the two stand as one block there.
 			if (!ShowsCount || count == 0)
 			{
 				var labelTop = bounds.Y + (bounds.Height - labelSize.Y - font.TopOffset) / 2;
-				font.DrawText(label, Centred(bounds, labelSize, labelTop), labelColor);
+				DrawKeyText(font, label, Centred(bounds, labelSize, labelTop) + pressed, color);
 				return;
 			}
 
-			var smallFont = Game.Renderer.Fonts[CountFont];
+			var countFont = Game.Renderer.Fonts[CountFont];
 			var text = countText.Update(count);
-			var textSize = smallFont.Measure(text);
+			var textSize = countFont.Measure(text);
 			var top = bounds.Y + (bounds.Height - labelSize.Y - textSize.Y - font.TopOffset) / 2;
-			font.DrawText(label, Centred(bounds, labelSize, top), labelColor);
-			smallFont.DrawText(text, Centred(bounds, textSize, top + labelSize.Y), CountColor);
+			DrawKeyText(font, label, Centred(bounds, labelSize, top) + pressed, color);
+			DrawKeyText(countFont, text, Centred(bounds, textSize, top + labelSize.Y) + pressed, CountColor);
+		}
+
+		// With the outline or the shadow that a button's text takes where the chrome asks for one.
+		void DrawKeyText(SpriteFont font, string text, int2 position, Color color)
+		{
+			if (Contrast)
+				font.DrawTextWithContrast(text, position, color, GetContrastColorDark(), GetContrastColorLight(), ContrastRadius);
+			else if (Shadow)
+				font.DrawTextWithShadow(text, position, color, GetContrastColorDark(), GetContrastColorLight(), 1);
+			else
+				font.DrawText(text, position, color);
 		}
 
 		static int2 Centred(Rectangle bounds, int2 size, int top)
