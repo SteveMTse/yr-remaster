@@ -176,6 +176,24 @@ namespace OpenRA.Mods.YR.Tests
 			Assert.That(() => Load(step), Throws.TypeOf<YamlException>().With.Message.Contains("if two numbers follow"));
 		}
 
+		[Test]
+		public void ACursorsCheckIsReadWithItsCellAndCursor()
+		{
+			var step = Loaded("cursor-cell 81 41 select").ParsedSteps.Single();
+
+			Assert.That(step.Kind, Is.EqualTo(InterfaceStepKind.CursorCell));
+			Assert.That(step.Point, Is.EqualTo(new int2(81, 41)));
+			Assert.That(step.Argument, Is.EqualTo("select"));
+		}
+
+		[TestCase("cursor-cell 81 41")]
+		[TestCase("cursor-cell 81 select")]
+		[TestCase("cursor-cell 81 41 select default")]
+		public void ACursorsCheckWithoutACellAndACursorIsRejected(string step)
+		{
+			Assert.That(() => Load(step), Throws.TypeOf<YamlException>().With.Message.Contains("a cell, in two numbers, and a cursor"));
+		}
+
 		[TestCase("tap-cell 80", "2 numbers")]
 		[TestCase("tap-cell 80 40 1", "2 numbers")]
 		[TestCase("drag-cell 80 40 83", "4 numbers")]
@@ -187,6 +205,7 @@ namespace OpenRA.Mods.YR.Tests
 
 		[TestCase("tap-cell 80 -1")]
 		[TestCase("tap-cell 80 forty")]
+		[TestCase("cursor-cell 81 -41 select")]
 		[TestCase("drag-cell 80 40 83 3.5")]
 		[TestCase("tap PRODUCTION_PALETTE -2 24")]
 		[TestCase("hold PLACE_CONFIRM 22 half")]

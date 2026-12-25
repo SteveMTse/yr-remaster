@@ -20,17 +20,18 @@ using OpenRA.Widgets;
 
 namespace OpenRA.Mods.YR.Traits
 {
-	public enum InterfaceStepKind { Click, Hidden, Disabled, Wait, Picture, Tap, Hold, Pan, TapCell, DragCell, Key }
+	public enum InterfaceStepKind { Click, Hidden, Disabled, Wait, Picture, Tap, Hold, Pan, TapCell, DragCell, CursorCell, Key }
 
 	public readonly struct InterfaceStep
 	{
 		public readonly InterfaceStepKind Kind;
 
-		// The widget's id, or the picture's name.
+		// The widget's id, the picture's name, or the cursor that a cell's step requires.
 		public readonly string Argument;
 		public readonly int Milliseconds;
 
-		// A tap's point in its widget, null for the widget's centre; or the map cell that a tap or a drag starts at.
+		// A tap's point in its widget, null for the widget's centre; or the map cell that a tap, a drag or a cursor's
+		// check is at.
 		public readonly int2? Point;
 
 		// The map cell that a drag ends at, or how far a pan moves from its widget's centre.
@@ -79,7 +80,10 @@ namespace OpenRA.Mods.YR.Traits
 			"is given, and \"hold <widget id> [<x> <y>]\" holds a finger there, which comes as the context-menu key;",
 			"\"pan <widget id> <x> <y>\" moves two fingers from a widget's centre by x and y points, either of them below 0,",
 			"which comes as a drag of the right button; \"tap-cell <x> <y>\" taps the map at a cell's centre, and",
-			"\"drag-cell <x> <y> <x> <y>\" drags one finger from a cell's centre to another's. A cell must be on the screen.",
+			"\"drag-cell <x> <y> <x> <y>\" drags one finger from a cell's centre to another's. A drag's and a pan's moves",
+			"carry no deltas, as a mouse's need not chain with where they are. \"cursor-cell <x> <y> <cursor>\" requires the",
+			"cursor that a mouse over a cell's centre shows, named as the mod's cursors are, such as select. A cell must be",
+			"on the screen.",
 			"\"key <key>\" presses a key and lets it go, as a keyboard does, named as the engine's Keycode names it, such as UP",
 			"or RETURN, and \"key <modifier>+<key>\" holds modifiers meanwhile, named as the engine's Modifiers names them,",
 			"such as Meta+COMMA: the widget that holds the keyboard takes it, or else whatever is on top that answers it.")]
@@ -140,6 +144,12 @@ namespace OpenRA.Mods.YR.Traits
 					var cells = Numbers(step, argument, 4);
 					return new InterfaceStep(InterfaceStepKind.DragCell, argument, text,
 						point: Point(step, cells[0], cells[1]), to: Point(step, cells[2], cells[3]));
+				case "cursor-cell":
+					var cursorAt = argument.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+					if (cursorAt.Length != 3)
+						throw new YamlException($"InterfaceSteps: step `{step}` names a cell, in two numbers, and a cursor.");
+
+					return new InterfaceStep(InterfaceStepKind.CursorCell, cursorAt[2], text, point: Point(step, cursorAt[0], cursorAt[1]));
 				case "click":
 					return new InterfaceStep(InterfaceStepKind.Click, argument, text);
 				case "hidden":
@@ -163,7 +173,7 @@ namespace OpenRA.Mods.YR.Traits
 				default:
 					throw new YamlException(
 						$"InterfaceSteps: step `{step}` is none of click, hidden, disabled, wait, picture, tap, hold, pan, tap-cell, " +
-						"drag-cell and key.");
+						"drag-cell, cursor-cell and key.");
 			}
 		}
 
@@ -337,6 +347,13 @@ namespace OpenRA.Mods.YR.Traits
 				case InterfaceStepKind.DragCell:
 					Drag(CellOnScreen(index, step.Point.Value), CellOnScreen(index, step.To.Value), MouseButton.Left);
 					break;
+				case InterfaceStepKind.CursorCell:
+					// As the game picks the cursor at each frame: from the widget on top at the point that answers one.
+					var cursor = Ui.Root.GetCursorOuter(CellOnScreen(index, step.Point.Value)) ?? "default";
+					if (cursor != step.Argument)
+						throw Failed(index, $"found the cursor {cursor}");
+
+					break;
 				case InterfaceStepKind.Key:
 					Press(step.Key, step.Modifiers);
 					break;
@@ -382,17 +399,16 @@ namespace OpenRA.Mods.YR.Traits
 		}
 
 		// As it gives a drag of one finger, with the left button, or of two, with the right one at their midpoint: the
-		// button goes down where the fingers did, moves held, and goes up where they lift.
+		// button goes down where the fingers did, moves held, and goes up where they lift. The moves carry no deltas: a
+		// mouse's, given by the frame, need not chain with where they are, so whatever a drag moves must go by that.
 		static void Drag(int2 from, int2 to, MouseButton button)
 		{
 			Ui.HandleInput(new MouseInput(MouseInputEvent.Move, MouseButton.None, from, int2.Zero, Modifiers.None, 0));
 			Ui.HandleInput(new MouseInput(MouseInputEvent.Down, button, from, int2.Zero, Modifiers.None, 1));
-			var last = from;
 			for (var move = 1; move <= DragMoves; move++)
 			{
 				var point = from + (to - from) * move / DragMoves;
-				Ui.HandleInput(new MouseInput(MouseInputEvent.Move, button, point, point - last, Modifiers.None, 0));
-				last = point;
+				Ui.HandleInput(new MouseInput(MouseInputEvent.Move, button, point, int2.Zero, Modifiers.None, 0));
 			}
 
 			Ui.HandleInput(new MouseInput(MouseInputEvent.Up, button, to, int2.Zero, Modifiers.None, 1));
