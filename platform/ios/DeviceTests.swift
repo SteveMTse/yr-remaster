@@ -271,7 +271,7 @@ final class KeyboardTests: LobbyTestCase {
 		XCTAssertTrue(keyboardShows(), "a tap on the name field raised no keyboard")
 		keepScreen(named: "keyboard")
 
-		// The lobby's top takes no tap there: its title, and on an iPhone the gap between its tabs and its slots.
+		// The lobby's top takes no tap there: its title, and on an iPhone its bar past the skirmish lobby's three tabs.
 		lobby(460, 32).tap()
 		XCTAssertFalse(keyboardShows(), "a tap outside the name field left the keyboard up")
 

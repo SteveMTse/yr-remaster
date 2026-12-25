@@ -1,0 +1,305 @@
+# common's chrome/replaybrowser.yaml as of the engine's release-20250330, laid out again by the compact rule of D-279: a
+# screen under 600 of the UI's units high takes the iPhone's replays, a sheet that fills the screen (D-299), with the
+# way back at its top left, the filters and the management folded behind a button at its top right (FlyoutLogic), the
+# list at the left, the preview and the details at the right and watch in the bottom row (docs/design/adaptive-ui.md,
+# docs/design/flat-panels.md). On a screen that isn't compact every widget stands where common has it. The layout
+# expressions count a comparison as 1 where it holds and 0 where it doesn't, so
+# `a * (WINDOW_HEIGHT >= 600) + b * (WINDOW_HEIGHT < 600)` is a on a screen that isn't compact and b on one that is. On
+# a screen under 700 wide, the closed screen of a foldable iPhone, the details stand under the preview rather than
+# beside it, where `c * (WINDOW_WIDTH >= 700)` and `c * (WINDOW_WIDTH < 700)` give c on a wide and a narrow screen
+# (D-287).
+Background@REPLAYBROWSER_PANEL:
+	Logic: ReplayBrowserLogic, FlyoutLogic
+		Button: FILTERS_BUTTON
+		Items: FILTER_AND_MANAGE_CONTAINER
+		CompactOnly: True
+	X: (WINDOW_WIDTH - WIDTH) / 2
+	Y: (WINDOW_HEIGHT - HEIGHT) / 2
+	Width: 900 * (WINDOW_HEIGHT >= 600) + WINDOW_WIDTH * (WINDOW_HEIGHT < 600)
+	Height: 600 * (WINDOW_HEIGHT >= 600) + WINDOW_HEIGHT * (WINDOW_HEIGHT < 600)
+	Children:
+		ColorBackground@SHEET:
+			Logic: ShowOnCompactScreenLogic
+			X: 0 - SAFE_INSET_LEFT
+			Y: 0 - SAFE_INSET_TOP
+			Width: WINDOW_WIDTH + SAFE_INSET_LEFT + SAFE_INSET_RIGHT
+			Height: WINDOW_HEIGHT + SAFE_INSET_TOP + SAFE_INSET_BOTTOM
+			Color: 0B1220
+		Label@TITLE:
+			Y: 16 * (WINDOW_HEIGHT >= 600) + 10 * (WINDOW_HEIGHT < 600)
+			Width: PARENT_WIDTH
+			Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+			Text: label-replaybrowser-panel-title
+			Align: Center
+			Font: Bold
+		Button@FILTERS_BUTTON:
+			X: PARENT_WIDTH - WIDTH - 20
+			Y: 10
+			Width: 110
+			Height: 44
+			Text: label-filters-title
+			Font: Bold
+		Container@REPLAY_LIST_CONTAINER:
+			X: 311 * (WINDOW_HEIGHT >= 600) + 20 * (WINDOW_HEIGHT < 600)
+			Y: 37 * (WINDOW_HEIGHT >= 600) + 62 * (WINDOW_HEIGHT < 600)
+			Width: 384 * (WINDOW_HEIGHT >= 600) + (PARENT_WIDTH - 224 - 194 * (WINDOW_WIDTH >= 700)) * (WINDOW_HEIGHT < 600)
+			Height: (PARENT_HEIGHT - 37 - 55) * (WINDOW_HEIGHT >= 600) + (PARENT_HEIGHT - 126) * (WINDOW_HEIGHT < 600)
+			Children:
+				Label@REPLAYBROWSER_LABEL_TITLE:
+					Logic: HideOnCompactScreenLogic
+					Y: 6
+					Width: PARENT_WIDTH
+					Height: 25
+					Text: label-replay-list-container-replaybrowser-title
+					Align: Center
+					Font: Bold
+				ScrollPanel@REPLAY_LIST:
+					X: 0
+					Y: 30 * (WINDOW_HEIGHT >= 600)
+					Width: PARENT_WIDTH
+					Height: (PARENT_HEIGHT - 30) * (WINDOW_HEIGHT >= 600) + PARENT_HEIGHT * (WINDOW_HEIGHT < 600)
+					CollapseHiddenChildren: True
+					Children:
+						ScrollItem@REPLAY_TEMPLATE:
+							Width: PARENT_WIDTH - 27
+							Height: 25 * (WINDOW_HEIGHT >= 600) + 36 * (WINDOW_HEIGHT < 600)
+							X: 2
+							Visible: false
+							EnableChildMouseOver: True
+							Children:
+								LabelWithTooltip@TITLE:
+									X: 10
+									Width: PARENT_WIDTH - 20
+									Height: PARENT_HEIGHT
+									TooltipContainer: TOOLTIP_CONTAINER
+									TooltipTemplate: SIMPLE_TOOLTIP
+		Container@MAP_PREVIEW_ROOT:
+			X: PARENT_WIDTH - WIDTH - 20 - 194 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH >= 700)
+			Y: 67 * (WINDOW_HEIGHT >= 600) + 62 * (WINDOW_HEIGHT < 600)
+			Width: 174
+			Height: 250
+		Container@REPLAY_INFO:
+			X: PARENT_WIDTH - WIDTH - 20
+			Y: 267 * (WINDOW_HEIGHT >= 600) + 62 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH >= 700) + 287 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
+			Width: 174
+			Height: PARENT_HEIGHT - 312 * (WINDOW_HEIGHT >= 600) - 126 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH >= 700) - 351 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
+			Children:
+				Label@DURATION:
+					Y: 19
+					Width: PARENT_WIDTH
+					Height: 15
+					Font: Tiny
+					Align: Center
+				ScrollPanel@PLAYER_LIST:
+					Y: 40
+					Width: PARENT_WIDTH
+					Height: PARENT_HEIGHT - 50
+					IgnoreChildMouseOver: true
+					Children:
+						ScrollItem@HEADER:
+							Background: scrollheader
+							Width: PARENT_WIDTH - 27
+							Height: 13
+							X: 2
+							Y: 0
+							Visible: false
+							Children:
+								Label@LABEL:
+									Font: TinyBold
+									Width: PARENT_WIDTH
+									Height: 13
+									Align: Center
+						ScrollItem@TEMPLATE:
+							Width: PARENT_WIDTH - 27
+							Height: 25
+							X: 2
+							Y: 0
+							Visible: false
+							Children:
+								Image@FLAG:
+									X: 4
+									Y: 6
+									Width: 32
+									Height: 16
+								Label@LABEL:
+									X: 40
+									Width: PARENT_WIDTH - 50
+									Height: 25
+									Shadow: True
+								Label@NOFLAG_LABEL:
+									X: 5
+									Width: PARENT_WIDTH
+									Height: 25
+		Button@WATCH_BUTTON:
+			X: (PARENT_WIDTH - 140 - 130) * (WINDOW_HEIGHT >= 600) + (PARENT_WIDTH - 140) * (WINDOW_HEIGHT < 600)
+			Y: (PARENT_HEIGHT - 45) * (WINDOW_HEIGHT >= 600) + (PARENT_HEIGHT - 54) * (WINDOW_HEIGHT < 600)
+			Width: 120
+			Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+			Text: button-replaybrowser-panel-watch
+			Font: Bold
+			Key: return
+		SheetBarButton@CANCEL_BUTTON:
+			X: (PARENT_WIDTH - 140) * (WINDOW_HEIGHT >= 600)
+			Y: (PARENT_HEIGHT - 45) * (WINDOW_HEIGHT >= 600) + 10 * (WINDOW_HEIGHT < 600)
+			Width: 120 * (WINDOW_HEIGHT >= 600) + 110 * (WINDOW_HEIGHT < 600)
+			Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+			Text: button-back
+			Font: Bold
+			Key: escape
+			Chevron: True
+		Container@FILTER_AND_MANAGE_CONTAINER:
+			X: 20 * (WINDOW_HEIGHT >= 600) + (PARENT_WIDTH - WIDTH - 20) * (WINDOW_HEIGHT < 600)
+			Y: 37 * (WINDOW_HEIGHT >= 600) + 62 * (WINDOW_HEIGHT < 600)
+			Width: 280 * (WINDOW_HEIGHT >= 600) + 460 * (WINDOW_HEIGHT < 600)
+			Height: (PARENT_HEIGHT - 75) * (WINDOW_HEIGHT >= 600) + 240 * (WINDOW_HEIGHT < 600)
+			Children:
+				Background@FILTERS_CARD:
+					Logic: ShowOnCompactScreenLogic
+					X: 0 - 12
+					Y: 0 - 6
+					Width: PARENT_WIDTH + 24
+					Height: PARENT_HEIGHT + 12
+					Background: dialog
+				Container@FILTERS:
+					Width: 280
+					Height: 320
+					Children:
+						Label@FILTERS_TITLE:
+							X: 85
+							Y: 6
+							Width: PARENT_WIDTH - 85
+							Height: 25
+							Font: Bold
+							Align: Center
+							Text: label-filters-title
+						Label@FLT_GAMETYPE_DESC:
+							X: 0
+							Y: 30
+							Width: 80
+							Height: 25
+							Text: label-filters-flt-gametype-desc
+							Align: Right
+						DropDownButton@FLT_GAMETYPE_DROPDOWNBUTTON:
+							X: 85
+							Y: 30
+							Width: PARENT_WIDTH - 85
+							Height: 25
+							Text: dropdownbutton-filters-any
+						Label@FLT_DATE_DESC:
+							X: 0
+							Y: 60
+							Width: 80
+							Height: 25
+							Text: label-filters-flt-date-desc
+							Align: Right
+						DropDownButton@FLT_DATE_DROPDOWNBUTTON:
+							X: 85
+							Y: 60
+							Width: PARENT_WIDTH - 85
+							Height: 25
+							Text: dropdownbutton-filters-any
+						Label@FLT_DURATION_DESC:
+							X: 0
+							Y: 90
+							Width: 80
+							Height: 25
+							Text: label-filters-flt-duration-desc
+							Align: Right
+						DropDownButton@FLT_DURATION_DROPDOWNBUTTON:
+							X: 85
+							Y: 90
+							Width: PARENT_WIDTH - 85
+							Height: 25
+							Text: dropdownbutton-filters-any
+						Label@FLT_MAPNAME_DESC:
+							X: 0
+							Y: 120
+							Width: 80
+							Height: 25
+							Text: label-filters-flt-mapname-desc
+							Align: Right
+						DropDownButton@FLT_MAPNAME_DROPDOWNBUTTON:
+							X: 85
+							Y: 120
+							Width: PARENT_WIDTH - 85
+							Height: 25
+							Text: dropdownbutton-filters-any
+						Label@FLT_PLAYER_DESC:
+							X: 0
+							Y: 150
+							Width: 80
+							Height: 25
+							Text: label-filters-flt-player-desc
+							Align: Right
+						DropDownButton@FLT_PLAYER_DROPDOWNBUTTON:
+							X: 85
+							Y: 150
+							Width: PARENT_WIDTH - 85
+							Height: 25
+							Text: dropdownbutton-filters-flt-player
+						Label@FLT_OUTCOME_DESC:
+							X: 0
+							Y: 180
+							Width: 80
+							Height: 25
+							Text: label-filters-flt-outcome-desc
+							Align: Right
+						DropDownButton@FLT_OUTCOME_DROPDOWNBUTTON:
+							X: 85
+							Y: 180
+							Width: PARENT_WIDTH - 85
+							Height: 25
+							Text: dropdownbutton-filters-any
+						Label@FLT_FACTION_DESC:
+							X: 0
+							Y: 210
+							Width: 80
+							Height: 25
+							Text: label-filters-flt-faction-desc
+							Align: Right
+						DropDownButton@FLT_FACTION_DROPDOWNBUTTON:
+							X: 85
+							Y: 210
+							Width: PARENT_WIDTH - 85
+							Height: 25
+							Text: dropdownbutton-filters-any
+						Button@FLT_RESET_BUTTON:
+							X: 85 * (WINDOW_HEIGHT >= 600) + 290 * (WINDOW_HEIGHT < 600)
+							Y: 250 * (WINDOW_HEIGHT >= 600) + 210 * (WINDOW_HEIGHT < 600)
+							Width: (PARENT_WIDTH - 85) * (WINDOW_HEIGHT >= 600) + 170 * (WINDOW_HEIGHT < 600)
+							Height: 25
+							Text: button-filters-flt-reset
+							Font: Bold
+				Container@MANAGEMENT:
+					X: 85 * (WINDOW_HEIGHT >= 600) + 290 * (WINDOW_HEIGHT < 600)
+					Y: 395 * (WINDOW_HEIGHT >= 600)
+					Width: (PARENT_WIDTH - 85) * (WINDOW_HEIGHT >= 600) + 170 * (WINDOW_HEIGHT < 600)
+					Children:
+						Label@MANAGE_TITLE:
+							Y: 1
+							Width: PARENT_WIDTH
+							Height: 25
+							Font: Bold
+							Align: Center
+							Text: label-management-manage-title
+						Button@MNG_RENSEL_BUTTON:
+							Y: 30
+							Width: PARENT_WIDTH
+							Height: 25
+							Text: button-management-mng-rensel
+							Font: Bold
+							Key: F2
+						Button@MNG_DELSEL_BUTTON:
+							Y: 60
+							Width: PARENT_WIDTH
+							Height: 25
+							Text: button-management-mng-delsel
+							Font: Bold
+							Key: Delete
+						Button@MNG_DELALL_BUTTON:
+							Y: 90
+							Width: PARENT_WIDTH
+							Height: 25
+							Text: button-management-mng-delall
+							Font: Bold
+		TooltipContainer@TOOLTIP_CONTAINER:

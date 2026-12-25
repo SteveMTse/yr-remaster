@@ -47,10 +47,11 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 		bool Folds() => !compactOnly || CompactScreen.IsCompact(CompactScreen.ScreenHeight());
 
 		// A button is used by its release, or by its click alone, as a key or a test may use it; a logic may take
-		// either of them, as the production logic takes both.
+		// either of them, as the production logic takes both. A dropdown isn't used until a choice in its list, which
+		// its press opens: its release would close the group under the list, as the replays' filters were.
 		void CloseAfterUse(Widget widget)
 		{
-			if (widget is ButtonWidget button)
+			if (widget is ButtonWidget button && widget is not DropDownButtonWidget)
 			{
 				var release = button.OnMouseUp;
 				button.OnMouseUp = mi =>

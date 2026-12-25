@@ -1,0 +1,13 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, preview-panels-regular.lua, yr|maps/test/preview-panels/preview-panels.lua
+	MissionData:
+		Briefing: The panels of main menu 2 as dialogs on a regular screen, drawn on the Mac: tools/testmaps/run_test_map.py preview-panels-regular --touch-window 1210x814.
+	LoadWidgetAtGameStart:
+		IngameRoot: MAINMENU
+	-TouchControls:
+	# Each panel opens as a dialog over the menu, the replays' filters beside their list (flat-panels.md). The
+	# missions come last and stay open: their way back disconnects the game behind the menu, which here is the map's.
+	InterfaceSteps:
+		StartTick: 25
+		Steps: wait 1000, tap EXTRAS, wait 300, click EXTRAS_REPLAYS, wait 800, hidden PREVIEW_MENU, picture preview-panels-regular-replays, hidden FILTERS_BUTTON, click CANCEL_BUTTON, wait 500, click EXTRAS_MULTIPLAYER, wait 1000, hidden PREVIEW_MENU, picture preview-panels-regular-servers, click BACK_BUTTON, wait 500, click EXTRAS_MUSIC, wait 500, hidden PREVIEW_MENU, picture preview-panels-regular-music, click BACK_BUTTON, wait 500, click EXTRAS_CREDITS, wait 500, hidden PREVIEW_MENU, picture preview-panels-regular-credits, click BACK_BUTTON, wait 500, tap CAMPAIGN, wait 300, key RETURN, wait 800, hidden PREVIEW_MENU, picture preview-panels-regular-missions

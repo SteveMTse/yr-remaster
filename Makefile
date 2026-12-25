@@ -160,6 +160,7 @@ else
 	@find . -maxdepth 1 -name '*.sln' -exec $(DOTNET) build -c ${CONFIGURATION} -p:TargetPlatform=$(TARGETPLATFORM) {} +
 endif
 	@./platform/apple/metal/build.sh
+	@$(PYTHON) tools/art/flat_chrome.py --sheets
 
 # The yr mod loads files that make import writes from the game's own files. The flags image replaces upstream's for
 # every country, so the lobby stops at the first flag it draws without it.

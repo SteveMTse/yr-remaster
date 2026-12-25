@@ -79,6 +79,8 @@ _ReSharper.*/
 *.[mM][mM][xX]
 *.[yY][rR][oO]
 /generated/
+# The panels' flat art, which the build draws with tools/art/flat_chrome.py (D-298).
+/mods/yr/uibits/generated/
 /build/
 # What the importers take from the game's files, in any mod and in any copy of one, "imported copy" and
 # imported.bak among them. Only folders count there: imported.md may be a note of ours.

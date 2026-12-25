@@ -1,0 +1,10 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, preview-game-menu.lua
+	MissionData:
+		Briefing: The game menu and its saved games, drawn on the Mac: tools/testmaps/run_test_map.py preview-game-menu --touch-window 832x419, or 594x433 for the closed iPhone Duo's or 1210x814 for the iPad Pro 11-inch's.
+	# The menu dims the world with a veil (D-298); its saved games open as a sheet on a compact screen and as a dialog
+	# on a regular one (D-299; flat-panels.md).
+	InterfaceSteps:
+		StartTick: 25
+		Steps: wait 1500, picture preview-game-menu-world, click OPTIONS_BUTTON, wait 500, picture preview-game-menu, click SAVE_GAME, wait 800, picture preview-game-menu-save, click CANCEL_BUTTON, wait 500, click RESUME, wait 500
