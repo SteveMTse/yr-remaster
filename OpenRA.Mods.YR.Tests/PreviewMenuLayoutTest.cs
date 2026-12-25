@@ -15,7 +15,7 @@ using OpenRA.Mods.YR.Widgets;
 namespace OpenRA.Mods.YR.Tests
 {
 	// Main menu 2's list and its preview's buttons (docs/design/ios-layouts.md), at the sizes that its chrome gives them
-	// on the iPhone (a preview 484 wide inside its margins), the closed Duo (350) and the iPad (714).
+	// on the iPhone (a preview 468 wide inside its margins), the closed Duo (338) and the iPad (706).
 	[TestFixture]
 	public class PreviewMenuLayoutTest
 	{
@@ -49,7 +49,7 @@ namespace OpenRA.Mods.YR.Tests
 		[Test]
 		public void ButtonsFillARowFromTheLeft()
 		{
-			Assert.That(PreviewMenuLayout.Flow(new[] { 130, 130, 130 }, 484, 40, 8),
+			Assert.That(PreviewMenuLayout.Flow(new[] { 130, 130, 130 }, 468, 40, 8),
 				Is.EqualTo(new[] { new int2(0, 0), new int2(138, 0), new int2(276, 0) }));
 		}
 
@@ -57,7 +57,7 @@ namespace OpenRA.Mods.YR.Tests
 		public void AButtonThatDoesntFitStartsTheNextRow()
 		{
 			// The iPhone's five extras: three in the first row, two below.
-			Assert.That(PreviewMenuLayout.Flow(new[] { 130, 130, 130, 130, 130 }, 484, 40, 8), Is.EqualTo(new[]
+			Assert.That(PreviewMenuLayout.Flow(new[] { 130, 130, 130, 130, 130 }, 468, 40, 8), Is.EqualTo(new[]
 			{
 				new int2(0, 0), new int2(138, 0), new int2(276, 0), new int2(0, 48), new int2(138, 48)
 			}));
@@ -67,8 +67,8 @@ namespace OpenRA.Mods.YR.Tests
 		public void AButtonThatEndsAtTheEdgeStaysInTheRow()
 		{
 			// The closed Duo's extras are as wide as two fill its row.
-			Assert.That(PreviewMenuLayout.Flow(new[] { 171, 171, 171 }, 350, 40, 8),
-				Is.EqualTo(new[] { new int2(0, 0), new int2(179, 0), new int2(0, 48) }));
+			Assert.That(PreviewMenuLayout.Flow(new[] { 165, 165, 165 }, 338, 40, 8),
+				Is.EqualTo(new[] { new int2(0, 0), new int2(173, 0), new int2(0, 48) }));
 		}
 
 		[Test]
@@ -87,14 +87,14 @@ namespace OpenRA.Mods.YR.Tests
 		[Test]
 		public void TheButtonStandsBesideTheTextOnTheIPhoneAndTheIPad()
 		{
-			Assert.That(PreviewMenuLayout.ButtonBesideText(484, 170, 16, 240), Is.True);
-			Assert.That(PreviewMenuLayout.ButtonBesideText(714, 200, 16, 240), Is.True);
+			Assert.That(PreviewMenuLayout.ButtonBesideText(468, 170, 16, 240), Is.True);
+			Assert.That(PreviewMenuLayout.ButtonBesideText(706, 200, 16, 240), Is.True);
 		}
 
 		[Test]
 		public void TheButtonStandsBelowTheTextOnTheClosedDuo()
 		{
-			Assert.That(PreviewMenuLayout.ButtonBesideText(350, 170, 16, 240), Is.False);
+			Assert.That(PreviewMenuLayout.ButtonBesideText(338, 170, 16, 240), Is.False);
 		}
 
 		[TestCase(426, true)]
