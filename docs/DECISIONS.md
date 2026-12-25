@@ -4620,14 +4620,17 @@ Context: Wenbo asked on 25 December for games at two or three times the pace. Th
 mission browser's both list `mod.yaml`'s GameSpeeds, whose fastest, "Fastest", ticks each 20 ms: twice the
 40 ms of Normal, which D-245 keeps as the default. Nothing ran faster. (M11's decision numbers are used up and
 M13 goes on past D-299, so Mac work after M11e numbers its decisions from D-400.)
-Decision: a speed `thrice` ticks each 13 ms, about 3.08 times Normal, as near as whole milliseconds come; its
-OrderLatency of 9 ticks keeps an order's delay where Fastest's 6 at 20 ms put it, about 120 ms. The two fastest
-take yr's own names, "Fastest (2×)" and "Turbo (3×)", since the engine's names give no multiple; the other
-speeds keep the engine's names and Normal stays the default.
+Decision: a speed `triple` ticks each 13 ms, about 3.08 times Normal, as near as whole milliseconds come. Its
+OrderLatency of 9 ticks keeps a multiplayer order's delay where the others put it, about 120 ms; a skirmish or a
+mission always runs with a latency of 1 (`Server.cs`), so the value matters only to games over the network and
+their replays. The two fastest take yr's own names, "2× speed" and "3× speed": the engine's names give no
+multiple, and its "Fastest" would no longer be the fastest. The key `fastest` stays, so that saves, replays and
+lobby settings that name it stay valid; the other speeds keep the engine's names, and Normal stays the default.
 Rejected: a button that changes the pace during a game, as a replay's bar does: a game's speed is a lobby
 setting that every player's simulation shares, and changing it while playing needs an order and an engine patch
 for a single player's benefit; and 12 ms (3.33×) or 14 ms (2.86×), further from three.
 Consequences: the engine draws at least once per tick, so a display slower than 77 frames a second
-holds Turbo back: about 2.4× on a 60 Hz screen and on iOS, which D-271 holds to 60 frames a second, while a
-MacBook Pro's 120 Hz screen keeps the full pace. A four-AI game's simulation keeps up at Turbo on the M5 Max
-(measured in M11f's report).
+holds the 3× speed back: about 2.4× on a 60 Hz screen, such as an external monitor, and on iOS, which D-271
+holds to 60 frames a second; at 30 frames a second, in iOS's Low Power Mode or when a device is hot, the 2× and
+the 3× speed both run at 1.2×. A MacBook Pro's 120 Hz screen keeps the full pace. A four-AI game's simulation
+keeps up at 3× on the M5 Max: run without a window, its first 3000 ticks took about five seconds.

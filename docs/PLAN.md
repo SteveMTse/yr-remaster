@@ -520,6 +520,16 @@ fails when units count for the short game; the trackpad's tests pass, and a
 trial that posts trackpad scrolls into the game's own queue moves the map;
 `make check` and `make test` pass.
 
+## M11f — A game at three times the pace
+
+Added at Wenbo's question of 25 December, "Is there a way to play with fastward. Like 2x or 3x" (D-400).
+
+1. The speed menus of the skirmish lobby and the mission browser offer a speed three times Normal.
+2. The two fastest speeds say their multiple, so that 2× and 3× can be found.
+
+**Acceptance:** the speed is in `mod.yaml` with its label; `make test`, whose Fluent check resolves every
+speed's name, passes; a four-AI game's simulation runs faster than the new speed asks.
+
 
 ---
 
