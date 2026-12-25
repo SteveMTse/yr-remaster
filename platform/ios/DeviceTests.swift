@@ -281,7 +281,9 @@ final class KeyboardTests: LobbyTestCase {
 		// SDL's text field is hidden, so XCUITest can't type into it: the test taps the on-screen keyboard's return
 		// key, which a simulator with this Mac's keyboard connected lists but doesn't show.
 		let returnKey = keyboardsReturnKey()
-		if returnKey.exists && returnKey.isHittable {
+		if !returnKey.exists {
+			XCTFail("the keyboard that shows has no return key the test knows")
+		} else if returnKey.isHittable {
 			returnKey.tap()
 			XCTAssertFalse(keyboardShows(), "the return key left the keyboard up")
 			keepScreen(named: "returned")
@@ -301,8 +303,8 @@ final class KeyboardTests: LobbyTestCase {
 	/// The return key of the keyboard that shows: a button of iOS's own keyboard, or a key of another app's.
 	private func keyboardsReturnKey() -> XCUIElement {
 		let isReturn = NSPredicate(format: "label ==[c] %@", "return")
-		let ownKeyboards = game.keyboards.buttons.matching(isReturn).firstMatch
-		return ownKeyboards.exists ? ownKeyboards : game.keys.matching(isReturn).firstMatch
+		let ownReturnKey = game.keyboards.buttons.matching(isReturn).firstMatch
+		return ownReturnKey.exists ? ownReturnKey : game.keys.matching(isReturn).firstMatch
 	}
 }
 
