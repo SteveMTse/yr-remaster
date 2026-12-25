@@ -252,8 +252,6 @@ Container@MAINMENU:
 								MenuEntry@CONTINUE:
 									Width: PARENT_WIDTH
 									Height: 56 * (WINDOW_HEIGHT >= 600) + 52 * (WINDOW_HEIGHT < 600) - 4 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
-									LeftMargin: 52
-									Font: Bold
 									Icon: Play
 									Text: button-preview-menu-continue
 									Kicker: label-preview-menu-continue-kicker
@@ -261,8 +259,6 @@ Container@MAINMENU:
 								MenuEntry@CAMPAIGN:
 									Width: PARENT_WIDTH
 									Height: 56 * (WINDOW_HEIGHT >= 600) + 52 * (WINDOW_HEIGHT < 600) - 4 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
-									LeftMargin: 52
-									Font: Bold
 									Icon: Flag
 									Text: button-preview-menu-campaign
 									Kicker: label-preview-menu-campaign-kicker
@@ -273,8 +269,6 @@ Container@MAINMENU:
 								MenuEntry@SKIRMISH:
 									Width: PARENT_WIDTH
 									Height: 56 * (WINDOW_HEIGHT >= 600) + 52 * (WINDOW_HEIGHT < 600) - 4 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
-									LeftMargin: 52
-									Font: Bold
 									Icon: Swords
 									Text: button-preview-menu-skirmish
 									Kicker: label-preview-menu-skirmish-kicker
@@ -285,8 +279,6 @@ Container@MAINMENU:
 								MenuEntry@MULTIPLAYER:
 									Width: PARENT_WIDTH
 									Height: 56 * (WINDOW_HEIGHT >= 600) + 52 * (WINDOW_HEIGHT < 600) - 4 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
-									LeftMargin: 52
-									Font: Bold
 									Icon: People
 									Text: button-preview-menu-multiplayer
 									Kicker: label-preview-menu-multiplayer-kicker
@@ -298,8 +290,6 @@ Container@MAINMENU:
 								MenuEntry@LOAD:
 									Width: PARENT_WIDTH
 									Height: 56 * (WINDOW_HEIGHT >= 600) + 52 * (WINDOW_HEIGHT < 600) - 4 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
-									LeftMargin: 52
-									Font: Bold
 									Icon: Folder
 									Text: button-preview-menu-load
 									Kicker: label-preview-menu-load-kicker
@@ -311,8 +301,6 @@ Container@MAINMENU:
 								MenuEntry@REPLAYS:
 									Width: PARENT_WIDTH
 									Height: 56 * (WINDOW_HEIGHT >= 600) + 52 * (WINDOW_HEIGHT < 600) - 4 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
-									LeftMargin: 52
-									Font: Bold
 									Icon: Replay
 									Text: button-preview-menu-replays
 									Kicker: label-preview-menu-replays-kicker
@@ -324,8 +312,6 @@ Container@MAINMENU:
 								MenuEntry@SETTINGS:
 									Width: PARENT_WIDTH
 									Height: 56 * (WINDOW_HEIGHT >= 600) + 52 * (WINDOW_HEIGHT < 600) - 4 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
-									LeftMargin: 52
-									Font: Bold
 									Icon: Gear
 									Text: button-preview-menu-settings
 									Kicker: label-preview-menu-settings-kicker
@@ -337,8 +323,6 @@ Container@MAINMENU:
 								MenuEntry@EXTRAS:
 									Width: PARENT_WIDTH
 									Height: 56 * (WINDOW_HEIGHT >= 600) + 52 * (WINDOW_HEIGHT < 600) - 4 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
-									LeftMargin: 52
-									Font: Bold
 									Icon: Grid
 									Text: button-preview-menu-extras
 									Kicker: label-preview-menu-extras-kicker
@@ -347,8 +331,6 @@ Container@MAINMENU:
 								MenuEntry@QUIT:
 									Width: PARENT_WIDTH
 									Height: 56 * (WINDOW_HEIGHT >= 600) + 52 * (WINDOW_HEIGHT < 600) - 4 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
-									LeftMargin: 52
-									Font: Bold
 									Icon: Power
 									Text: button-preview-menu-quit
 									Kicker: label-preview-menu-quit-kicker
@@ -405,7 +387,10 @@ Container@MAINMENU:
 								FlatButton@ACTION:
 									Width: 200 * (WINDOW_HEIGHT >= 600) + 170 * (WINDOW_HEIGHT < 600)
 									Height: 56 * (WINDOW_HEIGHT >= 600) + 52 * (WINDOW_HEIGHT < 600) - 8 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
-									Font: Bold
+									FillColor: F59E0B
+									HoverColor: FBBF24
+									PressedColor: D97706
+									DisabledColor: 334155
 									TextColor: 111827
 									TextColorDisabled: CBD5E1
 								Container@EXTRAS_BUTTONS:
@@ -413,102 +398,46 @@ Container@MAINMENU:
 										FlatButton@EXTRAS_REPLAYS:
 											Width: 134 * (WINDOW_HEIGHT >= 600) + 130 * (WINDOW_HEIGHT < 600) + 41 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
 											Height: 44 * (WINDOW_HEIGHT >= 600) + 40 * (WINDOW_HEIGHT < 600)
-											Font: Bold
-											FillColor: 1F2937
-											HoverColor: 273449
-											PressedColor: 111827
-											DisabledColor: 1F2937
-											TextColor: F8FAFC
-											TextColorDisabled: 94A3B8
 											Text: button-preview-menu-replays
 											Clicks: REPLAYS_BUTTON
 											Layouts: Touch
 										FlatButton@EXTRAS_MULTIPLAYER:
 											Width: 134 * (WINDOW_HEIGHT >= 600) + 130 * (WINDOW_HEIGHT < 600) + 41 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
 											Height: 44 * (WINDOW_HEIGHT >= 600) + 40 * (WINDOW_HEIGHT < 600)
-											Font: Bold
-											FillColor: 1F2937
-											HoverColor: 273449
-											PressedColor: 111827
-											DisabledColor: 1F2937
-											TextColor: F8FAFC
-											TextColorDisabled: 94A3B8
 											Text: button-preview-menu-multiplayer
 											Clicks: MULTIPLAYER_BUTTON
 											Layouts: Touch
 										FlatButton@EXTRAS_MUSIC:
 											Width: 134 * (WINDOW_HEIGHT >= 600) + 130 * (WINDOW_HEIGHT < 600) + 41 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
 											Height: 44 * (WINDOW_HEIGHT >= 600) + 40 * (WINDOW_HEIGHT < 600)
-											Font: Bold
-											FillColor: 1F2937
-											HoverColor: 273449
-											PressedColor: 111827
-											DisabledColor: 1F2937
-											TextColor: F8FAFC
-											TextColorDisabled: 94A3B8
 											Text: button-preview-menu-music
 											Clicks: MUSIC_BUTTON
 										FlatButton@EXTRAS_CREDITS:
 											Width: 134 * (WINDOW_HEIGHT >= 600) + 130 * (WINDOW_HEIGHT < 600) + 41 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
 											Height: 44 * (WINDOW_HEIGHT >= 600) + 40 * (WINDOW_HEIGHT < 600)
-											Font: Bold
-											FillColor: 1F2937
-											HoverColor: 273449
-											PressedColor: 111827
-											DisabledColor: 1F2937
-											TextColor: F8FAFC
-											TextColorDisabled: 94A3B8
 											Text: button-preview-menu-credits
 											Clicks: CREDITS_BUTTON
 										FlatButton@EXTRAS_NEW_MAP:
 											Width: 134 * (WINDOW_HEIGHT >= 600) + 130 * (WINDOW_HEIGHT < 600) + 41 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
 											Height: 44 * (WINDOW_HEIGHT >= 600) + 40 * (WINDOW_HEIGHT < 600)
-											Font: Bold
-											FillColor: 1F2937
-											HoverColor: 273449
-											PressedColor: 111827
-											DisabledColor: 1F2937
-											TextColor: F8FAFC
-											TextColorDisabled: 94A3B8
 											Text: button-preview-menu-new-map
 											Clicks: NEW_MAP_BUTTON
 											Layouts: Classic
 										FlatButton@EXTRAS_EDIT_MAP:
 											Width: 134 * (WINDOW_HEIGHT >= 600) + 130 * (WINDOW_HEIGHT < 600) + 41 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
 											Height: 44 * (WINDOW_HEIGHT >= 600) + 40 * (WINDOW_HEIGHT < 600)
-											Font: Bold
-											FillColor: 1F2937
-											HoverColor: 273449
-											PressedColor: 111827
-											DisabledColor: 1F2937
-											TextColor: F8FAFC
-											TextColorDisabled: 94A3B8
 											Text: button-preview-menu-edit-map
 											Clicks: LOAD_MAP_BUTTON
 											Layouts: Classic
 										FlatButton@EXTRAS_ASSET_BROWSER:
 											Width: 134 * (WINDOW_HEIGHT >= 600) + 130 * (WINDOW_HEIGHT < 600) + 41 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
 											Height: 44 * (WINDOW_HEIGHT >= 600) + 40 * (WINDOW_HEIGHT < 600)
-											Font: Bold
-											FillColor: 1F2937
-											HoverColor: 273449
-											PressedColor: 111827
-											DisabledColor: 1F2937
-											TextColor: F8FAFC
-											TextColorDisabled: 94A3B8
 											Text: button-preview-menu-asset-browser
 											Clicks: ASSETBROWSER_BUTTON
 											Layouts: Classic
 										FlatButton@EXTRAS_GAME_FILES:
 											Width: 134 * (WINDOW_HEIGHT >= 600) + 130 * (WINDOW_HEIGHT < 600) + 41 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
 											Height: 44 * (WINDOW_HEIGHT >= 600) + 40 * (WINDOW_HEIGHT < 600)
-											Font: Bold
-											FillColor: 1F2937
-											HoverColor: 273449
-											PressedColor: 111827
-											DisabledColor: 1F2937
-											TextColor: F8FAFC
-											TextColorDisabled: 94A3B8
 											Text: button-preview-menu-game-files
 											Clicks: CONTENT_BUTTON
 		Container@PERFORMANCE_INFO:

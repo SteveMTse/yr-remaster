@@ -25,11 +25,16 @@ namespace OpenRA.Mods.YR.Widgets
 	/// </summary>
 	public class PlacementButtonsWidget : Widget
 	{
+		[Desc("The id of the child that cancels the placing.")]
 		public string CancelButton = "PLACE_CANCEL";
+
+		[Desc("The id of the child that places the building.")]
 		public string ConfirmButton = "PLACE_CONFIRM";
 
-		// Between the two buttons, and between them and the outline, in the UI's units.
+		[Desc("The gap between the two buttons, in the UI's units.")]
 		public int Gap = 8;
+
+		[Desc("The space between the buttons and the outline, in the UI's units.")]
 		public int Spacing = 8;
 
 		readonly World world;

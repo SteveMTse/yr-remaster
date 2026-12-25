@@ -135,6 +135,28 @@ namespace OpenRA.Mods.YR.Tests
 			Assert.That(File.Exists(MarkPath), Is.False);
 		}
 
+		// The main menu's Load game panel can delete or rename the save while the menu waits behind it, so Continue looks
+		// for the game again as it is chosen.
+		[TestCase(false)]
+		[TestCase(true)]
+		public void ASaveThatGoesOnceTheMenuFoundItIsForgottenWithItsMark(bool renamed)
+		{
+			var files = new InterruptedGame(folder);
+			WriteSave(files.SavePath, "the saved map");
+			files.Mark();
+			var map = new MapPreview(null, "the saved map", MapGridType.RectangularIsometric, null);
+			Assert.That(ResumableGame.FindWaitingGame(files, uid => uid == map.Uid ? map : null), Is.Not.Null);
+
+			if (renamed)
+				File.Move(files.SavePath, Path.Combine(folder, "renamed.orasav"));
+			else
+				File.Delete(files.SavePath);
+
+			Assert.That(files.Peek(), Is.Null);
+			Assert.That(ResumableGame.FindWaitingGame(files, NoMapToLookUp), Is.Null);
+			Assert.That(File.Exists(MarkPath), Is.False);
+		}
+
 		[Test]
 		public void AReadableSaveOfAnAvailableMapWaitsWithItsMarkKept()
 		{

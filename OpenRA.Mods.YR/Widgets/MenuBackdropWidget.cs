@@ -22,18 +22,25 @@ namespace OpenRA.Mods.YR.Widgets
 	/// </summary>
 	public class MenuBackdropWidget : Widget
 	{
+		[Desc("The id of the sibling that the window shows: the menu's preview.")]
 		public string Window = "PREVIEW";
+
+		[Desc("The ground's colour.")]
 		public Color Color = Color.FromArgb(0x0B, 0x12, 0x20);
+
+		[Desc("The colour of the window's border.")]
 		public Color BorderColor = Color.FromArgb(0x33, 0x41, 0x55);
+
+		[Desc("The width of the window's border, in the UI's units.")]
 		public int BorderWidth = 1;
 
-		/// <summary>The radius of the window's corners, in the UI's units.</summary>
+		[Desc("The radius of the window's corners, in the UI's units.")]
 		public int Radius = 0;
 
-		/// <summary>Where the window starts to darken, in hundredths of its height from its top.</summary>
+		[Desc("Where the window starts to darken, in hundredths of its height from its top.")]
 		public int FadeStart = 40;
 
-		/// <summary>The colour that the window's foot darkens to.</summary>
+		[Desc("The colour that the window's foot darkens to.")]
 		public Color FadeColor = Color.FromArgb(242, 0x0B, 0x12, 0x20);
 
 		// The widget loader adds a child before it reads the child's id, so the window is looked up as it is first drawn.

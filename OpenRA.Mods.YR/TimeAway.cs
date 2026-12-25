@@ -23,7 +23,7 @@ namespace OpenRA.Mods.YR
 
 		void Unpause();
 
-		/// <summary>Marks the written save for the next start to resume.</summary>
+		/// <summary>Marks the written save, which the main menu offers to continue at the next start (D-294).</summary>
 		void MarkTheSave();
 
 		void ClearTheMark();
@@ -91,7 +91,7 @@ namespace OpenRA.Mods.YR
 
 		/// <summary>
 		/// The app is back on the screen. iOS also reports this as the app starts, when there is nothing to take back, and
-		/// the mark that may be there then is the start's to resume.
+		/// the mark that may be there then is the main menu's to offer (D-294).
 		/// </summary>
 		public void Return()
 		{

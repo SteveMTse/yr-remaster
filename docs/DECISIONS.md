@@ -4470,9 +4470,13 @@ as the start forgot it. Starting another game leaves the mark, so the card stays
 later game left in the background takes its place.
 Rejected: keeping the start's load and showing the card only when it was skipped, which no start does, so the
 card would never show; forgetting the waiting game whenever another starts, which loses a game the player only
-put aside; Apple's advice to restore an app's state at its start, which the card follows at one tap's distance.
+put aside; Apple's advice to restore an app's state at its start, which the card follows at one tap's distance; a
+second save for the game put aside, which would need its own place in the Load menu and its own clean-up.
 Consequences: `LifecycleTests` taps Continue after the app's end; the lobby's device tests still refuse to run while
-a game waits, as Continue moves the entries that they tap.
+a game waits, as Continue moves the entries that they tap. With one autosave, a later game that leaves the screen
+even for a moment saves itself over the waiting game's save and its return takes the mark away: the game put aside
+is gone without the app's end. The Load game panel can delete or rename the autosave while the menu waits behind
+it, so Continue looks for the save again as it is tapped, and leaves the list as the panel closes.
 
 ## D-295 — Main menu 2's entries, and buttons that click the classic menu's (2026-12-24, M13)
 Context: the classic main menu nests its buttons in three menus (main, single player, extras) and a map editor's,

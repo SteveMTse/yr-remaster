@@ -467,11 +467,12 @@ ran=false
 testing=false
 interrupted=false
 list_documents
-# A lobby test's start names no game, so it would resume one that the player left in the background, in place of
-# the menu that the test plays; on a device nothing can take the mark away for the test.
+# A game that waits stands first in the menu, as Continue (D-294), above the entries that a lobby test taps at
+# their places; on a device nothing can take the mark away for the test.
 if [[ $lobby_test == true ]] && app_file_exists "$autosave_mark"; then
-	echo "$device has a game to resume, which $test would open in place of the menu: start the game there and" \
-		"end that game from its menu, then run the test again. Nothing was changed" >&2
+	echo "$device has a game waiting, which the menu offers as Continue above the entries that $test taps: open" \
+		"the game there, tap Continue and end that game from its menu, then run the test again. Nothing was" \
+		"changed" >&2
 	exit 1
 fi
 mkdir -p "$kept.partial"

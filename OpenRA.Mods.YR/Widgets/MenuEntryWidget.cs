@@ -28,40 +28,74 @@ namespace OpenRA.Mods.YR.Widgets
 	/// </summary>
 	public class MenuEntryWidget : ButtonWidget
 	{
+		[Desc("The line icon at the entry's left.")]
 		public MenuIcon Icon = MenuIcon.None;
+
+		[Desc("The icon's size, in the UI's units.")]
 		public int IconSize = 22;
+
+		[Desc("How far in from the entry's left edge the icon stands, in the UI's units.")]
 		public int IconLeft = 18;
+
+		[Desc("The width of the icon's lines, in the UI's units.")]
 		public float IconLineWidth = 1.8f;
+
+		[Desc("The width of the bar at the chosen entry's left, in the UI's units.")]
 		public int BarWidth = 4;
+
+		[Desc("How far the bar stands in from the entry's top and foot, in the UI's units.")]
 		public int BarInset = 12;
+
+		[Desc("The chosen entry's fill.")]
 		public Color ChosenColor = Color.FromArgb(0x1F, 0x29, 0x37);
+
+		[Desc("The fill of an entry under the pointer that isn't chosen.")]
 		public Color HoverColor = Color.FromArgb(0x16, 0x1F, 0x2E);
+
+		[Desc("The colour of the bar at the chosen entry's left.")]
 		public Color BarColor = Color.FromArgb(0xF5, 0x9E, 0x0B);
+
+		[Desc("The colour of the icon, the name and the key of an entry that isn't chosen.")]
 		public Color InkColor = Color.FromArgb(0x94, 0xA3, 0xB8);
+
+		[Desc("The colour of the chosen entry's icon, name and key.")]
 		public Color ChosenInkColor = Color.FromArgb(0xF8, 0xFA, 0xFC);
 
-		/// <summary>Whether the entry shows its <see cref="ButtonWidget.Key"/> at its right, as the Mac's list does.</summary>
+		[Desc("Whether the entry shows its key at its right, as the Mac's list does.")]
 		public bool ShowsKey = false;
+
+		[Desc("The font of the key.")]
 		public string KeyFont = "Small";
+
+		[Desc("How far in from the entry's right edge the key ends, in the UI's units.")]
 		public int KeyRight = 18;
+
+		[Desc("The gap between the command key's sign and the key's name, in the UI's units.")]
 		public int KeySignGap = 2;
+
+		[Desc("The width of the command key's sign's lines, in the UI's units.")]
 		public float KeySignLineWidth = 1.2f;
 
 		[FluentReference]
+		[Desc("The kind of entry, which the preview shows above its headline.")]
 		public string Kicker = null;
 
 		[FluentReference]
+		[Desc("The preview's headline for the entry.")]
 		public string Headline = null;
 
 		[FluentReference]
+		[Desc("The preview's line of detail for the entry.")]
 		public string Detail = null;
 
 		[FluentReference]
+		[Desc("The text of the preview's button for the entry.")]
 		public string Action = null;
 
-		/// <summary>The id of the classic menu's button that does what the preview's button does for this entry.</summary>
+		[Desc("The id of the classic menu's button that does what the preview's button does for this entry.")]
 		public string Clicks = null;
 
+		[Desc("The layouts that show the entry.")]
 		public MenuLayouts Layouts = MenuLayouts.Classic | MenuLayouts.Touch;
 
 		// The key's name as last drawn, kept with the key that it names, so that drawing it makes nothing new.
@@ -74,6 +108,8 @@ namespace OpenRA.Mods.YR.Widgets
 		{
 			Align = TextAlign.Left;
 			VisualHeight = 0;
+			LeftMargin = 52;
+			Font = "Bold";
 			GetColor = () => IsHighlighted() ? ChosenInkColor : InkColor;
 		}
 

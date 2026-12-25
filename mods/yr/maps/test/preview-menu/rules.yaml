@@ -3,8 +3,8 @@ World:
 		Scripts: yr|scripts/test-map.lua, preview-menu.lua
 	MissionData:
 		Briefing: Main menu 2, drawn on the Mac: tools/testmaps/run_test_map.py preview-menu, in the Mac's own window or with --touch-window 832x419 for the iPhone's.
-	# The game shows the main menu over its map in place of its HUD, as the menu's own map would. The gestures' layer would
-	# take the taps meant for the menu.
+	# The game shows the main menu over its map in place of its HUD, as the menu's own map would. The touch controls
+	# go too: they look for the player's root, which the menu has none of, and their gestures would take the menu's taps.
 	LoadWidgetAtGameStart:
 		IngameRoot: MAINMENU
 	-TouchControls:

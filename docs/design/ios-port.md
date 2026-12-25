@@ -162,7 +162,11 @@ save that can't be read, or whose map has gone, is forgotten with its marker ins
 marker and loads the autosave, as the Load menu would (`Game.CreateAndStartLocalServer` with
 `LoadGameSave`); deleting first means a save that fails to load can't offer itself again. Starting another
 game leaves the marker, so Continue stays until that game is continued or a later game left in the
-background takes its place. The game then opens on its in-game menu, as every loaded save does
+background takes its place. There is one autosave: a later game that leaves the screen even for a moment, as for
+a call, saves itself over the waiting game's save, and its return takes the marker away, so the waiting game is
+gone without the app's end (D-294). The Load game panel, which the menu opens, can delete or rename the autosave
+while the menu waits behind it: Continue leaves the list as the panel closes, and its button looks for the save
+again before it loads. The game then opens on its in-game menu, as every loaded save does
 (`LoadWidgetAtGameStart`), and the player goes on with Resume.
 
 The parts, all but the host's in `OpenRA.Mods.YR`, portable and inert where nothing calls them:
@@ -289,8 +293,8 @@ test keeps the autosave and its mark, and ends the app after it without that sav
 game would save itself over the autosave that the script had put back, the next time the app left the screen. The
 main menu offers a game that the player left in the background as its first entry, Continue, which moves the entries
 that the lobby's two tap: they refuse to run while a game is marked, as the script can't take a mark away on a
-device. The copies go
-to `~/Library/Application Support/yr-remaster/device-test-kept/`, under each file's path in the game's container:
+device. The copies go to `~/Library/Application Support/yr-remaster/device-test-kept/`, under each file's path in
+the game's container:
 outside any checkout, which removing a worktree would delete with its ignored files, and in a folder for each device,
 named by its model, or a simulator's name, and a hash of its identifier, which stays the same whether the run names
 the device or gives its identifier. No run empties that folder: a file that a run couldn't put back stays there, the
