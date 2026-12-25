@@ -2,6 +2,10 @@ import Metal
 import QuartzCore
 import Testing
 
+#if os(macOS)
+import AppKit
+#endif
+
 @testable import YRMetal
 
 /// A window for the context's window passes: a layer in no window, always visible, whose last drawable can be read
@@ -11,6 +15,10 @@ final class OffscreenPresenter: Presenter {
 	var isVisible = true
 	/// What the tests have UIKit report as the safe area.
 	var safeAreaInsets = SafeAreaInsets.zero
+	#if os(macOS)
+	/// A layer in no window has no trackpad gestures.
+	let gestureWindow: NSWindow? = nil
+	#endif
 
 	/// How many drawables the context took, one per frame that drew or cleared the window.
 	private(set) var drawablesTaken = 0

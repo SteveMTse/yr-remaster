@@ -63,6 +63,20 @@ namespace OpenRA.Platforms.Metal
 		public virtual void SetScaleModifier(float scale) => Inner.SetScaleModifier(scale);
 		public virtual void Dispose() => Inner.Dispose();
 
+		/// <summary>The UI's units to one of the window's points, which the UI's scale sets.</summary>
+		protected float UnitsPerPoint => (float)Inner.EffectiveWindowSize.Width / Inner.NativeWindowSize.Width;
+
+		/// <summary>The modifier keys held, as the engine's own SDL input reads them.</summary>
+		protected static Modifiers ModifiersHeld()
+		{
+			var raw = (int)SDL.SDL_GetModState();
+			return ((raw & (int)SDL.SDL_Keymod.KMOD_ALT) != 0 ? Modifiers.Alt : 0)
+				| ((raw & (int)SDL.SDL_Keymod.KMOD_CTRL) != 0 ? Modifiers.Ctrl : 0)
+				| ((raw & (int)SDL.SDL_Keymod.KMOD_LGUI) != 0 ? Modifiers.Meta : 0)
+				| ((raw & (int)SDL.SDL_Keymod.KMOD_RGUI) != 0 ? Modifiers.Meta : 0)
+				| ((raw & (int)SDL.SDL_Keymod.KMOD_SHIFT) != 0 ? Modifiers.Shift : 0);
+		}
+
 		/// <summary>A field's bounds in the window's points, where SDL places the system's text UI.</summary>
 		protected SDL.SDL_Rect InPoints(Rectangle field)
 			=> InPoints(field, Inner.EffectiveWindowSize, Inner.NativeWindowSize);

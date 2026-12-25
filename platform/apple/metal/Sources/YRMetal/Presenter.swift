@@ -1,6 +1,10 @@
 import Metal
 import QuartzCore
 
+#if os(macOS)
+import AppKit
+#endif
+
 /// What the context needs from the window it presents to (docs/design/metal-renderer.md,
 /// "Presentation and pacing"). The game's is `WindowPresenter`; the tests present to a layer
 /// in no window, which no presenter of the game's could make visible.
@@ -16,6 +20,11 @@ protocol Presenter: AnyObject {
 
 	/// The edges of the window's view that the system covers, in points.
 	var safeAreaInsets: SafeAreaInsets { get }
+
+	#if os(macOS)
+	/// The window whose trackpad gestures the game takes; none while the view is in no window.
+	var gestureWindow: NSWindow? { get }
+	#endif
 
 	/// The next drawable, or nil when none comes within the layer's timeout.
 	func nextDrawable() -> (any CAMetalDrawable)?

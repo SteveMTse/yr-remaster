@@ -72,9 +72,6 @@ namespace OpenRA.Platforms.Metal
 		// The world fills the whole window, and the UI is laid out in its safe area (D-285).
 		public override Rectangle SafeArea => safeArea;
 
-		// The UI's units to a point, which the UI's scale sets.
-		float UnitsPerPoint => (float)Inner.EffectiveWindowSize.Width / Inner.NativeWindowSize.Width;
-
 		public override void PumpInput(IInputHandler inputHandler)
 		{
 			UpdateSettings();
@@ -113,7 +110,7 @@ namespace OpenRA.Platforms.Metal
 			var deadzone = Game.Settings.Game.MouseScrollDeadzone;
 			settings.TwoFingerDragDistance = Math.Max(settings.Slop, TouchGestureSettings.DragDistancePast(deadzone));
 			settings.ZoomStep = Game.Settings.Game.ZoomSpeed;
-			gestures.Modifiers = MakeModifiers((int)SDL.SDL_GetModState());
+			gestures.Modifiers = ModifiersHeld();
 		}
 
 		// The fingers of the screen itself: an indirect device is a trackpad, whose fingers move a pointer.
@@ -196,16 +193,6 @@ namespace OpenRA.Platforms.Metal
 		}
 
 		void ITextInput.Stop() => SDL.SDL_StopTextInput();
-
-		// As the engine's own SDL input reads them.
-		static Modifiers MakeModifiers(int raw)
-		{
-			return ((raw & (int)SDL.SDL_Keymod.KMOD_ALT) != 0 ? Modifiers.Alt : 0)
-				| ((raw & (int)SDL.SDL_Keymod.KMOD_CTRL) != 0 ? Modifiers.Ctrl : 0)
-				| ((raw & (int)SDL.SDL_Keymod.KMOD_LGUI) != 0 ? Modifiers.Meta : 0)
-				| ((raw & (int)SDL.SDL_Keymod.KMOD_RGUI) != 0 ? Modifiers.Meta : 0)
-				| ((raw & (int)SDL.SDL_Keymod.KMOD_SHIFT) != 0 ? Modifiers.Shift : 0);
-		}
 
 		public override void SetScaleModifier(float scale)
 		{

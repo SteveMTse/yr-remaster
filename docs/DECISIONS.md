@@ -2794,6 +2794,82 @@ dialog that gives a field the focus as it opens and the battle's chat.
 A key typed in the same frame as the one that gives a field the focus reaches the game as a key press only. The
 OpenGL fallback takes text from the start, as upstream does.
 
+## D-263 — Airships keep no distance from other aircraft (2026-12-24, M11e)
+Context: Wenbo's play-test of 24 December showed airships sent together at one target stopping short of it and
+turning in place. The engine keeps aircraft that cruise at one height apart: each tick, after its activity, it
+moves an aircraft away from every repulsable aircraft at its height within `IdealSeparation`, 1c682 by default, at
+its full speed (`Aircraft.Repulse`). Upstream's airship bomb reaches only a quarter of a cell, so its neighbours'
+push undid each step an airship took towards the target: only the one nearest the target bombed it, while the rest
+hovered out of reach, sliding and turning. The original's airships overlap freely over a target.
+Decision: the airship isn't repulsable (`Repulsable: false` in `rules/aircraft.yaml`), as the spy plane isn't: no
+aircraft pushes it, and it pushes none. The test map `airship-crowd` sends eight at one target: on `main` seven of
+them never bombed it in a minute and a half; with the change each bombs it, none moves while bombing, and all
+hover where they are once it is gone.
+Rejected: a smaller `IdealSeparation` with a slower `RepulsionSpeed`, which would still push an airship out of a
+reach that short, so that it jitters at its edge; an engine patch that stops the push while an aircraft aims at
+its target, which would reach every mod's aircraft, where the airship alone needs it.
+Consequences: airships stack over a target, as the original's do, their bodies overlapping. Other aircraft keep
+the engine's separation; the disc keeps a quarter of a cell.
+
+## D-264 — The shadow of a model in the air falls straight below it (2026-12-24, M11e)
+Context: Wenbo's play-test showed airships with their shadows far below them and to their right. The engine moves
+the shadow of a voxel model down the screen by the model's height above the ground and across by -v.z / v.y of
+the light's direction in the camera's space (`ModelRenderable.Render`). With the light of the Red Alert 2 mods
+that is about four fifths of the height to the right, and no light gives that projection: a light straight
+overhead would leave a shadow to one side all the same. A model on the ground, whose height is nought, isn't moved.
+Decision: engine patch 0123 moves the shadow straight down by the height, as the original draws an aircraft's. The
+debug outline of the shadow follows it, and measures the height by the grid's scale, where it took a cell for
+1024. The render-parity map's last capture stages an airship alone, two that overlap, eight on top of one
+another and two tanks, and both renderers draw it alike.
+Rejected: another light in the YAML, which would relight every voxel model and keep the formula; a separate light
+straight overhead for shadows, which would give tanks top-down footprints too, a change of look that is Wenbo's
+to judge.
+Consequences: aircraft cast their shadows under them; ground models look as before. Shadows that overlap still
+darken each other, as each one darkens what is below it: eight airships on top of one another cast a shadow
+close to black.
+
+## D-265 — A model's sprite and its shadow's share a sheet (2026-12-24, M11e)
+Context: with a dozen voxel models on the screen a dark box covered the first airship drawn, and a unit lost its
+shadow. The model renderer allocates a model's sprite and then its shadow's from the frame's sheets, and renders
+both while the sheet of the sprite is bound. When the shadow's sprite started a new sheet, the shadow was drawn
+into the old one at the place that it has in the new one: over the models drawn first there. At a Retina
+display's scale a dozen airships fill a sheet of the default size, so the play-test's airship groups met it.
+Decision: engine patch 0124 gives the sprite a place beside its shadow when the shadow starts a new sheet. The
+render-parity map's last capture, eleven airships and two tanks, showed the box before the patch and shows none
+with it.
+Rejected: rendering each pass while its own sheet is bound, which would bind a sheet twice in a frame, where
+binding a sheet clears it; a larger sheet, which only moves the number of models that meets it.
+Consequences: the old sheet keeps an unused place for the sprite until the frame ends.
+
+## D-266 — A trackpad's swipe moves the map by its distance, and a pinch zooms it (2026-12-25, M11e)
+Context: Wenbo's play-test found the Mac version hard to use with a trackpad. SDL 2 hands a trackpad's scroll to
+the engine as mouse-wheel steps, which the game's view zooms by, and drops the pinch, so a swipe zoomed the map,
+nothing moved it but its edges and the keys, and nothing pinched. It also registers `AppleMomentumScrollSupported`
+off as it starts, by which AppKit drops the glide after a flick for the whole app.
+Decision: a local NSEvent monitor in the Metal library stops a trackpad's precise scrolls and pinches as AppKit
+dispatches them, before SDL sees them (`design/trackpad.md`); the Mac window turns them into the engine's input: a
+scroll carries its distance in the new `MouseInput.ScrollDistance` (engine patch 0125) and the wheel steps it has
+made for lists, a pinch gives wheel steps with the zoom modifier held. The mod's in-game view moves by the
+distance times the UI's scale, as the engine converts the UI's units to the window's points, keeping parts of a
+pixel for the next move. Before SDL starts, the Metal platform sets the glide's default on in the argument domain,
+which comes before SDL's registration, whenever that comes, and is never written to disk; AppKit reads the default
+once, as the first scroll comes, which may be while SDL makes the window. A mouse wheel still zooms as before, a
+smooth-scrolling one too, whose scrolls come without phases and go on to SDL. The feel defaults, swipe to move,
+pinch to zoom, the system's scroll direction and AppKit's glide, are flagged for Wenbo to judge.
+Rejected: SDL's fractional wheel values, which come without phases, glide or pinch and can't tell a trackpad from
+a smooth wheel; a made-up middle-button drag, which the engine's default joystick scrolling turns into a speed;
+wheel steps alone, which drop the distance between steps; moving the engine's own view by the distance, which
+would grow the patch; for the glide, registering the default on, which loses whenever SDL registers later, the
+app's own domain, which is written to disk and outlives the game, a launch argument, which depends on how the game
+is started, and setting it as the monitor starts, after SDL's switch to the full screen has run AppKit's queue.
+Consequences: the map editor's view still zooms on a swipe, on through the glide; the engine's middle-button drag,
+which hands the view the UI's units as they are, moves the map less far than the pointer at a UI scale above one,
+where a swipe follows the fingers; the monitor works on the main thread only, which is the game's on a Mac; since
+the argument domain also comes before the app's and the global domain, neither `defaults write` nor a launch
+argument can turn the glide off in the game, which only a setting of its own could; and should Metal fail after
+that call, the OpenGL window that the engine falls back to keeps the glide without the monitor, so that a flick
+zooms on through it, as in the editor.
+
 ## D-139 — A garrisoned building lets its soldiers in itself (2026-12-20, M5)
 Context: the original's soldiers walk into civilian buildings, which become theirs, fire from
 them in turn, and leave them neutral again. The engine boards passengers only into allied

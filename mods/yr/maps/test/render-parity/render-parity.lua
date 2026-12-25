@@ -7,12 +7,13 @@ renderer and diffs the screenshots it saves; the script only stages the scene an
 anything itself.
 
 The map's rules carry a CaptureFrames trait that freezes the game, writes a screenshot and quits at
-world ticks 50, 200, 330 and 400:
+world ticks 50, 200, 330, 400 and 460:
 
 	50   - the staged scene at rest, before any order has been issued
 	200  - both armies closing on each other, Tesla Coil arcing, Kirov crossing overhead
 	330  - the fight late, with whatever it left behind
 	400  - the Nuke flash (Lighting.Flash at tick 395) over the middle of the scene
+	460  - the shadows of voxel models on open ground, staged at tick 405 far from the fight
 
 Every event is scheduled by Trigger.AfterDelay with a tick count, and nothing is random or
 time-based, so both runs see the same events on the same ticks.
@@ -27,6 +28,32 @@ View = CPos.New(83, 23)
 
 -- Top-left cell of the map's 7x7 ore field; the chrono miner starts on it.
 OreTopLeft = CPos.New(90, 20)
+
+-- Open ground above the fight, too far from it for the camera to see both, where it looks for the
+-- last capture.
+Shadows = CPos.New(40, 0)
+
+-- An airship made in the air at the height it cruises at, where it hovers with no orders.
+local function airship(cell, offset)
+	local above = Map.CenterOfCell(cell) + offset + WVec.New(0, 0, Actor.CruiseAltitude("zep"))
+	return Actor.Create("zep", true, { Owner = Tester, CenterPosition = above, Facing = Angle.East })
+end
+
+-- Shadows of voxel models (D-264, D-265): an airship alone, two that overlap, eight on top of one
+-- another and two tanks on the ground. At a Retina display's scale they are more models than one
+-- sheet of the model renderer holds, so that a model's sprite and its shadow's may fall on two.
+local function stageShadows()
+	Camera.Position = Map.CenterOfCell(Shadows)
+	airship(Shadows + CVec.New(-6, -4), WVec.New(0, 0, 0))
+	airship(Shadows + CVec.New(-1, -4), WVec.New(0, 0, 0))
+	airship(Shadows + CVec.New(-1, -4), WVec.New(384, 0, 0))
+	for i = 0, 7 do
+		airship(Shadows + CVec.New(5, -4), WVec.New(64 * (i % 4), 64 * math.floor(i / 4), 0))
+	end
+
+	Actor.Create("htnk", true, { Owner = Tester, Location = Shadows + CVec.New(-2, 3), Facing = Angle.South })
+	Actor.Create("htnk", true, { Owner = Tester, Location = Shadows + CVec.New(-1, 3), Facing = Angle.East })
+end
 
 WorldLoaded = function()
 	Camera.Position = Map.CenterOfCell(View)
@@ -96,4 +123,7 @@ WorldLoaded = function()
 	Trigger.AfterDelay(395, function()
 		Lighting.Flash("Nuke", 10)
 	end)
+
+	-- Once the flash is over.
+	Trigger.AfterDelay(405, stageShadows)
 end

@@ -293,6 +293,23 @@ namespace OpenRA.Platforms.Metal
 			return new SafeAreaInsets(top, left, bottom, right);
 		}
 
+		/// <summary>
+		/// Starts taking a trackpad's scrolls and pinches in the game's window before SDL sees them, which only a Mac's
+		/// window has (D-266), and returns whether it takes them.
+		/// </summary>
+		public bool WatchGestures()
+		{
+			VerifyThreadAffinity();
+			return NativeMethods.WindowWatchGestures(Handle);
+		}
+
+		/// <summary>Copies the oldest gestures that wait into <paramref name="gestures"/> and returns how many it copied.</summary>
+		public int TakeGestures(NativeMethods.Gesture[] gestures)
+		{
+			VerifyThreadAffinity();
+			return NativeMethods.WindowTakeGestures(Handle, gestures, gestures.Length);
+		}
+
 		public void Dispose()
 		{
 			VerifyThreadAffinity();
