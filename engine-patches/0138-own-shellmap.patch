@@ -1,0 +1,57 @@
+Lets a mod that plays another mod's maps show a shellmap of its own
+(D-302).
+
+A mod may play the maps of another (SupportsMapsFrom in its manifest):
+yr plays ra2's. The engine chose the shellmap at random among every map
+that it could show, so ra2's shellmap came up beside the mod's own. A
+map's preview now keeps the mod that the map was made for, from its
+RequiresMod, and the shellmap is chosen among those made for the
+running mod where there are any; a mod with none of its own still shows
+the other's.
+
+diff -ruN a/OpenRA.Game/Game.cs b/OpenRA.Game/Game.cs
+--- a/OpenRA.Game/Game.cs
++++ b/OpenRA.Game/Game.cs
+@@ -545,9 +545,12 @@
+ 		{
+ 			var shellmaps = ModData.MapCache
+ 				.Where(m => m.Status == MapStatus.Available && m.Visibility.HasFlag(MapVisibility.Shellmap))
+-				.Select(m => m.Uid);
++				.ToList();
+ 
+-			var shellmap = shellmaps.RandomOrDefault(CosmeticRandom);
++			// A mod that plays another mod's maps shows its own shellmap where it has one.
++			var ownShellmaps = shellmaps.Where(m => m.RequiresMod == ModData.Manifest.Id).ToList();
++			var candidates = ownShellmaps.Count > 0 ? ownShellmaps : shellmaps;
++			var shellmap = candidates.Select(m => m.Uid).RandomOrDefault(CosmeticRandom);
+ 			if (shellmap == null)
+ 				throw new InvalidDataException("No valid shellmaps available");
+ 
+diff -ruN a/OpenRA.Game/Map/MapPreview.cs b/OpenRA.Game/Map/MapPreview.cs
+--- a/OpenRA.Game/Map/MapPreview.cs
++++ b/OpenRA.Game/Map/MapPreview.cs
+@@ -81,6 +81,7 @@
+ 			public MapStatus Status;
+ 			public MapClassification Class;
+ 			public MapVisibility Visibility;
++			public string RequiresMod;
+ 			public DateTime ModifiedDate;
+ 
+ 			public MiniYaml RuleDefinitions;
+@@ -231,6 +232,7 @@
+ 		public MapStatus Status => innerData.Status;
+ 		public MapClassification Class => innerData.Class;
+ 		public MapVisibility Visibility => innerData.Visibility;
++		public string RequiresMod => innerData.RequiresMod;
+ 
+ 		public MiniYaml RuleDefinitions => innerData.RuleDefinitions;
+ 		public MiniYaml WeaponDefinitions => innerData.WeaponDefinitions;
+@@ -427,6 +429,8 @@
+ 			var requiresMod = string.Empty;
+ 			if (yaml.TryGetValue("RequiresMod", out temp))
+ 				requiresMod = temp.Value;
++
++			newData.RequiresMod = requiresMod;
+ 
+ 			if (yaml.TryGetValue("MapFormat", out temp))
+ 				newData.MapFormat = FieldLoader.GetValue<int>("MapFormat", temp.Value);
