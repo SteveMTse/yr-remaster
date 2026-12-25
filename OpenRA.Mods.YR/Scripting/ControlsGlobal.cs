@@ -34,6 +34,14 @@ namespace OpenRA.Mods.YR.Scripting
 		[Desc("What the player at this machine has selected.")]
 		public Actor[] Selected => world.Selection.Actors.ToArray();
 
+		[Desc("The key that the player at this machine has for a hotkey of the mod's, as the hotkeys panel shows it, or an empty",
+			"string for one without a key.")]
+		public string KeyOf(string hotkey)
+		{
+			var key = Game.ModData.Hotkeys[hotkey].GetValue();
+			return key.IsValid() ? key.DisplayString() : "";
+		}
+
 		[Desc("Selects what the player at this machine would by dragging the mouse from one place to another, or by a click",
 			"where the two are the same.")]
 		public void Drag(WPos from, WPos to)

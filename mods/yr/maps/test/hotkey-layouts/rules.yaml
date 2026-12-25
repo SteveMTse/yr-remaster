@@ -1,0 +1,12 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, hotkey-layouts.lua
+	MissionData:
+		Briefing: Regression test for the hotkeys panel's Key layout dropdown. Runs by itself and writes its results to lua.log.
+	LoadWidgetAtGameStart:
+		IngameRoot: MAINMENU
+	# The settings open by their shortcut on main menu 2, on the hotkeys tab, whose button has its panel's id. The
+	# dropdown opens as a finger presses it; its second item is the engine's layout, its first the original's.
+	InterfaceSteps:
+		StartTick: 25
+		Steps: wait 1000, key Meta+COMMA, wait 800, click HOTKEYS_PANEL, wait 600, picture hotkey-layouts-original, tap KEY_LAYOUT_DROPDOWN, wait 400, tap LABEL_DROPDOWN_TEMPLATE 60 42, wait 2500, picture hotkey-layouts-openra, tap KEY_LAYOUT_DROPDOWN, wait 400, tap LABEL_DROPDOWN_TEMPLATE 60 12, wait 2500
