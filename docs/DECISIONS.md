@@ -4251,3 +4251,52 @@ Consequences: `LifecycleTests` checks under Xcode what it can: the save as the a
 ten minutes away, and the restore; its pass doesn't test the connection, and the summary says so by marking the
 stretch as not suspended. The connection's survival rests on one run on the iPhone, unlocked, as its Auto-Lock is
 off for the tests: a suspension with the screen locked wasn't tried.
+
+## D-230 — The films are decoded by a Bink decoder in C# (2026-12-24, M14)
+Context: the original's films are Bink videos, and the engine plays only VQA and WSA. PLAN.md's M14 asked for the
+options with effort estimates first: converting with ffmpeg at import time for a small native player, or into a
+format the engine plays already. ffmpeg isn't on the Mac, and on iOS (M13d) the game's files are installed on the
+device, where there is no ffmpeg at all.
+Decision: Wenbo chose, on 24 December ("Go with C"), a third option: a decoder in C# in `OpenRA.Mods.YR`, an
+`IVideoLoader`, ported from FFmpeg's Bink decoder (LGPL-2.1-or-later, carried as GPL-3.0 under the LGPL's section
+3, `docs/CREDITS.md`). The engine plays the original films from the mounted archives (`design/bink-films.md`).
+Rejected: ffmpeg into H.264 or HEVC for a Swift decoder (needs ffmpeg on the Mac, and iOS can't convert); ffmpeg
+into VQA (needs an encoder of our own too, and VQA's 256 colours lose picture); FFmpeg's libraries built for both
+platforms (a native library for one decoder, with the LGPL's relinking terms in the iOS app).
+Consequences: about 3,000 lines of decoder and tests, which run unchanged on the Mac and on iOS; the decoder came
+to 1,923 lines written by hand and FFmpeg's 502 lines of tables, with 1,815 lines of tests. Nothing is converted
+and nothing needs installing. Decoding costs CPU time, which acceptance 4 of the design note bounds.
+
+## D-231 — Where the films of `[Basic]` play (2026-12-24, M14)
+Context: a mission names its films in `[Basic]`: `Intro` before the briefing, `Brief` with it, `Win` after a won
+mission, `PostScore` after the score screen, `Lose` after a lost one. The
+engine's `MissionData` has a briefing film for its mission browser, a start film, and one film for a game's end.
+Decision: `Brief` is `BriefingVideo`; `Intro` is `StartVideo`, full screen as the mission starts; `Lose` is
+`LossVideo`. `Win` and `PostScore` go to `MissionFilms`, an `IGameOver` on the world, which plays them one after
+the other, full screen, after the tick that ended the game. The film actions play through `MissionFilms` too:
+full screen through the engine's `Media`, in the radar by a player of its own (D-234).
+Rejected: `PostScore` dropped, which loses films that bridge one mission to the next; `PostScore` as the next
+mission's start film, which collides with that mission's own `Intro`; a mission browser of our own, to play
+`Intro` before the briefing as the original does.
+Consequences: `Intro` plays after the briefing's text rather than before it, as the engine's browser plays its
+start film once the player presses Play. The game-end view waits behind the win films. `Action` and
+`PreMapSelect` stay dropped, as ours has no second film as a mission starts nor a map-selection screen: a film
+named there doesn't play.
+
+## D-232 — The decoder reads Bink 1's revisions f to i and RDFT sound (2026-12-24, M14)
+Context: FFmpeg reads Bink 1's revisions b, f, g, h, i and k, and two codings of sound, RDFT and DCT. Revision b
+needs a second decoder of its own; k changes a handful of details; DCT sound needs a second sound decoder.
+Decision: `BinkLoader` takes revisions f to i and declines any other, which the engine treats as "not a film this
+loader reads". A DCT sound track plays as silence, with one line in the log. `--check-films` fails a film of any
+other revision or with DCT sound, so its run over Wenbo's copy shows whether a film needs more.
+Rejected: porting b and k, and DCT sound, before a film needs them.
+Consequences: a smaller decoder. Bink 2 (`KB2`) is declined as well.
+
+## D-233 — A padded Bink frame is the size the film widget uploads (2026-12-24, M14)
+Context: `IVideo.CurrentFrameData` is BGRA. With padding asked for, `VqaVideo` makes its frame a square,
+`NextPowerOf2(max(Width, Height))` wide, while `VideoPlayerWidget` uploads it as `NextPowerOf2(Width)` by
+`NextPowerOf2(Height)`. The two agree only when the film is wider than tall.
+Decision: a padded Bink frame is `NextPowerOf2(Width)` by `NextPowerOf2(Height)`, with its rows that width apart:
+the layout the widget reads.
+Rejected: `VqaVideo`'s square, which would scramble a film taller than wide.
+Consequences: the frame is as small as the widget allows. Nothing else in the engine reads padded frames.
