@@ -9,8 +9,9 @@
    Tester holds a power plant. Enemy holds a construction yard, a power plant, barracks and a tesla coil, with two
    soldiers, a tank, a harvester and an airship in the air. Rival holds a power plant and a construction vehicle
    that never deploys. Every side holds its fire, so only the script destroys anything.
-     units-dont-count  once every building of Enemy's is destroyed, Enemy is out within two seconds, though its
-                       units were alive, and Tester has not won yet: Rival is still in;
+     units-dont-count  once every building of Enemy's is destroyed, Enemy is out within two seconds, though all its
+                       units were alive as the tick that put it out began, and Tester has not won yet: Rival is
+                       still in;
      mcv-holds-on      once Rival's power plant is destroyed too, Rival is still in three seconds later, kept in by
                        its construction vehicle alone;
      victory           once that vehicle is destroyed, Rival is out and Tester has won within two seconds.
@@ -52,6 +53,11 @@ Out = { }
 TesterWon = false
 Current = "units-dont-count"
 Waiting = nil
+
+-- The units whose lives a case watches, and how many of them were alive as the latest tick began: the tick that
+-- puts a side out kills its units as it does so, before the script hears of it.
+WatchedUnits = nil
+WatchedAlive = 0
 
 Create = function(type, owner, cell)
 	local actor = Actor.Create(type, true, { Owner = owner, Location = cell })
@@ -138,18 +144,26 @@ end
 UnitsDontCount = function(buildings, units, onDone)
 	local case = "units-dont-count"
 	Current = case
-	local unitsAlive = CountAlive(units)
+	WatchedUnits = units
+	WatchedAlive = CountAlive(units)
 	local start = DateTime.GameTime
 	KillAll(buildings)
 	WaitForEvent(case, "Enemy out", { }, OutTime, function()
 		local ticks = DateTime.GameTime - start
+		local alive = WatchedAlive
+		WatchedUnits = nil
+		if alive < #units then
+			TestMap.Report(case, false, "only " .. alive .. " of " .. #units .. " units alive as the tick began")
+			return
+		end
+
 		if TesterWon then
 			TestMap.Report(case, false, "Tester won while Rival was still in")
 			return
 		end
 
-		TestMap.Report(case, true, "out " .. Ticks(ticks) .. " after its buildings, with " .. unitsAlive .. " of "
-			.. #units .. " units alive before them")
+		TestMap.Report(case, true, "out " .. Ticks(ticks) .. " after its buildings, with all " .. #units
+			.. " units alive as the tick began")
 		onDone()
 	end)
 end
@@ -182,6 +196,13 @@ Victory = function(vehicle)
 
 		TestMap.Report(case, true, "Tester won " .. Ticks(DateTime.GameTime - start) .. " after the vehicle")
 	end)
+end
+
+-- The world's own actor ticks first, so this runs before the players' victory conditions in the same tick.
+Tick = function()
+	if WatchedUnits then
+		WatchedAlive = CountAlive(WatchedUnits)
+	end
 end
 
 WorldLoaded = function()
