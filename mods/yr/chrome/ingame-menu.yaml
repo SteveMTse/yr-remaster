@@ -4,7 +4,8 @@
 # the info window's left edge, the menu stands at the left edge and is 160 wide (D-287). On a wider screen that isn't
 # compact every widget stands where common has it. The layout expressions count a comparison as 1 where it holds and 0
 # where it doesn't, so `a * (WINDOW_HEIGHT >= 600) + b * (WINDOW_HEIGHT < 600)` is a on a screen that isn't compact and
-# b on one that is. The frame stands at the window's edges, past the safe area that the menu keeps inside (D-285).
+# b on one that is. A veil dims the world to the window's edges, past the safe area that the menu keeps inside
+# (D-285), in place of common's metal frame (D-298).
 Container@INGAME_MENU:
 	Width: WINDOW_WIDTH
 	Height: WINDOW_HEIGHT
@@ -12,12 +13,12 @@ Container@INGAME_MENU:
 		Buttons: RESUME, LOAD_GAME, SAVE_GAME, SETTINGS, MUSIC, SURRENDER, RESTART, BACK_TO_EDITOR, ABORT_MISSION, SAVE_MAP, PLAY_MAP, EXIT_EDITOR
 		ButtonStride: 0, 40
 	Children:
-		Background@BORDER:
-			X: 0 - SAFE_INSET_LEFT - 15
-			Y: 0 - SAFE_INSET_TOP - 15
-			Width: WINDOW_WIDTH + SAFE_INSET_LEFT + SAFE_INSET_RIGHT + 30
-			Height: WINDOW_HEIGHT + SAFE_INSET_TOP + SAFE_INSET_BOTTOM + 30
-			Background: mainmenu-border
+		ColorBackground@BORDER:
+			X: 0 - SAFE_INSET_LEFT
+			Y: 0 - SAFE_INSET_TOP
+			Width: WINDOW_WIDTH + SAFE_INSET_LEFT + SAFE_INSET_RIGHT
+			Height: WINDOW_HEIGHT + SAFE_INSET_TOP + SAFE_INSET_BOTTOM
+			Color: 0B122099
 		Image@LOGO:
 			X: WINDOW_WIDTH - 296
 			Y: 30

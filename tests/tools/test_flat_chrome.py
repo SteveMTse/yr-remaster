@@ -104,6 +104,12 @@ def test_the_committed_collections_are_what_the_tool_writes() -> None:
     assert (REPO_ROOT / fc.CHROME).read_text(encoding="utf-8") == fc.chrome_yaml()
 
 
+def test_the_mod_loads_the_collections_last_and_the_metrics() -> None:
+    manifest = _collections("mods/yr/mod.yaml")
+    assert [child.key for child in manifest["Chrome"].children][-1] == "yr|chrome-flat.yaml"
+    assert "yr|metrics.yaml" in [child.key for child in manifest["ChromeMetrics"].children]
+
+
 def test_every_collection_is_ra2s() -> None:
     assert set(CUTS) <= set(UPSTREAM)
 

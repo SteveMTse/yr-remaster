@@ -216,6 +216,7 @@ Cursors:
 Chrome:
 	ra2|chrome.yaml
 	yr|chrome.yaml
+	yr|chrome-flat.yaml
 
 Assemblies: OpenRA.Mods.Common.dll, OpenRA.Mods.Cnc.dll, OpenRA.Mods.RA2.dll, OpenRA.Mods.YR.dll
 
@@ -374,6 +375,7 @@ ServerTraits:
 ChromeMetrics:
 	common|metrics.yaml
 	ra2|metrics.yaml
+	yr|metrics.yaml
 
 # The campaigns, whose maps `make missions` builds.
 Missions:
