@@ -1,0 +1,200 @@
+# common's chrome/musicplayer.yaml as of the engine's release-20250330, laid out again by the compact rule of D-279: a
+# screen under 600 of the UI's units high takes the iPhone's music player, a sheet that fills the screen (D-299), with
+# the way back at its top left, a title of its own, the list at the left and the controls at the right
+# (docs/design/adaptive-ui.md, docs/design/flat-panels.md). On a screen that isn't compact every widget stands where
+# common has it. The layout expressions count a comparison as 1 where it holds and 0 where it doesn't, so
+# `a * (WINDOW_HEIGHT >= 600) + b * (WINDOW_HEIGHT < 600)` is a on a screen that isn't compact and b on one that is.
+Background@MUSIC_PANEL:
+	Logic: MusicPlayerLogic
+	X: (WINDOW_WIDTH - WIDTH) / 2
+	Y: (WINDOW_HEIGHT - HEIGHT) / 2
+	Width: 410 * (WINDOW_HEIGHT >= 600) + WINDOW_WIDTH * (WINDOW_HEIGHT < 600)
+	Height: 500 * (WINDOW_HEIGHT >= 600) + WINDOW_HEIGHT * (WINDOW_HEIGHT < 600)
+	Children:
+		ColorBackground@SHEET:
+			Logic: ShowOnCompactScreenLogic
+			X: 0 - SAFE_INSET_LEFT
+			Y: 0 - SAFE_INSET_TOP
+			Width: WINDOW_WIDTH + SAFE_INSET_LEFT + SAFE_INSET_RIGHT
+			Height: WINDOW_HEIGHT + SAFE_INSET_TOP + SAFE_INSET_BOTTOM
+			Color: 0B1220
+		Label@SHEET_TITLE:
+			Logic: ShowOnCompactScreenLogic
+			Y: 10
+			Width: PARENT_WIDTH
+			Height: 44
+			Text: label-music-title
+			Align: Center
+			Font: Bold
+		LogicTicker@SONG_WATCHER:
+		ScrollPanel@MUSIC_LIST:
+			X: 20
+			Y: 45 * (WINDOW_HEIGHT >= 600) + 62 * (WINDOW_HEIGHT < 600)
+			Width: (PARENT_WIDTH - 40) * (WINDOW_HEIGHT >= 600) + (PARENT_WIDTH / 2 - 30) * (WINDOW_HEIGHT < 600)
+			Height: (PARENT_HEIGHT - 175) * (WINDOW_HEIGHT >= 600) + (PARENT_HEIGHT - 72) * (WINDOW_HEIGHT < 600)
+			Children:
+				ScrollItem@MUSIC_TEMPLATE:
+					Width: PARENT_WIDTH - 27
+					Height: 25 * (WINDOW_HEIGHT >= 600) + 36 * (WINDOW_HEIGHT < 600)
+					X: 2
+					Y: 0
+					Visible: false
+					EnableChildMouseOver: True
+					Children:
+						LabelWithTooltip@TITLE:
+							X: 10
+							Width: PARENT_WIDTH - 50
+							Height: PARENT_HEIGHT
+							TooltipContainer: MUSIC_TOOLTIP_CONTAINER
+							TooltipTemplate: SIMPLE_TOOLTIP
+						Label@LENGTH:
+							Width: 50
+							X: PARENT_WIDTH - 60
+							Align: Right
+							Height: PARENT_HEIGHT
+		Container@LABEL_CONTAINER:
+			Logic: HideOnCompactScreenLogic
+			X: 20
+			Y: 16
+			Width: PARENT_WIDTH - 40
+			Children:
+				Label@TITLE:
+					Width: 100
+					Height: 25
+					Text: label-container-title
+					Align: Center
+					Font: Bold
+				Label@TYPE:
+					X: PARENT_WIDTH - WIDTH
+					Height: 25
+					Width: 95
+					Text: label-music-controls-length
+					Align: Center
+					Font: Bold
+		Container@BUTTONS:
+			X: 20 * (WINDOW_HEIGHT >= 600) + (PARENT_WIDTH / 2 + 10) * (WINDOW_HEIGHT < 600)
+			Y: (PARENT_HEIGHT - HEIGHT - 85) * (WINDOW_HEIGHT >= 600) + 120 * (WINDOW_HEIGHT < 600)
+			Width: (PARENT_WIDTH - 40) * (WINDOW_HEIGHT >= 600) + (PARENT_WIDTH / 2 - 30) * (WINDOW_HEIGHT < 600)
+			Children:
+				Button@BUTTON_PREV:
+					Width: 26 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+					Height: 26 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+					IgnoreChildMouseOver: true
+					X: ((PARENT_WIDTH - 206) / 2) * (WINDOW_HEIGHT < 600)
+					Children:
+						Image@IMAGE_PREV:
+							X: 5 * (WINDOW_HEIGHT >= 600) + 14 * (WINDOW_HEIGHT < 600)
+							Y: 5 * (WINDOW_HEIGHT >= 600) + 14 * (WINDOW_HEIGHT < 600)
+							ImageCollection: music
+							ImageName: prev
+				Button@BUTTON_PLAY:
+					X: 35 * (WINDOW_HEIGHT >= 600) + ((PARENT_WIDTH - 206) / 2 + 54) * (WINDOW_HEIGHT < 600)
+					Width: 26 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+					Height: 26 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+					IgnoreChildMouseOver: true
+					Children:
+						Image@IMAGE_PLAY:
+							X: 5 * (WINDOW_HEIGHT >= 600) + 14 * (WINDOW_HEIGHT < 600)
+							Y: 5 * (WINDOW_HEIGHT >= 600) + 14 * (WINDOW_HEIGHT < 600)
+							ImageCollection: music
+							ImageName: play
+				Button@BUTTON_PAUSE:
+					Visible: false
+					X: 35 * (WINDOW_HEIGHT >= 600) + ((PARENT_WIDTH - 206) / 2 + 54) * (WINDOW_HEIGHT < 600)
+					Width: 26 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+					Height: 26 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+					IgnoreChildMouseOver: true
+					Children:
+						Image@IMAGE_PAUSE:
+							X: 5 * (WINDOW_HEIGHT >= 600) + 14 * (WINDOW_HEIGHT < 600)
+							Y: 5 * (WINDOW_HEIGHT >= 600) + 14 * (WINDOW_HEIGHT < 600)
+							ImageCollection: music
+							ImageName: pause
+				Button@BUTTON_STOP:
+					X: 70 * (WINDOW_HEIGHT >= 600) + ((PARENT_WIDTH - 206) / 2 + 108) * (WINDOW_HEIGHT < 600)
+					Width: 26 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+					Height: 26 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+					IgnoreChildMouseOver: true
+					Children:
+						Image@IMAGE_STOP:
+							X: 5 * (WINDOW_HEIGHT >= 600) + 14 * (WINDOW_HEIGHT < 600)
+							Y: 5 * (WINDOW_HEIGHT >= 600) + 14 * (WINDOW_HEIGHT < 600)
+							ImageCollection: music
+							ImageName: stop
+				Button@BUTTON_NEXT:
+					X: 105 * (WINDOW_HEIGHT >= 600) + ((PARENT_WIDTH - 206) / 2 + 162) * (WINDOW_HEIGHT < 600)
+					Width: 26 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+					Height: 26 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+					IgnoreChildMouseOver: true
+					Children:
+						Image@IMAGE_NEXT:
+							X: 5 * (WINDOW_HEIGHT >= 600) + 14 * (WINDOW_HEIGHT < 600)
+							Y: 5 * (WINDOW_HEIGHT >= 600) + 14 * (WINDOW_HEIGHT < 600)
+							ImageCollection: music
+							ImageName: next
+				ExponentialSlider@MUSIC_SLIDER:
+					X: PARENT_WIDTH - WIDTH
+					Y: 3 * (WINDOW_HEIGHT >= 600) + 64 * (WINDOW_HEIGHT < 600)
+					Width: (PARENT_WIDTH - 145) * (WINDOW_HEIGHT >= 600) + PARENT_WIDTH * (WINDOW_HEIGHT < 600)
+					Height: 20
+					Ticks: 7
+		Label@TIME_LABEL:
+			X: ((PARENT_WIDTH - WIDTH) / 2) * (WINDOW_HEIGHT >= 600) + (PARENT_WIDTH * 3 / 4 - 5 - WIDTH / 2) * (WINDOW_HEIGHT < 600)
+			Y: (PARENT_HEIGHT - HEIGHT - 95 - 3) * (WINDOW_HEIGHT >= 600) + 80 * (WINDOW_HEIGHT < 600)
+			Width: 140
+			Height: 25
+			Align: Center
+			Font: Bold
+		Checkbox@SHUFFLE:
+			X: 20 * (WINDOW_HEIGHT >= 600) + (PARENT_WIDTH / 2 + 10) * (WINDOW_HEIGHT < 600)
+			Y: (PARENT_HEIGHT - HEIGHT - 95) * (WINDOW_HEIGHT >= 600) + 230 * (WINDOW_HEIGHT < 600)
+			Width: 85
+			Height: 20
+			Text: checkbox-music-controls-shuffle
+		Checkbox@REPEAT:
+			X: (PARENT_WIDTH - 15 - WIDTH) * (WINDOW_HEIGHT >= 600) + (PARENT_WIDTH - 20 - WIDTH) * (WINDOW_HEIGHT < 600)
+			Y: (PARENT_HEIGHT - HEIGHT - 95) * (WINDOW_HEIGHT >= 600) + 230 * (WINDOW_HEIGHT < 600)
+			Width: 70
+			Height: 20
+			Text: checkbox-music-controls-loop
+		Container@NO_MUSIC_LABEL:
+			X: 20
+			Y: ((PARENT_HEIGHT - HEIGHT - 95) / 2) * (WINDOW_HEIGHT >= 600) + (62 + (PARENT_HEIGHT - 72 - HEIGHT) / 2) * (WINDOW_HEIGHT < 600)
+			Width: (PARENT_WIDTH - 40) * (WINDOW_HEIGHT >= 600) + (PARENT_WIDTH / 2 - 30) * (WINDOW_HEIGHT < 600)
+			Height: 75
+			Visible: false
+			Children:
+				Label@TITLE:
+					Width: PARENT_WIDTH - 24
+					Height: 25
+					Font: Bold
+					Align: Center
+					Text: label-no-music-title
+				Label@DESCA:
+					Y: 20
+					Width: PARENT_WIDTH - 24
+					Height: 25
+					Align: Center
+					Text: label-no-music-desc-a
+				Label@DESCB:
+					Y: 40
+					Width: PARENT_WIDTH - 24
+					Height: 25
+					Align: Center
+					Text: label-no-music-desc-b
+		SheetBarButton@BACK_BUTTON:
+			X: (PARENT_WIDTH - WIDTH - 20) * (WINDOW_HEIGHT >= 600)
+			Y: (PARENT_HEIGHT - 45) * (WINDOW_HEIGHT >= 600) + 10 * (WINDOW_HEIGHT < 600)
+			Width: 160 * (WINDOW_HEIGHT >= 600) + 110 * (WINDOW_HEIGHT < 600)
+			Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+			Text: button-back
+			Font: Bold
+			Key: escape
+			Chevron: True
+		Label@MUTE_LABEL:
+			X: 25 * (WINDOW_HEIGHT >= 600) + (PARENT_WIDTH / 2 + 10) * (WINDOW_HEIGHT < 600)
+			Y: (PARENT_HEIGHT - 45) * (WINDOW_HEIGHT >= 600) + 270 * (WINDOW_HEIGHT < 600)
+			Width: 300 * (WINDOW_HEIGHT >= 600) + (PARENT_WIDTH / 2 - 30) * (WINDOW_HEIGHT < 600)
+			Height: 20
+			Font: Small
+		TooltipContainer@MUSIC_TOOLTIP_CONTAINER:

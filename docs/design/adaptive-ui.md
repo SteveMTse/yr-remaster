@@ -307,6 +307,13 @@ screen stretched over the whole window (D-285); an engine or mod update brings t
 | `mods/yr/chrome/ingame.yaml` | `mods/common/chrome/ingame.yaml` as of the engine's release-20250330 | M13c2 |
 | `mods/yr/chrome/ingame-fmvplayer.yaml` | `mods/common/chrome/ingame-fmvplayer.yaml` as of the engine's release-20250330 | M13c2 |
 | `mods/yr/chrome/ingame-observer.yaml` | `mods/ra2/chrome/ingame-observer.yaml` as of 707d083d | M13c2 |
+| `mods/yr/chrome/missionbrowser.yaml` | `mods/common/chrome/missionbrowser.yaml` as of the engine's release-20250330 | M13g1 |
+| `mods/yr/chrome/gamesave-browser.yaml` | `mods/common/chrome/gamesave-browser.yaml` as of the engine's release-20250330 | M13g1 |
+| `mods/yr/chrome/replaybrowser.yaml` | `mods/common/chrome/replaybrowser.yaml` as of the engine's release-20250330 | M13g1 |
+| `mods/yr/chrome/multiplayer-browser.yaml` | `mods/common/chrome/multiplayer-browser.yaml` as of the engine's release-20250330 | M13g1 |
+| `mods/yr/chrome/multiplayer-browserpanels.yaml` | `mods/common/chrome/multiplayer-browserpanels.yaml` as of the engine's release-20250330 | M13g1 |
+| `mods/yr/chrome/musicplayer.yaml` | `mods/common/chrome/musicplayer.yaml` as of the engine's release-20250330 | M13g1 |
+| `mods/yr/chrome/credits.yaml` | `mods/common/chrome/credits.yaml` as of the engine's release-20250330 | M13g1 |
 
 ## Interfaces
 

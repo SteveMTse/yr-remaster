@@ -21,10 +21,14 @@ _Claude Code updates this file at the end of every session and every milestone._
   the Mac as well, after the Mac's board (D-297). The lead session approved the Mac's menu, and every device test
   passed on the iPhone and the iPad, with `main`'s M11e merged in. GitHub runs no CI while the account's free
   Actions minutes for December are spent: CI's checks ran on this Mac, on every commit.
-- **Next:** M13g, from Wenbo's two requests of 24 December: the iOS version made for the touch screen, and the
-  iPhone Duo's outer screen with buttons and menus of its own; the HUD and the panels without red; then the import's
-  runs, which wait for a restart of the Mac and for the game's folder in iCloud Drive. Four of its choices go to him
-  first, with drawn previews.
+- **M13g1 is in review (PR #129):** M13g, from Wenbo's two requests of 24 December, goes in two parts, after
+  his four picks of 25 December (D-298, D-299). The first makes the panels flat, dark navy with amber for what is
+  chosen and no red (1A), and on a phone every panel that the menus open is a sheet that fills the screen, its way
+  back at the top left (4A); the iPad keeps dialogs. Drawn at the iPhone's, the closed Duo's and the iPad's sizes;
+  the review approves on its second round.
+- **Next:** M13g2: the menu's lively base (2B), the closed Duo's groups folded in a pad (3A), the touch HUD's
+  buttons flat, touch targets of 44 points in the sheets, then the import's runs, which wait for a restart of the
+  Mac and for the game's folder in iCloud Drive.
 - **Played again after the true speeds:** on `main`, every mission of both campaigns of Yuri's Revenge is still won
   and lost on hard, now that units move at the original's speeds (task 112).
 - **Left for the Mac version:** nothing. What Wenbo notes when he plays becomes an issue (D-248); the known gaps
@@ -68,7 +72,7 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M11e | Fixes from his play-test: airships in a crowd (D-263), shadows of models in the air (D-264, D-265), a short game's victory; trackpad controls (D-266) | ✅ merged (#127): each fix first reproduced by a test map or render parity; the trackpad's swipe and glide tried in the game by scrolls posted into its own queue, which found SDL 2 dropping the glide; CI's checks ran on this Mac | [M11e](reports/M11e.md) |
 | M11f | A speed at three times Normal; the two fastest speeds say 2× and 3× (D-400) | 🟡 PR open | [M11f](reports/M11f.md) |
 | M12 | iOS feasibility spike | ✅ merged (#105): passes on the iPad and iPhone simulators and on Wenbo's iPhone, the menu, a map, units ordered by touch; a Go for M13 | [M12](reports/M12.md) |
-| M13 | iOS full port | 🟡 M13a (#107), M13b (#108), M13c1 (#109), M13c2 (#117), M13d (#119), M13e (#121), M13f1, the touch HUD (#124), and M13f2, placing by drag and main menu 2 (#126), merged; next: M13g, the touch screen and the Duo's outer screen | [M13a](reports/M13a.md), [M13b](reports/M13b.md), [M13c1](reports/M13c1.md), [M13c2](reports/M13c2.md), [M13d](reports/M13d.md), [M13e](reports/M13e.md), [M13f1](reports/M13f1.md), [M13f2](reports/M13f2.md) |
+| M13 | iOS full port | 🟡 M13a (#107), M13b (#108), M13c1 (#109), M13c2 (#117), M13d (#119), M13e (#121), M13f1, the touch HUD (#124), and M13f2, placing by drag and main menu 2 (#126), merged; M13g1, the flat panels and sheets (#129), in review; next: M13g2, the lively menu and the Duo's group pad | [M13a](reports/M13a.md), [M13b](reports/M13b.md), [M13c1](reports/M13c1.md), [M13c2](reports/M13c2.md), [M13d](reports/M13d.md), [M13e](reports/M13e.md), [M13f1](reports/M13f1.md), [M13f2](reports/M13f2.md), [M13g1](reports/M13g1.md) |
 | M14 | Cutscenes (stretch) | ✅ merged (#122, #123), in two stacked parts: part 1, the Bink decoder in C# (D-230), `m14a-bink-decoder`; part 2, the films' playing, `m14b-film-playback`: every film of both games passes the films' check, and a mission's films played in a drawn run | [M14](reports/M14.md) |
 
 ## Current milestone tasks (M4d)
@@ -276,6 +280,10 @@ the rest. Its parts are PRs of their own, in this order:
         and the iPad; the review approves on its seventh round; report (`reports/M13f2.md`); PR #126, merged
         on 25 Dec
 - [ ] M13g, Wenbo's requests of 24 Dec: made for the touch screen, the Duo's outer screen, no red; the import's runs
+  - [x] M13g1, branch `m13g-touch-screen`, on main after #127, with #128 merged in: the panels flat (1A,
+        D-298) and full-screen sheets on a phone (4A, D-299); drawn at the iPhone's, the closed Duo's and
+        the iPad's sizes; every device test passes on the iPhone and the iPad; the review approves on its
+        second round; report (`reports/M13g1.md`); PR #129
 
 ## M14 tasks
 

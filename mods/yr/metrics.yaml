@@ -1,0 +1,13 @@
+# Main menu 2's text colours for the panels' flat look (docs/design/flat-panels.md, D-298): near-white text, a
+# grey for what is disabled and amber for what a text marks. The notices', the stances' and the errors' colours
+# keep the engine's meaning.
+Metrics:
+	ButtonTextColor: F8FAFC
+	ButtonTextColorDisabled: 94A3B8
+	HotkeyColor: F8FAFC
+	HotkeyColorDisabled: 94A3B8
+	TextColor: F8FAFC
+	TextDisabledColor: 94A3B8
+	TextHighlightColor: FBBF24
+	TextfieldColor: F8FAFC
+	TextfieldColorDisabled: 94A3B8

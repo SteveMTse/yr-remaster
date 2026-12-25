@@ -15,7 +15,7 @@ using OpenRA.Primitives;
 
 namespace OpenRA.Mods.YR.Widgets
 {
-	public enum MenuIcon { None, Play, Flag, Swords, People, Folder, Replay, Gear, Power, Grid, Command }
+	public enum MenuIcon { None, Play, Flag, Swords, People, Folder, Replay, Gear, Power, Grid, Command, Back }
 
 	/// <summary>
 	/// The main menu's icons, drawn with lines as the game's fonts and art have none of them (docs/design/ios-layouts.md,
@@ -97,6 +97,10 @@ namespace OpenRA.Mods.YR.Widgets
 					Stroke(9, 6, 9, 18), Stroke(15, 6, 15, 18), Stroke(6, 9, 18, 9), Stroke(6, 15, 18, 15),
 					Arc(6, 6, 3, 90, 360), Arc(18, 6, 3, 180, 450), Arc(18, 18, 3, 270, 540), Arc(6, 18, 3, 0, 270)
 				}
+			},
+			{
+				// A sheet's way back (D-299): a chevron twice as tall as it is wide, as an iOS app's.
+				MenuIcon.Back, new[] { Stroke(15, 5, 8, 12, 15, 19) }
 			},
 		};
 
