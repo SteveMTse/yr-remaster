@@ -81,6 +81,27 @@ namespace OpenRA.Mods.YR.Tests
 			Assert.That(steps[3].Text, Is.EqualTo("drag-cell 80 40 83 37"));
 		}
 
+		[Test]
+		public void AKeysStepsAreReadWithTheirKeys()
+		{
+			var steps = Loaded("key UP, key DOWN, key RETURN").ParsedSteps;
+
+			Assert.That(steps.Select(s => s.Kind), Is.All.EqualTo(InterfaceStepKind.Key));
+			Assert.That(steps.Select(s => s.Key), Is.EqualTo(new[] { Keycode.UP, Keycode.DOWN, Keycode.RETURN }));
+			Assert.That(steps[2].Text, Is.EqualTo("key RETURN"));
+		}
+
+		// Keycode reads a number as a key's code, and a name only as the enum spells it.
+		[TestCase("key up")]
+		[TestCase("key 13")]
+		[TestCase("key -1")]
+		[TestCase("key ENTER_KEY")]
+		[TestCase("key UP DOWN")]
+		public void AKeyThatTheEngineDoesntNameIsRejected(string step)
+		{
+			Assert.That(() => Load(step), Throws.TypeOf<YamlException>().With.Message.Contains("as the engine's Keycode does"));
+		}
+
 		[TestCase("tap PRODUCTION_PALETTE 30")]
 		[TestCase("tap PRODUCTION_PALETTE 30 24 1")]
 		public void ATapWithOneNumberOrMoreThanTwoIsRejected(string step)
@@ -129,6 +150,7 @@ namespace OpenRA.Mods.YR.Tests
 
 		[TestCase("click")]
 		[TestCase("wait")]
+		[TestCase("key")]
 		public void AStepWithNothingToActOnIsRejected(string step)
 		{
 			Assert.That(() => Load(step), Throws.TypeOf<YamlException>().With.Message.Contains("needs a kind"));

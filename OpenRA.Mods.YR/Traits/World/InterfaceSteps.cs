@@ -20,7 +20,7 @@ using OpenRA.Widgets;
 
 namespace OpenRA.Mods.YR.Traits
 {
-	public enum InterfaceStepKind { Click, Hidden, Disabled, Wait, Picture, Tap, TapCell, DragCell }
+	public enum InterfaceStepKind { Click, Hidden, Disabled, Wait, Picture, Tap, TapCell, DragCell, Key }
 
 	public readonly struct InterfaceStep
 	{
@@ -36,11 +36,14 @@ namespace OpenRA.Mods.YR.Traits
 		// The map cell that a drag ends at.
 		public readonly int2? To;
 
+		// The key that a key's step presses.
+		public readonly Keycode Key;
+
 		// The step as the map writes it, which the error of a step that can't be taken names.
 		public readonly string Text;
 
 		public InterfaceStep(InterfaceStepKind kind, string argument, string text, int milliseconds = 0,
-			int2? point = null, int2? to = null)
+			int2? point = null, int2? to = null, Keycode key = Keycode.UNKNOWN)
 		{
 			Kind = kind;
 			Argument = argument;
@@ -48,6 +51,7 @@ namespace OpenRA.Mods.YR.Traits
 			Milliseconds = milliseconds;
 			Point = point;
 			To = to;
+			Key = key;
 		}
 	}
 
@@ -71,7 +75,9 @@ namespace OpenRA.Mods.YR.Traits
 			"These press as a finger does, through the interface's input, so whatever is on top at the point takes them:",
 			"\"tap <widget id> [<x> <y>]\" taps a widget on screen at a point from its top left corner, its centre where none",
 			"is given; \"tap-cell <x> <y>\" taps the map at a cell's centre, and \"drag-cell <x> <y> <x> <y>\" drags one",
-			"finger from a cell's centre to another's. A cell must be on the screen.")]
+			"finger from a cell's centre to another's. A cell must be on the screen.",
+			"\"key <key>\" presses a key and lets it go, as a keyboard does, named as the engine's Keycode names it, such as UP",
+			"or RETURN: the widget that holds the keyboard takes it, or else whatever is on top that answers it.")]
 		public readonly string[] Steps = Array.Empty<string>();
 
 		// Parsed once, as the rules load.
@@ -132,6 +138,12 @@ namespace OpenRA.Mods.YR.Traits
 						throw new YamlException($"InterfaceSteps: step `{step}` must wait a whole number of milliseconds.");
 
 					return new InterfaceStep(InterfaceStepKind.Wait, argument, text, milliseconds);
+				case "key":
+					// Keycode would also read a number, as the key's code, which nobody reading the map could tell apart.
+					if (!char.IsLetter(argument[0]) || !Enum.TryParse<Keycode>(argument, out var key) || !Enum.IsDefined(key))
+						throw new YamlException($"InterfaceSteps: step `{step}` must name a key as the engine's Keycode does, such as UP or RETURN.");
+
+					return new InterfaceStep(InterfaceStepKind.Key, argument, text, key: key);
 				case "picture":
 					// The name becomes a file's: a separator or a dot could put it outside the captures' folder.
 					if (!argument.All(c => char.IsLetterOrDigit(c) || c == '-'))
@@ -140,7 +152,7 @@ namespace OpenRA.Mods.YR.Traits
 					return new InterfaceStep(InterfaceStepKind.Picture, argument, text);
 				default:
 					throw new YamlException(
-						$"InterfaceSteps: step `{step}` is none of click, hidden, disabled, wait, picture, tap, tap-cell and drag-cell.");
+						$"InterfaceSteps: step `{step}` is none of click, hidden, disabled, wait, picture, tap, tap-cell, drag-cell and key.");
 			}
 		}
 
@@ -270,6 +282,9 @@ namespace OpenRA.Mods.YR.Traits
 				case InterfaceStepKind.DragCell:
 					Drag(CellOnScreen(index, step.Point.Value), CellOnScreen(index, step.To.Value));
 					break;
+				case InterfaceStepKind.Key:
+					Press(step.Key);
+					break;
 			}
 		}
 
@@ -317,6 +332,13 @@ namespace OpenRA.Mods.YR.Traits
 			}
 
 			Ui.HandleInput(new MouseInput(MouseInputEvent.Up, MouseButton.Left, to, int2.Zero, Modifiers.None, 1));
+		}
+
+		// As the keyboard gives a key's press, with no modifier held: down, then up.
+		static void Press(Keycode key)
+		{
+			Ui.HandleKeyPress(new KeyInput { Event = KeyInputEvent.Down, Key = key });
+			Ui.HandleKeyPress(new KeyInput { Event = KeyInputEvent.Up, Key = key });
 		}
 
 		ButtonWidget ButtonOnScreen(int index)
