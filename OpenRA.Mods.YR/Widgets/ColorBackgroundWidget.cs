@@ -16,9 +16,9 @@ using OpenRA.Widgets;
 namespace OpenRA.Mods.YR.Widgets
 {
 	/// <summary>
-	/// A background of one colour, as a compact screen's sheet and the game menu's veil are (D-299). It fills its bounds
-	/// with one quad, where the engine would tile a panel's art across them, and as a background does, it takes the
-	/// mouse inside them, so that nothing behind it answers.
+	/// A background of one colour, as a compact screen's sheet (D-299) and the game menu's veil (D-298) are. It fills
+	/// its bounds with one quad, where the engine would tile a panel's art across them, and as a background does, it
+	/// takes the mouse inside them, so that nothing behind it answers.
 	/// </summary>
 	public class ColorBackgroundWidget : Widget
 	{
