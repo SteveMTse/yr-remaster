@@ -126,7 +126,6 @@ def test_game_args(tmp_path: pathlib.Path) -> None:
         *rt.game_args(support),
         "Game.Platform=Metal",
         "Graphics.WindowedSize=1600,1000",
-        "Debug.PerfText=False",
         "Debug.ReproducibleCosmetics=True",
         "Sound.Mute=True",
     ]

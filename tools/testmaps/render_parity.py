@@ -318,7 +318,6 @@ def game_args(support: pathlib.Path, renderer: str) -> list[str]:
         f"Game.Platform={renderer}",
         # A fixed window size, so that every run's screenshots have the same size.
         f"Graphics.WindowedSize={WINDOW_SIZE}",
-        "Debug.PerfText=False",
         "Debug.ReproducibleCosmetics=True",
         "Sound.Mute=True",
     ]

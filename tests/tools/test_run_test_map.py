@@ -99,6 +99,7 @@ def test_launch_args_is_the_exact_command_line(tmp_path: pathlib.Path) -> None:
         "Graphics.VSync=False",
         "Graphics.Mode=Windowed",
         "Game.ViewportEdgeScroll=False",
+        "Debug.PerfText=False",
         f"Launch.Map={MAP}",
     ]
 

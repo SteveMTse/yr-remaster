@@ -189,6 +189,8 @@ def game_args(support: pathlib.Path) -> list[str]:
         "Graphics.Mode=Windowed",
         # Edge scrolling would drag the view as soon as the window opens under the mouse.
         "Game.ViewportEdgeScroll=False",
+        # The perf text, which a support folder's settings may turn on, would cover the foot of every picture.
+        "Debug.PerfText=False",
     ]
 
 
@@ -201,9 +203,14 @@ def app_args(map_name: str) -> list[str]:
     """The launcher arguments of a packaged app's run of map_name.
 
     The app names its own mod and finds its support folder in the home folder, as for a new account. The
-    window keeps the game off the rest of the screen, as in game_args.
+    window keeps the game off the rest of the screen, and the perf text off its pictures, as in game_args.
     """
-    return ["Graphics.Mode=Windowed", "Game.ViewportEdgeScroll=False", f"Launch.Map={map_name}"]
+    return [
+        "Graphics.Mode=Windowed",
+        "Game.ViewportEdgeScroll=False",
+        "Debug.PerfText=False",
+        f"Launch.Map={map_name}",
+    ]
 
 
 # The input settings that the iOS host gives at every launch (platform/ios/YRHost/Program.cs), which the
