@@ -113,7 +113,7 @@ namespace OpenRA.Mods.YR.Widgets
 
 		/// <summary>The bounds that the engine would give the widget as it made it in <paramref name="window"/>, inside
 		/// a parent of size <paramref name="parent"/> (Widget.Initialize).</summary>
-		static WidgetBounds Evaluate(Widget widget, WindowLayout window, Size parent)
+		public static WidgetBounds Evaluate(Widget widget, WindowLayout window, Size parent)
 		{
 			var substitutions = new Dictionary<string, int>
 			{
