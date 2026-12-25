@@ -1,4 +1,4 @@
-# The iOS layouts that Wenbo picked (M13f)
+# The iOS layouts that Wenbo picked (M13f, M13g2)
 
 After M13c, Wenbo asked for a battlefield and menus that fit a phone the way recent phone games do, on iOS and
 iPadOS. A Design canvas drew three in-game layouts and two main menus on the iPhone, the iPad and the open and
@@ -274,6 +274,96 @@ save while the menu waits behind it: Continue then leaves the list, and the entr
 (`PreviewMenuLayout.ChosenAfterRemoval`). Its button reads the save again before it loads, and a save that took
 the autosave's name shows its own map on the card first.
 
+## M13g2: the closed Duo's groups, the flat HUD, the menu's base
+
+On 25 December Wenbo picked four options for M13g (`flat-panels.md` has the panels' two, M13g1's). M13g2 builds the
+other two, the closed Duo's groups folded (3A) and a lively base in the menu (2B), and finishes the work they touch:
+the touch HUD's buttons that still take each side's art, red on the Soviets' side, and the controls in the iPhone's
+sheets that are smaller than a finger.
+
+### The closed Duo's groups (D-300)
+
+The strip of ten groups crosses the closed Duo's battlefield below its credits. There a **Groups button** takes its
+place, in the top row 8 points right of the minimap, 44 high: a grid icon, the word "Groups", a badge with the number
+of groups that hold units, and a chevron, down while the groups are folded and up while they are open, when the
+button is amber with dark ink as the boards draw it. A tap on it opens the **pad** 6 points below it: two rows of five
+keys 44 square and 6 apart, 1 to 5 above 6 to 0 as on a keyboard, in a dark frame 8 points wide. A key whose group
+holds units has an amber border, its number in white and the count of its units in amber below; an empty key is
+dimmer. A line below the pad says what a key does.
+
+- **A tap on a key** selects its group, as the key 1 to 0 does, and folds the pad. If its group is already the
+  selection, the tap shows it too, centring the view on it: the strip's double tap, which a pad that folds after each
+  pick can't take, becomes a second tap.
+- **A hold on a key** makes the selection that group, as the strip's hold does, and folds the pad.
+- **The Groups button again** folds the pad without a pick. A tap on the world leaves it open, as the "more"
+  commands stay open (`FlyoutLogic`): closing it would take that tap from the world.
+- **The support powers** and their timers stand at the left edge below the credits, where the strip was below them
+  before: four of them fit above the build bar there, where below the strip the fourth met it. On the other touch
+  screens they stay below the strip. Their places are the chrome's on every screen, so the touch controls' trait no
+  longer moves them below the strip, which its sums have done since M13f1.
+
+The other touch screens keep the strip, and a Duo that opens or folds swaps the strip and the button at its relayout,
+with the pad folded. One logic keeps both, as both are the same ten groups.
+
+*Rejected:* the pad's keys in one row of ten, which is as wide as the strip it replaces; folding at a tap on the
+world (above); **3B**, the groups in use in the top row with a "+", which Wenbo didn't pick.
+
+### The touch HUD's flat buttons (D-301)
+
+The production tabs and the button that shows the chosen one, sell, repair, the command column, the "more" row and
+the stances, the hold's ring of four, and the credits' and power's icons draw ra2's sidebar art, each side's own. They
+take the flat look of main menu 2 and the panels instead:
+
+- **The frames** come from the flat chrome, in a collection of their own, `hud-button`: the panels' buttons' dark fill
+  and border for its normal states, and amber with no border for its highlighted ones, a chosen tab, an active command
+  or stance and the button that shows the chosen tab, as the boards draw them. The panels keep their navy chosen row
+  with its amber bar, which a button too small for a bar couldn't show.
+- **The icons** are line icons drawn in code, as main menu 2's are (`MenuIcons`), from a widget that is an image to
+  the engine's logic, `LineIcon`. The engine names each image by its state: a tab's `infantry`, `infantry-disabled`
+  and `infantry-alert` while something is ready, `sell` and `sell-active`, `power-normal` and `power-critical`. The
+  name's stem picks the icon, and the name's suffix with its button's state picks the ink: dark on amber, grey when
+  disabled, amber when something waits or power runs short, light otherwise. The engine's logic stays as it is.
+- **Each icon** is a few strokes in a box 24 units square: a house for buildings, a shield and wall for defences, a
+  figure for infantry, a tank, an aircraft, a ship, a coin for sell, a wrench for repair; deploy, stop, guard,
+  attack-move, force-move, force-attack, scatter and queued orders; the four stances; a coin and a bolt for the credits
+  and power.
+
+The Mac's sidebar keeps ra2's art, each side's own. The cameos on the build bar's cards are the units' own pictures.
+
+*Rejected:* the Allies' art for every side, which isn't red but is a bevelled sidebar's art in a flat HUD; ra2's icons
+tinted, which are drawn for their frames' bevels.
+
+### The menu's base (D-302, engine patch 0138)
+
+Main menu 2's preview is a window onto the menu's map, upstream ra2's Blank, an empty field. yr gets a map of its own,
+`maps/menu/base`, on the same ground with the chrono-miner test map's two ore fields: a small Allied base by one of
+them, its construction yard, power plants, barracks, refinery and war factory, the refinery's Chrono Miner at work,
+three Grizzly tanks and a squad of GIs on patrol, and an allied patrol of another colour passing at the edge, as board
+2B drew it. The map's script sends the patrols round their loops; the miner works by itself. No side fights: the
+players are allies, as a menu runs for as long as the player leaves it open.
+
+- **The view** centres on the map's waypoint `MenuFocus`, at the base's middle, so that it stands at the middle of
+  the preview, which lies right of the screen's middle: main menu 2's logic centres it as the menu opens and at each
+  relayout. The map's own view would put the base half behind the list.
+- **The map is chosen** by engine patch 0138. The engine picks a shellmap at random among the maps it can show, and
+  yr shows ra2's maps (`SupportsMapsFrom: ra2`), Blank among them. With the patch the engine chooses among the
+  shellmaps made for the running mod (their `RequiresMod`) where there are any, so yr shows its own and ra2 keeps
+  Blank.
+- **Both apps** carry it: `game-data.sh` copies the mod's maps but the test maps.
+
+*Rejected:* editing ra2's Blank, which is upstream's, and which ra2 needs as its shellmap; listing ra2's maps one by
+one (the manifest takes folders of maps); a world trait that builds the base on Blank, a map written in code that the
+map editor and the lint wouldn't see; a load screen that picks the map, which needs the engine's internal
+`StartGame`.
+
+### Touch targets in the sheets
+
+PLAN's M13 asks for touch targets of at least 44 points on an iPhone. M13g1's sheets made their bars and feet that
+high; the controls inside some panels kept common's sizes. On a compact screen these grow to 44 points, by a compact
+term in their sums as the sheets' others have: the replays' filters and the buttons that manage replays, the missions'
+difficulty and speed, the missions' tabs, the music player's checkboxes and slider, and a dropdown's rows. What stands
+below them moves down, and the list above them gives up the room.
+
 ## Interfaces
 
 ```csharp
@@ -350,6 +440,33 @@ class ResumableGame
 	public static WaitingGame FindWaitingGame(InterruptedGame files, Func<string, MapPreview> availableMap);   // tested
 	public static void Resume(WaitingGame game);
 }
+
+// M13g2. Engine patch 0138 (D-302): a mod shows a shellmap of its own
+class MapPreview { public string RequiresMod { get; } }   // map.yaml's RequiresMod
+class Game { static string ChooseShellmap(); }             // among the running mod's own shellmaps, where it has any
+
+// The strip of groups, or on the closed Duo the Groups button and its pad (D-300)
+class ControlGroupStripLogic : ChromeLogic, INotifyRelayout
+{
+	public static bool FoldsGroups(int width, int height);          // compact and narrow: the closed Duo
+	public static int GroupsInUse(IReadOnlyList<int> unitCounts);
+	public static bool ShowsGroup(IReadOnlyCollection<uint> selection, IReadOnlyCollection<uint> group);   // a second tap
+}
+class ControlGroupButtonWidget : ButtonWidget   // + GetUnitCount, ShowsCount: a pad's key draws its units' count
+
+// The HUD's flat buttons (D-301)
+enum IconInk { Light, Dark, Grey, Amber }
+class LineIconWidget : ImageWidget              // draws MenuIcons by its image name, in its button's state's ink
+{
+	public static MenuIcon IconOf(string imageName);                                 // by the name's stem
+	public static IconInk InkOf(string imageName, bool highlighted, bool disabled);
+}
+enum MenuIcon { ..., Building, Defence, Infantry, Vehicle, Aircraft, Ship, Sell, Repair, Deploy, Stop, Guard,
+	AttackMove, ForceMove, ForceAttack, Scatter, QueueOrders, AttackAnything, Defend, ReturnFire, HoldFire, Cash, Bolt,
+	ChevronDown, ChevronUp }
+
+// The menu's base (D-302): where the view's centre stands so that the map's focus shows at the preview's middle
+static class PreviewMenuLayout { public static int2 ViewOffset(Rectangle preview, Size screen); }
 ```
 
 ## Tests
@@ -405,3 +522,25 @@ M13f2's:
 - **The device tests:** `SkirmishTests` places by a tap on the ground and the check mark; `KeyboardTests` and
   `ListTests` open the lobby through the menu, Skirmish and then Set up; `LifecycleTests` continues the game
   from the menu after the app's end.
+
+M13g2's:
+
+- **NUnit:** the closed Duo's test of a screen, the groups in use and the second tap's test; each image name that the
+  chrome and the engine's logic give the HUD's icons, mapped to its icon and its ink in each state of its button; the
+  view's offset for the preview at each screen; the touch HUD's chrome at each touch screen (`TouchHudChromeTest`):
+  the pad's keys in two rows of five, 44 square, inside the screen below the Groups button and clear of the menu and
+  the commands, the strip's row on the other screens, the support powers below the credits on the closed Duo and below
+  the strip elsewhere, every button 44 points or more on a compact screen, and no icon or frame of the HUD taking a
+  side's art; every control that a finger uses inside the sheets 44 points high on a compact screen
+  (`PanelSheetChromeTest`).
+- **pytest:** the flat chrome's new pieces in the palette's colours; the menu's map and its test twin with the same
+  ground, players and actors.
+- **A drawn test map, `menu-base`,** the menu's map's twin, which shows the menu over its world as `preview-menu`
+  does, in the Mac's own window and at the four screens' sizes: the base at the preview's middle, the patrols that
+  have left their first places and the miner that has brought ore home, which its script checks. The real menu, on the
+  Mac and in the device tests' pictures, shows the map that the engine chose.
+- **`touch-hud` and `touch-hud-regular`** at the three sizes, with new steps on the closed Duo: the Groups button opens
+  the pad, a hold on a key puts the selection in it, a tap on the key selects it and folds the pad, and a tap on the
+  button folds it without a pick.
+- **The device tests** on Wenbo's iPhone and iPad, and the frame rate and memory measured again with
+  `PerformanceTests`.
