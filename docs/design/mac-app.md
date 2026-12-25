@@ -89,6 +89,32 @@ keeps the last three in a folder for each version, because a save plays the game
 again and needs the rules it was made with. An app with a new VERSION therefore starts with
 empty lists, and the older files stay where they are.
 
+## Text input
+
+SDL 2 takes text from the start of its video on a desktop, with its caret at the window's top-left corner. On
+the second MacBook macOS brought up its input method's UI there whenever the window became key, and, with that
+corner touching another display, the game and another app took the front in turn several times a second, and the
+pointer flickered (D-262); on this Mac a watcher saw no window of that UI. So on a Mac the game takes text only
+while it has the keyboard and a widget has the keyboard's focus, a text field or the hotkey entry while it waits
+for a key, in the app and in the development build alike:
+
+- the Metal graphics API stops SDL's text after SDL starts and before it makes the window;
+- `MetalPlatform.CreateWindow` returns a `DesktopWindow` around the engine's window. After each frame's input it
+  asks `FocusedFieldText` whether the window has the keyboard and the widget that has its focus shows. If so, it
+  starts SDL's text and then places SDL's caret on that widget's bounds, in the window's points, when the focus
+  moves to it, when it moves, and when the window takes the keyboard back; if not, it stops the text. With the
+  text stopped while the window is away, SDL starts none of its own as the window comes back, which it would
+  place at the corner. A window that loses the keyboard and takes it back within one frame's input still has it
+  at the frame's end, so `DesktopWindow` watches SDL's focus events as SDL queues them and has the text started
+  again with the field's place after one; it does the same after a new UI scale, which moves a field's place in
+  points;
+- the lobby's chat field, a skirmish's as well as a server's, takes the focus as the lobby opens, so the lobby
+  takes text from then on, with SDL's caret on the field.
+
+The iPhone and iPad keep their own rule, which raises the keyboard only for a field that a finger or a key gave
+the focus ([touch-input.md](touch-input.md)); both windows derive from `SdlWindowWrapper`, which passes every
+other member to the engine's window. The OpenGL fallback keeps SDL's text on from the start.
+
 ## How it finds the game's files
 
 When the original archives are missing from the content folder ([yr-mod.md](yr-mod.md)), the
@@ -138,6 +164,10 @@ there for a whole one, so a file that isn't must not have its name.
 | An installation fails, on a full disk for example | The engine deletes what that installation had copied, and offers to try again. |
 | The game stops with an error | The launcher offers the account's `OpenRA/Logs`, where `exception-….log` has the reason. |
 | The development build runs beside the app | The engine tells them apart by their versions. |
+| The game loses the keyboard while a field has the focus | The text stops, and starts again with the field's place once the game has the keyboard back. |
+| The game loses the keyboard and takes it back within one frame, as during a long load | SDL starts the text anew with its caret at the window's corner; the window sees SDL's focus event as it is queued and places the caret on the field again at the frame's end. |
+| The UI's scale changes while a field has the focus | The caret's place is set again, in the window's new points. |
+| The focused field is hidden with its parent, or moves | The text stops while the field is hidden, and follows it when it moves. |
 
 ## Playing test maps in the app
 
@@ -179,6 +209,40 @@ nor the installer's buttons, which M11a's rehearsal clicked with stand-ins for t
 Its account shares this one's user and permissions, so a content folder that another account
 can't read would pass here; "Edge cases" says what the installer does then.
 
+## The disk image for his other Macs
+
+`platform/macos/make-dmg.sh APP CONTENT DMG` brings the game to Wenbo's other Macs with its files (D-249). The
+image holds the app, a link to `/Applications` to drag it onto, `Game Files` with the account's `yr` and `yr-hd`
+content, `Install Game Files.command` and `Read Me.txt`. It is compressed (`ULFO`), its volume is named after the
+app, and its file system is HFS+, not hdiutil's default APFS, whose features a read-only image has no use for.
+
+- **Signatures.** The .NET libraries in `MacOS/arm64/` keep their signatures in extended attributes, and a copy
+  that leaves those out makes the app "not signed at all". The script copies with `ditto`, checks the app's
+  signature before it starts, and attaches the new image read-only to check its copy too, and the installer's
+  mode.
+- **Only a checked image takes DMG's name.** The image is made and checked in a folder of the run's own beside
+  DMG, on the same volume, which the run names as it starts. The stage it is made from, a copy of the game's
+  files, is in that folder too, never in the system's temporary folder. The image moves to DMG's name by
+  `mv -n` once it has passed, which leaves alone an image that another run put there first. A run that fails or
+  is stopped by a signal removes its folder, after the command at hand has finished; one that a kill or a power
+  cut ends leaves only that folder, with the image still attached if it was being checked (hidden from the
+  Finder; `hdiutil info` lists it). Detaching is tried three times, then forced; if the volume stays attached,
+  the run says where and keeps its folder.
+- **Disk images.** `hdiutil` attaches the image to check it, so the script runs only on a Mac whose disk images
+  work. The finished image is an ordinary file to copy. On macOS 27, hdiutil warns that its verbs are deprecated
+  in favour of `diskutil image`; they still work, and the script keeps them (D-249).
+- **The installer** copies `Game Files/yr` and `yr-hd` into the content folder of the account that opens it,
+  through a copy beside the target that is renamed when whole. A copy that matches is left as it is, a Finder's
+  `.DS_Store` aside; one that differs is kept beside it under a dated name, which it prints, to delete once the
+  game runs well; and one that a run cut off is started afresh. A failed or interrupted copy leaves the earlier
+  one in place, also when a signal comes between its two renames. It changes nothing while that account's game
+  runs, while another run is at work, or when it is opened away from the image's `Game Files`. Its lock is a
+  link to the holding run's process id, made in one step; a lock whose run is gone, killed or with its process
+  id now another program's, is taken over.
+- **Gatekeeper.** The app is ad hoc signed and not notarized. Copied from an image that came by AirDrop or a
+  download, it carries the quarantine flag, and macOS opens it only after "Open Anyway" in Privacy & Security;
+  nothing in the image takes the flag away. That path is untried (M11d's known gaps).
+
 ## Alternatives rejected
 
 - **The Mod SDK's `packaging/macos/buildpackage.sh`,** which the plan names (D-242).
@@ -191,6 +255,8 @@ can't read would pass here; "Edge cases" says what the installer does then.
   stop the app.
 - **The original archives inside the app.** The importer and the development build need them
   in the content folder anyway.
+- **An image for any Mac, a package installer, or an installer that takes the quarantine flag away**
+  (D-249).
 
 ## Tests
 
@@ -208,6 +274,23 @@ can't read would pass here; "Edge cases" says what the installer does then.
   agree with the two classes, and the prompt with the engine's buttons.
 - `tests/tools/test_precommit_hook.py` covers that neither an app nor an archive of one is
   added or committed.
+- `FocusedFieldTextTest` covers when a Mac's window takes text: no focus, a field given it with no press, a
+  field that keeps it, loses it, hides, shows again or moves, a field in a panel and a panel that moves, the focus
+  moving to another field, the window losing the keyboard and taking it back, with a field, without one and with a
+  hidden one, and the text taken again, within one frame, with no field and while the window is away.
+  `SdlWindowWrapperTest` covers a field's bounds in points with no UI scale, at larger ones, also where a float's
+  ratio would miss a point, and with parts of a point. `DesktopWindowTest` covers which of SDL's events have the
+  text taken again. The calls to SDL and their order have no case: the comments in `DesktopWindow` and
+  `TouchWindow` say why each platform's order is what it is.
+- `tests/tools/test_make_dmg.py` runs the disk image's maker and installer through `/bin/bash`, with stand-ins
+  for `ditto`, `codesign`, `hdiutil`, `pgrep`, `mv` and `sleep`, so that CI runs them too. For the maker: the
+  image's contents and volume name, an account without the HD art, each refusal, each check and step of `hdiutil`
+  that fails, its messages, a volume busy for a moment, until forced, or for good, a signal, a kill, after which
+  the game's files are only beside the image, and an image that another run put at DMG first. For the installer:
+  a fresh account, a matching copy, one with a `.DS_Store`, a differing one, a link to nothing and a half-done
+  copy, a copy that fails or that a signal cuts off, also between its two renames, the game running, a lock held
+  by a running installer, one whose run is gone, a stale lock that another run takes first or lets go of, and no
+  `Game Files` beside it. The real tools ran on the second MacBook ([M11d's report](../reports/M11d.md)).
 
 CI runs on Linux, which has neither the compiler for a Mac nor `codesign`. There
 `test_package_app.py` runs only its checks of the arguments and of `mod.config`,

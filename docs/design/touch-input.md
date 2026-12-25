@@ -91,9 +91,10 @@ sealed class TouchGestures
 
 ## The touch window
 
-On iOS `MetalPlatform.CreateWindow` returns a `TouchWindow` around the engine's window; elsewhere it
-returns the engine's window as before, so the Mac never meets the recognizer. The window forwards every
-member to the engine's but `PumpInput`.
+On iOS `MetalPlatform.CreateWindow` returns a `TouchWindow` around the engine's window; on a Mac it returns a
+`DesktopWindow`, which takes text only for the widget that has the keyboard's focus ([mac-app.md](mac-app.md),
+"Text input"), so the Mac never meets the recognizer. Both derive from `SdlWindowWrapper`, which forwards every
+member to the engine's window but `PumpInput`.
 
 SDL's queue can't be read for the fingers alone: the engine pumps it too, after the window, and throws away
 every event that it doesn't know, fingers included. So the window adds an event watch, which SDL calls for
@@ -133,8 +134,9 @@ only while SDL takes text. Any other press lowers the keyboard, and so does the 
 the keyboard checks once a frame. A field that the layout hides with its parent keeps the focus, as a compact
 screen's lobby hides its chat: it raises nothing, and the keyboard goes down once its field no longer shows, as
 when a foldable iPhone closes over the lobby's chat (M13c2). The engine's focus is never changed, so a field
-keeps it as on the Mac; but iOS gives text only while SDL takes it, so an iPad's hardware keyboard types into a
-field that took the focus by itself only once it has been tapped.
+keeps it as on the Mac. A Mac takes text for a field that took the focus by itself (D-262); iOS gives text only
+while SDL takes it, which the keyboard starts only for a tap or a key, so an iPad's hardware keyboard types into
+such a field only once it has been tapped.
 
 ## The hold and the ring
 

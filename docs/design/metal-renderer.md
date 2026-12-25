@@ -67,7 +67,8 @@ The GL code moves into an internal `OpenGLGraphicsApi`, with three small changes
 the patch's header lists: a macOS hint set earlier, two getters without a lock, and the
 context taking the window's SDL handle. `Initialize()` runs
 where the GL probe ran, after Windows' `SetProcessDPIAware()`, so the order of window
-creation is exactly upstream's. `DefaultPlatform` gains
+creation is exactly upstream's. On a Mac, Metal's `SetWindowAttributes` stops the text that
+SDL takes from its start (D-262). `DefaultPlatform` gains
 `public static IPlatformWindow CreateSdl2Window(…, ISdl2GraphicsApi graphicsApi)`, and
 its existing `CreateWindow` passes an `OpenGLGraphicsApi`. `Sdl2PlatformWindow`
 and `ThreadAffine` stay internal. The Default platform creates the same context as
