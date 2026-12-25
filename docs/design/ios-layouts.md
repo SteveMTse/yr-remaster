@@ -325,10 +325,10 @@ take the flat look of main menu 2 and the panels instead:
   and `infantry-alert` while something is ready, `sell` and `sell-active`, `power-normal` and `power-critical`. The
   name's stem picks the icon, and the name's suffix with its button's state picks the ink: dark on amber, grey when
   disabled, amber when something waits or power runs short, light otherwise. The engine's logic stays as it is.
-- **Each icon** is a few strokes in a box 24 units square: a house for buildings, a shield and wall for defences, a
-  figure for infantry, a tank, an aircraft, a ship, a coin for sell, a wrench for repair; deploy, stop, guard,
-  attack-move, force-move, force-attack, scatter and queued orders; the four stances; a coin and a bolt for the credits
-  and power.
+- **Each icon** is a few strokes in a box 24 units square: a house for buildings, a wall with battlements and a gate
+  for defences, a figure for infantry, a tank, an aircraft, a ship, a dollar sign for sell, a wrench for repair;
+  deploy, stop, guard, attack-move, force-move, force-attack, scatter and queued orders; the four stances; a dollar
+  sign and a bolt for the credits and power.
 
 The Mac's sidebar keeps ra2's art, each side's own. The cameos on the build bar's cards are the units' own pictures.
 
@@ -462,7 +462,7 @@ class ResumableGame
 }
 
 // M13g2. Engine patch 0138 (D-302): a mod shows a shellmap of its own
-class MapPreview { public string RequiresMod { get; } }   // map.yaml's RequiresMod
+class MapPreview { public string RequiresMod { get; } }   // map.yaml's RequiresMod, or a remote map's game_mod
 class Game { static string ChooseShellmap(); }             // among the running mod's own shellmaps, where it has any
 
 // The strip of groups, or on the closed Duo the Groups button and its pad (D-300). Logic args: Spacing, the strip's
@@ -473,6 +473,15 @@ class ControlGroupStripLogic : ChromeLogic, INotifyRelayout
 	public static int GroupsInUse(IReadOnlyList<int> unitCounts);
 	public static bool ShowsGroup(IReadOnlyCollection<uint> selection, IReadOnlyCollection<uint> group);   // a second tap
 	public static int2 PadPlace(int group, Size key, int gap);      // rows of five from the top left
+}
+class GroupPad                                  // whether the pad is open, closed by a pick or a new screen class
+{
+	public GroupPad(bool foldsGroups);
+	public bool FoldsGroups { get; }
+	public bool IsOpen { get; }
+	public void Toggle();                       // the Groups button
+	public void Close();                        // a pick, or another flyout opening
+	public void Relayout(bool foldsGroups);     // a Duo that opens or closes swaps strip and button, the pad closed
 }
 static class CompactScreen { public const int NarrowWidth = 700; }   // D-287's narrow screens
 class ControlGroupButtonWidget : ButtonWidget   // + GetUnitCount, ShowsCount: a pad's key draws its units' count
@@ -565,13 +574,14 @@ M13f2's:
 
 M13g2's:
 
-- **NUnit:** the closed Duo's test of a screen, the groups in use and the second tap's test; each image name that the
+- **NUnit:** the closed Duo's test of a screen, the groups in use and the second tap's test; the pad opened and
+  closed by the button, a pick and the Duo opening or closing (`GroupPadTest`); each image name that the
   chrome and the engine's logic give the HUD's icons, mapped to its icon and its ink in each state of its button; the
   view's offset for the preview at each screen; the touch HUD's chrome at each touch screen (`TouchHudChromeTest`):
   the pad's keys in two rows of five, 44 square, inside the screen below the Groups button and clear of the menu and
   the commands, the strip's row on the other screens, the support powers below the credits on the closed Duo and below
-  the strip elsewhere, every button 44 points or more on a compact screen, and no icon or frame of the HUD taking a
-  side's art; every control that a finger uses inside the sheets 44 points high on a compact screen and apart from
+  the strip elsewhere, every button 44 points or more on a compact screen, no part of a button that takes its taps,
+  and no icon or frame of the HUD taking a side's art; every control that a finger uses inside the sheets 44 points high on a compact screen and apart from
   the others and from the lists (`PanelSheetChromeTest`); each row of the lobby's lists and of a dropdown's list as
   high, its controls with it, inside its height, apart, and left of its list's scroll bar, and common's on the other
   screens (`ListRowsChromeTest`); a touch checkbox's box and a touch slider's thumb where they draw them; the settings'
@@ -586,9 +596,10 @@ M13g2's:
   at 44 points, a dropdown's rows, the settings' tabs in their column, and the iPad's dialogs as they were. The lobby
   can't be drawn there, as a skirmish's lobby would end the map's own game; its tests lay it out.
 - **`touch-hud` and `touch-hud-regular`** at the three sizes, and a drawn test map of the closed Duo's groups,
-  `touch-groups`: the Groups button opens the pad, a hold on a key puts the selection in it, a tap on the key selects
-  it and folds the pad, a second tap on it shows the group, the button folds the pad without a pick, and the "more"
-  commands fold it as it folds them.
+  `touch-groups`: the Groups button opens the pad, as a tap on its badge of the groups in use does, a hold on a key
+  puts the selection in it, a tap on the key selects it and folds the pad, a second tap on it shows the group, the
+  button folds the pad without a pick, and the "more" commands fold it as it folds them.
 - **The device tests** on Wenbo's iPhone and iPad, and the frame rate and memory measured again with
-  `PerformanceTests`. `KeyboardTests` and `ListTests` tap the lobby's first row and the faction list by the rows'
+  `PerformanceTests`. On a closed Duo, `TouchTests` plays the groups' steps on the pad, which the Groups button opens,
+  and holds the Groups button where the strip's fold button is held elsewhere. `KeyboardTests` and `ListTests` tap the lobby's first row and the faction list by the rows'
   height, 44 points on an iPhone.
