@@ -511,6 +511,12 @@ parser, and our tools stay dependency-free.
   out and reported. A row may name another `section` and the one `actor` that takes the list, as
   `[CrateRules] UnitCrateType` is what a mission's `crate.unit` gives (D-213). Where that says `none`,
   the original draws a unit, and ours gives the one of our own rules.
+- **The skirmish crate** (`[[general]]`, `[[flagged_types]]`, D-413, `design/original-mechanics.md`):
+  each `[Powerups]` entry gives its share to the crate's action for it, `Money`'s its sum as well, and
+  `[CrateRules]` the reach of the gifts around the crate and the crate spawner's least and most crates
+  and how soon one comes back. A `[[flagged_types]]` row gives a trait the list of our actors for the
+  types of a list whose sections set a flag, in the list's order: the vehicles a crate may give are those
+  marked `CrateGoodie`. A flagged type we have no actor for is left out and reported.
 - **Speeds over land** (`[[land_speed]]`, D-145): each land type's section gives a percentage for every
   kind of movement, and a row gives one kind's to our locomotors, for the terrain types they list. One
   that the original closes, with 0, keeps our speed.
@@ -543,6 +549,7 @@ then.
 | multiple of the build time (`BuildTimeMultiplier`) | percentage of the cost | × 60, rounded half up | the engine's 60 is a factor of one |
 | build time of further factories (`MultipleFactory`) | percentages | its powers, for one to seven factories | the share compounds (ModEnc), and the engine's queue takes a list |
 | low power's penalty and pace bounds (`LowPowerPenaltyModifier`, `Min…`/`MaxLowPowerProductionSpeed`) | integer percent | as percentages above | one player trait applies the original's rule to every queue (D-411) |
+| crate entry (`[Powerups] Money`) | share, and a sum | the first of its comma-separated fields, and the fourth, each a whole number of 0 or more; three or four fields, else refused | the entry lists share, animation, water and an optional value (ModEnc) |
 | fraction (`UnitsCostBonus`) | integer percent | as percentages above | a plain decimal is a fraction |
 | string-table label (`UIName`) | Fluent key | the string import's key for the label | "Fluent keys" above |
 | boolean (`Occupier`) | cargo type | true → `Occupier`, else `Infantry` | a passenger has one cargo type; garrisons take only `Occupier` |

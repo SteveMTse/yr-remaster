@@ -100,6 +100,7 @@ _GENERAL_ROW_KEYS = frozenset({"ini", "trait", "field", "conversion"})
 _GENERAL_ROW_OPTIONAL = frozenset({"with_trait", "without_trait", "section", "actor"})
 _GENERAL_TYPES_ROW_KEYS = frozenset({"keys", "trait", "field"})
 _GENERAL_TYPES_ROW_OPTIONAL = frozenset({"counts", "having", "section", "actor"})
+_FLAGGED_TYPES_ROW_KEYS = frozenset({"ini", "list", "actor", "trait", "field"})
 # How a `[[general]]` row that names an actor asks for every instance of a trait.
 _EVERY_INSTANCE = "@*"
 _CREW_ROW_KEYS = frozenset({"ini", "actors"})
@@ -461,6 +462,20 @@ class GeneralTypesRow:
 
 
 @dataclass(frozen=True)
+class FlaggedTypesRow:
+    """An actor field that names actors: ours for every type of `list` whose section sets the flag `ini`,
+    which reads as false where a section leaves it out (D-413). The one actor `actor` takes them as `field` of
+    `trait`: which vehicles a crate may give. A flagged type we have no actor for is left out and reported.
+    """
+
+    ini: str
+    list: str
+    actor: str
+    trait: str
+    field: str
+
+
+@dataclass(frozen=True)
 class CrewRow:
     """Who leaves a building that is sold or falls, from a key of `[General]` that names one type (D-214).
 
@@ -634,6 +649,7 @@ class Mapping:
     flag_inherit_rows: tuple[FlagInheritRow, ...] = ()
     general_rows: tuple[GeneralRow, ...] = ()
     general_types_rows: tuple[GeneralTypesRow, ...] = ()
+    flagged_types_rows: tuple[FlaggedTypesRow, ...] = ()
     crew_rows: tuple[CrewRow, ...] = ()
     land_speed_rows: tuple[LandSpeedRow, ...] = ()
     general_weapon_rows: tuple[GeneralWeaponRow, ...] = ()
@@ -1123,6 +1139,20 @@ def _general_types_rows(data: dict[str, object]) -> tuple[GeneralTypesRow, ...]:
     return tuple(rows)
 
 
+def _flagged_types_rows(data: dict[str, object], known_lists: set[str]) -> tuple[FlaggedTypesRow, ...]:
+    """Read the [[flagged_types]] table out of the mapping table."""
+    return tuple(
+        FlaggedTypesRow(
+            ini=_text(entry, "ini", where),
+            list=_known_list(_text(entry, "list", where), known_lists, where),
+            actor=_text(entry, "actor", where),
+            trait=_text(entry, "trait", where),
+            field=_text(entry, "field", where),
+        )
+        for where, entry in _entries(data, "flagged_types", _FLAGGED_TYPES_ROW_KEYS)
+    )
+
+
 def _crew_rows(data: dict[str, object]) -> tuple[CrewRow, ...]:
     """Read the [[crew]] table out of the mapping table."""
     return tuple(
@@ -1261,6 +1291,7 @@ def load_mapping(text: str) -> Mapping:
         "flag_inherit",
         "general",
         "general_types",
+        "flagged_types",
         "crew",
         "land_speed",
         "general_weapon",
@@ -1311,6 +1342,7 @@ def load_mapping(text: str) -> Mapping:
         flag_inherit_rows=_flag_inherit_rows(parsed, known_lists),
         general_rows=_general_rows(parsed),
         general_types_rows=_general_types_rows(parsed),
+        flagged_types_rows=_flagged_types_rows(parsed, known_lists),
         crew_rows=_crew_rows(parsed),
         land_speed_rows=_land_speed_rows(parsed),
         general_weapon_rows=_general_weapon_rows(parsed),
@@ -2769,6 +2801,43 @@ def _import_general_types(
             summary.kept.append(
                 f"[{row.section}] {', '.join(row.keys)}: {whom} {row.trait}, so it sets nothing"
             )
+
+
+def _import_flagged_types(
+    rules: IniFile,
+    mapping: Mapping,
+    actors: dict[str, Node],
+    tree: Tree,
+    summary: ImportSummary,
+    *,
+    traits: _ResolvedTraits,
+) -> None:
+    """Write each `[[flagged_types]]` row's actors, ours for the types of its list whose flag is set, into
+    the field of its actor's trait, in the list's order. A row that flags none of our actors sets nothing, and
+    so does one whose actor lacks the trait; the import says so."""
+    folded = by_folded_name(actors, "actor")
+    for row in mapping.flagged_types_rows:
+        names: list[str] = []
+        for _, type_name in listed_types(rules, (row.list,)):
+            section = rules.section(type_name)
+            flag = None if section is None else section.get(row.ini)
+            if section is None or flag is None:
+                continue
+            summary.use(section, row.ini)
+            if not ini_bool(flag.text, default=False):
+                continue
+            actor_key = folded.get(type_name.casefold())
+            if actor_key is None:
+                summary.kept.append(f"[{type_name}] {row.ini}: no actor of ours, so {row.trait} leaves it")
+                continue
+            names.append(actor_key)
+        trait_node = traits.left(row.actor, actors[row.actor], row.trait) if row.actor in actors else None
+        if not names or trait_node is None:
+            why = "flags none of our actors" if not names else f"{row.actor} has no {row.trait}"
+            summary.kept.append(f"{row.list} {row.ini}: {why}, so {row.field} stays hand-written")
+            continue
+        current = _current(trait_node, row.field)
+        _store(tree, (row.actor, row.trait, row.field), ", ".join(names), current, summary)
 
 
 def _other_crews(
@@ -4730,6 +4799,7 @@ def import_rules(
     _import_drains(rules, mapping, actors, actor_tree, summary)
     _import_general(rules, mapping, actors, actor_tree, summary, traits=traits)
     _import_general_types(rules, mapping, actors, actor_tree, summary, traits=traits)
+    _import_flagged_types(rules, mapping, actors, actor_tree, summary, traits=traits)
     _import_crews(rules, mapping, actors, actor_tree, summary, traits=traits)
     _import_land_speeds(rules, mapping, actors, actor_tree, summary)
     _import_range_bonuses(rules, mapping, actors, actor_tree, summary, traits=traits)

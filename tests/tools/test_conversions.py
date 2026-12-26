@@ -350,6 +350,8 @@ def test_conversions_by_name() -> None:
         "jumpjet_height",
         "occupier_cargo",
         "omni_crush_classes",
+        "powerup_share",
+        "powerup_amount",
     }
 
 

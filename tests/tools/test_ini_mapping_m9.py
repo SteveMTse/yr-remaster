@@ -1,5 +1,5 @@
 """The rows the committed mapping table gives the crates of the later missions
-(docs/design/mission-player.md)."""
+(docs/design/mission-player.md), whose reach the skirmish crate shares (D-413)."""
 
 from __future__ import annotations
 
@@ -29,4 +29,8 @@ def test_each_crate_that_gives_to_all_around_it_reaches_as_far_as_the_original_h
         ("crate.firepower", "GrantConditionAroundCrateAction"),
         ("crate.speed", "GrantConditionAroundCrateAction"),
         ("crate.veteran", "LevelUpAroundCrateAction"),
+        ("crate", "GrantConditionAroundCrateAction@armor"),
+        ("crate", "GrantConditionAroundCrateAction@firepower"),
+        ("crate", "GrantConditionAroundCrateAction@speed"),
+        ("crate", "LevelUpAroundCrateAction@veteran"),
     }

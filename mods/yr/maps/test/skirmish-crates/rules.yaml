@@ -1,0 +1,80 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, skirmish-crates.lua
+	MissionData:
+		Briefing: Regression test for the gifts of the skirmish crate. Runs by itself and writes its results to lua.log.
+
+# The map starts unexplored, so that the reveal case can tell what the crate showed.
+Player:
+	Shroud:
+		ExploredMapCheckboxEnabled: False
+
+# Each test crate is the skirmish crate with every gift but one taken away, so that it gives that one for certain,
+# whatever shares the import writes. The numbers that a case counts on are the map's own.
+^OneGift:
+	GiveCashCrateAction@money:
+		SelectionShares: 0
+	RevealMapCrateAction:
+		SelectionShares: 0
+	GrantConditionAroundCrateAction@armor:
+		SelectionShares: 0
+	GrantConditionAroundCrateAction@firepower:
+		SelectionShares: 0
+	GrantConditionAroundCrateAction@speed:
+		SelectionShares: 0
+	LevelUpAroundCrateAction@veteran:
+		SelectionShares: 0
+	HealActorsCrateAction@healbase:
+		SelectionShares: 0
+	GiveRandomUnitCrateAction@unit:
+		SelectionShares: 0
+	GiveBaseBuilderCrateAction@allied:
+		NoBaseSelectionShares: 0
+	GiveBaseBuilderCrateAction@soviets:
+		NoBaseSelectionShares: 0
+	GiveBaseBuilderCrateAction@yuri:
+		NoBaseSelectionShares: 0
+
+skirmishcrate.money:
+	Inherits: crate
+	Inherits@one: ^OneGift
+	GiveCashCrateAction@money:
+		SelectionShares: 1
+		Amount: 600
+
+skirmishcrate.reveal:
+	Inherits: crate
+	Inherits@one: ^OneGift
+	RevealMapCrateAction:
+		SelectionShares: 1
+
+skirmishcrate.veteran:
+	Inherits: crate
+	Inherits@one: ^OneGift
+	LevelUpAroundCrateAction@veteran:
+		SelectionShares: 1
+		Range: 2c0
+
+skirmishcrate.healbase:
+	Inherits: crate
+	Inherits@one: ^OneGift
+	HealActorsCrateAction@healbase:
+		SelectionShares: 1
+
+# Its one vehicle is a ship, which has no room on dry land, so the crate gives the money it holds at a far smaller share.
+skirmishcrate.shipless:
+	Inherits: crate
+	Inherits@one: ^OneGift
+	GiveCashCrateAction@money:
+		SelectionShares: 1
+		Amount: 600
+	GiveRandomUnitCrateAction@unit:
+		SelectionShares: 1000
+		Units: dest
+
+skirmishcrate.unit:
+	Inherits: crate
+	Inherits@one: ^OneGift
+	GiveRandomUnitCrateAction@unit:
+		SelectionShares: 1
+		Units: mtnk, htnk

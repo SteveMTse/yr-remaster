@@ -1,6 +1,46 @@
-# A crate that gives an MCV to a player without a base gives a Yuri player the side's, as upstream's give the other
-# sides theirs.
+# The skirmish crate gives what the original's does (D-413): one action for each powerup, drawn by the shares that the
+# import writes from [Powerups], which also gives the sum, the reach of the gifts around the crate and the vehicles a
+# crate may hold; the numbers here stand in. Upstream's three sums and its promotion of the finder alone make way for
+# the original's one sum and its promotion of everyone near. What a gift does to whom gets it is upstream's, as for the
+# missions' crates. A crate at sea draws no vehicle, having no shore to put one on.
 crate:
+	-GiveCashCrateAction@500:
+	-GiveCashCrateAction@1000:
+	-GiveCashCrateAction@1500:
+	-LevelUpCrateAction:
+	GiveCashCrateAction@money:
+		Amount: 1000
+		SelectionShares: 10
+		UseCashTick: true
+	RevealMapCrateAction:
+		SelectionShares: 10
+	GrantConditionAroundCrateAction@armor:
+		Condition: crate-damage
+		Range: 2c0
+		SelectionShares: 10
+		Sequence: armor
+	GrantConditionAroundCrateAction@firepower:
+		Condition: crate-firepower
+		Range: 2c0
+		SelectionShares: 10
+		Sequence: fpower
+	GrantConditionAroundCrateAction@speed:
+		Condition: crate-speed
+		Range: 2c0
+		SelectionShares: 10
+		Sequence: speed
+	LevelUpAroundCrateAction@veteran:
+		Levels: 1
+		Range: 2c0
+		SelectionShares: 10
+		Sequence: levelup
+	HealActorsCrateAction@healbase:
+		SelectionShares: 10
+		Sequence: heal
+	GiveRandomUnitCrateAction@unit:
+		SelectionShares: 10
+		Units: mtnk
+	# A player without a base gets the side's MCV, a Yuri player too, as upstream's give the other sides theirs.
 	GiveBaseBuilderCrateAction@yuri:
 		SelectionShares: 0
 		NoBaseSelectionShares: 150
