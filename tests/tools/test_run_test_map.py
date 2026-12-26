@@ -1844,3 +1844,39 @@ def test_running_game_pattern_finds_a_game_of_the_checkout_or_of_an_app(command:
 )
 def test_running_game_pattern_passes_over_the_runner_and_the_apps_launcher(command: str) -> None:
     assert not re.search(rt.RUNNING_GAME_PATTERN, command)
+
+
+# --- map_settings ---------------------------------------------------------------------
+
+
+def test_a_map_without_settings_has_none(tmp_path: pathlib.Path) -> None:
+    (tmp_path / MAP).mkdir()
+    assert rt.map_settings(MAP, tmp_path) == []
+
+
+def test_a_maps_settings_come_one_a_line_without_blank_lines(tmp_path: pathlib.Path) -> None:
+    (tmp_path / MAP).mkdir()
+    (tmp_path / MAP / rt.MAP_SETTINGS_NAME).write_text("Player.Language=zh\n\n  Graphics.UIScale=1.5  \n")
+    assert rt.map_settings(MAP, tmp_path) == ["Player.Language=zh", "Graphics.UIScale=1.5"]
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Launch.Map",
+        "-Player.Language=zh",
+        "Player.Language=zh rm",
+        "Engine.SupportDir=/tmp/x y",
+        "language=zh",
+    ],
+)
+def test_a_maps_settings_refuse_anything_but_a_setting(tmp_path: pathlib.Path, line: str) -> None:
+    (tmp_path / MAP).mkdir()
+    (tmp_path / MAP / rt.MAP_SETTINGS_NAME).write_text(line + "\n")
+    with pytest.raises(ValueError, match=r"no Section\.Field=value setting"):
+        rt.map_settings(MAP, tmp_path)
+
+
+def test_the_chinese_interface_map_runs_in_chinese() -> None:
+    assert "Player.Language=zh" in rt.launch_args("chinese-interface", pathlib.Path("support"))
+    assert "Player.Language=zh" in rt.app_args("chinese-interface")
