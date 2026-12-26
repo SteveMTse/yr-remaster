@@ -43,7 +43,8 @@ arithmetic, so the simulation stays deterministic.
 
 Rejected: setting each queue's flat modifier from the rule at the import (it can't follow the shortage); a trait
 that rewrites every queue's modifier as power changes (the queues' info is shared and read-only); a modifier on each
-build time from the mod side (the engine reads its own modifier in three places and offers no hook).
+build time from the mod side (the engine reads its own modifier in three places and offers no hook). The mission
+houses' unlisted buildings (`UnlistedBuilding`) ask the queue as well.
 
 ModEnc doesn't say which bound wins if a map gives a minimum above the maximum; the trait refuses such rules at load.
 
@@ -54,21 +55,49 @@ The original plays a sound of its own when a unit becomes a veteran and another 
 level-up sound for every rank. `RankSound`, a conditional trait on `^GainsExperience`, plays its sounds to the owner
 when its rank's condition is granted; the importer writes each rank's sound. The engine's `LevelUpNotification` is
 cleared so that a promotion isn't heard twice. A unit that is made with a rank already (a veteran factory's) stays
-silent: its condition is granted before it is in the world, and nothing was promoted.
+silent: its condition is granted before it first comes into the world, and nothing was promoted. A soldier promoted in
+a garrison or a transport is heard at the transport, since a passenger's own position stays where it boarded. A unit
+that gains two ranks at once plays both sounds, as upstream's notification played twice.
+
+## Spies (D-412)
+
+The original lets a spy into a building whose rules say `Spyable`, and what the spy does follows from what the
+building is (ModEnc): a power plant loses its power for a while, a building that stores ore loses half its owner's
+money to the spy's owner, a barracks or war factory makes every soldier or vehicle the spy's owner builds afterwards a
+veteran, a radar resets its owner's map, and a superweapon's charge starts again. Upstream has these effects for the
+Allied and Soviet buildings, and the Yuri side's power plant, barracks, war factory and radar inherit theirs. A check of
+Wenbo's rules (private) found two gaps:
+
+- **The Yuri refinery** stores ore and is spyable, but had no spy effect. It now has the other refineries' theft.
+- **The Yuri side's veterans.** Upstream gives the spied barracks' and war factory's veterancy
+  (`ProducibleWithLevel`) to a list of Allied and Soviet units only. It now sits on the infantry and vehicle templates,
+  so every soldier and vehicle has it, and an import row takes it from a unit whose `Trainable` is off, as the engine
+  would otherwise give such a unit its levels directly.
+
+Shipyards, construction yards, the grinder and the cloning vats aren't spyable in the original either, so they stay as
+they are.
+
+Rejected: the import making buildings spyable from `Spyable` (every spyable building already has its effect; a row
+would only repeat the hand-written list) and a veterancy list per side (it would miss units added later).
 
 ## Interfaces
 
 - `IProductionLowPowerModifier.LowPowerModifier(ProductionQueueInfo)` (engine patch 0139), implemented by
-  `LowPowerProduction`, whose static `Speed` is the rule above.
+  `LowPowerProduction`, whose static `Speed` is the rule above and `BuildTimeModifier` its build time.
 - `RankSound` (conditional trait, `Sounds`).
 - `CheckRandomFactions` (lint pass, static `Check` for its unit tests).
 - Lua: `Player.Sees(cell)`, beside `Player.HasExplored(cell)`, for test maps that tell fog from shroud.
 
 ## Tests
 
-- NUnit: `LowPowerProductionTest` (the rule's shortage, penalty, bounds, rounding and no power at all) and
+- NUnit: `LowPowerProductionTest` (the rule's shortage, penalty, bounds, rounding, no power at all, the build time
+  and the refused rules) and
   `CheckRandomFactionsTest` (nested randoms, cycles, unselectable factions).
 - pytest: the importer's rows for low power and the two rank sounds.
+- pytest: the import row that takes the spied factories' veterancy from an untrainable unit.
+- Test map `spy-effects`: a spy in the Yuri refinery takes half of its owner's money; a Yuri soldier and a Yuri vehicle
+  are rookies before a spy goes into an enemy barracks or war factory and veterans after. Each case fails with its new
+  piece taken out.
 - Test map `skirmish-rules`: the fog stays off once a unit has gone, the superweapons checkbox is ticked, and three
   players short of power build at the rule's pace, at the floor and at the ceiling. A run with fog on fails its fog
   case.

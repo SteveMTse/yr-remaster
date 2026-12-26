@@ -4792,10 +4792,11 @@ deals the Yuri side about one game in ten. Design: `docs/design/original-mechani
 ## D-410 — A sound for each promotion, heard by the owner (2026-12-25, M11i)
 Context: the original plays one sound for a veteran and another for elite, from `[AudioVisual]`; upstream plays one
 level-up notification. Decision: the conditional trait `RankSound` on `^GainsExperience` plays its rank's sounds to the
-owner when the rank's condition is granted, the importer writes each rank's sound, and the engine's
-`LevelUpNotification` is cleared. A unit made with a rank is silent, since the condition is granted before it is in
-the world. Rejected: two `LevelUpNotification`s (the engine's trait plays for any level). Consequences: dogs, which
-have no experience, take the traits out.
+owner when the rank's condition is granted, the importer writes each rank's sound, and `GainsExperience`'s
+`LevelUpNotification` is cleared. A unit made with a rank is silent, since the condition is granted before it first
+comes into the world; a unit promoted in a garrison or a transport is heard at the transport. Rejected: a second
+notification on `GainsExperience` (it has one field, played for any level). Consequences: dogs, which have no
+experience, take the traits out; a unit that gains two ranks at once plays both sounds.
 
 ## D-411 — Low power slows building by the original's sliding rule; engine patch 0139 (2026-12-25, M11i)
 Context: the original slows building by the shortage of power times a penalty, between a least and a most pace
@@ -4804,6 +4805,15 @@ from the least pace. Decision: engine patch 0139 adds `IProductionLowPowerModifi
 modifier for every queue; the queues, their items and the production tooltip ask the queue, which asks the trait when
 there is one. The player trait `LowPowerProduction` applies the rule in integers with the three numbers the import
 writes. Why the mod-side alternative failed: the engine reads `ProductionQueueInfo.LowPowerModifier` directly in three
-places, a queue's info is shared and read-only, and no modifier interface reaches it. Rejected: a fixed modifier from
-the import (can't follow the shortage). Consequences: without the trait the engine behaves as before, which keeps the
-patch upstream-able.
+places, a queue's info is shared and read-only, and no modifier interface reaches it. Our mission houses' unlisted
+buildings read it through the queue too. Rejected: a fixed modifier from the import (can't follow the shortage).
+Consequences: without the trait the engine behaves as before, which keeps the patch upstream-able.
+
+## D-412 — Spies: the Yuri refinery, and veterans for every side (2026-12-25, M11i)
+Context: the original lets a spy into every building its rules mark spyable, with an effect that follows from what the
+building is. A check of Wenbo's rules found the Yuri refinery spyable but without an effect here, and upstream gives a
+spied barracks' or war factory's veterans only to a list of Allied and Soviet units. Decision: the Yuri refinery steals
+as the other refineries do; `ProducibleWithLevel` moves to the infantry and vehicle templates, and an import row takes
+it from a unit whose `Trainable` is off, since the engine gives the levels directly. Rejected: making buildings
+spyable from `Spyable` at the import (every spyable building already has its effect) and lists per side. Consequences:
+civilians and other unbuilt units carry the trait unused. Design: `docs/design/original-mechanics.md`.
