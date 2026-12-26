@@ -1187,6 +1187,39 @@ trait = "OreGrowth"
 field = "Spreads"
 conversion = "boolean"
 
+# How much a section of a high bridge's deck takes before it falls (D-415).
+[[general]]
+section = "CombatDamage"
+ini = "BridgeStrength"
+actor = "bridge1"
+trait = "Health"
+field = "HP"
+conversion = "count"
+
+[[general]]
+section = "CombatDamage"
+ini = "BridgeStrength"
+actor = "bridge2"
+trait = "Health"
+field = "HP"
+conversion = "count"
+
+[[general]]
+section = "CombatDamage"
+ini = "BridgeStrength"
+actor = "bridgb1"
+trait = "Health"
+field = "HP"
+conversion = "count"
+
+[[general]]
+section = "CombatDamage"
+ini = "BridgeStrength"
+actor = "bridgb2"
+trait = "Health"
+field = "HP"
+conversion = "count"
+
 # The blast with which a mission's trigger hurts what is at a waypoint (docs/design/mission-player.md).
 [[engine_weapon]]
 weapon = "MissionBlast"

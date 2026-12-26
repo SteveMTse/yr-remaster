@@ -2374,12 +2374,16 @@ def test_a_missile_without_combat_damage_keeps_the_versus() -> None:
         "V3Rocket: the files name no warhead, so it keeps its hand-written blast",
         "V3RocketE: the files name no warhead, so it keeps its hand-written blast",
     ]
-    # The reveal's camera, the bonuses of the tank bunker and of garrisons and Ivan's bomb read [CombatDamage]
-    # too, and report its absence for their own traits.
+    # The sections of high bridges (D-415), the reveal's camera, the bonuses of the tank bunker and of
+    # garrisons and Ivan's bomb read [CombatDamage] too, and report its absence for their own traits.
     combat_damage = [entry for entry in summary.kept if "CombatDamage" in entry]
     missing = "[CombatDamage]: missing, so "
     assert combat_damage == [
         missing + "camera.psychicreveal's RevealsShroud keeps its hand-written Range",
+        *(
+            missing + f"{section}'s Health keeps its hand-written HP"
+            for section in ("bridge1", "bridge2", "bridgb1", "bridgb2")
+        ),
         missing + "every FirepowerMultiplier@bunkered keeps its hand-written Modifier",
         missing + "every ReloadDelayMultiplier@bunkered keeps its hand-written Modifier",
         missing + "every FirepowerMultiplier@garrisoned keeps its hand-written Modifier",
