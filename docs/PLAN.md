@@ -555,7 +555,8 @@ game", after an audit of every command and mechanic against the original.
 
 1. The original's key layout is the default, the engine's stays as a choice.
 2. Waypoint mode, with paths that loop; follow a unit; next and previous unit; guard an area.
-3. A building's power can be switched off and on.
+
+The audit's third item, a building's power switch, went: the original Red Alert 2 has none (D-408).
 
 **Acceptance:** a test map gives each command through its key or button and checks what the units do.
 

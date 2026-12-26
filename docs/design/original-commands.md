@@ -18,7 +18,7 @@ keyboard settings, and the original keeps its default keys inside its program.
 
 `mods/yr/hotkeys.yaml` gives the original's keys as the defaults, overriding the engine's definitions of the same
 names, so the hotkeys panel's Reset returns a key to the original's. Where the original binds a key that the engine
-uses for something it has no key for (the mute, the harvesters' cycle, the first four production slots), that
+uses for something it has no key for (the mute, the harvesters' cycle), that
 engine command loses its key, so that no two commands share one.
 
 `mods/yr/hotkey-layouts.yaml` lists, for every command whose key the original's layout changes, the engine's own key.
@@ -42,12 +42,14 @@ never per tick.
 
 ### Guard area
 
-The original's G has each selected unit guard the area where it stands: it attacks enemies that come near, follows one
-a little beyond, and walks back to its post. A guard destination (the original's modified click) has it walk to a
-place and guard that. `AreaGuard`, a trait on the player's units, resolves the order `AreaGuard`: it takes the target
-cell as its post, moves there, and sets the unit to attack anything in range. Like the missions' area guard, it calls
-the unit back once it follows an enemy farther than its guard range and a leash, and walks it home when it stands
-idle away from its post. The guard ends with any other order, which gives the unit back the stance it had.
+The original's G has each selected unit guard the area where it stands: it attacks enemies that come near, follows one a
+little beyond, and walks back to its post. A guard destination (the original's modified click) has it walk to a place
+and guard that. `AreaGuard`, a trait on the player's units, resolves the order `AreaGuard`: it takes the target cell as
+its post, ends whatever the unit was doing, moves there, and sets the unit to attack anything in range. Like the
+missions' area guard, it calls the unit back once it follows an enemy farther than its guard range and a leash, and
+walks it home when it stands idle away from its post. The guard ends with any other order that isn't queued, which gives
+the unit back the stance it had, and when the unit leaves the world, as into a transport. While the unit refuses the
+player's orders, as a berserk one does, the guard holds back: it neither walks the unit home nor calls it back.
 
 The missions' posture (`MissionPosture`) does the same for the computer's houses but only in a mission. The two share
 the measures in a small static class, `GuardPost` (the guard range, whether the unit is attacking, whether it has
@@ -64,11 +66,13 @@ In waypoint mode the original closes a path into a loop when the player clicks i
 units go round it until given another order. This rests on the Tiberian Sun and Red Alert 2 manuals' description as
 it is commonly given; the community pages reached for M11h don't spell it out.
 
-`WaypointLoop`, a trait on mobile units, remembers the cells of the move orders a unit is given queued after one
-that isn't. Its order targeter offers `LoopWaypoints` above the engine's move, with the move's cursor, when the order is
-queued, the unit has at least two such cells, and the target is the first. On that order the unit loops: whenever it
-falls idle it queues the moves through its cells again. Any order that isn't queued ends the loop and forgets the
-cells. The cells are a list of `CPos`, so the loop is the same on every machine.
+`WaypointLoop`, a trait on mobile units, remembers the cells of the move orders a unit is given queued after one that
+isn't, or after the unit has finished its last path: a queued move given to an idle unit begins a path. Its order
+targeter offers `LoopWaypoints` above the engine's move, with the move's cursor, when the order is queued, the unit has
+at least two such cells, and the target is the first. On that order the unit loops: whenever it falls idle it queues the
+moves through its cells again. Any order that isn't queued ends the loop and forgets the cells, as does leaving the
+world; while the unit refuses moves, as a berserk one does, the loop holds back. The cells are a list of `CPos`, so the
+loop is the same on every machine.
 
 The original's Z is held while clicking and released to start; the engine's Queue Orders button is a switch. Z in the
 original's layout presses the button, and pressing it again, or Escape, ends the mode. The units set off at the first
@@ -78,15 +82,22 @@ click rather than at the release.
 
 - **A building's power switch.** The original Red Alert 2 has none: Tiberian Sun's was taken out, and only the Ares
   extension brought it back (its documentation says so). The plan's third item goes.
+- **The original's keys for the view bookmarks**, F1 to F4 and Ctrl with them: those keys belong to the spectators'
+  statistics and the editor's overlays in contexts the bookmarks share, so the bookmarks keep the engine's keys.
 - **The original's modified clicks for attack move and guard destination** stay the engine's (A then a click, and
   Ctrl for force fire), apart from the guard destination's order, which a script or a later binding can give.
 
 ## Tests
 
-- NUnit: the next and previous unit's choice; the waypoint loop's choice of when a click closes the path.
+- NUnit: the next and previous unit's choice; the waypoint path's choice of when a click begins or closes it; which
+  layout the keys make; the order refusal rule, against the engine's; and, reading the mod's hotkey files as the
+  engine does, that neither layout binds a key twice in one context and that the OpenRA layout gives back the
+  engine's keys.
 - `original-commands`, a test map: selected units are given each command through its key, as the original's
-  layout binds it (`InterfaceSteps`' `key` steps, so it is drawn), and the script checks what they do: the next and
-  previous unit selected and centred, a unit on guard that chases an enemy and comes back, a follower that follows, a
-  path closed into a loop that the units go round twice.
-- A headless check that the original's layout binds no key twice in one context, and that the OpenRA layout gives
-  back the engine's keys.
+  layout binds it, and orders with the button that gives them (`InterfaceSteps`' `key` and `order-cell` steps, so
+  it is drawn); the script checks what they do: the next and previous unit selected, a follower that follows, a
+  unit on guard that chases an enemy, comes back, and ends its guard with the stop key with its stance given back, a
+  walking unit that the guard order stops, and, after a plain move, a path closed into a loop that the tank goes
+  round twice.
+- `hotkey-layouts`, a test map: the hotkeys panel's dropdown, picked through the interface, sets the engine's keys and
+  then the original's again.
