@@ -45,6 +45,8 @@
 # [[general_types]] rows write the actors of ours for the types that [General]'s `keys` list into `field` of every
 # actor's `trait`, each as often as the key `counts` says at its place, and only those that have the trait `having`. As
 # with [[general]] rows, `section` may name another section, and `actor` the only one that takes the list.
+# [[flagged_types]] rows write the actors of ours for the types of `list` whose sections set the flag `ini` into `field`
+# of `actor`'s `trait`, in the list's order.
 # A [[crew]] row names a key of [General] that holds one soldier's type, and the `actors` of ours that the player's
 # side crews name for it. Where the key names another type, that one leaves a building instead of each of them.
 # [[land_speed]] rows give the percentages that the land types' sections hold under `key` to the terrain types that each
@@ -1018,6 +1020,147 @@ actor = "crate.veteran"
 trait = "LevelUpAroundCrateAction"
 field = "Range"
 conversion = "cells"
+
+# How often the skirmish crate gives each powerup: its share against the others' (D-413). A powerup the original's
+# skirmish crate never gives has a share of none there, and no action here.
+[[general]]
+section = "Powerups"
+ini = "Armor"
+actor = "crate"
+trait = "GrantConditionAroundCrateAction@armor"
+field = "SelectionShares"
+conversion = "powerup_share"
+
+[[general]]
+section = "Powerups"
+ini = "Firepower"
+actor = "crate"
+trait = "GrantConditionAroundCrateAction@firepower"
+field = "SelectionShares"
+conversion = "powerup_share"
+
+[[general]]
+section = "Powerups"
+ini = "Speed"
+actor = "crate"
+trait = "GrantConditionAroundCrateAction@speed"
+field = "SelectionShares"
+conversion = "powerup_share"
+
+[[general]]
+section = "Powerups"
+ini = "Veteran"
+actor = "crate"
+trait = "LevelUpAroundCrateAction@veteran"
+field = "SelectionShares"
+conversion = "powerup_share"
+
+[[general]]
+section = "Powerups"
+ini = "HealBase"
+actor = "crate"
+trait = "HealActorsCrateAction@healbase"
+field = "SelectionShares"
+conversion = "powerup_share"
+
+[[general]]
+section = "Powerups"
+ini = "Money"
+actor = "crate"
+trait = "GiveCashCrateAction@money"
+field = "SelectionShares"
+conversion = "powerup_share"
+
+[[general]]
+section = "Powerups"
+ini = "Reveal"
+actor = "crate"
+trait = "RevealMapCrateAction"
+field = "SelectionShares"
+conversion = "powerup_share"
+
+[[general]]
+section = "Powerups"
+ini = "Unit"
+actor = "crate"
+trait = "GiveRandomUnitCrateAction@unit"
+field = "SelectionShares"
+conversion = "powerup_share"
+
+# The sum the skirmish crate's money gives.
+[[general]]
+section = "Powerups"
+ini = "Money"
+actor = "crate"
+trait = "GiveCashCrateAction@money"
+field = "Amount"
+conversion = "powerup_amount"
+
+# How far the skirmish crate's gifts reach around it, as the missions' crates.
+[[general]]
+section = "CrateRules"
+ini = "CrateRadius"
+actor = "crate"
+trait = "GrantConditionAroundCrateAction@armor"
+field = "Range"
+conversion = "cells"
+
+[[general]]
+section = "CrateRules"
+ini = "CrateRadius"
+actor = "crate"
+trait = "GrantConditionAroundCrateAction@firepower"
+field = "Range"
+conversion = "cells"
+
+[[general]]
+section = "CrateRules"
+ini = "CrateRadius"
+actor = "crate"
+trait = "GrantConditionAroundCrateAction@speed"
+field = "Range"
+conversion = "cells"
+
+[[general]]
+section = "CrateRules"
+ini = "CrateRadius"
+actor = "crate"
+trait = "LevelUpAroundCrateAction@veteran"
+field = "Range"
+conversion = "cells"
+
+# The vehicles the skirmish crate may give, one picked at random: those whose sections mark them as a crate's goodie.
+[[flagged_types]]
+ini = "CrateGoodie"
+list = "VehicleTypes"
+actor = "crate"
+trait = "GiveRandomUnitCrateAction@unit"
+field = "Units"
+
+# How many crates lie about a skirmish at the least and the most, and how soon a taken one comes back.
+[[general]]
+section = "CrateRules"
+ini = "CrateMinimum"
+actor = "World"
+trait = "CrateSpawner"
+field = "Minimum"
+conversion = "integer"
+
+[[general]]
+section = "CrateRules"
+ini = "CrateMaximum"
+actor = "World"
+trait = "CrateSpawner"
+field = "Maximum"
+conversion = "integer"
+
+[[general]]
+section = "CrateRules"
+ini = "CrateRegen"
+actor = "World"
+trait = "CrateSpawner"
+field = "SpawnInterval"
+conversion = "minutes"
 
 # The blast with which a mission's trigger hurts what is at a waypoint (docs/design/mission-player.md).
 [[engine_weapon]]

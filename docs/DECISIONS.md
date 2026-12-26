@@ -4884,3 +4884,14 @@ trait unused, and the engine's trait goes by the owner's prerequisites rather th
 gets another way after the spy, by a deploy, a crate or a script, also comes as a veteran, or a rank higher where a
 deploy carries its experience over; the original's comes so only from a factory. Gating it on production would take an
 engine change for a rare case, so it stays a known gap. Design: `docs/design/original-mechanics.md`.
+
+## D-413 — The skirmish crate gives the original's powerups (2026-12-26, M11i)
+Context: upstream's skirmish crate gives one of three sums, the map or a rank to its finder, while the original's draws
+one of its powerups by the shares in Wenbo's rules, gives the rank and the bonuses to everyone near the crate, and gives
+one vehicle of those its rules mark as a crate's goodie. Decision: the skirmish `crate` has one action for each powerup
+the original's skirmish crate gives, and the import writes every share, the money's sum, the reach of the gifts around
+the crate, the vehicles and the spawner's numbers; the around-gifts reuse the missions' crate traits. A new importer row
+kind, `[[flagged_types]]`, lists our actors for the types of a list whose flag is set, and a new crate action,
+`GiveRandomUnitCrateAction`, gives one unit picked among those with room, since the engine's gives every unit of its
+list. Rejected: one crate actor per powerup drawn by the spawner, and the engine's unit crate with one vehicle.
+Consequences: upstream's MCV for a player without a base stays. Design: `docs/design/original-mechanics.md`.

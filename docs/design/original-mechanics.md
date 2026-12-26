@@ -84,11 +84,31 @@ they are.
 Rejected: the import making buildings spyable from `Spyable` (every spyable building already has its effect; a row
 would only repeat the hand-written list) and a veterancy list per side (it would miss units added later).
 
-## Interfaces
+## Skirmish crates (D-413)
+
+The original's skirmish crate draws one powerup by its share in `[Powerups]`, among those a crate may give where it
+lies, and `[CrateRules]` says how many crates lie about, how soon a taken one comes back and how far the gifts around a
+crate reach. Upstream's crate gives one of three sums, the map, or a rank to its finder alone. Ours has one action for
+each powerup that the original's skirmish crate can give: money, the map, armor, firepower and speed for everyone
+around it, a rank for everyone around it, a heal of all its finder's owner has, and a vehicle. The import writes every
+share, the money's sum, the reach and the spawner's numbers; a powerup whose share is none has no action. What each gift
+does is upstream's or the missions' crates' traits (`GrantConditionAroundCrateAction`, `LevelUpAroundCrateAction`),
+which already give to everyone near, as the original does.
+
+The vehicle is one picked at random among those the rules mark as a crate's goodie (`CrateGoodie`), which a new
+`[[flagged_types]]` row of the importer lists. The engine's `GiveUnitCrateAction` gives every unit of its list at once,
+so `GiveRandomUnitCrateAction` picks one among those with room beside the crate, and is never drawn where none has.
+The MCV for a player without a base stays upstream's.
+
+Rejected: one crate actor per powerup, drawn by the spawner (the spawner draws actors by shares too, but its lint and
+the missions' crates expect one skirmish crate); the engine's unit crate with one vehicle (it would always give the
+same one).
+
 
 - `IProductionLowPowerModifier.LowPowerModifier(ProductionQueueInfo)` (engine patch 0140), implemented by
   `LowPowerProduction`, whose static `Speed` is the rule above and `BuildTimeModifier` its build time.
 - `RankSound` (conditional trait, `Sounds`).
+- `GiveRandomUnitCrateAction` (crate action, `Units`).
 - `CheckRandomFactions` (lint pass, static `Check` for its unit tests).
 - Lua: `Player.Sees(cell)`, beside `Player.HasExplored(cell)`, for test maps that tell fog from shroud.
 
@@ -99,6 +119,9 @@ would only repeat the hand-written list) and a veterancy list per side (it would
   and `CheckRandomFactionsTest` (nested randoms, cycles, unselectable factions).
 - pytest: the importer's rows for low power and the two rank sounds.
 - pytest: the import row that takes the spied factories' veterancy from an untrainable unit.
+- pytest: the crate entry's two conversions, the `[[flagged_types]]` row kind, and the committed crate rows.
+- Test map `skirmish-crates`: crates that give one gift each, money, the map, a rank around, a heal of all the
+  finder's owner has and one vehicle beside the crate.
 - Test map `spy-effects`: a spy in the Yuri refinery takes half of its owner's money; a Yuri soldier and a Yuri vehicle
   are rookies before a spy goes into an enemy barracks or war factory and veterans after, and so is the Yuri war
   factory's aircraft after the spy. Each case fails with its new
