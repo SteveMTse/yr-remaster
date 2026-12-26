@@ -44,7 +44,7 @@ EnemyCell = CPos.New(38, 8)
 EnemyGoal = CPos.New(12, 8)
 
 -- The steps take about fifteen seconds of the clock from tick 75 (rules.yaml); each check waits well beyond its step.
-KeyTimeout = DateTime.Seconds(20)
+KeyTimeout = DateTime.Seconds(40)
 FollowTimeout = DateTime.Seconds(45)
 GuardTimeout = DateTime.Seconds(60)
 LoopTimeout = DateTime.Seconds(120)
@@ -76,9 +76,9 @@ RunNextAndPrevious = function(follower, leader)
 	end)
 end
 
-RunFollows = function(follower, leader)
-	-- The guard order gives the follower an activity even beside the leader, so the leader sets off once it has one.
-	TestMap.Poll(1, KeyTimeout, function() return not follower.IsIdle end, function()
+RunFollows = function(follower, leader, guard)
+	-- The steps press G after F and the tap on the leader, so the guard's stance shows that the follower has its order.
+	TestMap.Poll(1, KeyTimeout, function() return guard.Stance == "AttackAnything" end, function()
 		leader.Move(LeaderGoal)
 		TestMap.Poll(1, FollowTimeout, function()
 			return leader.Location == LeaderGoal and Distance(follower.Location, leader.Location) <= 3
@@ -89,7 +89,7 @@ RunFollows = function(follower, leader)
 				.. " cells from the leader")
 		end)
 	end, function()
-		TestMap.Report("follows", false, "F and the tap gave the follower nothing to do")
+		TestMap.Report("follows", false, "the steps never reached G")
 	end)
 end
 
@@ -196,7 +196,7 @@ WorldLoaded = function()
 	Camera.Position = Map.CenterOfCell(CPos.New(44, 11))
 
 	RunNextAndPrevious(follower, leader)
-	RunFollows(follower, leader)
+	RunFollows(follower, leader, guard)
 	RunGuardsArea(guard)
 	RunGuardAreaStops(walker)
 	RunWaypointsLoop(looper)

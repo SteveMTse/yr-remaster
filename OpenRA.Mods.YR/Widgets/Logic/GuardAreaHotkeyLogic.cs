@@ -33,18 +33,22 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 
 		protected override bool OnHotkeyActivated(KeyInput e)
 		{
-			var guarded = false;
+			var orders = new List<Order>();
 			foreach (var actor in world.Selection.Actors)
 			{
 				if (!actor.IsInWorld || actor.IsDead || !actor.Owner.IsCommandedBy(world.LocalPlayer)
 					|| !actor.Info.HasTraitInfo<AreaGuardInfo>())
 					continue;
 
-				world.IssueOrder(new Order(AreaGuard.OrderName, actor, Target.FromCell(world, actor.Location), false));
-				guarded = true;
+				orders.Add(new Order(AreaGuard.OrderName, actor, Target.FromCell(world, actor.Location), false));
 			}
 
-			return guarded;
+			// As the command bar's orders: the units answer, once for the selection.
+			orders.ToArray().PlayVoiceForOrders();
+			foreach (var order in orders)
+				world.IssueOrder(order);
+
+			return orders.Count > 0;
 		}
 	}
 }

@@ -72,8 +72,8 @@ namespace OpenRA.Mods.YR.Traits
 		public override object Create(ActorInitializer init) { return new WaypointLoop(this); }
 	}
 
-	public class WaypointLoop : INotifyCreated, IIssueOrder, IResolveOrder, INotifyIdle, INotifyOwnerChanged,
-		INotifyRemovedFromWorld, ISync
+	public class WaypointLoop : INotifyCreated, IIssueOrder, IResolveOrder, INotifyBecomingIdle, INotifyIdle,
+		INotifyOwnerChanged, INotifyRemovedFromWorld, ISync
 	{
 		public const string OrderName = "LoopWaypoints";
 
@@ -84,6 +84,10 @@ namespace OpenRA.Mods.YR.Traits
 		readonly WaypointPath path = new();
 		RejectsOrders[] rejects;
 		int nextLapTick;
+
+		// Whether the actor has fallen idle since its last move: its path has run out, so a queued click begins another.
+		// Mobile, which this trait requires, resolves a move before it does, so the actor is never idle by then.
+		bool pathRanOut = true;
 
 		// The loop gives the moves again through the engine's own order, which this trait must not take for a new path.
 		bool moving;
@@ -128,13 +132,19 @@ namespace OpenRA.Mods.YR.Traits
 				if (order.Target.Type == TargetType.Invalid)
 					return;
 
-				// A queued click on an idle actor begins a path too: its last path has run out, and only the waypoints
-				// clicked from now on are the one that a click on the first would close.
+				// A queued click once the last path has run out begins a path too: only the waypoints clicked from now on
+				// are the one that a click on the first would close.
 				var cell = self.World.Map.Clamp(self.World.Map.CellContaining(order.Target.CenterPosition));
-				path.Moved(cell, !order.Queued || (self.IsIdle && !path.IsLoop));
+				path.Moved(cell, !order.Queued || (pathRanOut && !path.IsLoop));
+				pathRanOut = false;
 			}
 			else if (!order.Queued && order.OrderString != "SetUnitStance")
 				path.Forget();
+		}
+
+		void INotifyBecomingIdle.OnBecomingIdle(Actor self)
+		{
+			pathRanOut = true;
 		}
 
 		void INotifyIdle.TickIdle(Actor self)

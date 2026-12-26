@@ -26,10 +26,14 @@ namespace OpenRA.Mods.YR.Traits
 		[Desc("The ticks between two looks at how far from its post the actor has followed an enemy.")]
 		public readonly int LeashInterval = 25;
 
+		[VoiceReference]
+		[Desc("The voice that answers the order: the move's, which every unit that walks or drives has.")]
+		public readonly string Voice = "Move";
+
 		public override object Create(ActorInitializer init) { return new AreaGuard(init.Self, this); }
 	}
 
-	public class AreaGuard : INotifyCreated, INotifyIdle, INotifyOwnerChanged, INotifyRemovedFromWorld, IResolveOrder, ITick, ISync
+	public class AreaGuard : INotifyCreated, INotifyIdle, INotifyOwnerChanged, INotifyRemovedFromWorld, IResolveOrder, IOrderVoice, ITick, ISync
 	{
 		public const string OrderName = "AreaGuard";
 
@@ -90,12 +94,18 @@ namespace OpenRA.Mods.YR.Traits
 				return;
 			}
 
-			// A queued order comes after the guard, which goes on until the actor falls idle there.
-			if (!IsGuarding || order.Queued)
+			// A queued order comes after the guard, which goes on until the actor falls idle there; but a loop closed in
+			// waypoint mode, always queued, takes the actor's idle time, which the guard would want too.
+			if (!IsGuarding || (order.Queued && order.OrderString != WaypointLoop.OrderName))
 				return;
 
 			// A stance the player chooses is the one the actor keeps.
 			End(self, order.OrderString != "SetUnitStance");
+		}
+
+		string IOrderVoice.VoicePhraseForOrder(Actor self, Order order)
+		{
+			return order.OrderString == OrderName ? info.Voice : null;
 		}
 
 		void End(Actor self, bool restoreStance)
