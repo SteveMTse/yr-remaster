@@ -23,6 +23,17 @@
 #                   goes to build/perf/ios/ as for PerformanceTests, and the script fails if the game stood still
 #                   after the return, or if the next start's debug.log lacks the line that the game writes once it
 #                   has resumed the save, which also gives the restore's time
+#   ImportTests     M13d's import of the game's files from the Files app (D-304). The game's Documents are kept
+#                   aside, all but the archives that the import installs (the test files of yr-content's required
+#                   packages), and the game gets those back as its whole Documents, so that its installer asks
+#                   for its files; on a device that empties the game's whole container first (D-281). Those
+#                   archives, from the game's folder (YR_ORIGINAL_DIR, else ~/Games/RA2), and an empty folder go
+#                   into the Documents of the app that runs the tests, which is signed again with the two keys
+#                   that let the Files app show them. The test answers the installer's folder picker with a
+#                   cancel, the empty folder and the archives' folder; the script then checks install.log and that
+#                   each archive installed is the game's own byte for byte, copies the game folder's over any that
+#                   isn't and empties the app that ran the tests. On a device it then starts the game once, which
+#                   keeps its archives out of the device's backups again and says which mod it loads
 # A game that a test plays saves itself whenever the app leaves the screen, as for a call, an alert or Control
 # Center, over the player's autosave, so each test keeps the autosave and its mark to be resumed aside, with its
 # settings, and puts them back; the test ends the app after it, without that save.
@@ -42,14 +53,15 @@
 # stopped during the test, whose game may still be running and would save itself over what was put back. The run
 # fails, and the next run on that device refuses to start until they have been copied back (xcrun devicectl device
 # copy to) and the folder removed. The copies are made in a .partial folder, and are on the disk before it becomes
-# the kept one.
+# the kept one. ImportTests keeps the game's whole Documents there, in import/, all but the archives that the import
+# installs, which the game's folder holds; a run that stops before it has those back says how to put them back.
 #
 # Usage: platform/ios/device-test.sh TEAM DEVICE [TEST]
 #   TEAM    the ten-character ID of the team that signs the game, as provision.sh takes it
 #   DEVICE  the name or identifier of a connected iPhone or iPad, as `xcrun devicectl list devices` shows them,
 #           or of a simulator, as `xcrun simctl list devices available` shows them
-#   TEST    UnitOrderTests, the default, TouchTests, KeyboardTests, ListTests, SkirmishTests, PerformanceTests or
-#           LifecycleTests
+#   TEST    UnitOrderTests, the default, TouchTests, KeyboardTests, ListTests, SkirmishTests, PerformanceTests,
+#           LifecycleTests or ImportTests
 set -euo pipefail
 
 # The comment above, up to the first line that isn't one.
@@ -68,15 +80,17 @@ fi
 team=$1
 device=$2
 test=${3:-UnitOrderTests}
-# The test map that each test plays, and whether it plays in the skirmish lobby.
+# The test map that each test plays, and whether it plays in the skirmish lobby or the installer.
 map_name=
 lobby_test=false
+import_test=false
 case $test in
 UnitOrderTests) ;;
 TouchTests) map_name='touch' ;;
 SkirmishTests) map_name='touch-skirmish' ;;
 PerformanceTests | LifecycleTests) map_name='perf-skirmish' ;;
 KeyboardTests | ListTests) lobby_test=true ;;
+ImportTests) import_test=true ;;
 *)
 	usage >&2
 	exit 2
@@ -197,9 +211,13 @@ else
 	# The listing names each file by its path below Documents, its folders' files too, as on Wenbo's iPhone on
 	# 24 December: "settings.yaml", "Content/yr/<archive>". The game's content, which every run needs, proves that
 	# shape before anything of the game's is kept by it, as a file that the listing misses would go unkept.
-	list_documents() {
+	# read_listing FILE: the listing of the game's Documents into FILE.
+	read_listing() {
 		xcrun devicectl device info files --quiet --device "$device" --domain-type appDataContainer \
-			--domain-identifier "$bundle_id" --subdirectory Documents --json-output "$project/documents.json"
+			--domain-identifier "$bundle_id" --subdirectory Documents --json-output "$1"
+	}
+	list_documents() {
+		read_listing "$project/documents.json"
 		python3 -c 'import json, sys
 files = json.load(open(sys.argv[1], encoding="utf-8"))["result"]["files"]
 sys.exit(0 if any(entry["relativePath"].startswith("Content/yr/") for entry in files) else 1)' \
@@ -219,6 +237,318 @@ print("yes" if any(entry["relativePath"] == sys.argv[2] for entry in files) else
 		}
 		[[ $answer == yes ]]
 	}
+fi
+
+# ImportTests' stage (D-304). The import installs the archives that yr-content's required packages test for, by their
+# paths below Documents: the installer asks for the game's files where one of them is missing. They come from the
+# game's folder, which the test finds by its name in the Documents of the app that runs it, beside an empty folder.
+original=${YR_ORIGINAL_DIR:-$HOME/Games/RA2}
+game_folder="YR game files"
+empty_folder="YR empty folder"
+import_files=()
+runner=
+runner_id=
+# Whether the test's folders went into the app that runs the tests, which then has to be emptied.
+runner_staged=false
+# Whether the game has to start once at the end, to mark its Content again (start_game_once).
+game_to_start=false
+# How far the run has changed the game's files: kept, its Documents kept aside and nothing changed yet; replacing,
+# its Documents being replaced by those, all but the archives; replaced, that done.
+import_state=
+# Whether every archive is back in the game's Documents after the run.
+archives_back=true
+
+# The archives that the import installs, as the game's own yr-content names them (tools/ios/import_stage.py).
+read_import_files() {
+	local file listed
+	((${#import_files[@]} == 0)) || return 0
+	listed=$(python3 tools/ios/import_stage.py archives "$game/mods/yr-content/mod.yaml") || exit 1
+	while IFS= read -r file; do
+		import_files+=("$file")
+	done <<<"$listed"
+}
+
+if [[ $platform == simulator ]]; then
+	# keep_documents FOLDER: the game's Documents into FOLDER, all but the archives.
+	keep_documents() {
+		local container file
+		container=$(app_container) || return 1
+		mkdir -p "$(dirname "$1")" && cp -cR "$container/Documents" "$1" || return 1
+		for file in "${import_files[@]}"; do
+			rm -f "${1:?}/$file"
+		done
+	}
+	# replace_documents FOLDER: the game's Documents become FOLDER's files.
+	replace_documents() {
+		local container
+		container=$(app_container) || return 1
+		rm -rf "${container:?}/Documents"
+		cp -cR "$1" "$container/Documents"
+	}
+	install_runner() {
+		xcrun simctl install "$simulator" "$runner"
+	}
+	# put_runner_documents FOLDER: the Documents of the app that runs the tests become FOLDER's files.
+	put_runner_documents() {
+		local container
+		container=$(xcrun simctl get_app_container "$simulator" "$runner_id" data) || return 1
+		rm -rf "${container:?}/Documents"
+		cp -cR "$1" "$container/Documents"
+	}
+	# The run installed the game on the simulator again, which ended it if it ran: until the test starts it, nothing
+	# changes its files.
+	documents_unchanged() {
+		:
+	}
+else
+	# same_files LISTING FOLDER [PATH...]: whether a listing of the game's Documents, but for the paths given, has the
+	# files that FOLDER has, each of the same size, and no others; prints those that differ.
+	same_files() {
+		python3 tools/ios/import_stage.py compare "$@"
+	}
+	# Copies each entry of the game's Documents that holds a file whole, but Content, whose files go one by one, all
+	# but the archives, and checks the copies against the listing that list_documents read.
+	keep_documents() {
+		local entry entries
+		entries=$(python3 tools/ios/import_stage.py keep "$project/documents.json" "${import_files[@]}") || return 1
+		mkdir -p "$1"
+		while IFS= read -r entry; do
+			[[ -n $entry ]] || continue
+			mkdir -p "$(dirname "$1/$entry")"
+			copy_app_file from --source "Documents/$entry" --destination "$1/$entry" >/dev/null || return 1
+		done <<<"$entries"
+		same_files "$project/documents.json" "$1" "${import_files[@]}" >"$project/unkept.txt" || {
+			echo "These files of the game's on $device weren't kept whole:" \
+				"$(tr '\n' ' ' <"$project/unkept.txt")" >&2
+			return 1
+		}
+	}
+	# documents_unchanged FOLDER: whether the game's Documents still hold what FOLDER kept of them, the archives aside,
+	# just before the copy that empties them: a game left running there may have saved since they were kept.
+	documents_unchanged() {
+		read_listing "$project/rechecked.json" || return 1
+		same_files "$project/rechecked.json" "$1" "${import_files[@]}" >"$project/changed.txt" && return
+		echo "These files of the game's on $device changed after they were kept aside, as if the game ran there:" \
+			"$(tr '\n' ' ' <"$project/changed.txt")" >&2
+		return 1
+	}
+	# devicectl's removal empties the game's whole container (D-281); a listing then shows what came back.
+	replace_documents() {
+		copy_app_file to --source "$1" --destination Documents --remove-existing-content true || return 1
+		read_listing "$project/replaced.json" || return 1
+		same_files "$project/replaced.json" "$1" >"$project/unreplaced.txt" || {
+			echo "These files of the game's on $device didn't come back whole:" \
+				"$(tr '\n' ' ' <"$project/unreplaced.txt")" >&2
+			return 1
+		}
+	}
+	install_runner() {
+		xcrun devicectl device install app --quiet --device "$device" "$runner" >/dev/null
+	}
+	put_runner_documents() {
+		xcrun devicectl device copy to --quiet --device "$device" --domain-type appDataContainer \
+			--domain-identifier "$runner_id" --source "$1" --destination Documents --remove-existing-content true
+	}
+fi
+
+# Puts the test's two folders into the Documents of the app that runs the tests, which the Files app shows with two
+# keys of its Info.plist. Xcode makes that app from a copy of its own and gives it none of the project's keys, so
+# they go into the built app, which is signed again as Xcode signed it: by the same identity, with the same
+# entitlements, or on a simulator ad hoc. Nothing of the game's changes here.
+stage_runner() {
+	local identity=- stage=$project/import-stage file
+	runner=$products/Release-$sdk/DeviceTests-Runner.app
+	# Called in a condition, a function runs on past a command that fails, whatever set -e says: each step is checked.
+	if ! runner_id=$(plutil -extract CFBundleIdentifier raw "$runner/Info.plist") ||
+		! plutil -replace UIFileSharingEnabled -bool YES "$runner/Info.plist" ||
+		! plutil -replace LSSupportsOpeningDocumentsInPlace -bool YES "$runner/Info.plist"; then
+		echo "No $runner to let the Files app show the test's folders" >&2
+		return 1
+	fi
+	if [[ $platform == device ]]; then
+		if ! codesign -d --extract-certificates="$project/runner-certificate" "$runner" 2>/dev/null ||
+			! identity=$(shasum -a 1 <"$project/runner-certificate0" | cut -d ' ' -f 1); then
+			echo "$runner has no certificate to sign it with again" >&2
+			return 1
+		fi
+	fi
+	if ! codesign --force --sign "$identity" --preserve-metadata=entitlements --timestamp=none "$runner" \
+		>"$project/runner-signing.log" 2>&1 ||
+		! codesign --verify --strict "$runner" >>"$project/runner-signing.log" 2>&1; then
+		echo "The app that runs the tests can't be signed again; see $project/runner-signing.log" >&2
+		return 1
+	fi
+	# devicectl refuses to copy an empty folder to where nothing is yet, so the empty folder holds a hidden file, which
+	# the Files app doesn't show. The game's folder holds what the import reads of it: the archives, among them the one
+	# by which the installer knows the folder (mods/yr-content/installer/origin.yaml).
+	if ! mkdir -p "$stage/$empty_folder" "$stage/$game_folder" || ! : >"$stage/$empty_folder/.stage"; then
+		echo "The test's folders can't be made in $stage" >&2
+		return 1
+	fi
+	for file in "${import_files[@]}"; do
+		if ! cp -c "$original/${file##*/}" "$stage/$game_folder/"; then
+			echo "The test's folders can't be made in $stage" >&2
+			return 1
+		fi
+	done
+	if ! install_runner; then
+		echo "The app that runs the tests can't be installed on $device" >&2
+		return 1
+	fi
+	runner_staged=true
+	if ! put_runner_documents "$stage"; then
+		echo "The test's folders can't be put in the app that runs the tests on $device" >&2
+		return 1
+	fi
+}
+
+# Takes the test's folders out of the app that runs the tests, once they went in: an empty folder copied over its
+# Documents with the removal empties its container, as devicectl refuses an empty folder only where nothing is yet.
+unstage_runner() {
+	[[ $runner_staged == true ]] || return 0
+	mkdir -p "$project/import-unstage"
+	put_runner_documents "$project/import-unstage" && return
+	echo "The test's folders stay in $runner_id on $device" >&2
+	return 1
+}
+
+# Whether the game's folder holds each archive as the game on the device has it, as the archives come back from there
+# alone after the test.
+check_sources() {
+	local documents=$project/documents.json unmatched
+	[[ $platform == device ]] || documents=$(app_container)/Documents
+	unmatched=$(python3 tools/ios/import_stage.py sources "$documents" "$original" "${import_files[@]}") && return
+	[[ -z $unmatched ]] ||
+		echo "$original doesn't hold these archives as the game on $device has them, and they come back from there" \
+			"after the test: $(tr '\n' ' ' <<<"$unmatched")" >&2
+	return 1
+}
+
+# log_has TEXT COUNT: whether ImportTests' install.log has COUNT lines with TEXT, as GameFolderSourceResolver writes
+# them.
+log_has() {
+	local found
+	found=$(grep -cF -- "$1" "$project/install.log")
+	[[ $found == "$2" ]] && return
+	echo "install.log has $found lines with \"$1\" where the test gives $2; see $project/install.log" >&2
+	return 1
+}
+
+# Judges the import: each archive must be the game's own byte for byte, and install.log must have a line for the
+# test's cancel and for each folder that it opened. Each archive that isn't is copied from the game's folder.
+judge_import() {
+	local file name installed=0 verdict=0
+	mkdir -p "$project/installed"
+	for file in "${import_files[@]}"; do
+		name=${file##*/}
+		if get_app_file "Documents/$file" "$project/installed/$name" &&
+			cmp -s "$project/installed/$name" "$original/$name"; then
+			installed=$((installed + 1))
+		elif ! put_app_file "Documents/$file" "$original/$name"; then
+			archives_back=false
+		fi
+	done
+	echo "The import installed $installed of the ${#import_files[@]} archives, each the game's own"
+	((installed == ${#import_files[@]})) || verdict=1
+	get_app_file Documents/Logs/install.log "$project/install.log" || : >"$project/install.log"
+	log_has "The player gave no folder." 1 || verdict=1
+	log_has "folder picker gave no folder" 0 || verdict=1
+	log_has "Looking for " 2 || verdict=1
+	log_has " doesn't hold " 1 || verdict=1
+	log_has "can't be asked for or read" 0 || verdict=1
+	return "$verdict"
+}
+
+put_archives_back() {
+	local file
+	for file in "${import_files[@]}"; do
+		put_app_file "Documents/$file" "$original/${file##*/}" || archives_back=false
+	done
+}
+
+# Says how to put back by hand what ImportTests kept of the game's files.
+print_import_restore() {
+	local file
+	echo "The game's Documents on $device, all but the archives that the import installs, are kept in" \
+		"$kept/import/Documents. End the game there if it is still running, copy them back as its whole Documents," \
+		"copy the archives from $original, and remove $kept:" >&2
+	if [[ $platform == device ]]; then
+		echo "The first copy empties the game's whole container (D-281), and with it what the game saved after this" \
+			"run began:" >&2
+		echo "  xcrun devicectl device copy to --device '$device' --domain-type appDataContainer" \
+			"--domain-identifier $bundle_id --source '$kept/import/Documents' --destination Documents" \
+			"--remove-existing-content true" >&2
+		for file in "${import_files[@]}"; do
+			echo "  xcrun devicectl device copy to --device '$device' --domain-type appDataContainer" \
+				"--domain-identifier $bundle_id --source '$original/${file##*/}' --destination 'Documents/$file'" >&2
+		done
+	else
+		echo "  into the folder that \`xcrun simctl get_app_container '$simulator' $bundle_id data\` gives" >&2
+	fi
+}
+
+# Puts the game's files back after ImportTests, as far as the run changed them, judging the import if the test ran.
+# What can't be put back stays kept, and the next run refuses to start.
+finish_import() {
+	local verdict=0
+	archives_back=true
+	case $import_state in
+	replacing)
+		if replace_documents "$kept/import/Documents"; then
+			put_archives_back
+		else
+			archives_back=false
+		fi
+		;;
+	replaced)
+		if [[ $ran != true ]]; then
+			put_archives_back
+		elif ! judge_import; then
+			echo "The import failed; its screens are in $screens" >&2
+			verdict=1
+		fi
+		;;
+	esac
+	if [[ $archives_back == true ]]; then
+		rm -rf "$kept/import"
+	else
+		print_import_restore
+		verdict=1
+	fi
+	[[ $platform == simulator || $import_state == kept ]] || game_to_start=true
+	return "$verdict"
+}
+
+# Starts the game once, after ImportTests brought its Content back without the mark that keeps it out of the device's
+# backups, which the game sets as it starts (Program.cs, StartServices). Its console says which mod it loads: yr
+# alone, with all of its files, or then yr-content's installer.
+start_game_once() {
+	local launcher console
+	xcrun devicectl device process launch --quiet --device "$device" --terminate-existing --console "$bundle_id" \
+		>"$project/started.log" 2>&1 &
+	launcher=$!
+	sleep 15
+	# devicectl hands the signal on to the game, and ends once the game has.
+	kill -TERM "$launcher" 2>/dev/null
+	for _ in 1 2 3 4 5 6 7 8 9 10; do
+		kill -0 "$launcher" 2>/dev/null || break
+		sleep 1
+	done
+	kill -KILL "$launcher" 2>/dev/null && echo "The game may still be running on $device" >&2
+	wait "$launcher" 2>/dev/null
+	console=$(tr -d '\r' <"$project/started.log")
+	if ! grep -q ' Loading mod: yr$' <<<"$console" || grep -q ' Loading mod: yr-content$' <<<"$console"; then
+		echo "The game on $device didn't start with all of its files; its console is in $project/started.log" >&2
+		return 1
+	fi
+}
+
+if [[ $import_test == true ]]; then
+	read_import_files
+	if [[ ! -d $original ]]; then
+		echo "No game folder at $original: set YR_ORIGINAL_DIR to it" >&2
+		exit 1
+	fi
 fi
 
 # A test map goes into the game's folder of maps in its Documents, which has one for each version.
@@ -265,6 +595,12 @@ kept_files=("$settings" "$autosave" "$autosave_mark")
 if [[ -d $kept.partial ]]; then
 	echo "Removing $kept.partial, left by a run that stopped before it changed any of the game's files"
 	rm -rf "$kept.partial"
+fi
+if [[ -d $kept/import ]]; then
+	echo "An earlier ImportTests run on $device stopped before it had put back the game's files." >&2
+	read_import_files
+	print_import_restore
+	exit 1
 fi
 if [[ -n $(find "$kept" -type f 2>/dev/null) ]]; then
 	echo "An earlier run didn't put back these files of the game's on $device, whose only copies are in $kept:" >&2
@@ -402,14 +738,24 @@ finish_test() {
 	set +e
 	# The game of a test that was stopped may still be running, and would save itself over the files put back.
 	if [[ $testing == true ]]; then
-		echo "The run stopped during $test, whose game may still be running on $device: the game's own files stay" \
-			"in $kept. End the game there, then copy each back to its path in the game's container and remove" \
-			"$kept." >&2
+		if [[ -n $import_state ]]; then
+			echo "The run stopped during $test, whose game may still be running on $device." >&2
+			print_import_restore
+			unstage_runner
+		else
+			echo "The run stopped during $test, whose game may still be running on $device: the game's own files" \
+				"stay in $kept. End the game there, then copy each back to its path in the game's container and" \
+				"remove $kept." >&2
+		fi
 		# Its map goes all the same: a save or a mark that the test's game leaves loads nothing without it.
 		if [[ -n $map_name ]] && ! remove_test_map; then
 			echo "The $map_name test map is still in the game's folder of maps" >&2
 		fi
 		end_run 1
+	fi
+	if [[ -n $import_state ]]; then
+		finish_import || status=1
+		unstage_runner || status=1
 	fi
 	for file in "${kept_files[@]}"; do
 		if [[ $file == "$lobby" ]]; then
@@ -418,6 +764,7 @@ finish_test() {
 			put_back "$file" || status=1
 		fi
 	done
+	[[ $game_to_start == false ]] || start_game_once || status=1
 	[[ ! -d $kept ]] || find "$kept" -depth -type d -empty -delete
 	[[ -n $map_name ]] || end_run "$status"
 	if ! remove_test_map; then
@@ -467,6 +814,10 @@ ran=false
 testing=false
 interrupted=false
 list_documents
+if [[ $import_test == true ]] && ! check_sources; then
+	echo "Nothing of the game's on $device was changed" >&2
+	exit 1
+fi
 # A game that waits stands first in the menu, as Continue (D-294), above the entries that a lobby test taps at
 # their places; on a device nothing can take the mark away for the test.
 if [[ $lobby_test == true ]] && app_file_exists "$autosave_mark"; then
@@ -479,9 +830,15 @@ mkdir -p "$kept.partial"
 for file in "${kept_files[@]}"; do
 	keep_aside "$file"
 done
+if [[ $import_test == true ]] && ! keep_documents "$kept.partial/import/Documents"; then
+	echo "The game's Documents on $device can't be kept aside; nothing was changed" >&2
+	rm -rf "$kept.partial"
+	exit 1
+fi
 sync
 mv "$kept.partial" "$kept"
 sync
+[[ $import_test == false ]] || import_state=kept
 : >"$empty"
 trap finish_test EXIT
 # Ctrl-C reaches xcodebuild too, which may end without a failure of its own: the run ends all the same.
@@ -492,6 +849,12 @@ if [[ -n $map_name ]]; then
 	put_app_file Documents/Logs/lua.log "$empty"
 elif [[ $lobby_test == true ]]; then
 	put_app_file "$lobby" "$empty"
+elif [[ $import_test == true ]]; then
+	stage_runner || exit 1
+	documents_unchanged "$kept/import/Documents" || exit 1
+	import_state=replacing
+	replace_documents "$kept/import/Documents" || exit 1
+	import_state=replaced
 fi
 # The screens that a failed test kept show how far it came, so they are kept too.
 played=true

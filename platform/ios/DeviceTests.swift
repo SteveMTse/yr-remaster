@@ -383,6 +383,153 @@ final class ListTests: LobbyTestCase {
 	}
 }
 
+/// M13d's import of the game's files from the Files app (docs/design/ios-port.md, D-289, D-304), as a player makes it:
+/// device-test.sh takes the archives that the import installs out of the game's files, and puts two folders in the
+/// Documents of the app that runs the test, where the Files app shows them, a copy of the game's folder and an empty
+/// one. The test answers the installer's folder picker with a cancel, the empty folder and then the game's, installs
+/// the packages that the installer ticks and starts the game, keeping a screen of each step; device-test.sh then reads
+/// install.log and checks each installed archive against the game's own.
+@MainActor
+final class ImportTests: GameTestCase {
+	/// The folders that device-test.sh puts in the Documents of the app that runs the test.
+	private static let gameFolder = "YR game files"
+	private static let emptyFolder = "YR empty folder"
+
+	/// The folder in which the Files app shows those Documents, among the device's own: the app's name.
+	private static let runnerFolder =
+		(Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName")
+			?? Bundle.main.object(forInfoDictionaryKey: "CFBundleName")) as? String ?? ""
+
+	// The installer's windows are the engine's (mods/common-content/content.yaml, InstallFromSourceLogic): boxes 500
+	// points wide in the game area's centre, whose buttons are 32 points high and stand 52 above their bottom edge.
+	// The first two grow by the height of their header text (ModContentPromptLogic, ModContentInstallerLogic), which
+	// yr-content's texts (mods/yr-content/fluent/chrome.ftl) fill with 10 rows, a blank one between two paragraphs
+	// among them, and 2 rows of 14 points at this UI scale: a row more or less moves their buttons by 7 points,
+	// still on them.
+	private static let promptHeight: CGFloat = 140 + 10 * 14
+	private static let packagesHeight: CGFloat = 290 + 2 * 14
+
+	/// The window that looks for the game's files, as it lists the sources of which it found none, and the packages
+	/// that it installs from the one that it found (InstallFromSourceLogic's ShowList).
+	private static let listHeight: CGFloat = 338
+
+	/// Where the game lays its UI out (gameArea), read once it has started.
+	private var area = CGRect.zero
+
+	func testImportFromTheFilesApp() {
+		// A step that fails leaves the installer where the next one's taps mean nothing.
+		continueAfterFailure = false
+		XCTAssertFalse(Self.runnerFolder.isEmpty, "the app that runs the test has no name for the Files app to show")
+		game.launchForTest(with: XCUIApplication.testLayout)
+		wait(15)
+		area = game.gameArea
+		keepScreen(named: "prompt")
+
+		// The prompt for the game's files: its Advanced Install opens the list of packages, whose Detect Disc or
+		// Installation asks for the game's folder.
+		installerButton(x: 30, width: 140, windowHeight: Self.promptHeight).tap()
+		wait(2)
+		keepScreen(named: "packages")
+		installerButton(x: 30, width: 200, windowHeight: Self.packagesHeight).tap()
+
+		// A cancel, and then a folder without the game, each leave the list of sources of which the installer found
+		// none, whose Retry asks again.
+		answerPicker(opening: nil, step: "cancel")
+		keepScreen(named: "cancelled")
+		installerButton(x: 30, width: 110, windowHeight: Self.listHeight).tap()
+		answerPicker(opening: Self.emptyFolder, step: "empty")
+		keepScreen(named: "not-found")
+		installerButton(x: 30, width: 110, windowHeight: Self.listHeight).tap()
+
+		// The game's folder: the installer lists what it installs from it, the packages that the game needs ticked,
+		// and its Continue installs them. Done, it closes, back to the list of packages, whose Back leads to the
+		// prompt again, where the button that quit without the game's files now starts the game.
+		answerPicker(opening: Self.gameFolder, step: "game")
+		keepScreen(named: "found")
+		installerButton(x: 30, width: 110, windowHeight: Self.listHeight).tap()
+		wait(10)
+		keepScreen(named: "installing")
+		wait(120)
+		keepScreen(named: "installed")
+		installerButton(x: 360, width: 110, windowHeight: Self.packagesHeight).tap()
+		wait(2)
+		keepScreen(named: "prompt-again")
+		installerButton(x: 360, width: 110, windowHeight: Self.promptHeight).tap()
+		wait(20)
+		keepScreen(named: "started")
+		XCTAssertEqual(game.state, .runningForeground, "the game ended as it started with the files that it installed")
+	}
+
+	/// The centre of the button so many points from the left edge of one of the installer's windows of this height.
+	private func installerButton(x: CGFloat, width: CGFloat, windowHeight: CGFloat) -> XCUICoordinate {
+		GameScreen(game: game, area: area).centred(500, windowHeight, x + width / 2, windowHeight - 52 + 16)
+	}
+
+	/// Answers the Files app's folder picker, which iOS shows over the installer and XCUITest sees: cancels it, or
+	/// opens the named folder of the app that runs the test, from wherever the picker starts.
+	private func answerPicker(opening folder: String?, step: String) {
+		let cancel = game.buttons["Cancel"].firstMatch
+		let shown = cancel.waitForExistence(timeout: 30)
+		keepScreen(named: "picker-\(step)")
+		XCTAssertTrue(shown, "no folder picker showed")
+		guard let folder else {
+			cancel.tap()
+			wait(3)
+			return
+		}
+
+		openStorage()
+		open(Self.runnerFolder)
+		open(folder)
+		keepScreen(named: "picked-\(step)")
+		tap(game.buttons["Open"].firstMatch)
+		wait(5)
+	}
+
+	/// Opens the device's own storage among the picker's places: in its sidebar where the screen is wide, as on an
+	/// iPad or a Max iPhone in landscape, whose first screenful may not reach it, or under Browse where it is narrow.
+	private func openStorage() {
+		let storage = UIDevice.current.userInterfaceIdiom == .pad ? "On My iPad" : "On My iPhone"
+		let places = game.collectionViews["Browse View"]
+		if !places.waitForExistence(timeout: 5) {
+			tap(game.buttons["Browse"].firstMatch)
+		}
+		tap(reveal(places.cells[storage], in: places))
+	}
+
+	/// Opens a folder that the picker shows, which may sort below the first screenful of the folder that it shows.
+	private func open(_ name: String) {
+		let files = game.collectionViews["File View"]
+		tap(reveal(files.cells.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch, in: files))
+	}
+
+	/// The most half screenfuls that a list of the picker's scrolls to show what the test opens in it.
+	private static let mostScrolls = 8
+
+	/// Scrolls a list of the picker's half its height at a time until it shows the element. Each drag holds still
+	/// at its end, so that the list stops there: one that coasted on could carry the element past the screen.
+	private func reveal(_ element: XCUIElement, in list: XCUIElement) -> XCUIElement {
+		var scrolls = 0
+		while !(element.waitForExistence(timeout: 2) && element.isHittable) && scrolls < Self.mostScrolls {
+			list.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.8)).press(
+				forDuration: 0.1, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.3)),
+				withVelocity: .slow, thenHoldForDuration: 0.5)
+			scrolls += 1
+		}
+		return element
+	}
+
+	/// Taps what the folder picker shows, once it shows it, or keeps the screen where it doesn't.
+	private func tap(_ element: XCUIElement) {
+		guard element.waitForExistence(timeout: 10) else {
+			keepScreen(named: "missing")
+			XCTFail("the folder picker shows no \(element)")
+			return
+		}
+		element.tap()
+	}
+}
+
 /// The frame rate and memory of a skirmish of four AIs on the device (D-260): the renderers' benchmark map,
 /// perf-skirmish, played to its end in the engine's benchmark mode at the device's own settings. The game quits at its
 /// end, after 12 minutes, and device-test.sh copies the logs back and sums them up with tools/perf/device_summary.py.
