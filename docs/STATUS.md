@@ -13,8 +13,8 @@ _Claude Code updates this file at the end of every session and every milestone._
   of 24 December showed: airships in a crowd that never bombed (D-263), the shadows of models in the air (D-264,
   D-265), and a short game's victory, which a test map now proves; and it gives the Mac version trackpad controls
   (D-266).
-- **Merged into `main`:** everything up to #130 (25 December): M0 to M4, M5a to M5k, M6a to M6g, M7 to M10, M11a to
-  M11g, M12, M13a to M13f, M13g1 and M14's two parts. Before M9's six PRs went in, each of their commits passed CI's
+- **Merged into `main`:** everything up to #133 (25 December): M0 to M4, M5a to M5k, M6a to M6g, M7 to M10, M11a to
+  M11h, M12, M13a to M13g and M14's two parts. Before M9's six PRs went in, each of their commits passed CI's
   checks on its own, and so did their merge with `main`.
 - **Merged as #126 (25 December):** M13f2 (`m13f2-placing-menu`), the rest of the iOS layouts that Wenbo
   picked (D-291): placing by drag, then confirm (D-293), and main menu 2 with its Continue entry (D-294, D-295), on
@@ -26,12 +26,12 @@ _Claude Code updates this file at the end of every session and every milestone._
   chosen and no red (1A), and on a phone every panel that the menus open is a sheet that fills the screen, its way
   back at the top left (4A); the iPad keeps dialogs. Drawn at the iPhone's, the closed Duo's and the iPad's sizes;
   the review approves on its second round.
-- **M13g2 is in review (#131), a draft until the device tests run:** the second part. The menu's preview shows a
-  lively base of yr's own (2B, D-302), which engine patch 0139 lets the engine choose; the closed Duo folds its
-  control groups into a pad behind one button (3A, D-300); the touch HUD's buttons are flat with line icons, without
-  each side's red art (D-301); and an iPhone's sheets, lobby and dropdowns make their controls touch targets of 44
-  points (D-303). Drawn at the iPhone's, the closed Duo's and the iPad's sizes; the review approves on its second
-  round. The device tests wait for the iPhone and the iPad to be unlocked.
+- **M13g2 was merged (#131):** the second part. The menu's preview shows a lively base of yr's own (2B, D-302),
+  which engine patch 0139 lets the engine choose; the closed Duo folds its control groups into a pad behind one
+  button (3A, D-300); the touch HUD's buttons are flat with line icons, without each side's red art (D-301); and an
+  iPhone's sheets, lobby and dropdowns make their controls touch targets of 44 points (D-303). Drawn at the
+  iPhone's, the closed Duo's and the iPad's sizes; every device test passes on the iPhone and the iPad, with a
+  median of 60 frames a second and memory peaks of 1,097 MiB and 1,152 MiB; the review approves on its second round.
 - **Next:** M13's last criterion, the import from the Files app. Its test, ported to today's code, runs on a
   simulator once the Mac has restarted, and on the iPhone or the iPad once the game's folder is in iCloud Drive;
   M13 closes with its first pass. The plan's milestones are done then.
@@ -81,7 +81,7 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M11h | The original's commands: its keys and a choice of layout, waypoint loops, next and previous unit, guard area (D-405 to D-408) | ✅ done | — |
 | M11i | The original's mechanics: ore growth, high bridges, Random's Yuri, fog and lobby options, spies, low power, crates | ⬜ planned | — |
 | M12 | iOS feasibility spike | ✅ merged (#105): passes on the iPad and iPhone simulators and on Wenbo's iPhone, the menu, a map, units ordered by touch; a Go for M13 | [M12](reports/M12.md) |
-| M13 | iOS full port | 🟡 M13a (#107), M13b (#108), M13c1 (#109), M13c2 (#117), M13d (#119), M13e (#121), M13f1, the touch HUD (#124), and M13f2, placing by drag and main menu 2 (#126), merged; M13g1, the flat panels and sheets (#129), merged; M13g2, the lively menu, the Duo's group pad, the flat touch HUD and touch targets (#131), in review; next: the import's run | [M13a](reports/M13a.md), [M13b](reports/M13b.md), [M13c1](reports/M13c1.md), [M13c2](reports/M13c2.md), [M13d](reports/M13d.md), [M13e](reports/M13e.md), [M13f1](reports/M13f1.md), [M13f2](reports/M13f2.md), [M13g1](reports/M13g1.md), [M13g2](reports/M13g2.md) |
+| M13 | iOS full port | 🟡 M13a (#107), M13b (#108), M13c1 (#109), M13c2 (#117), M13d (#119), M13e (#121), M13f1, the touch HUD (#124), and M13f2, placing by drag and main menu 2 (#126), merged; M13g1, the flat panels and sheets (#129), merged; M13g2, the lively menu, the Duo's group pad, the flat touch HUD and touch targets (#131), merged; next: the import's run | [M13a](reports/M13a.md), [M13b](reports/M13b.md), [M13c1](reports/M13c1.md), [M13c2](reports/M13c2.md), [M13d](reports/M13d.md), [M13e](reports/M13e.md), [M13f1](reports/M13f1.md), [M13f2](reports/M13f2.md), [M13g1](reports/M13g1.md), [M13g2](reports/M13g2.md) |
 | M14 | Cutscenes (stretch) | ✅ merged (#122, #123), in two stacked parts: part 1, the Bink decoder in C# (D-230), `m14a-bink-decoder`; part 2, the films' playing, `m14b-film-playback`: every film of both games passes the films' check, and a mission's films played in a drawn run | [M14](reports/M14.md) |
 
 ## Current milestone tasks (M4d)
@@ -293,12 +293,11 @@ the rest. Its parts are PRs of their own, in this order:
         D-298) and full-screen sheets on a phone (4A, D-299); drawn at the iPhone's, the closed Duo's and
         the iPad's sizes; every device test passes on the iPhone and the iPad; the review approves on its
         second round; report (`reports/M13g1.md`); PR #129
-  - [ ] M13g2, branch `m13g2-menu-groups`, on main after #129, with #130 merged in: the menu's lively base
-        (2B, D-302, engine patch 0139), the closed Duo's groups in a pad (3A, D-300), the touch HUD's flat
-        buttons (D-301), and touch targets of 44 points in an iPhone's sheets, lobby and dropdowns (D-303);
-        drawn at the iPhone's, the closed Duo's and the iPad's sizes; the review approves on its second
-        round; report (`reports/M13g2.md`); PR #131, a draft until the device tests run on the iPhone and
-        the iPad
+  - [x] M13g2, branch `m13g2-menu-groups`, on main after #129, with #130, #132 and #133 merged in: the menu's
+        lively base (2B, D-302, engine patch 0139), the closed Duo's groups in a pad (3A, D-300), the touch
+        HUD's flat buttons (D-301), and touch targets of 44 points in an iPhone's sheets, lobby and dropdowns
+        (D-303); drawn at the iPhone's, the closed Duo's and the iPad's sizes; every device test passes on the
+        iPhone and the iPad; the review approves on its second round; report (`reports/M13g2.md`); PR #131
 
 ## M14 tasks
 
