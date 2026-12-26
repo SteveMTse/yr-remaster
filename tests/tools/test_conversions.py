@@ -352,6 +352,7 @@ def test_conversions_by_name() -> None:
         "omni_crush_classes",
         "powerup_share",
         "powerup_amount",
+        "boolean",
     }
 
 

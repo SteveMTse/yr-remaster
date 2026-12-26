@@ -550,6 +550,7 @@ then.
 | build time of further factories (`MultipleFactory`) | percentages | its powers, for one to seven factories | the share compounds (ModEnc), and the engine's queue takes a list |
 | low power's penalty and pace bounds (`LowPowerPenaltyModifier`, `Min…`/`MaxLowPowerProductionSpeed`) | integer percent | as percentages above | one player trait applies the original's rule to every queue (D-411) |
 | crate entry (`[Powerups] Money`) | share, and a sum | the first of its comma-separated fields, and the fourth, each a whole number of 0 or more; three or four fields, else refused | the entry lists share, animation, water and an optional value (ModEnc) |
+| yes or no (`[General] TiberiumGrows`) | `true` or `false` | the first letter, as the original reads it; text it can't read is refused, since its default there isn't known | ModEnc's boolean |
 | fraction (`UnitsCostBonus`) | integer percent | as percentages above | a plain decimal is a fraction |
 | string-table label (`UIName`) | Fluent key | the string import's key for the label | "Fluent keys" above |
 | boolean (`Occupier`) | cargo type | true → `Occupier`, else `Infantry` | a passenger has one cargo type; garrisons take only `Occupier` |

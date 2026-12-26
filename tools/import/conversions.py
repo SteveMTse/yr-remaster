@@ -597,6 +597,14 @@ def actor_name(text: str) -> str:
     return name.lower()
 
 
+def boolean(text: str) -> str:
+    """A yes or no as our rules write it, read from its first letter as the original reads it. Text it can't
+    read is refused, since the key's default there isn't known here."""
+    if not is_ini_bool(text):
+        raise ConversionError(f"{text!r} is neither yes nor no")
+    return "true" if ini_bool(text) else "false"
+
+
 def ini_bool(text: str, *, default: bool = False) -> bool:
     """Read a boolean from its first letter, as the original does; text it can't read keeps `default`, the
     key's default there."""
@@ -775,6 +783,7 @@ CONVERSIONS: dict[str, Callable[[str], str]] = {
     "integer": _integer_yaml,
     "powerup_share": powerup_share,
     "powerup_amount": powerup_amount,
+    "boolean": boolean,
     "cells": cells_to_wdist,
     "sight": sight,
     "frames": _frames_yaml,
