@@ -1,0 +1,350 @@
+Lets a player pick the language of a mod's interface, and lets the
+interface draw and wrap the characters of languages such as Chinese
+(D-423).
+
+- Settings.Player.Language names the language; a mod's FluentLanguages
+  module lists, for each language, the Fluent files that load after its
+  own and override their messages. The language is the bundle's culture.
+- A font may name Fallbacks, fonts that draw the characters it lacks;
+  IFont.HasGlyph tells whether a font has one. A character that no font
+  has is drawn by the first font, as before. A fallback that several
+  fonts name is read once, and one that the machine lacks is left out.
+- WrapText may break a line beside a CJK character, whose script puts no
+  spaces between words, but not before closing punctuation nor after
+  opening punctuation.
+
+diff -ruN a/OpenRA.Game/FluentLanguages.cs b/OpenRA.Game/FluentLanguages.cs
+--- /dev/null
++++ b/OpenRA.Game/FluentLanguages.cs
+@@ -0,0 +1,41 @@
++#region Copyright & License Information
++/*
++ * Copyright (c) The OpenRA Developers and Contributors
++ * This file is part of OpenRA, which is free software. It is made
++ * available to you under the terms of the GNU General Public License
++ * as published by the Free Software Foundation, either version 3 of
++ * the License, or (at your option) any later version. For more
++ * information, see COPYING.
++ */
++#endregion
++
++using System;
++using System.Collections.Generic;
++
++namespace OpenRA
++{
++	public class FluentLanguage
++	{
++		[Desc("The language's name, as its readers write it, for the choice of a language.")]
++		public readonly string Name;
++
++		[Desc("The Fluent files that load after the mod's own, whose messages take the place of theirs.")]
++		public readonly string[] Files = Array.Empty<string>();
++	}
++
++	[Desc("The languages into which the mod's interface is translated, by the culture code of each.")]
++	public class FluentLanguages : IGlobalModData
++	{
++		[FieldLoader.LoadUsing(nameof(LoadLanguages))]
++		public readonly Dictionary<string, FluentLanguage> Languages;
++
++		static object LoadLanguages(MiniYaml y)
++		{
++			var ret = new Dictionary<string, FluentLanguage>();
++			foreach (var node in y.Nodes)
++				ret.Add(node.Key, FieldLoader.Load<FluentLanguage>(node.Value));
++
++			return ret;
++		}
++	}
++}
+diff -ruN a/OpenRA.Game/FluentProvider.cs b/OpenRA.Game/FluentProvider.cs
+--- a/OpenRA.Game/FluentProvider.cs
++++ b/OpenRA.Game/FluentProvider.cs
+@@ -26,7 +26,8 @@
+ 		{
+ 			lock (SyncObject)
+ 			{
+-				modFluentBundle = new FluentBundle(modData.Manifest.FluentCulture, modData.Manifest.FluentMessages, fileSystem);
++				var (culture, modFiles) = Language(modData);
++				modFluentBundle = new FluentBundle(culture, modFiles, fileSystem);
+ 				if (fileSystem is Map map && map.FluentMessageDefinitions != null)
+ 				{
+ 					var files = Array.Empty<string>();
+@@ -47,6 +48,24 @@
+ 					mapFluentBundle = new FluentBundle(modData.Manifest.FluentCulture, files, fileSystem, text);
+ 				}
+ 			}
++		}
++
++		/// <summary>
++		/// The culture and the Fluent files of the interface: the mod's own, and after them the translation into the
++		/// language that the player picked, whose messages take the place of the mod's.
++		/// </summary>
++		static (string Culture, string[] Files) Language(ModData modData)
++		{
++			var manifest = modData.Manifest;
++			var language = Game.Settings?.Player.Language;
++			if (string.IsNullOrEmpty(language)
++				|| !manifest.Get<FluentLanguages>(modData.ObjectCreator).Languages.TryGetValue(language, out var translation))
++				return (manifest.FluentCulture, manifest.FluentMessages);
++
++			var files = new string[manifest.FluentMessages.Length + translation.Files.Length];
++			manifest.FluentMessages.CopyTo(files, 0);
++			translation.Files.CopyTo(files, manifest.FluentMessages.Length);
++			return (language, files);
+ 		}
+ 
+ 		public static string GetMessage(string key, params object[] args)
+diff -ruN a/OpenRA.Game/Fonts.cs b/OpenRA.Game/Fonts.cs
+--- a/OpenRA.Game/Fonts.cs
++++ b/OpenRA.Game/Fonts.cs
+@@ -9,6 +9,7 @@
+  */
+ #endregion
+ 
++using System;
+ using System.Collections.Generic;
+ 
+ namespace OpenRA
+@@ -18,6 +19,9 @@
+ 		public readonly string Font;
+ 		public readonly int Size;
+ 		public readonly int Ascender;
++
++		[Desc("Fonts that draw a character this font lacks, the first that has it.")]
++		public readonly string[] Fallbacks = Array.Empty<string>();
+ 	}
+ 
+ 	public class Fonts : IGlobalModData
+diff -ruN a/OpenRA.Game/Graphics/PlatformInterfaces.cs b/OpenRA.Game/Graphics/PlatformInterfaces.cs
+--- a/OpenRA.Game/Graphics/PlatformInterfaces.cs
++++ b/OpenRA.Game/Graphics/PlatformInterfaces.cs
+@@ -203,6 +203,9 @@
+ 	public interface IFont : IDisposable
+ 	{
+ 		FontGlyph CreateGlyph(char c, int size, float deviceScale);
++
++		/// <summary>Whether the font has a glyph of its own for the character, other than its glyph for a missing one.</summary>
++		bool HasGlyph(char c);
+ 	}
+ 
+ 	public struct FontGlyph
+diff -ruN a/OpenRA.Game/Graphics/SpriteFont.cs b/OpenRA.Game/Graphics/SpriteFont.cs
+--- a/OpenRA.Game/Graphics/SpriteFont.cs
++++ b/OpenRA.Game/Graphics/SpriteFont.cs
+@@ -21,6 +21,7 @@
+ 		readonly int size;
+ 		readonly SheetBuilder builder;
+ 		readonly IFont font;
++		readonly IFont[] fallbacks;
+ 		readonly Cache<char, GlyphInfo> glyphs;
+ 		readonly Cache<(char C, int Radius), Sprite> contrastGlyphs;
+ 		readonly Cache<int, float[]> dilationElements;
+@@ -28,6 +29,11 @@
+ 		float deviceScale;
+ 
+ 		public SpriteFont(IPlatform platform, string name, byte[] data, int size, int ascender, float scale, SheetBuilder builder)
++			: this(platform, name, data, Array.Empty<byte[]>(), size, ascender, scale, builder) { }
++
++		/// <summary>A font that draws each character it lacks with the first of its fallbacks that has it.</summary>
++		public SpriteFont(IPlatform platform, string name, byte[] data, byte[][] fallbackData, int size, int ascender, float scale,
++			SheetBuilder builder)
+ 		{
+ 			if (builder.Type != SheetType.BGRA)
+ 				throw new ArgumentException("The sheet builder must create BGRA sheets.", nameof(builder));
+@@ -37,6 +43,10 @@
+ 			this.builder = builder;
+ 
+ 			font = platform.CreateFont(data);
++			fallbacks = new IFont[fallbackData.Length];
++			for (var i = 0; i < fallbackData.Length; i++)
++				fallbacks[i] = platform.CreateFont(fallbackData[i]);
++
+ 			glyphs = new Cache<char, GlyphInfo>(CreateGlyph);
+ 			contrastGlyphs = new Cache<(char, int), Sprite>(CreateContrastGlyph);
+ 			dilationElements = new Cache<int, float[]>(CreateCircularWeightMap);
+@@ -256,7 +266,7 @@
+ 
+ 		GlyphInfo CreateGlyph(char c)
+ 		{
+-			var glyph = font.CreateGlyph(c, size, deviceScale);
++			var glyph = FontFor(c).CreateGlyph(c, size, deviceScale);
+ 			if (glyph.Data == null)
+ 			{
+ 				return new GlyphInfo
+@@ -416,6 +426,19 @@
+ 			return s;
+ 		}
+ 
++		// A character that no font has is drawn by this font, as its glyph for a missing one.
++		IFont FontFor(char c)
++		{
++			if (fallbacks.Length == 0 || font.HasGlyph(c))
++				return font;
++
++			foreach (var fallback in fallbacks)
++				if (fallback.HasGlyph(c))
++					return fallback;
++
++			return font;
++		}
++
+ 		static Color GetContrastColor(Color fgColor, Color bgDark, Color bgLight)
+ 		{
+ 			return fgColor == Color.White || fgColor.GetBrightness() > 0.33 ? bgDark : bgLight;
+@@ -424,6 +447,8 @@
+ 		public void Dispose()
+ 		{
+ 			font.Dispose();
++			foreach (var fallback in fallbacks)
++				fallback.Dispose();
+ 		}
+ 	}
+ 
+diff -ruN a/OpenRA.Game/Renderer.cs b/OpenRA.Game/Renderer.cs
+--- a/OpenRA.Game/Renderer.cs
++++ b/OpenRA.Game/Renderer.cs
+@@ -150,9 +150,28 @@
+ 			{
+ 				fontSheetBuilder?.Dispose();
+ 				fontSheetBuilder = new SheetBuilder(SheetType.BGRA, modData.Manifest.FontSheetSize);
++
++				// A fallback that several fonts name, such as a large font of many scripts, is read once. One that this
++				// machine lacks, such as a system font of another platform, is left out.
++				var fallbackFiles = new Dictionary<string, byte[]>();
++				byte[] ReadFallback(string path)
++				{
++					if (fallbackFiles.TryGetValue(path, out var data))
++						return data;
++
++					if (modData.DefaultFileSystem.TryOpen(path, out var stream))
++						using (stream)
++							data = stream.ReadAllBytes();
++					else
++						Log.Write("debug", $"The fallback font {path} is not on this machine.");
++
++					return fallbackFiles[path] = data;
++				}
++
+ 				Fonts = modData.Manifest.Get<Fonts>().FontList.ToDictionary(x => x.Key,
+ 					x => new SpriteFont(
+ 						platform, x.Value.Font, modData.DefaultFileSystem.Open(x.Value.Font).ReadAllBytes(),
++						x.Value.Fallbacks.Select(ReadFallback).Where(data => data != null).ToArray(),
+ 						x.Value.Size, x.Value.Ascender, Window.EffectiveWindowScale, fontSheetBuilder));
+ 			}
+ 
+diff -ruN a/OpenRA.Game/Settings.cs b/OpenRA.Game/Settings.cs
+--- a/OpenRA.Game/Settings.cs
++++ b/OpenRA.Game/Settings.cs
+@@ -259,6 +259,9 @@
+ 		public Color Color = Color.FromArgb(200, 32, 32);
+ 		public string LastServer = "localhost:1234";
+ 		public Color[] CustomColors = Array.Empty<Color>();
++
++		[Desc("The language of the interface, one of the mod's FluentLanguages, or none for the mod's own.")]
++		public string Language = null;
+ 	}
+ 
+ 	public class GameSettings
+diff -ruN a/OpenRA.Mods.Common/Widgets/WidgetUtils.cs b/OpenRA.Mods.Common/Widgets/WidgetUtils.cs
+--- a/OpenRA.Mods.Common/Widgets/WidgetUtils.cs
++++ b/OpenRA.Mods.Common/Widgets/WidgetUtils.cs
+@@ -252,25 +252,27 @@
+ 					if (font.Measure(line).X <= width)
+ 						continue;
+ 
+-					// Scan forwards until we find the last word that fits
++					// Scan forwards until we find the last break that fits: at a space, which the break takes,
++					// or beside a CJK character, which has no spaces between words.
+ 					// This guarantees a small bound on the amount of string we need to search before a linebreak
++					var end = 0;
+ 					var start = 0;
+-					while (true)
++					for (var j = 1; j < line.Length; j++)
+ 					{
+-						var spaceIndex = line.IndexOf(' ', start);
+-						if (spaceIndex == -1)
+-							break;
++						var atSpace = line[j] == ' ';
++						if (!atSpace && !CanBreakBetween(line[j - 1], line[j]))
++							continue;
+ 
+-						var fragmentWidth = font.Measure(line[..spaceIndex]).X;
+-						if (fragmentWidth > width)
++						if (font.Measure(line[..j]).X > width)
+ 							break;
+ 
+-						start = spaceIndex + 1;
++						end = j;
++						start = atSpace ? j + 1 : j;
+ 					}
+ 
+-					if (start > 0)
++					if (end > 0)
+ 					{
+-						lines[i] = line[..(start - 1)];
++						lines[i] = line[..end];
+ 						lines.Insert(i + 1, line[start..]);
+ 					}
+ 				}
+@@ -279,6 +281,34 @@
+ 			}
+ 
+ 			return text;
++		}
++
++		/// <summary>
++		/// Whether a line may break between two characters other than at a space: beside a CJK character, whose script
++		/// puts no spaces between words, but never before closing punctuation nor after opening punctuation.
++		/// </summary>
++		public static bool CanBreakBetween(char before, char after)
++		{
++			if (IsClosingPunctuation(after) || IsOpeningPunctuation(before))
++				return false;
++
++			return IsCjk(before) || IsCjk(after);
++		}
++
++		static bool IsCjk(char c)
++		{
++			return (c >= '\u2e80' && c <= '\u9fff') || (c >= '\uac00' && c <= '\ud7af')
++				|| (c >= '\uf900' && c <= '\ufaff') || (c >= '\uff00' && c <= '\uffef');
++		}
++
++		static bool IsClosingPunctuation(char c)
++		{
++			return "，。、；：？！）」』》〉】〕…—,.;:?!)]}%".Contains(c);
++		}
++
++		static bool IsOpeningPunctuation(char c)
++		{
++			return "（「『《〈【〔([{".Contains(c);
+ 		}
+ 
+ 		public static string TruncateText(string text, int width, SpriteFont font)
+diff -ruN a/OpenRA.Platforms.Default/FreeTypeFont.cs b/OpenRA.Platforms.Default/FreeTypeFont.cs
+--- a/OpenRA.Platforms.Default/FreeTypeFont.cs
++++ b/OpenRA.Platforms.Default/FreeTypeFont.cs
+@@ -48,6 +48,9 @@
+ 		internal static extern uint FT_Set_Pixel_Sizes(IntPtr face, uint pixel_width, uint pixel_height);
+ 
+ 		[DllImport("freetype6", CallingConvention = CallingConvention.Cdecl)]
++		internal static extern uint FT_Get_Char_Index(IntPtr face, uint charcode);
++
++		[DllImport("freetype6", CallingConvention = CallingConvention.Cdecl)]
+ 		internal static extern uint FT_Load_Char(IntPtr face, uint char_code, int load_flags);
+ 	}
+ 
+@@ -74,6 +77,11 @@
+ 			faceHandle = GCHandle.Alloc(data, GCHandleType.Pinned);
+ 			if (FreeType.FT_New_Memory_Face(library, faceHandle.AddrOfPinnedObject(), data.Length, 0, out face) != FreeType.OK)
+ 				throw new InvalidDataException("Failed to initialize font");
++		}
++
++		public bool HasGlyph(char c)
++		{
++			return FreeType.FT_Get_Char_Index(face, c) != 0;
+ 		}
+ 
+ 		public FontGlyph CreateGlyph(char c, int size, float deviceScale)
