@@ -6,6 +6,8 @@ dog:
 	-GainsExperienceMultiplier@trainable:
 	-RevealsShroudMultiplier@VETERAN:
 	-RevealsShroudMultiplier@ELITE:
+	-RankSound@veteran:
+	-RankSound@elite:
 	Armament:
 		Weapon: BadTeeth
 	RenderSprites:

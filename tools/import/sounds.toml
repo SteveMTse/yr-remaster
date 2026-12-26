@@ -48,6 +48,18 @@ optional = true
 
 [[shared]]
 section = "AudioVisual"
+ini = "UpgradeVeteranSound"
+trait = "RankSound@veteran"
+field = "Sounds"
+
+[[shared]]
+section = "AudioVisual"
+ini = "UpgradeEliteSound"
+trait = "RankSound@elite"
+field = "Sounds"
+
+[[shared]]
+section = "AudioVisual"
 ini = "YuriMindControlSound"
 trait = "MindController"
 field = "Sounds"

@@ -25,6 +25,14 @@
 			-1000:
 			100: rank-veteran
 			200: rank-elite
+		LevelUpNotification:
+	# The original has a sound for each rank, which the import gives (D-410); upstream's level-up sound stands in.
+	RankSound@veteran:
+		RequiresCondition: rank-veteran
+		Sounds: gupgrad1.wav
+	RankSound@elite:
+		RequiresCondition: rank-elite
+		Sounds: gupgrad1.wav
 	GainsExperienceMultiplier@trainable:
 		Modifier: 100
 	RevealsShroudMultiplier@VETERAN:
