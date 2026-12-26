@@ -185,6 +185,30 @@ def test_a_twin_creates_and_names_chinas_types_never_soviet_ones(twin: str) -> N
     assert named == []
 
 
+def _repair_lists() -> list[tuple[str, str, list[str]]]:
+    """Every actor's own lists of the buildings that repair it, by the actor and the trait, after every file."""
+    lists = []
+    for actor, traits in sorted(ACTORS.items()):
+        for key, trait in sorted(traits.items()):
+            for child in trait.children:
+                if child.key == "RepairActors" and child.value:
+                    lists.append((actor, key, [part.strip() for part in child.value.split(",")]))
+    return lists
+
+
+def test_a_repair_list_that_names_a_soviet_building_names_its_twin() -> None:
+    """China's service depot and naval yard repair whatever the Soviet ones repair."""
+    lists = _repair_lists()
+    assert any("cndept" in names for _, _, names in lists)
+    missing = [
+        f"{actor} {key}: {TWIN_OF[name]}"
+        for actor, key, names in lists
+        for name in names
+        if name in TWIN_OF and TWIN_OF[name] not in names
+    ]
+    assert missing == []
+
+
 def test_the_china_yard_grants_chinas_buildings_and_not_the_soviet_sides() -> None:
     """The yard grants structures.china in place of structures.soviets, and the two MCVs and yards pair up."""
     yard = ACTORS["cncnst"]

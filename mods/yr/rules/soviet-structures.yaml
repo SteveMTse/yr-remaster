@@ -121,3 +121,8 @@ nairon:
 
 namisl:
 	Inherits@revealed: ^RevealedToAll
+
+# The yard, packing up for a depot to repair, takes China's service depot as the Soviet one (docs/design/china-side.md).
+nacnst:
+	TransformsIntoRepairable:
+		RepairActors: nadept, gadept, caoutp, cndept

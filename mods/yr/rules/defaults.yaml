@@ -295,6 +295,9 @@ ccomand:
 	WaypointLoop:
 	# Its owner may send it into a grinder of theirs (docs/design/grinder.md).
 	Grindable:
+	# China's service depot repairs as the Soviet one does (docs/design/china-side.md).
+	Repairable:
+		RepairActors: gadept, nadept, caoutp, cndept
 	# Every vehicle is in the crush class omnicrushable, which only the battle fortress's locomotor crushes; the
 	# rules import leaves a vehicle the original makes resistant only in the class vehicle, which nothing crushes.
 	# Unlike a soldier, a vehicle never tries to get out of the way: the engine warns a unit when a roll from 0 to 99 is at
@@ -318,7 +321,7 @@ ccomand:
 	ProducibleWithLevel:
 		Prerequisites: warfactory.infiltrated
 
-# A ship is repaired beside a naval yard, any of the three sides', since it can't reach the yard's centre, where
+# A ship is repaired beside a naval yard, any side's, since it can't reach the yard's centre, where
 # upstream's Repairable would take it (D-102).
 ^Ship:
 	Inherits@industrialplant: ^IndustrialPlantDiscount
@@ -330,7 +333,7 @@ ccomand:
 	-Repairable:
 	RepairableNear:
 		Voice: Move
-		RepairActors: gayard, nayard, yayard
+		RepairActors: gayard, nayard, yayard, cnyard
 
 # A hover transport is a ship on the water and a vehicle ashore to whatever aims at it: torpedoes reach it only afloat,
 # and the Boomer's missiles only ashore (docs/design/boomer.md).
@@ -362,14 +365,14 @@ dlph:
 	-Repairable:
 	RepairableNear:
 		Voice: Attack
-		RepairActors: gayard, nayard, yayard
+		RepairActors: gayard, nayard, yayard, cnyard
 
 sqd:
 	Inherits@industrialplant: ^IndustrialPlantDiscount
 	-Repairable:
 	RepairableNear:
 		Voice: Attack
-		RepairActors: gayard, nayard, yayard
+		RepairActors: gayard, nayard, yayard, cnyard
 
 # A force shield leaves the buildings under it unharmed for a while and tints them blue. Only buildings can take it,
 # so it passes over units.
