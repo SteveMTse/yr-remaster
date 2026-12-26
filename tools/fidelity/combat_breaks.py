@@ -66,8 +66,8 @@ class Break:
 
 BREAKS = {
     "damage": Break(
-        "the heavy tank hits half as hard again, and so do the lasher tank, the gattling tank, the"
-        " Magnetron and China's twin of it, which inherit it",
+        "the heavy tank and China's twin of it hit half as hard again, and so do the lasher tank, the"
+        " gattling tank and the Magnetron, which inherit it",
         "htnk:\n\tFirepowerMultiplier@break:\n\t\tModifier: 150\n",
         actors=frozenset({"htnk", "ltnk", "tele", "ytnk", "cnhtnk"}),
         fails_as=frozenset({Outcome.HITS}),

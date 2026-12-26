@@ -25,7 +25,9 @@ namespace OpenRA.Mods.YR.Scripting
 			: base(context, player) { }
 
 		[Desc("True when one of the player's production queues offers the given type now, as its sidebar would show it",
-			"ready to start: the player has its prerequisites and a queue of its kind.")]
+			"ready to start: the player has its prerequisites and a queue of its kind. A build limit that is reached hides",
+			"it, and so does a queue that pays up front and finds the player short of its cost; the all-tech cheat offers",
+			"every type its queues can make.")]
 		public bool CanBuild(string type)
 		{
 			if (!Player.World.Map.Rules.Actors.ContainsKey(type))

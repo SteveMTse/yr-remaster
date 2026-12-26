@@ -5056,7 +5056,7 @@ Wenbo chose a full side of its own over a Soviet country with a bonus. No file o
 art is drawn for the remaster, so every China type is a twin of a Soviet type (`docs/design/china-side.md`): it
 inherits the Soviet type, names its art, and asks for China's buildings where the Soviet type asks for Soviet ones,
 so its numbers, sounds and art come from his files through the Soviet type and the importer's values follow it. The
-twins are named `cn` in place of the Soviet prefix and written by hand, each beside its Soviet file, and a pytest
+twins are named `cn` and the Soviet name (a building's without its `na`) and written by hand, each beside its Soviet file, and a pytest
 checks that every type the whole Soviet side builds has one, with the Soviet prerequisites mapped exactly. The
 sidebar is the Soviet side's (a `FactionSuffix` metric), the announcer and engineers speak as the Soviet side's, and
 the lobby flag is drawn from the national flag's published geometry at import time, since it is in no file of his.

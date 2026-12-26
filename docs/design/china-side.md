@@ -32,8 +32,8 @@ Soviet number (multiplier traits), never by a number typed here.
 
 Each Soviet building and unit that the Soviet side builds gets a China twin: an actor that `Inherits` it, shows its
 art (`RenderSprites: Image:` the Soviet type's), keeps its name, and asks for China's buildings where the Soviet type
-asks for Soviet ones. The twins are named after their Soviet types with a `china` prefix taking the Soviet prefix's
-place (`nacnst` → `cncnst`, `htnk` → `chtnk`), so a reader finds the pair at once. Each China building grants its own
+asks for Soviet ones. The twins are named `cn` and the Soviet type's name, a building's without its `na`
+(`nacnst` → `cncnst`, `tesla` → `cntesla`, `htnk` → `cnhtnk`), so a reader finds the pair at once. Each China building grants its own
 name and every generic name its Soviet type grants (`barracks`, `refinery`, `power`, `radar`, `repairpad`), so that
 neutral and tech types work for China as for any side; it never grants a Soviet building's own name, so the Soviet
 units stay out of China's sidebar and China's out of the Soviet side's.
@@ -53,10 +53,10 @@ the side. Each is a multiplier on the Soviet number:
 
 | China's | Twin of | What differs |
 | --- | --- | --- |
-| Dragon tank (龙式坦克) | the Rhino | firepower +15 % |
-| Fortress tank (堡垒坦克) | the Apocalypse | repairs itself slowly out of combat |
+| Qilin tank (麒麟坦克) | the Soviet heavy tank | firepower +15 % |
+| Fortress tank (堡垒坦克) | the Soviet super-heavy tank | repairs itself slowly out of combat |
 | Militia (民兵) | the conscript | costs 80 % |
-| Thunder launcher (雷霆火箭车) | the V3 | range +20 % |
+| Thunder launcher (雷霆火箭车) | the Soviet rocket launcher | range +20 % |
 | Great Wall (长城) | the Soviet wall | takes half the damage |
 | The side's bonus (铜墙铁壁) | every China unit and building | takes 90 % of the damage |
 
@@ -80,15 +80,21 @@ plays the Soviet side.
 
 - pytest `test_china_twins.py`: every buildable Soviet type has its twin, which inherits it, shows its art, asks for
   no Soviet building and the China yard's `structures.china` where its type asks for `structures.soviets`; every list
-  of Soviet countries names `china`.
-- Test map `china-base`: a China player deploys its MCV and builds each building and unit of the tree as its
-  prerequisites come; no Soviet type is offered; the Soviet player's sidebar offers no China type.
-- Test map `china-captured`: an Allied player who captures China's war factory builds China's tank, and not China's
-  infantry from its barracks.
-- Test map `china-ai`: an AI playing China builds a base and an army in the first minutes, headless.
+  of the Soviet countries names `china` (or China has a trait of its own beside it); every list that names a Soviet
+  type names its twin (repairers, the IFV's passengers, the AI's lists); a twin creates China's types; the test maps'
+  tables of twins are the rules' own.
+- pytest of the importer: China's crew follows the Soviet crew settings and divisor, and China's paradrop is the
+  Soviet one in China's twins.
+- Test map `china-base`: a China player deploys its MCV; its yard offers China's power plant; its whole base offers
+  every China twin and no Soviet type; a sold building lets out China's soldiers; a Soviet player handed China's
+  barracks and war factory builds what they alone allow and nothing of China's country.
+- Test map `china-bot`: an AI playing China against a Soviet AI builds a base and an army of China's types alone.
 - M11m: `china-units` (each of China's own differs from its Soviet type as the table says) and `china-vs-russia`.
 
 ## Known limits
 
 - China speaks, looks and sounds like the Soviet side, apart from its flag and the names of its own units.
 - No campaign has China; it plays skirmish and multiplayer.
+- A build limit counts by name: a player who holds a captured Soviet building of a limited kind and China's twin of it
+  may have one of each, as the engine counts each type by itself.
+- An install made before China needs the import run again (`make import`) for China's flag in the lobby.
