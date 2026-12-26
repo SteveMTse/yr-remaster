@@ -14,6 +14,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text;
 
 namespace OpenRA.Mods.YR
 {
@@ -24,6 +25,8 @@ namespace OpenRA.Mods.YR
 	public static class GameSaveFiles
 	{
 		public const string Extension = ".orasav";
+
+		const string MomentFormat = "yyyy-MM-dd-HHmmss-fff";
 
 		/// <summary>The folder of the mod's saves, where the server writes them and the Load menu finds them.</summary>
 		public static string Folder(ModData modData)
@@ -38,30 +41,75 @@ namespace OpenRA.Mods.YR
 		/// </summary>
 		public static string TimestampedName(string prefix, DateTime moment)
 		{
-			return prefix + moment.ToString("yyyy-MM-dd-HHmmss-fff", CultureInfo.InvariantCulture) + Extension;
+			return prefix + moment.ToString(MomentFormat, CultureInfo.InvariantCulture) + Extension;
+		}
+
+		/// <summary>
+		/// The prefix of one map's saves: the letters and digits of its title, each run of other characters made one dash,
+		/// after <paramref name="prefix"/>, so that a game prunes only its own map's checkpoints.
+		/// </summary>
+		public static string MapPrefix(string prefix, string mapTitle)
+		{
+			var words = new List<string>();
+			var word = new StringBuilder();
+			foreach (var c in mapTitle)
+			{
+				if (char.IsLetterOrDigit(c))
+					word.Append(c);
+				else if (word.Length > 0)
+				{
+					words.Add(word.ToString());
+					word.Clear();
+				}
+			}
+
+			if (word.Length > 0)
+				words.Add(word.ToString());
+
+			return words.Count == 0 ? prefix : prefix + string.Join("-", words) + "-";
 		}
 
 		/// <summary>
 		/// The names, among those given, of the saves of the prefix to delete so that <paramref name="keep"/> of them are left,
-		/// newest first by name. Other names are never among them.
+		/// newest first by name. Other names, those of another map whose prefix starts with this one among them, are never
+		/// among them: only the moment may follow the prefix.
 		/// </summary>
 		public static IEnumerable<string> BeyondTheNewest(IEnumerable<string> fileNames, string prefix, int keep)
 		{
 			return fileNames
-				.Where(name => name.StartsWith(prefix, StringComparison.Ordinal) && name.EndsWith(Extension, StringComparison.Ordinal))
+				.Where(name => IsTimestamped(name, prefix))
 				.OrderByDescending(name => name, StringComparer.Ordinal)
 				.Skip(Math.Max(keep, 0));
 		}
 
-		/// <summary>Deletes the saves of the prefix in the folder so that the newest <paramref name="keep"/> are left.</summary>
+		static bool IsTimestamped(string name, string prefix)
+		{
+			if (!name.StartsWith(prefix, StringComparison.Ordinal) || !name.EndsWith(Extension, StringComparison.Ordinal))
+				return false;
+
+			var moment = name.Substring(prefix.Length, name.Length - prefix.Length - Extension.Length);
+			return DateTime.TryParseExact(moment, MomentFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out _);
+		}
+
+		/// <summary>
+		/// Deletes the saves of the prefix in the folder so that the newest <paramref name="keep"/> are left. A file that
+		/// can't be read or deleted stays, and is logged: pruning must never end the game.
+		/// </summary>
 		public static void KeepTheNewest(string folder, string prefix, int keep)
 		{
-			if (!Directory.Exists(folder))
-				return;
+			try
+			{
+				if (!Directory.Exists(folder))
+					return;
 
-			var names = Directory.EnumerateFiles(folder, prefix + "*" + Extension).Select(Path.GetFileName);
-			foreach (var name in BeyondTheNewest(names, prefix, keep).ToList())
-				File.Delete(Path.Combine(folder, name));
+				var names = Directory.EnumerateFiles(folder, prefix + "*" + Extension).Select(Path.GetFileName);
+				foreach (var name in BeyondTheNewest(names, prefix, keep).ToList())
+					File.Delete(Path.Combine(folder, name));
+			}
+			catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+			{
+				Log.Write("debug", $"Old saves in {folder} were left: {e.Message}");
+			}
 		}
 	}
 }

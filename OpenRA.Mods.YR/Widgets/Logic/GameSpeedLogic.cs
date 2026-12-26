@@ -50,8 +50,10 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 				world.LocalTimestep = timestep == world.Timestep ? 0 : timestep;
 			};
 
-			var label = widget.Get<LabelWidget>("GAME_SPEED_LABEL");
-			label.GetText = () => FluentProvider.GetMessage(GameSpeedLabel, "speed", FluentProvider.GetMessage(steps.Steps[current].Value.Name));
+			var labels = steps.Steps
+				.Select(step => FluentProvider.GetMessage(GameSpeedLabel, "speed", FluentProvider.GetMessage(step.Value.Name)))
+				.ToArray();
+			widget.Get<LabelWidget>("GAME_SPEED_LABEL").GetText = () => labels[current];
 
 			widget.IsVisible = () => true;
 		}

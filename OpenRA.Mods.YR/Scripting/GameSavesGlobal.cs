@@ -59,13 +59,13 @@ namespace OpenRA.Mods.YR.Scripting
 			return true;
 		}
 
-		[Desc("True when a save of the name is on disk.")]
+		[Desc("True when a save of the name is on disk. For test maps only: a replay can't repeat what the disk held.")]
 		public bool Exists(string name)
 		{
 			return File.Exists(SavePath(name));
 		}
 
-		[Desc("How many saves on disk have names that begin with the prefix.")]
+		[Desc("How many saves on disk have names that begin with the prefix. For test maps only, as Exists.")]
 		public int Count(string prefix)
 		{
 			var folder = GameSaveFiles.Folder(Game.ModData);

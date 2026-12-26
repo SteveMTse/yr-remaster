@@ -70,6 +70,36 @@ namespace OpenRA.Mods.YR.Tests
 		}
 
 		[Test]
+		public void AnotherMapsCheckpointsNeverGo()
+		{
+			var names = new[]
+			{
+				"checkpoint-Desert-Fox-2026-12-26-090000-000.orasav",
+				"checkpoint-Desert-2026-12-26-080000-000.orasav",
+				"checkpoint-Desert-2026-12-26-100000-000.orasav",
+			};
+
+			Assert.That(GameSaveFiles.BeyondTheNewest(names, "checkpoint-Desert-", 0), Is.EqualTo(new[]
+			{
+				"checkpoint-Desert-2026-12-26-100000-000.orasav",
+				"checkpoint-Desert-2026-12-26-080000-000.orasav",
+			}));
+		}
+
+		[Test]
+		public void AMapsPrefixKeepsLettersAndDigitsOfItsTitle()
+		{
+			Assert.That(GameSaveFiles.MapPrefix(Prefix, "Ice Storm (2 players)"), Is.EqualTo("checkpoint-Ice-Storm-2-players-"));
+			Assert.That(GameSaveFiles.MapPrefix(Prefix, "Über  Map"), Is.EqualTo("checkpoint-Über-Map-"));
+		}
+
+		[Test]
+		public void AMapWithoutLettersOrDigitsInItsTitleTakesThePrefixAlone()
+		{
+			Assert.That(GameSaveFiles.MapPrefix(Prefix, " ?! "), Is.EqualTo(Prefix));
+		}
+
+		[Test]
 		public void NothingGoesWhileNoMoreThanTheNumberKeptAreThere()
 		{
 			var names = new[] { "checkpoint-2026-12-26-090000-000.orasav", "checkpoint-2026-12-26-100000-000.orasav" };

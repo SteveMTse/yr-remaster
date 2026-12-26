@@ -19,7 +19,8 @@ namespace OpenRA.Mods.YR.Scripting
 		public ShadowProperties(ScriptContext context, Actor self)
 			: base(context, self) { }
 
-		[Desc("How far below the actor its shadow falls: its height above the surface beneath it, the ground or a bridge's deck.")]
+		[Desc("How far below the actor its shadow falls: its height above the surface beneath it, the ground or a bridge's deck.",
+			"For test maps: it is the drawing's, which a mission's logic should not depend on.")]
 		public int ShadowDepth => Self.World.DistanceAboveShadowSurface(Self.CenterPosition).Length;
 	}
 }

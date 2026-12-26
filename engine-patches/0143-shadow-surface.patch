@@ -6,7 +6,9 @@ an aircraft, is drawn as far below its thing as the thing is above the
 ground. A unit on a bridge over water then casts its shadow on the water
 far below the deck it stands on. The world now asks an optional world
 trait, IShadowSurface, how far above the surface its shadow falls on a
-thing is, and measures to the ground as before when there is none.
+thing is, and measures to the ground as before when there is none. The
+high bridge's layer tells whether a part of its deck is destroyed, so
+that no shadow falls on a part that is gone.
 
 diff -ruN a/OpenRA.Game/Graphics/Animation.cs b/OpenRA.Game/Graphics/Animation.cs
 --- a/OpenRA.Game/Graphics/Animation.cs
@@ -186,3 +188,20 @@ diff -ruN a/OpenRA.Mods.Common/Traits/Render/WithShadow.cs b/OpenRA.Mods.Common/
  			var offset = wr.ScreenPxOffset(info.Offset - new WVec(0, 0, height));
  			return boundsList.Concat(boundsList.Select(r => new Rectangle(r.X + offset.X, r.Y + offset.Y, r.Width, r.Height)));
  		}
+diff -ruN a/OpenRA.Mods.Common/Traits/World/ElevatedBridgeLayer.cs b/OpenRA.Mods.Common/Traits/World/ElevatedBridgeLayer.cs
+--- a/OpenRA.Mods.Common/Traits/World/ElevatedBridgeLayer.cs
++++ b/OpenRA.Mods.Common/Traits/World/ElevatedBridgeLayer.cs
+@@ -96,6 +96,13 @@
+ 			}
+ 		}
+ 
++		/// <summary>Whether the part of the deck over the cell is destroyed, where it is impassable only for that.</summary>
++		public bool IsDestroyed(CPos cell)
++		{
++			var uv = cell.ToMPos(map);
++			return terrainIndices.Contains(uv) && terrainIndices[uv] != deckTerrainIndices[uv];
++		}
++
+ 		bool ICustomMovementLayer.EnabledForLocomotor(LocomotorInfo li) { return enabled; }
+ 		byte ICustomMovementLayer.Index => CustomMovementLayerType.ElevatedBridge;
+ 		bool ICustomMovementLayer.InteractsWithDefaultLayer => true;

@@ -191,11 +191,13 @@ orders given before the save still finish and that the AIs go on. It found nothi
 
 What a player missed was saving more often without the menu. `Checkpoints`, after upstream's later AutoSave, saves a
 single-player game by itself every five minutes of game time at the default speed (7500 ticks), keeping the newest ten
-as `checkpoint-<time>` saves beside the player's own, the oldest going as a new one is written; the Load menu lists
-them with the rest. Command-S saves at once, as `quicksave-<time>`, a new save each time; quick saves are never deleted.
+of each map as `checkpoint-<map>-<time>` saves beside the player's own, the oldest going as a new one is written, so
+that a skirmish never prunes a mission's; only a moment may follow a map's prefix, so another map whose title starts
+the same keeps its own. A save that can't be deleted stays, and is logged. The Load menu lists them with the rest. Command-S saves at once, as `quicksave-<time>`, a new save each time; quick saves are never deleted.
 Neither saves where the menu couldn't: a replay, a game being loaded, one with other players, or one the player has
 won or lost. The saves' orders never reach the simulation, so the checkpoints' timer needs no sync, and the moment in a
-name is the clock's, never the game's state.
+name is the clock's, never the game's state. The clock is local, so in the hour that daylight saving gives back a
+newer checkpoint may sort before an older one and go first, a cost of names the player can read.
 
 Rejected: upstream's AutoSave itself (it isn't in our engine, and its settings live in the engine's settings file, which
 a mod can't extend without a patch); a settings page for the interval (the original has none; a known gap if it's
@@ -254,8 +256,9 @@ anti-aircraft missiles always lock on.
 A playtester saw units crossing a high bridge cast their shadows on the water far below. The engine draws every
 shadow, of a sprite, a voxel model, a projectile, a parachute or an aircraft, as far below its thing as the thing is
 above the ground. Engine patch 0143 lets a world trait say how far above the surface its shadow falls on a thing is,
-and our `ShadowsOnDecks` answers with the surface nearest below the thing (`Surface.Nearest`): a high bridge's deck
-for anything on or over it, the ground for a boat beneath it. The audit of every kind of shadow, against the
+and our `ShadowsOnDecks` answers with the surface nearest below the thing: a high bridge's deck for anything on or
+over it, the ground for anything beneath it, such as a boat or a shell fired from below, and the ground under a part
+of the deck that is destroyed, which the deck's layer now tells. The audit of every kind of shadow, against the
 original: buildings' shadows are frames of their art, on the ground they stand on; infantry's and other sprites'
 shadow frames, voxel units' projected shadows, missiles', bombs', parachutes' and aircraft's shadows all go through
 the hook, straight below (D-264); a low bridge is part of the ground, so it needs nothing. A voxel's shadow still
@@ -331,7 +334,8 @@ Test: `high-bridge`'s `shadows` case, through the `ShadowDepth` actor property; 
   falls, and an engineer in that hut brings it back. Planted mistakes: a section that needs the layer fails the map's
   load; cells kept only inside the playable area crash the hut in `border`.
 - pytest: the bridges' strength on every section, and a strength of none kept hand-written.
-- NUnit: `GameSaveFilesTest` (names carry the moment and sort as it does; which old checkpoints go, never other saves).
+- NUnit: `GameSaveFilesTest` (names carry the moment and sort as it does; which old checkpoints go, never other saves
+  nor another map's; a map's prefix from its title).
 - Test map `game-saves`: a save is written, loads, keeps in step, goes on, and never more checkpoints stay than kept.
   Planted mistakes: a change only the loaded game makes ends it out of step, and the cases left never report; keeping
   a hundred checkpoints fails `checkpoints`.

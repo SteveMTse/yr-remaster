@@ -23,7 +23,7 @@ LoadTimeout = DateTime.Minutes(2)
 DriveTimeout = DateTime.Minutes(4)
 BuildWatch = DateTime.Minutes(1)
 
-CheckpointPrefix = "checkpoint-"
+CheckpointPrefix = "test-checkpoint-"
 CheckpointsKept = 3
 
 StartingCash = 50000

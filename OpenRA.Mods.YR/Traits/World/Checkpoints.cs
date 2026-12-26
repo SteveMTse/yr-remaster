@@ -26,7 +26,7 @@ namespace OpenRA.Mods.YR.Traits
 		[Desc("How many of the newest checkpoints to keep. The oldest goes as a new one is written.")]
 		public readonly int Keep = 10;
 
-		[Desc("The start of a checkpoint's file name, which the time of the save follows.")]
+		[Desc("The start of a checkpoint's file name, which the map's title and the time of the save follow.")]
 		public readonly string Prefix = "checkpoint-";
 
 		public override object Create(ActorInitializer init) { return new Checkpoints(init.World, this); }
@@ -60,9 +60,10 @@ namespace OpenRA.Mods.YR.Traits
 			if (!world.Players.Any(p => p.Playable && p.WinState == WinState.Undefined))
 				return;
 
-			// The new checkpoint makes up the number, so one fewer of the old stay.
-			GameSaveFiles.KeepTheNewest(GameSaveFiles.Folder(Game.ModData), info.Prefix, info.Keep - 1);
-			world.RequestGameSave(GameSaveFiles.TimestampedName(info.Prefix, DateTime.Now));
+			// The new checkpoint makes up the number, so one fewer of the old stay. Each map keeps its own.
+			var prefix = GameSaveFiles.MapPrefix(info.Prefix, world.Map.Title);
+			GameSaveFiles.KeepTheNewest(GameSaveFiles.Folder(Game.ModData), prefix, info.Keep - 1);
+			world.RequestGameSave(GameSaveFiles.TimestampedName(prefix, DateTime.Now));
 		}
 	}
 }
