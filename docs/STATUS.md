@@ -13,9 +13,9 @@ _Claude Code updates this file at the end of every session and every milestone._
   of 24 December showed: airships in a crowd that never bombed (D-263), the shadows of models in the air (D-264,
   D-265), and a short game's victory, which a test map now proves; and it gives the Mac version trackpad controls
   (D-266).
-- **Merged into `main`:** everything up to #134 (25 December): M0 to M4, M5a to M5k, M6a to M6g, M7 to M10, M11a to
-  M11h, M11i's first part, M12, M13a to M13g and M14's two parts. Before M9's six PRs went in, each of their commits passed CI's
-  checks on its own, and so did their merge with `main`.
+- **Merged into `main`:** everything up to #135 (26 December): M0 to M4, M5a to M5k, M6a to M6g, M7 to M10, M11a to
+  M11h, M11i's first two parts, M12, M13a to M13g and M14's two parts. Before M9's six PRs went in, each of their
+  commits passed CI's checks on its own, and so did their merge with `main`.
 - **Merged as #126 (25 December):** M13f2 (`m13f2-placing-menu`), the rest of the iOS layouts that Wenbo
   picked (D-291): placing by drag, then confirm (D-293), and main menu 2 with its Continue entry (D-294, D-295), on
   the Mac as well, after the Mac's board (D-297). The lead session approved the Mac's menu, and every device test
