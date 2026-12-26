@@ -49,6 +49,7 @@ alternatives didn't work.
 | `0138-undeploying-state.patch` | Has a deploy toggle that is undeploying say so, where its state said Deploying on the way out as on the way in | D-404 |
 | `0139-own-shellmap.patch` | Lets a mod that plays another mod's maps show a shellmap of its own: a map's preview keeps the mod that the map requires, and the shellmap is chosen among the running mod's where it has any | D-302 |
 | `0140-low-power-modifier.patch` | Lets a player trait set how much low power slows production, where each queue had one flat modifier | D-411 |
+| `0141-elevated-bridge-destruction.patch` | Lets an elevated bridge's deck be destroyed and repaired, and a mod's segments join the bridge hut | D-415 |
 
 `fetch-engine.sh` applies every `*.patch` here, in name order, right after it extracts
 the engine. It then writes their names and checksums to `engine/PATCHES`. When a patch
