@@ -23,6 +23,7 @@ from __future__ import annotations
 import argparse
 import json
 import pathlib
+import re
 import sys
 from collections.abc import Collection, Iterable, Mapping
 from typing import Any
@@ -35,6 +36,8 @@ EXIT_ERROR = 2
 SUPPORT_DIR = "^SupportDir|"
 PACKAGE = "\t\tContentPackage@"
 PACKAGE_FIELD = "\t\t\t"
+# MiniYaml's comment: from a # that no backslash escapes to the end of the line.
+COMMENT = re.compile(r"(?<!\\)#")
 
 
 class StageError(Exception):
@@ -57,7 +60,7 @@ def required_test_files(lines: Iterable[str]) -> list[str]:
         elif package is not None and (not line.strip() or line.startswith(PACKAGE_FIELD)):
             if line.strip() and not line.startswith(PACKAGE_FIELD + "\t"):
                 key, _, value = line.strip().partition(":")
-                package[key] = value.strip()
+                package[key] = COMMENT.split(value, maxsplit=1)[0].strip()
         else:
             package = None
 
@@ -111,12 +114,26 @@ def read_files(path: pathlib.Path) -> dict[str, int]:
 def entries_to_keep(files: Mapping[str, int], archives: Collection[str]) -> list[str]:
     """What to copy from a device to keep the game's Documents, all but the archives.
 
-    Each entry of Documents that holds a file goes whole, but Content, whose files go one by one, as the
-    archives stay behind. An empty folder goes nowhere: devicectl copies none, and the game makes the folders
-    that it uses.
+    An entry of Documents goes whole, in one copy, unless an archive lies below it: then its own entries go
+    the same way, and the archives stay behind. So a folder of many files, as `Content/yr-hd` holds one a
+    sprite, takes one copy. An empty folder goes nowhere, as devicectl won't copy one to where nothing is
+    yet: the game makes the folders that it uses.
     """
-    entries = sorted({path.split("/")[0] for path in files if not path.startswith("Content/")})
-    return entries + sorted(path for path in files if path.startswith("Content/") and path not in archives)
+    archive_folders = {
+        "/".join(parts[:depth])
+        for parts in (archive.split("/") for archive in archives)
+        for depth in range(1, len(parts))
+    }
+    entries = set()
+    for path in files:
+        if path in archives:
+            continue
+        parts = path.split("/")
+        depth = 1
+        while depth < len(parts) and "/".join(parts[:depth]) in archive_folders:
+            depth += 1
+        entries.add("/".join(parts[:depth]))
+    return sorted(entries)
 
 
 def differing(on_device: Mapping[str, int], in_folder: Mapping[str, int]) -> list[str]:

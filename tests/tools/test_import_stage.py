@@ -87,6 +87,19 @@ def test_an_empty_item_of_a_list_of_test_files_names_no_file() -> None:
     ]
 
 
+def test_a_comment_after_a_field_is_no_part_of_its_value() -> None:
+    mod_yaml = MOD_YAML.replace("\t\t\tRequired: false", "\t\t\tRequired: true # the films, \\#2")
+    mod_yaml = mod_yaml.replace(
+        "\t\t\tRequired: true\n\t\tContentPackage@music",
+        "\t\t\tRequired: true # yes\n\t\tContentPackage@music",
+    )
+    assert stage.required_test_files(mod_yaml.splitlines(keepends=True)) == [
+        "Content/yr/a.mix",
+        "Content/yr/b.mix",
+        "Content/yr/movies.mix",
+    ]
+
+
 def test_a_package_is_required_in_any_case() -> None:
     lines = [
         "\t\tContentPackage@base:\n",
@@ -140,7 +153,7 @@ def test_a_missing_folder_is_refused(tmp_path: pathlib.Path) -> None:
         stage.folder_files(tmp_path / "missing")
 
 
-def test_what_is_kept_goes_whole_but_contents_files_one_by_one() -> None:
+def test_an_entry_goes_whole_unless_an_archive_lies_below_it() -> None:
     files = {
         "settings.yaml": 10,
         "Logs/debug.log": 5,
@@ -148,18 +161,28 @@ def test_what_is_kept_goes_whole_but_contents_files_one_by_one() -> None:
         "Content/yr/ra2.mix": 100,
         "Content/yr/theme.mix": 50,
         "Content/yr/other/notes.txt": 1,
+        "Content/yr-hd/units/a.png": 2,
+        "Content/yr-hd/units/b.png": 2,
     }
     assert stage.entries_to_keep(files, {"Content/yr/ra2.mix"}) == [
+        "Content/yr-hd",
+        "Content/yr/other",
+        "Content/yr/theme.mix",
         "Logs",
         "Saves",
         "settings.yaml",
-        "Content/yr/other/notes.txt",
-        "Content/yr/theme.mix",
     ]
 
 
-def test_nothing_of_contents_is_kept_whole() -> None:
+def test_nothing_is_kept_of_a_folder_of_archives_alone() -> None:
     assert stage.entries_to_keep({"Content/yr/ra2.mix": 100}, {"Content/yr/ra2.mix"}) == []
+
+
+def test_without_archives_every_entry_goes_whole() -> None:
+    assert stage.entries_to_keep({"Content/yr/theme.mix": 50, "Logs/debug.log": 5}, set()) == [
+        "Content",
+        "Logs",
+    ]
 
 
 def test_copies_alike_differ_in_nothing() -> None:
