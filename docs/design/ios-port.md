@@ -464,8 +464,11 @@ the import's stage from the two containers that it can write (D-304):
   packages' archives stay, so the import installs the required ones, which the installer ticks. After the test,
   each archive comes back to the Mac and is compared byte for byte with the game's folder; one that isn't the
   game's own is copied over from that folder. A run that stops in between leaves the kept `Documents`: the next run
-  refuses to start, and prints the copies that put them back. `tools/ios/import_stage.py` decides what is kept and
-  makes these comparisons.
+  refuses to start, and prints the copies that put them back. One that stops before the copy that empties
+  `Documents` has changed nothing of the game's, and puts nothing back over files that may be newer.
+  `tools/ios/import_stage.py` decides what is kept, an entry of `Documents` in one copy unless an archive lies below
+  it, and makes these comparisons. Each run copies about 150 MB of the game's files to the Mac and back on Wenbo's
+  devices, the optional packages' archives among them, and `devicectl` keeps their dates.
 - **The folder to choose.** The test's two folders, one with those archives and an empty one, go into the
   `Documents` of the app that runs the tests. The Files app shows them there, among the device's own folders,
   once that app's `Info.plist` has `UIFileSharingEnabled` and `LSSupportsOpeningDocumentsInPlace`. Xcode makes
@@ -480,7 +483,8 @@ the import's stage from the two containers that it can write (D-304):
   coast past it.
 - **Afterwards.** The copy with the removal brought `Content` back without the mark that keeps it out of the
   device's backups, which the game sets as it starts. So the script starts the game once, which also says on its
-  console that it loads `yr`, with all of its files.
+  console that it loads `yr`, with all of its files. That the test's own last taps reached the main menu is judged
+  from the screen that it keeps last, as the game draws its menus without elements that XCUITest could read.
 - On a simulator the same steps are plain copies in its containers, and nothing is started afterwards.
 
 *Rejected:*

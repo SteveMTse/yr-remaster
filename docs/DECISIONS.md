@@ -4860,13 +4860,16 @@ Then the installed archives come back to the Mac and are compared byte for byte 
 isn't the game's own is copied over from there. Last, the game starts once: the copy with the removal brought
 `Content` back without the mark that keeps it out of the device's backups, which the game sets as it starts, and its
 console says that it loads `yr` with all of its files. A run that stops in between leaves the kept `Documents` and
-prints the copies that put them back, and the next run refuses to start until then. A simulator takes the same steps
-with plain copies and starts nothing.
+prints the copies that put them back, and the next run refuses to start until then; one that stops before the copy that
+empties `Documents` has changed nothing of the game's and puts nothing back, as the device's files may be the newer.
+A simulator takes the same steps with plain copies and starts nothing.
 Rejected: the game's `Documents` shown in the Files app (D-289), or shown in a build for the test alone, which players
 don't have; a launch argument for a second support folder, which would leave a second copy of the archives on the
 device for good; uninstalling the game, which on 23 December took iOS's trust in the developer away with the
 developer's last app on the device, a trust that only Wenbo can give back; an app of our own for the folders, as a
 free team registers few app IDs a week; iCloud Drive, which would upload the game's files; the whole game folder as
 the test's, 1.8 GB a run where the import reads 629 MB of it.
-Consequences: each run copies the five archives to the device and back, and the emptied container loses the game's
-caches in `Library`, which it makes again. Files only in iCloud Drive stay tested by the unit tests alone.
+Consequences: each run copies the rest of the game's `Documents` to the Mac and back, about 150 MB on Wenbo's devices
+with the optional packages' archives, and the five archives, 629 MB, to the device and back; `devicectl` keeps the
+files' dates, so the saves keep theirs. The emptied container loses the game's caches in `Library`, which it makes
+again. Files only in iCloud Drive stay tested by the unit tests alone.
