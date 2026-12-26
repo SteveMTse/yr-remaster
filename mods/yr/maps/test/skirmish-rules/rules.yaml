@@ -1,0 +1,47 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, skirmish-rules.lua
+	MissionData:
+		Briefing: Regression test for the original's skirmish rules: the lobby's defaults and how low power slows building. Runs by itself and writes its results to lua.log.
+
+# Every test map has the whole map explored; this one has it unexplored, so that a cell is seen only once a unit has
+# looked at it, and the fog keeps the skirmish default, as the test maps' shared rules leave it.
+Player:
+	Shroud:
+		ExploredMapCheckboxEnabled: False
+	# The rule's numbers for the map, in place of the imported ones (docs/design/original-mechanics.md).
+	LowPowerProduction:
+		PenaltyModifier: 100
+		MinimumSpeed: 50
+		MaximumSpeed: 90
+
+# The barracks draws no power, so that the test actors below set each player's power alone.
+gapile:
+	Power:
+		Amount: 0
+
+^TestPower:
+	AlwaysVisible:
+	Immobile:
+		OccupiesSpace: False
+	Interactable:
+
+power.source:
+	Inherits: ^TestPower
+	Power:
+		Amount: 100
+
+power.drain103:
+	Inherits: ^TestPower
+	Power:
+		Amount: -103
+
+power.drain133:
+	Inherits: ^TestPower
+	Power:
+		Amount: -133
+
+power.drain500:
+	Inherits: ^TestPower
+	Power:
+		Amount: -500

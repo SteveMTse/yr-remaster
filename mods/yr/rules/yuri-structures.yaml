@@ -162,7 +162,7 @@ yaggun:
 	Buildable:
 		Queue: Support
 		BuildLimit: 1
-		Prerequisites: yatech, ~structures.yuri, ~techlevel.unrestricted
+		Prerequisites: yatech, ~structures.yuri, ~techlevel.unrestricted, ~global-superweapons
 	Valued:
 		Cost: 2500
 	Tooltip:
