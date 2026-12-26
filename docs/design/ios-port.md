@@ -444,7 +444,53 @@ button is: it resigns active.
 | Audio session | Swift tests of the state machine. By hand on the device: sound after a timer's alarm |
 | Life cycle | NUnit tests of the state machine and of the save's and the marker's files. On the simulators, driven by `simctl`: home and back (the save and its marker, the marker gone again, the game timer going on, the pause and unpause in the next save's orders), then home and ended (the next start resumed the game, which since D-294 the main menu offers as Continue). Then the same on the iPhone |
 | Re-signing | `resign.sh` on a copy of the device build, with the profile's renewal and the install left out. Then on Wenbo's iPhone: the app starts, its files still there |
-| The Files app | NUnit tests of the resolver with a stand-in for the host: the picker after the folders, a cancel, a folder that isn't the release, a host that fails, the ID files downloaded before they are read, also from a hidden stand-in by the name in its own case; of the action: each file downloaded before it is copied, also from a stand-in, and named meanwhile; both inside a folder that can't be listed. CI's Linux job runs them on a disk that minds case, as an iPhone's does and the Mac's doesn't; they ran so here on a disk image too. Swift tests of a download on the Mac. By hand on the iPhone's and the iPad's simulators: the game without its files, a cancel, an empty folder, and a copy of the game's folder in "On My iPhone" chosen, copied, and the main menu. On Wenbo's devices by hand, from iCloud Drive |
+| The Files app | NUnit tests of the resolver with a stand-in for the host: the picker after the folders, a cancel, a folder that isn't the release, a host that fails, the ID files downloaded before they are read, also from a hidden stand-in by the name in its own case; of the action: each file downloaded before it is copied, also from a stand-in, and named meanwhile; both inside a folder that can't be listed. CI's Linux job runs them on a disk that minds case, as an iPhone's does and the Mac's doesn't; they ran so here on a disk image too. Swift tests of a download on the Mac. `ImportTests` on Wenbo's iPhone and iPad, below: the game without the archives that the import installs, a cancel, an empty folder, and the game's archives chosen in the Files app, copied byte for byte, and the game started with them, its last screen kept; then the game started once loads `yr`. On the simulators the same steps |
 | Frame rate and memory | Swift tests of `yrs_read_device_load` on the Mac; pytest for `device_summary.py`; `PerformanceTests` on Wenbo's iPhone and iPad |
 | A skirmish by touch | `SkirmishTests` on Wenbo's iPhone and iPad, judged by the map's verdicts; the steps played once by orders on the Mac first |
 | Life cycle on the devices | pytest for the stretches away in `device_summary.py`; `LifecycleTests` on Wenbo's iPhone and iPad, judged by the return in the log and the restore's line in `debug.log`; NUnit for `PendingResume`; a suspension once, without Xcode, by devicectl alone |
+
+### The import's test on a device
+
+An iOS app's files can't be removed one by one from a Mac: `devicectl`'s removal empties the app's whole container
+(D-281). Nor can `devicectl` reach the Files app's own storage, "On My iPhone". `device-test.sh` therefore builds
+the import's stage from the two containers that it can write (D-304):
+
+- **The game's files.** The installer asks for the game's files when a file that a required package tests for is
+  missing. The script keeps the game's `Documents` in its kept folder, all but those archives, which it reads from
+  `yr-content`'s `mod.yaml`, and checks each copy's size against the device's listing. It then copies them back as
+  the game's whole `Documents`, with the removal, and checks the listing again. Before it keeps anything, the game's
+  folder must hold each archive at the device's size, as the archives come back from there alone; just before the
+  removal, the listing must still show what was kept, in case a game left running has saved since. The optional
+  packages' archives stay, so the import installs the required ones, which the installer ticks. After the test,
+  each archive comes back to the Mac and is compared byte for byte with the game's folder; one that isn't the
+  game's own is copied over from that folder. A run that stops in between leaves the kept `Documents`: the next run
+  refuses to start, and prints the copies that put them back. `tools/ios/import_stage.py` decides what is kept and
+  makes these comparisons.
+- **The folder to choose.** The test's two folders, one with those archives and an empty one, go into the
+  `Documents` of the app that runs the tests. The Files app shows them there, among the device's own folders,
+  once that app's `Info.plist` has `UIFileSharingEnabled` and `LSSupportsOpeningDocumentsInPlace`. Xcode makes
+  the app from a template of its own and takes none of the project's keys for it. So the script adds the keys to
+  the built app and signs it again, with the identity and entitlements that Xcode signed it with. It installs
+  the app before Xcode does, which keeps the app's data, and empties it after the test. `devicectl` refuses to
+  copy an empty folder to where nothing is yet, so the empty one holds a hidden file, which the Files app doesn't
+  show.
+- **The picker.** On an iPad, and on a Max iPhone in landscape, the picker lists its places in a sidebar, which may
+  list the device's own storage below its first screenful; elsewhere they are under Browse. The test scrolls a list
+  half a screen at a time until it shows what it opens, holding each drag still at its end so that the list doesn't
+  coast past it.
+- **Afterwards.** The copy with the removal brought `Content` back without the mark that keeps it out of the
+  device's backups, which the game sets as it starts. So the script starts the game once, which also says on its
+  console that it loads `yr`, with all of its files.
+- On a simulator the same steps are plain copies in its containers, and nothing is started afterwards.
+
+*Rejected:*
+
+- **The game's `Documents` shown in the Files app**, rejected for players (D-289). A build for the test alone
+  would test an app that players don't have.
+- **A launch argument for a second support folder.** It would leave a second copy of the archives on the device,
+  where nothing can remove it.
+- **Uninstalling the game.** On 23 December iOS took its trust in the developer away with the developer's last app
+  on the device, and only Wenbo can give it back.
+- **An app of our own for the folders.** A free team registers only a few app IDs a week.
+- **iCloud Drive.** It would upload the game's files.
+- **The whole game folder as the test's.** 1.8 GB a run, where the import reads 629 MB of it.

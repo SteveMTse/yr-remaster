@@ -4839,3 +4839,34 @@ the engine's hotkeys don't offer for buttons. Consequences: the rocketeer, which
 Context: the audit of 25 December listed a building's power switch among the original's commands. Tiberian Sun had
 one; Red Alert 2 took it out, and only the Ares extension brought it back, as its documentation says. Decision: the
 plan's item goes, and nothing is built. Consequences: the engine's power-down order and button stay unused in yr.
+
+## D-304 — On a device the import's test chooses a folder of the test runner's (2026-12-25, M13)
+Context: M13d's `ImportTests` (D-289) set the game's content aside and put its two folders in the simulator's own
+storage, so it played on a simulator only. The simulators have been stuck since 24 December until a restart of the
+Mac, which Wenbo has put off. `devicectl` removes no single file on a device: its removal empties the app's whole
+container (D-281). It can't reach the Files app's own storage either, which it refuses as no container it knows.
+Decision: the installer asks for the game's files when a file that a required package tests for is missing. So
+`device-test.sh` keeps the game's `Documents` aside, all but those archives, as `yr-content`'s `mod.yaml` names them,
+and copies them back as the game's whole `Documents` with the removal. First it checks that the game's folder holds
+each archive at the device's size, as the archives come back from there alone. It compares each copy with the
+device's listing, and the listing again just before the copy that empties `Documents`, in case a game left running
+has saved since (`tools/ios/import_stage.py`, with its tests). The optional packages stay, so the import installs the
+required ones, which the installer ticks. The test's folders, one with those archives and an empty one, go into the
+`Documents` of the app that runs the tests. The Files app shows them once that app's `Info.plist` has
+`UIFileSharingEnabled` and `LSSupportsOpeningDocumentsInPlace`, which Xcode's template for the app doesn't take from
+the project: the script adds them to the built app and signs it again with the identity and the entitlements that
+Xcode signed it with. It installs that app before Xcode does, which keeps its data, and empties it after the test.
+Then the installed archives come back to the Mac and are compared byte for byte with the game's folder; any that
+isn't the game's own is copied over from there. Last, the game starts once: the copy with the removal brought
+`Content` back without the mark that keeps it out of the device's backups, which the game sets as it starts, and its
+console says that it loads `yr` with all of its files. A run that stops in between leaves the kept `Documents` and
+prints the copies that put them back, and the next run refuses to start until then. A simulator takes the same steps
+with plain copies and starts nothing.
+Rejected: the game's `Documents` shown in the Files app (D-289), or shown in a build for the test alone, which players
+don't have; a launch argument for a second support folder, which would leave a second copy of the archives on the
+device for good; uninstalling the game, which on 23 December took iOS's trust in the developer away with the
+developer's last app on the device, a trust that only Wenbo can give back; an app of our own for the folders, as a
+free team registers few app IDs a week; iCloud Drive, which would upload the game's files; the whole game folder as
+the test's, 1.8 GB a run where the import reads 629 MB of it.
+Consequences: each run copies the five archives to the device and back, and the emptied container loses the game's
+caches in `Library`, which it makes again. Files only in iCloud Drive stay tested by the unit tests alone.
