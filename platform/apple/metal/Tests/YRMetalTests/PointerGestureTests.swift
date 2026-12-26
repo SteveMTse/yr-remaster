@@ -62,7 +62,9 @@ private func take(_ capacity: Int, from queue: inout GestureQueue) -> (taken: In
 
 #if os(macOS)
 /// A scroll event as a trackpad's: `units` pixel gives a distance, line a mouse wheel's steps. The phases are Core
-/// Graphics' values, which AppKit turns into its own.
+/// Graphics' values, which AppKit turns into its own. The first event made sets up HIToolbox's tables, which are not
+/// safe to set up from two threads, so events are made on the main thread alone.
+@MainActor
 private func scrollEvent(_ units: CGScrollEventUnit, x: Int32, y: Int32, phase: Int64 = 0, momentum: Int64 = 0)
 	throws -> NSEvent {
 	let made = CGEvent(scrollWheelEvent2Source: nil, units: units, wheelCount: 2, wheel1: y, wheel2: x, wheel3: 0)
@@ -87,7 +89,7 @@ private func hiddenWindow() -> NSWindow {
 }
 
 /// A trackpad's scroll is taken with its distance and its phase, which tell the engine where a gesture starts.
-@Test func aTrackpadScrollIsTakenWithItsDistanceAndPhase() throws {
+@Test @MainActor func aTrackpadScrollIsTakenWithItsDistanceAndPhase() throws {
 	let event = try scrollEvent(.pixel, x: -3, y: 5, phase: 2)
 	let gesture = try #require(yrm_gesture(event))
 	#expect(gesture.kind == Int32(YRM_GESTURE_SCROLL))
@@ -97,7 +99,7 @@ private func hiddenWindow() -> NSWindow {
 }
 
 /// The glide after the fingers leave has a momentum phase and no phase of its own.
-@Test func aGlideIsTakenWithItsMomentumPhase() throws {
+@Test @MainActor func aGlideIsTakenWithItsMomentumPhase() throws {
 	let event = try scrollEvent(.pixel, x: 0, y: 2, momentum: 2)
 	let gesture = try #require(yrm_gesture(event))
 	#expect(gesture.phase == 0)
@@ -226,14 +228,14 @@ private func glideOutcome() -> CInt {
 
 /// A smooth-scrolling mouse wheel gives a distance without a phase, which no trackpad does; it goes on to SDL, which
 /// gives the engine its steps, as any mouse wheel's.
-@Test func aSmoothMouseWheelGoesOnToSDL() throws {
+@Test @MainActor func aSmoothMouseWheelGoesOnToSDL() throws {
 	let smooth = try scrollEvent(.pixel, x: 0, y: 3)
 	#expect(smooth.hasPreciseScrollingDeltas)
 	#expect(yrm_gesture(smooth) == nil)
 }
 
 /// A mouse wheel's steps go on to SDL, which hands them to the engine as steps, as before.
-@Test func aMouseWheelStepGoesOnToSDL() throws {
+@Test @MainActor func aMouseWheelStepGoesOnToSDL() throws {
 	let wheel = try scrollEvent(.line, x: 0, y: 1)
 	#expect(yrm_gesture(wheel) == nil)
 	let key = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
