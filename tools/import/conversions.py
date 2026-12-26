@@ -715,6 +715,14 @@ def _minutes_yaml(text: str) -> str:
     return str(minutes_to_ticks(text))
 
 
+def _period_minutes_yaml(text: str) -> str:
+    """A time in minutes as ticks, for a period that must last at least a tick; less is refused."""
+    ticks = minutes_to_ticks(text)
+    if ticks < 1:
+        raise ConversionError(f"{text!r} minutes is less than a tick")
+    return str(ticks)
+
+
 def _yes_percent_yaml(text: str) -> str:
     return str(yes_percent(text))
 
@@ -795,6 +803,7 @@ CONVERSIONS: dict[str, Callable[[str], str]] = {
     "facing_rate": _facing_rate_yaml,
     "armor": armor,
     "minutes": _minutes_yaml,
+    "period_minutes": _period_minutes_yaml,
     "percent": _percent_yaml,
     "exact_percent": _exact_percent_yaml,
     "whole_cells": _whole_cells_yaml,

@@ -39,15 +39,24 @@ namespace OpenRA.Mods.YR.Scripting
 			return resources.GetResource(cell).Density;
 		}
 
-		[Desc("Lays the resource in the empty cell, as dense as given or as dense as it gets, if it may lie there; returns",
-			"how dense it is then, or 0 where it may not lie.")]
+		[Desc("Takes away what resource the cell has and lays the given one there instead, as dense as given or as dense as",
+			"it gets, but at least a step, if it may lie there; returns how dense it is then, or 0 where it may not lie.")]
 		public int Lay(string type, CPos cell, int density)
 		{
-			resources.ClearResources(cell);
+			Clear(cell);
+			density = Math.Clamp(density, 1, Math.Max(resources.GetMaxDensity(type), 1));
+			if (!resources.CanAddResource(type, cell, density))
+				return 0;
 
 			// The layer makes a new patch a step dense before it adds to it.
-			resources.AddResource(type, cell, Math.Max(density, 1) - 1);
+			resources.AddResource(type, cell, density - 1);
 			return resources.GetResource(cell).Density;
+		}
+
+		[Desc("Takes away what resource the cell has, as a harvester would.")]
+		public void Clear(CPos cell)
+		{
+			resources.ClearResources(cell);
 		}
 	}
 }

@@ -48,3 +48,9 @@ def test_a_switch_that_is_neither_yes_nor_no_is_kept_hand_written_and_reported()
     tree, kept = _import_growth("TiberiumGrows=maybe\n")
     assert "Grows" not in tree.get("World", {}).get("OreGrowth", {})
     assert any("TiberiumGrows" in line and "neither yes nor no" in line for line in kept)
+
+
+def test_a_growth_rate_under_a_tick_is_kept_hand_written_and_reported() -> None:
+    tree, kept = _import_growth("GrowthRate=0\n")
+    assert "ScanTicks" not in tree.get("World", {}).get("OreGrowth", {})
+    assert any("GrowthRate" in line and "less than a tick" in line for line in kept)

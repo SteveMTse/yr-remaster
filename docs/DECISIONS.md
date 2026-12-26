@@ -4902,7 +4902,9 @@ set, while upstream's lies as the map laid it. Decision: a world trait, `OreGrow
 source's rule: a scan of the map a few cells a tick, two samples of the cells it sees, each half a map row long and
 kept by the original's even-chance rule, and at the scan's end a step of growth for one and a seed in a neighbour for
 the other. The import writes the scan's length and both switches; a new `boolean` conversion reads a yes or no as the
-original does. A test-only Lua global, `Resources`, lets a map lay ore and read it. Rejected: the engine's
-`SeedsResource` on every ore cell, and growing every cell every scan. Consequences: the per-ore growth keys and a map's
-own switch aren't read (known gaps); the neighbour search goes round where the original's stops at the last facing.
+original does, and a `period_minutes` one refuses a rate under a tick. A scan takes exactly its ticks on any map, where
+the source's rounding was only close on its fixed map size. A test-only Lua global, `Resources`, lets a map lay ore and
+read it. Rejected: the engine's `SeedsResource` on every ore cell, and growing every cell every scan. Consequences:
+Red Alert's rule stands in for Yuri's Revenge's, which no source we may read documents; the per-ore growth keys and a
+map's own switch aren't read (known gaps).
 Design: `docs/design/original-mechanics.md`.

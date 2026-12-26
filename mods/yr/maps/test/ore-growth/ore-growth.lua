@@ -10,16 +10,19 @@
    ore is laid far apart at the start and each case watches its own patch, all at once:
    - grows: thin ore grows a step at a time, never more, until it is as dense as ore gets;
    - full: ore as dense as it gets stays so, and seeds a neighbour with ore of the least density;
-   - thin: thin ore seeds no neighbour in the scans it takes to grow dense;
+   - thin: ore of the least density seeds its first neighbour only in the scan that saw it at the original's spreading
+     density, and has grown a step in the same scan;
+   - gone: ore taken away while a scan runs doesn't come back at the scan's end;
    - gems: gems neither grow nor spread.
 ]]
 
 ScanTicks = 50
 
--- A scan looks at whole cells each tick, so it may take a little longer than ScanTicks.
-Scan = ScanTicks + 5
+-- A case watches a little longer than a scan, which takes ScanTicks.
+Scan = ScanTicks + 1
 
--- How dense ore and gems lie where a case lays them, and the least density of ore that seeds a neighbour.
+-- How dense ore and gems lie where a case lays them, and the least density of ore that seeds a neighbour: the
+-- original's densities run from 0 and it spreads ore above 6, ours run from 1.
 ThinDensity = 3
 SeedDensity = 1
 SpreadDensity = 8
@@ -106,18 +109,47 @@ end
 CheckThin = function(cell)
 	local case = "thin"
 	Resources.Lay("Ore", cell, SeedDensity)
-
-	-- It grows a step a scan, so it is below the spreading density for this many scans.
-	local scans = SpreadDensity - SeedDensity - 2
-	EveryTick(Scan * scans, function()
+	local before = SeedDensity
+	EveryTick(Scan * (SpreadDensity + 4), function()
+		local density = Resources.DensityAt(cell)
 		local count = OreAround(cell)
 		if count > 0 then
-			TestMap.Report(case, false, "thin ore of " .. Resources.DensityAt(cell) .. " seeded " .. count
-				.. " neighbours")
+			TestMap.Report(case, count == 1 and before == SpreadDensity and density == SpreadDensity + 1,
+				"it seeded " .. count .. " neighbours as it grew from " .. before .. " to " .. density)
 			return true
 		end
+
+		before = density
 	end, function()
-		TestMap.Report(case, true, "no neighbour has ore; the ore grew to " .. Resources.DensityAt(cell))
+		TestMap.Report(case, false, "no neighbour has ore; the ore grew to " .. Resources.DensityAt(cell))
+	end)
+end
+
+-- Cells across the map, so that a scan has looked at some of them whenever it is that the ore goes.
+GoneCells = { CPos.New(30, 10), CPos.New(60, 30), CPos.New(80, 50), CPos.New(70, 70), CPos.New(90, 40) }
+
+CheckGone = function()
+	local case = "gone"
+	for _, cell in ipairs(GoneCells) do
+		Resources.Lay("Ore", cell, SeedDensity)
+	end
+
+	-- Halfway through a scan, so the next scan's end grows what it saw if it doesn't look again.
+	Trigger.AfterDelay(ScanTicks * 5 / 2, function()
+		for _, cell in ipairs(GoneCells) do
+			Resources.Clear(cell)
+		end
+
+		EveryTick(Scan * 3, function()
+			for _, cell in ipairs(GoneCells) do
+				if Resources.TypeAt(cell) ~= "" then
+					TestMap.Report(case, false, "ore of " .. Resources.DensityAt(cell) .. " came back")
+					return true
+				end
+			end
+		end, function()
+			TestMap.Report(case, true, "none of it came back")
+		end)
 	end)
 end
 
@@ -137,7 +169,7 @@ CheckGems = function(cell)
 end
 
 WorldLoaded = function()
-	TestMap.Start("ore-growth", { "grows", "full", "thin", "gems" })
+	TestMap.Start("ore-growth", { "grows", "full", "thin", "gone", "gems" })
 
 	-- Laying more than ore holds lays as much as it holds.
 	local fullCell = CPos.New(70, 20)
@@ -148,4 +180,5 @@ WorldLoaded = function()
 	CheckFull(fullCell, maxDensity)
 	CheckThin(CPos.New(100, 20))
 	CheckGems(CPos.New(60, 45))
+	CheckGone()
 end

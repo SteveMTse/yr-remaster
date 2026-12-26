@@ -12,6 +12,7 @@
 using System.Collections.Generic;
 using NUnit.Framework;
 using OpenRA.GameRules;
+using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.YR.Traits;
 using OpenRA.Support;
 using OpenRA.Traits;
@@ -21,13 +22,31 @@ namespace OpenRA.Mods.YR.Tests
 	[TestFixture]
 	public class OreGrowthTest
 	{
-		[TestCase(1000, 50, 20)]
-		[TestCase(1001, 50, 20)]
-		[TestCase(10, 50, 1)]
-		[TestCase(0, 50, 1)]
-		public void AScanLooksAtEnoughCellsEachTick(int cells, int scanTicks, int expected)
+		// A scan takes ScanTicks whatever the map's size, so the imported rate means the same on every map.
+		[TestCase(1000, 50)]
+		[TestCase(1001, 50)]
+		[TestCase(14000, 7500)]
+		[TestCase(50, 50)]
+		[TestCase(10, 50)]
+		[TestCase(0, 50)]
+		public void AScanLooksAtEveryCellOnceInItsTicks(int cells, int scanTicks)
 		{
-			Assert.That(OreGrowthRules.ScanBudget(cells, scanTicks), Is.EqualTo(expected));
+			var looked = 0;
+			for (var tick = 1; tick <= scanTicks; tick++)
+			{
+				var lookedAt = OreGrowthRules.CellsLookedAt(cells, scanTicks, tick);
+				Assert.That(lookedAt, Is.GreaterThanOrEqualTo(looked));
+				Assert.That(lookedAt - looked, Is.LessThanOrEqualTo(cells / scanTicks + 1));
+				looked = lookedAt;
+			}
+
+			Assert.That(looked, Is.EqualTo(cells));
+		}
+
+		[Test]
+		public void AHugeMapDoesNotOverflow()
+		{
+			Assert.That(OreGrowthRules.CellsLookedAt(int.MaxValue, 7500, 7500), Is.EqualTo(int.MaxValue));
 		}
 
 		[TestCase(0, false)]
@@ -71,9 +90,9 @@ namespace OpenRA.Mods.YR.Tests
 			Assert.That(sample.Count, Is.EqualTo(4));
 		}
 
-		// A cell late in the scan stands about the same chance as an early one, so the map's last rows grow too.
+		// The map's first rows and its last both grow; the original's rule favours the later cells slightly.
 		[Test]
-		public void ALongScanDoesNotFavourItsFirstCells()
+		public void ALongScanKeepsCellsFromAllOfIt()
 		{
 			var random = new MersenneTwister(3);
 			int early = 0, late = 0;
@@ -130,14 +149,40 @@ namespace OpenRA.Mods.YR.Tests
 			Assert.That(Kept(9), Is.EqualTo(Kept(9)));
 		}
 
+		// A world whose resource layer knows ore alone.
+		sealed class OreLayerInfo : TraitInfo, IResourceLayerInfo
+		{
+			public bool TryGetTerrainType(string resourceType, out string terrainType)
+			{
+				terrainType = resourceType;
+				return resourceType == "Ore";
+			}
+
+			public bool TryGetResourceIndex(string resourceType, out byte index)
+			{
+				index = 1;
+				return resourceType == "Ore";
+			}
+
+			public override object Create(ActorInitializer init) { return null; }
+		}
+
 		static void Load(params (string Key, string Value)[] fields)
 		{
-			var all = new List<(string, string)> { ("ResourceType", "Ore") };
-			all.AddRange(fields);
+			var all = new List<(string Key, string Value)>(fields);
+			if (!all.Exists(field => field.Key == "ResourceType"))
+				all.Add(("ResourceType", "Ore"));
 			var info = TraitYaml.Load<OreGrowthInfo>(all.ToArray());
 			var rules = new Ruleset(new Dictionary<string, ActorInfo>(), new Dictionary<string, WeaponInfo>(),
 				null, null, null, null, null);
-			((IRulesetLoaded)info).RulesetLoaded(rules, new ActorInfo("world", info));
+			((IRulesetLoaded)info).RulesetLoaded(rules, new ActorInfo("world", info, new OreLayerInfo()));
+		}
+
+		[Test]
+		public void AResourceTheWorldDoesNotHaveIsRefused()
+		{
+			var error = Assert.Throws<YamlException>(() => Load(("ResourceType", "Oer")));
+			Assert.That(error.Message, Does.Contain("Oer"));
 		}
 
 		[Test]

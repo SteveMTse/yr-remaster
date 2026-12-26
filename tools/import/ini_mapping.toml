@@ -1169,7 +1169,7 @@ ini = "GrowthRate"
 actor = "World"
 trait = "OreGrowth"
 field = "ScanTicks"
-conversion = "minutes"
+conversion = "period_minutes"
 
 [[general]]
 section = "General"

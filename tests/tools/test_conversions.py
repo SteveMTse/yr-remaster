@@ -353,6 +353,7 @@ def test_conversions_by_name() -> None:
         "powerup_share",
         "powerup_amount",
         "boolean",
+        "period_minutes",
     }
 
 

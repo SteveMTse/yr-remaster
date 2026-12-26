@@ -17,8 +17,8 @@ using OpenRA.Traits;
 
 namespace OpenRA.Mods.YR.Traits
 {
-	[Desc("Ore grows and spreads as in the original (docs/design/original-mechanics.md): the map is scanned cell by cell",
-		"over ScanTicks; of the cells seen, a sample grows a step denser and another sample, of dense ore, seeds a neighbour.")]
+	[Desc("Ore grows and spreads as in the original: the map is scanned cell by cell over ScanTicks; of the cells seen, a",
+		"sample grows a step denser and another sample, of dense ore, seeds a neighbour.")]
 	[TraitLocation(SystemActors.World)]
 	public class OreGrowthInfo : TraitInfo, Requires<IResourceLayerInfo>, IRulesetLoaded
 	{
@@ -43,6 +43,10 @@ namespace OpenRA.Mods.YR.Traits
 
 		void IRulesetLoaded<ActorInfo>.RulesetLoaded(Ruleset rules, ActorInfo ai)
 		{
+			var resources = ai.TraitInfoOrDefault<IResourceLayerInfo>();
+			if (resources == null || !resources.TryGetResourceIndex(ResourceType, out _))
+				throw new YamlException($"{nameof(OreGrowth)}: the world has no resource named {ResourceType}.");
+
 			if (ScanTicks < 1)
 				throw new YamlException($"{nameof(OreGrowth)}: {nameof(ScanTicks)} must be at least 1, but was {ScanTicks}.");
 
@@ -54,7 +58,7 @@ namespace OpenRA.Mods.YR.Traits
 		public override object Create(ActorInitializer init) { return new OreGrowth(init.World, this); }
 	}
 
-	public class OreGrowth : IWorldLoaded, ITick
+	public class OreGrowth : IWorldLoaded, ITick, ISync
 	{
 		// The eight neighbours of a cell, clockwise from the north.
 		static readonly CVec[] Neighbours =
@@ -69,7 +73,11 @@ namespace OpenRA.Mods.YR.Traits
 		CPos[] cells;
 		OreSample growing;
 		OreSample spreading;
+
+		// The cells looked at in this scan, and its ticks gone by.
+		[Sync]
 		int scanned;
+		int scanTick;
 
 		public OreGrowth(World world, OreGrowthInfo info)
 		{
@@ -106,14 +114,15 @@ namespace OpenRA.Mods.YR.Traits
 				return;
 
 			var random = world.SharedRandom;
-			for (var budget = OreGrowthRules.ScanBudget(cells.Length, info.ScanTicks); budget > 0; budget--)
+			var lookedAt = OreGrowthRules.CellsLookedAt(cells.Length, info.ScanTicks, ++scanTick);
+			while (scanned < lookedAt)
+				Look(cells[scanned++], random);
+
+			if (scanTick == info.ScanTicks)
 			{
-				Look(cells[scanned], random);
-				if (++scanned == cells.Length)
-				{
-					scanned = 0;
-					GrowAndSpread(random);
-				}
+				scanned = 0;
+				scanTick = 0;
+				GrowAndSpread(random);
 			}
 		}
 
@@ -153,7 +162,7 @@ namespace OpenRA.Mods.YR.Traits
 			spreading.Clear();
 		}
 
-		// The first neighbour that ore may lie on, from one picked at random, takes a seed.
+		// The first neighbour that ore may lie on, going round from one picked at random, takes a seed.
 		void Seed(CPos cell, MersenneTwister random)
 		{
 			var first = random.Next(Neighbours.Length);
@@ -170,8 +179,9 @@ namespace OpenRA.Mods.YR.Traits
 		}
 	}
 
-	/// <summary>The cells a scan keeps of all those it offers, each kept with the same chance whatever its place in the
-	/// scan, so that a long scan doesn't favour the map's first rows.</summary>
+	/// <summary>The cells a scan keeps of all those it offers, by the original's rule: every cell while there is room, then
+	/// each with a chance that falls as more are offered, in place of one picked at random. A long scan keeps cells from
+	/// all of it, slightly favouring its later ones.</summary>
 	public sealed class OreSample
 	{
 		readonly CPos[] cells;
@@ -209,10 +219,11 @@ namespace OpenRA.Mods.YR.Traits
 	/// <summary>The original's rules for growing ore, apart from the world, for the unit tests.</summary>
 	public static class OreGrowthRules
 	{
-		/// <summary>How many cells a tick looks at for the whole map to be looked at once in the scan's ticks.</summary>
-		public static int ScanBudget(int cells, int scanTicks)
+		/// <summary>How many cells a scan has looked at by the end of its given tick, spread evenly so that the last tick of
+		/// the scan looks at the map's last cell, whatever the map's size.</summary>
+		public static int CellsLookedAt(int cells, int scanTicks, int tick)
 		{
-			return Math.Max(1, cells / scanTicks);
+			return (int)((long)cells * tick / scanTicks);
 		}
 
 		/// <summary>Ore grows a step until it is as dense as it gets.</summary>
@@ -226,7 +237,7 @@ namespace OpenRA.Mods.YR.Traits
 			return density >= spreadDensity;
 		}
 
-		/// <summary>Whether the sample keeps a cell for a roll from 0 to the number offered before it, both included. The
+		/// <summary>Whether the sample keeps a cell for a roll from 0 to the number offered before it, both included: the
 		/// original keeps it when the roll is no more than the number kept, so every cell is kept until the sample is full.</summary>
 		public static bool Keeps(int roll, int kept)
 		{
