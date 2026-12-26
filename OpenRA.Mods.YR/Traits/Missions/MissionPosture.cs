@@ -38,9 +38,6 @@ namespace OpenRA.Mods.YR.Traits
 	public class MissionPosture : INotifyCreated, INotifyIdle, INotifyOwnerChanged, IResolveOrder, ITick,
 		IDisableEnemyAutoTarget, ISync
 	{
-		// Within so many cells of its post an actor has come home: others may stand on it.
-		const int HomeRange = 2;
-
 		readonly Actor self;
 		readonly MissionPostureInfo info;
 		readonly MissionHouses houses;
@@ -175,9 +172,8 @@ namespace OpenRA.Mods.YR.Traits
 				hunt = new Hunt(self);
 				self.QueueActivity(hunt);
 			}
-			else if (Posture == Posture.AreaGuard && member.Team == null && post is CPos home
-				&& (self.Location - home).LengthSquared > HomeRange * HomeRange)
-				self.QueueActivity(move.MoveTo(home, HomeRange));
+			else if (Posture == Posture.AreaGuard && member.Team == null && post is CPos home && GuardPost.IsAwayFrom(self, home))
+				self.QueueActivity(move.MoveTo(home, GuardPost.HomeRange));
 		}
 
 		void ITick.Tick(Actor self)
@@ -187,12 +183,11 @@ namespace OpenRA.Mods.YR.Traits
 
 			// Only who follows an enemy is called back: a miner goes far from its post as well, and a new unit comes to it.
 			leashTicks = info.LeashInterval;
-			if (member.Team != null || !self.IsInWorld || post is not CPos home || !IsAttacking())
+			if (member.Team != null || !self.IsInWorld || post is not CPos home || !GuardPost.IsAttacking(self))
 				return;
 
-			var away = self.CenterPosition - self.World.Map.CenterOfCell(home);
-			if (away.HorizontalLengthSquared > (GuardRange() + info.Leash).LengthSquared)
-				self.QueueActivity(false, move.MoveTo(home, HomeRange));
+			if (GuardPost.IsTooFar(self, home, GuardPost.GuardRange(autoTarget, attacks), info.Leash))
+				self.QueueActivity(false, move.MoveTo(home, GuardPost.HomeRange));
 		}
 
 		bool IDisableEnemyAutoTarget.DisableEnemyAutoTarget(Actor self, Actor attacker)
@@ -209,27 +204,6 @@ namespace OpenRA.Mods.YR.Traits
 
 			hunt = null;
 			Posture = posture;
-		}
-
-		// Every attack of the engine's, and no other activity, has to hear how the actor is to stand.
-		bool IsAttacking()
-		{
-			return self.CurrentActivity != null
-				&& self.CurrentActivity.ActivitiesImplementing<IActivityNotifyStanceChanged>().Any();
-		}
-
-		// As far as the actor looks for enemies by itself.
-		WDist GuardRange()
-		{
-			if (autoTarget != null && autoTarget.Info.ScanRadius > 0)
-				return WDist.FromCells(autoTarget.Info.ScanRadius);
-
-			var range = WDist.Zero;
-			foreach (var attack in attacks)
-				if (!attack.IsTraitDisabled && attack.GetMaximumRange() > range)
-					range = attack.GetMaximumRange();
-
-			return range;
 		}
 
 		static UnitStance StanceFor(Posture posture)

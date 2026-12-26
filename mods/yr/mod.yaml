@@ -251,7 +251,7 @@ ChromeLayout:
 	yr|chrome/settings-display.yaml
 	common|chrome/settings-audio.yaml
 	common|chrome/settings-input.yaml
-	common|chrome/settings-hotkeys.yaml
+	yr|chrome/settings-hotkeys.yaml
 	common|chrome/settings-advanced.yaml
 	yr|chrome/credits.yaml
 	yr|chrome/lobby.yaml

@@ -1,0 +1,20 @@
+# The keys of the engine's own layout, the other choice of the hotkeys panel's Key layout dropdown, for every command
+# whose key hotkeys.yaml changes to the original's (docs/design/original-commands.md). The original's commands that the
+# engine lacks lose their keys where the engine uses them for another command; guard area keeps G, which it doesn't.
+OpenRA:
+	Deploy: F
+	Guard: D
+	Scatter: X Ctrl
+	SelectAllUnits: Q
+	SelectUnitsByType: W
+	Sell: Z
+	Repair: C
+	ToggleMute: M
+	CycleHarvesters: N
+	ProductionTypeBuilding: E
+	ProductionTypeDefense: R
+	ProductionTypeInfantry: T
+	ProductionTypeVehicle: Y
+	NextUnit: UNKNOWN
+	PreviousUnit: UNKNOWN
+	WaypointMode: UNKNOWN
