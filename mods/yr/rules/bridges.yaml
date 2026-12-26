@@ -1,0 +1,79 @@
+# A high bridge's deck is made of sections, one for each step along it, which can be destroyed and repaired from the
+# bridge hut (D-415). A section's health is the bridges' strength that the import writes, against heavy armor, as the
+# original weighs a bridge's damage; it is hit four steps of height above the ground beneath, where its deck lies.
+^HighBridgeSection:
+	Health:
+		HP: 1000
+	Armor:
+		Type: Heavy
+	Targetable:
+		TargetTypes: Ground, Bridge
+		RequiresForceFire: true
+	TargetableByArmor:
+	HitShape:
+		TargetableOffsets: 0,0,2896
+		Type: Circle
+			Radius: 1c512
+			VerticalTopOffset: 3408
+			VerticalBottomOffset: 2384
+
+# Where a section has been destroyed: nothing is drawn, and the bridge hut finds it to repair.
+^DeadHighBridgeSection:
+	AlwaysVisible:
+	Immobile:
+		OccupiesSpace: false
+
+bridge1:
+	Inherits@section: ^HighBridgeSection
+	HighBridgeSection:
+		Way: X
+		DeadActor: bridge1.dead
+
+bridge2:
+	Inherits@section: ^HighBridgeSection
+	HighBridgeSection:
+		Way: Y
+		DeadActor: bridge2.dead
+
+bridgb1:
+	Inherits@section: ^HighBridgeSection
+	HighBridgeSection:
+		Way: X
+		DeadActor: bridgb1.dead
+
+bridgb2:
+	Inherits@section: ^HighBridgeSection
+	HighBridgeSection:
+		Way: Y
+		DeadActor: bridgb2.dead
+
+bridge1.dead:
+	Inherits: ^DeadHighBridgeSection
+	DeadHighBridgeSection:
+		Way: X
+		RepairedActor: bridge1
+
+bridge2.dead:
+	Inherits: ^DeadHighBridgeSection
+	DeadHighBridgeSection:
+		Way: Y
+		RepairedActor: bridge2
+
+bridgb1.dead:
+	Inherits: ^DeadHighBridgeSection
+	DeadHighBridgeSection:
+		Way: X
+		RepairedActor: bridgb1
+
+bridgb2.dead:
+	Inherits: ^DeadHighBridgeSection
+	DeadHighBridgeSection:
+		Way: Y
+		RepairedActor: bridgb2
+
+# The repairers' hut repairs high bridges as well as low ones. A mission's hut stands farther from a high bridge's
+# first section, beyond the ramp, than from a low bridge, so it looks a step farther round itself for one.
+cabhut:
+	BridgeHut:
+		Types: GroundLevelBridge, HighBridge
+		NeighbourOffsets: -3,-3, -3,-2, -3,-1, -3,0, -3,1, -3,2, -3,3, -2,-3, -2,-2, -2,-1, -2,0, -2,1, -2,2, -2,3, -1,-3, -1,-2, -1,-1, -1,0, -1,1, -1,2, -1,3, 0,-3, 0,-2, 0,-1, 0,1, 0,2, 0,3, 1,-3, 1,-2, 1,-1, 1,0, 1,1, 1,2, 1,3, 2,-3, 2,-2, 2,-1, 2,0, 2,1, 2,2, 2,3, 3,-3, 3,-2, 3,-1, 3,0, 3,1, 3,2, 3,3

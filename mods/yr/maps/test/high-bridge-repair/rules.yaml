@@ -1,0 +1,17 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, yr|scripts/drone-test.lua, yr|scripts/bridge-test.lua, high-bridge-repair.lua
+	MissionData:
+		Briefing: Regression test for a high bridge's deck destroyed and repaired. Runs by itself and writes its results to lua.log.
+	# The deck, four steps above the ground, whose pieces the map's actors draw.
+	ElevatedBridgeLayer:
+	ElevatedBridgePlaceholder:
+		Location: 58,21
+		Orientation: X
+		Length: 14
+		Height: 4
+
+# A section falls to a few shells, whatever strength the import gives the bridges.
+bridge1:
+	Health:
+		HP: 200

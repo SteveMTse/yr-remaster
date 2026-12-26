@@ -152,6 +152,7 @@ Rules:
 	yr|rules/soviet-structures.yaml
 	yr|rules/yuri-structures.yaml
 	yr|rules/tech-structures.yaml
+	yr|rules/bridges.yaml
 	yr|rules/prerequisites.yaml
 	yr|rules/yuri-vehicles.yaml
 	yr|rules/aircraft.yaml

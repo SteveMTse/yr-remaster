@@ -1,0 +1,5 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, high-bridge-no-deck.lua
+	MissionData:
+		Briefing: Regression test for a high bridge's pieces on a map whose deck leads nowhere. Runs by itself and writes its results to lua.log.

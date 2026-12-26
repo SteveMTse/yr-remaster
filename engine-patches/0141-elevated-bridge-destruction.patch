@@ -1,0 +1,158 @@
+Lets an elevated bridge's deck be destroyed and repaired (D-415). The
+elevated bridge layer can make the cells of a part of its deck
+impassable and passable again, and tells every locomotor of each cell it
+changes, through the locomotor's own update of a cell's cost, now open
+to its assembly. The bridge layer and its segment interface become
+public, with a way to add a segment that isn't a building, so that a
+mod's segments of an elevated bridge join the bridge hut's repair and
+demolition.
+
+The engine's own comment on the layer awaited bridge destruction.
+Nothing can tell a locomotor that a custom layer's cell changed, and a
+mod can't implement an interface or reach a layer that is internal to
+the engine.
+
+--- a/OpenRA.Mods.Common/Traits/World/BridgeLayer.cs
++++ b/OpenRA.Mods.Common/Traits/World/BridgeLayer.cs
+@@ -9,12 +9,13 @@
+  */
+ #endregion
+ 
++using System.Collections.Generic;
+ using OpenRA.Primitives;
+ using OpenRA.Traits;
+ 
+ namespace OpenRA.Mods.Common.Traits
+ {
+-	interface IBridgeSegment
++	public interface IBridgeSegment
+ 	{
+ 		void Repair(Actor repairer);
+ 		void Demolish(Actor saboteur, BitSet<DamageType> damageTypes);
+@@ -27,12 +28,12 @@
+ 	}
+ 
+ 	[TraitLocation(SystemActors.World)]
+-	sealed class BridgeLayerInfo : TraitInfo
++	public sealed class BridgeLayerInfo : TraitInfo
+ 	{
+ 		public override object Create(ActorInitializer init) { return new BridgeLayer(init.World); }
+ 	}
+ 
+-	sealed class BridgeLayer
++	public sealed class BridgeLayer
+ 	{
+ 		readonly CellLayer<Actor> bridges;
+ 
+@@ -45,15 +46,25 @@
+ 
+ 		public void Add(Actor b)
+ 		{
+-			var buildingInfo = b.Info.TraitInfo<BuildingInfo>();
+-			foreach (var c in buildingInfo.PathableTiles(b.Location))
++			Add(b, b.Info.TraitInfo<BuildingInfo>().PathableTiles(b.Location));
++		}
++
++		/// <summary>Adds a segment that isn't a building, such as one of an elevated bridge, over the given cells.</summary>
++		public void Add(Actor b, IEnumerable<CPos> cells)
++		{
++			foreach (var c in cells)
+ 				bridges[c] = b;
+ 		}
+ 
+ 		public void Remove(Actor b)
+ 		{
+-			var buildingInfo = b.Info.TraitInfo<BuildingInfo>();
+-			foreach (var c in buildingInfo.PathableTiles(b.Location))
++			Remove(b, b.Info.TraitInfo<BuildingInfo>().PathableTiles(b.Location));
++		}
++
++		/// <summary>Removes a segment that was added over the given cells.</summary>
++		public void Remove(Actor b, IEnumerable<CPos> cells)
++		{
++			foreach (var c in cells)
+ 				if (bridges[c] == b)
+ 					bridges[c] = null;
+ 		}
+--- a/OpenRA.Mods.Common/Traits/World/ElevatedBridgeLayer.cs
++++ b/OpenRA.Mods.Common/Traits/World/ElevatedBridgeLayer.cs
+@@ -24,21 +24,28 @@
+ 		public override object Create(ActorInitializer init) { return new ElevatedBridgeLayer(init.Self, this); }
+ 	}
+ 
+-	// For now this is mostly copies TerrainTunnelLayer. This will change once bridge destruction is implemented
++	// For now this is mostly copies TerrainTunnelLayer, but for a deck that can be destroyed and repaired.
+ 	public class ElevatedBridgeLayer : ICustomMovementLayer
+ 	{
+ 		readonly Map map;
+ 		readonly CellLayer<WPos> cellCenters;
+ 		readonly CellLayer<byte> terrainIndices;
++		readonly CellLayer<byte> deckTerrainIndices;
++		readonly byte impassableTerrainIndex;
+ 		readonly HashSet<CPos> ends = new();
+ 		readonly bool enabled;
++		readonly World world;
+ 
+ 		public ElevatedBridgeLayer(Actor self, ElevatedBridgeLayerInfo info)
+ 		{
++			world = self.World;
+ 			map = self.World.Map;
+ 			cellCenters = new CellLayer<WPos>(map);
+ 			terrainIndices = new CellLayer<byte>(map);
+-			terrainIndices.Clear(map.Rules.TerrainInfo.GetTerrainIndex(info.ImpassableTerrainType));
++			impassableTerrainIndex = map.Rules.TerrainInfo.GetTerrainIndex(info.ImpassableTerrainType);
++			terrainIndices.Clear(impassableTerrainIndex);
++			deckTerrainIndices = new CellLayer<byte>(map);
++			deckTerrainIndices.Clear(impassableTerrainIndex);
+ 
+ 			// The map's actors are placed while the world loads, and those on this layer need its height.
+ 			var cellHeight = map.CellHeightStep.Length;
+@@ -51,6 +58,7 @@
+ 				{
+ 					var uv = c.ToMPos(map);
+ 					terrainIndices[uv] = terrain;
++					deckTerrainIndices[uv] = terrain;
+ 
+ 					var pos = map.CenterOfCell(c);
+ 					cellCenters[uv] = pos - new WVec(0, 0, pos.Z - cellHeight * tti.Height);
+@@ -63,6 +71,28 @@
+ 					ends.Add(new CPos(c.X, c.Y, 0));
+ 					ends.Add(new CPos(c.X, c.Y, CustomMovementLayerType.ElevatedBridge));
+ 				}
++			}
++		}
++
++		/// <summary>Makes the deck over the cells impassable as that part of it is destroyed, or passable again as it is
++		/// repaired.</summary>
++		public void SetDestroyed(IEnumerable<CPos> cells, bool destroyed)
++		{
++			foreach (var cell in cells)
++			{
++				var uv = cell.ToMPos(map);
++				if (!terrainIndices.Contains(uv) || deckTerrainIndices[uv] == impassableTerrainIndex)
++					continue;
++
++				// A part that is already as asked, such as one repaired that was never destroyed, needs no update.
++				var terrain = destroyed ? impassableTerrainIndex : deckTerrainIndices[uv];
++				if (terrainIndices[uv] == terrain)
++					continue;
++
++				terrainIndices[uv] = terrain;
++				var layerCell = new CPos(cell.X, cell.Y, CustomMovementLayerType.ElevatedBridge);
++				foreach (var locomotor in world.WorldActor.TraitsImplementing<Locomotor>())
++					locomotor.UpdateCellCost(layerCell);
+ 			}
+ 		}
+ 
+--- a/OpenRA.Mods.Common/Traits/World/Locomotor.cs
++++ b/OpenRA.Mods.Common/Traits/World/Locomotor.cs
+@@ -446,7 +446,8 @@
+ 			dirtyCells.Add(cell);
+ 		}
+ 
+-		void UpdateCellCost(CPos cell)
++		/// <summary>Recomputes the cached cost of a cell, on any layer, after its terrain has changed.</summary>
++		internal void UpdateCellCost(CPos cell)
+ 		{
+ 			var index = cell.Layer == 0
+ 				? world.Map.GetTerrainIndex(cell)
