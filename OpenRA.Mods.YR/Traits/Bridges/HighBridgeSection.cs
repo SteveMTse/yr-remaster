@@ -9,6 +9,7 @@
  */
 #endregion
 
+using System.Linq;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.YR.Missions;
 using OpenRA.Primitives;
@@ -18,7 +19,7 @@ namespace OpenRA.Mods.YR.Traits
 {
 	[Desc("A step of a high bridge's deck that can be destroyed, and repaired from a bridge hut (D-415). Destroyed, it takes",
 		"the deck over its cells away, and what stood on them falls with it, and its dead actor takes its place.")]
-	public class HighBridgeSectionInfo : TraitInfo, Requires<IHealthInfo>
+	public class HighBridgeSectionInfo : TraitInfo, Requires<IHealthInfo>, Requires<IOccupySpaceInfo>, IRulesetLoaded
 	{
 		[FieldLoader.Require]
 		[Desc("The way that the deck leads, which the section lies across.")]
@@ -35,6 +36,13 @@ namespace OpenRA.Mods.YR.Traits
 		[Desc("The types of damage that kill what stands on the section as it falls.")]
 		public readonly BitSet<DamageType> DamageTypes = default;
 
+		void IRulesetLoaded<ActorInfo>.RulesetLoaded(Ruleset rules, ActorInfo ai)
+		{
+			var dead = rules.Actors[DeadActor].TraitInfoOrDefault<DeadHighBridgeSectionInfo>();
+			if (dead == null || dead.Way != Way || dead.Type != Type)
+				throw new YamlException($"{ai.Name}: {DeadActor} must be a dead section of the same way and type.");
+		}
+
 		public override object Create(ActorInitializer init) { return new HighBridgeSection(init.Self, this); }
 	}
 
@@ -44,6 +52,8 @@ namespace OpenRA.Mods.YR.Traits
 		readonly Actor self;
 		readonly IHealth health;
 		readonly BridgeLayer bridges;
+
+		// A map whose decks all lead nowhere has their pieces but no layer for them.
 		readonly ElevatedBridgeLayer deck;
 		readonly CPos[] cells;
 		readonly CVec[] neighbourOffsets;
@@ -54,32 +64,28 @@ namespace OpenRA.Mods.YR.Traits
 			this.info = info;
 			health = self.Trait<IHealth>();
 			bridges = self.World.WorldActor.Trait<BridgeLayer>();
-			deck = self.World.WorldActor.Trait<ElevatedBridgeLayer>();
-			cells = HighBridgeSections.Cells(self.Location, info.Way);
+			deck = self.World.WorldActor.TraitOrDefault<ElevatedBridgeLayer>();
+			cells = HighBridgeSections.Cells(self.Location, info.Way).Where(self.World.Map.Contains).ToArray();
 			neighbourOffsets = HighBridgeSections.NeighbourOffsets(info.Way);
 		}
 
 		void INotifyAddedToWorld.AddedToWorld(Actor self)
 		{
 			bridges.Add(self, cells);
-			deck.SetDestroyed(cells, false);
+			deck?.SetDestroyed(cells, false);
 		}
 
+		// The deck over it goes with it, whether it dies, leaving a dead section to repair, or a script takes it away.
 		void INotifyRemovedFromWorld.RemovedFromWorld(Actor self)
 		{
 			bridges.Remove(self, cells);
+			deck?.SetDestroyed(cells, true);
 		}
 
 		void INotifyKilled.Killed(Actor self, AttackInfo e)
 		{
-			deck.SetDestroyed(cells, true);
-			foreach (var cell in cells)
-			{
-				var onDeck = new CPos(cell.X, cell.Y, CustomMovementLayerType.ElevatedBridge);
-				foreach (var actor in self.World.ActorMap.GetActorsAt(onDeck))
-					if (actor != self)
-						actor.Kill(e.Attacker, info.DamageTypes);
-			}
+			if (deck != null)
+				KillWhatStandsOnIt(e.Attacker);
 
 			var owner = self.Owner;
 			var location = self.Location;
@@ -88,6 +94,16 @@ namespace OpenRA.Mods.YR.Traits
 				new LocationInit(location),
 				new OwnerInit(owner)
 			}));
+		}
+
+		void KillWhatStandsOnIt(Actor attacker)
+		{
+			foreach (var cell in cells)
+			{
+				var onDeck = new CPos(cell.X, cell.Y, CustomMovementLayerType.ElevatedBridge);
+				foreach (var actor in self.World.ActorMap.GetActorsAt(onDeck).ToArray())
+					actor.Kill(attacker, info.DamageTypes);
+			}
 		}
 
 		void IBridgeSegment.Repair(Actor repairer)

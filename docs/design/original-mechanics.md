@@ -161,9 +161,18 @@ a segment that isn't a building.
 
 Known gaps: the original lets only the warheads that harm walls hurt a bridge, which our import doesn't read, so any
 weapon that can force fire at the ground does, as at a low bridge; whether a fallen section takes its neighbours with
-it isn't documented, so each falls alone; the deck's broken ends and the explosions as it falls aren't drawn; a map's
-switch that makes its bridges indestructible, the repair's sound and the units too tall to pass beneath aren't read;
-the deck is taken to lie four steps above the ground beneath, as the original's do; and the bots don't repair bridges.
+it isn't documented, and ours does only when the blasts of what dies on it bring the next one down; the deck's broken
+ends and the explosions as it falls aren't drawn; a map's switch that makes its bridges indestructible, the repair's
+sound and the units too tall to pass beneath aren't read; the deck is taken to lie four steps above the ground
+beneath, as the original's do; the bots don't repair bridges; and a section a script takes away without killing it
+closes the deck but leaves nothing for the hut, which, like upstream's for a low bridge, then fails.
+
+A map whose decks all lead nowhere keeps their pieces without the layer for them: its sections still fall and come
+back, with no deck to close. A section's cells off the map's edge are left out. A section and its dead actor must lie
+the same way and be of the same type, or the rules refuse them; and a dead section that two repairs reach in one tick,
+from two huts or two engineers, comes back once. A mission's hut stands a step farther from a high bridge's first
+section, beyond its ramp, than upstream's hut looks round itself for a low bridge's, so ours looks a step farther,
+for low bridges too: the missions' maps put every hut near a high bridge within that reach.
 
 Rejected: a layer of our own beside the engine's (it would copy the engine's layer and its placeholder, and the
 locomotors still couldn't be told of a changed cell); the engine's low bridge segments (they are buildings whose cells
@@ -182,7 +191,7 @@ are those of the ground, which a high bridge must leave free beneath it).
 - `CheckRandomFactions` (lint pass, static `Check` for its unit tests).
 - `HighBridgeSection` (`Way`, `DeadActor`, `Type`, `DamageTypes`) and `DeadHighBridgeSection` (`Way`,
   `RepairedActor`, `Type`), with where a section lies in `HighBridgeSections`; engine patch 0141's
-  `ElevatedBridgeLayer.SetDestroyed(cells, destroyed)` and `IsPassable(cell)`, `BridgeLayer.Add(actor, cells)` and
+  `ElevatedBridgeLayer.SetDestroyed(cells, destroyed)`, `BridgeLayer.Add(actor, cells)` and
   `Remove(actor, cells)`, and a public `Locomotor.UpdateCellCost(cell)`.
 - Lua: `Player.Sees(cell)`, beside `Player.HasExplored(cell)`, for test maps that tell fog from shroud.
 
@@ -216,10 +225,15 @@ are those of the ground, which a high bridge must leave free beneath it).
   mistakes: growing two steps fails `grows`; spreading at any density, or a step too thin, fails `thin`; growing a
   sampled cell without looking at it again fails `gone`.
 - pytest: the yes-or-no and period conversions, and the growth rows on made-up rules, a rate under a tick among them.
-- NUnit: `HighBridgeSectionsTest` (the cells a section lies across, and its neighbours along either way).
+- NUnit: `HighBridgeSectionsTest` (the cells a section lies across, its neighbours along either way, and a section
+  and dead actor of other ways or types, or a dead actor that is no dead section, refused).
 - Test map `high-bridge-repair`: a tank's fire brings a section down and its dead actor takes its place; a falling
   section takes the soldier and tank on its cells, not one on another section nor one beneath; a tank can't cross
-  where a section fell; an engineer that a click sends into the hut brings every fallen section back, and the tank
-  crosses. Planted mistakes: a deck left passable fails `blocked`, units left standing fail `falls`, a hut that doesn't
-  know high bridges fails `repaired`. `high-bridge` still passes.
+  where a section fell; engineers that clicks send into two huts in one tick bring each fallen section back once; the
+  repair heals a damaged section; the tank then crosses; and C4 on a hut brings every section down with the tank on
+  the deck. Planted mistakes: a deck left passable fails `blocked`, units left standing fail `falls`, a hut that
+  doesn't know high bridges fails `once`, and so do a hut that looks only as far round itself as upstream's and a
+  repair that asks whether the dead section is gone rather than going. `high-bridge` still passes.
+- Test map `high-bridge-no-deck`: a map with pieces but no deck layer loads, and a piece destroyed there leaves its
+  dead actor. Planted mistake: a section that needs the layer fails the map's load.
 - pytest: the bridges' strength on every section, and a strength of none kept hand-written.

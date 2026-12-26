@@ -9,6 +9,7 @@
  */
 #endregion
 
+using System.Linq;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.YR.Missions;
 using OpenRA.Primitives;
@@ -18,7 +19,7 @@ namespace OpenRA.Mods.YR.Traits
 {
 	[Desc("Where a section of a high bridge has been destroyed (D-415): a bridge hut finds it, and its repair brings the",
 		"section back.")]
-	public class DeadHighBridgeSectionInfo : TraitInfo
+	public class DeadHighBridgeSectionInfo : TraitInfo, Requires<IOccupySpaceInfo>, IRulesetLoaded
 	{
 		[FieldLoader.Require]
 		[Desc("The way that the deck leads, which the section lay across.")]
@@ -31,6 +32,13 @@ namespace OpenRA.Mods.YR.Traits
 
 		[Desc("The bridge type, by which a bridge hut finds its sections.")]
 		public readonly string Type = HighBridgeSections.Type;
+
+		void IRulesetLoaded<ActorInfo>.RulesetLoaded(Ruleset rules, ActorInfo ai)
+		{
+			var repaired = rules.Actors[RepairedActor].TraitInfoOrDefault<HighBridgeSectionInfo>();
+			if (repaired == null || repaired.Way != Way || repaired.Type != Type)
+				throw new YamlException($"{ai.Name}: {RepairedActor} must be a section of the same way and type.");
+		}
 
 		public override object Create(ActorInitializer init) { return new DeadHighBridgeSection(init.Self, this); }
 	}
@@ -48,7 +56,7 @@ namespace OpenRA.Mods.YR.Traits
 			this.self = self;
 			this.info = info;
 			bridges = self.World.WorldActor.Trait<BridgeLayer>();
-			cells = HighBridgeSections.Cells(self.Location, info.Way);
+			cells = HighBridgeSections.Cells(self.Location, info.Way).Where(self.World.Map.Contains).ToArray();
 			neighbourOffsets = HighBridgeSections.NeighbourOffsets(info.Way);
 		}
 
@@ -62,11 +70,13 @@ namespace OpenRA.Mods.YR.Traits
 			bridges.Remove(self, cells);
 		}
 
+		// Two repairs can reach it in one tick, from two huts or two engineers in one; only the first brings it back. Its
+		// disposal waits for the end of the frame, after the second's task, so the second asks whether it is to go.
 		void IBridgeSegment.Repair(Actor repairer)
 		{
 			self.World.AddFrameEndTask(w =>
 			{
-				if (self.Disposed)
+				if (self.WillDispose)
 					return;
 
 				self.Dispose();

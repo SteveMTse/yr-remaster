@@ -4948,11 +4948,12 @@ Context: the original's high bridge falls a section at a time under fire, kills 
 comes back when an engineer enters the repairers' hut; the engine's elevated bridge is a fixed layer. Decision: each
 piece of a deck is a section with health from the imported bridges' strength against heavy armor; destroyed, it makes
 its cells of the layer impassable, kills what stands there and leaves a dead section, and both join the engine's bridge
-layer so that the engine's bridge hut repairs and demolishes them. Engine patch 0141 is needed because a mod can't tell
+layer so that the engine's bridge hut repairs and demolishes them, looking a step farther round itself than upstream's
+to reach a high bridge beyond its ramp. Engine patch 0141 is needed because a mod can't tell
 a locomotor that a custom layer's cell has changed, nor implement the bridge segment interface or reach the bridge
 layer, both internal to the engine; the engine's own comment on the layer awaited bridge destruction. Rejected: a layer
 of our own (a copy of the engine's, which still couldn't reach the locomotors), and the engine's low bridge segments
 (buildings on the ground's cells). Consequences: a section falls after the strength's damage rather than by the
 original's chance on each hit, the same on average; only force fire aims at it, and any warhead harms it where the
-original's walls-only rule would; each section falls alone; broken ends, the falling explosions, a map's switch, the
+original's walls-only rule would; a section falls alone unless the blasts of what dies on it bring the next down; broken ends, the falling explosions, a map's switch, the
 repair's sound and the units too tall to pass beneath are known gaps. Design: `docs/design/original-mechanics.md`.

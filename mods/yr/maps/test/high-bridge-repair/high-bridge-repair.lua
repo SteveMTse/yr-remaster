@@ -13,34 +13,49 @@
      falls     a section that falls takes with it the soldier and the tank on its cells, and not the soldier on
                another section, nor the one on the ground beneath it;
      blocked   a tank on the deck can't cross where a section has fallen;
-     repaired  an engineer whom a click sends into the hut brings every fallen section back, and the tank crosses.
+     once      two engineers whom clicks send into two huts on the bridge in one tick, whose repairs reach each
+               fallen section in one tick, bring it back once;
+     healed    the repair heals a section that stood, damaged;
+     repaired  every fallen section is back, and the tank crosses;
+     demolished C4 on a hut brings down every section, and the tank on the deck with them.
 ]]
 
--- luacheck: read globals Deck62 Deck68
+-- luacheck: read globals Deck59 Deck62 Deck65 Deck68 Deck71
 
 Tester = Player.GetPlayer("Tester")
 Neutral = Player.GetPlayer("Neutral")
 
-HutCell = CPos.New(57, 24)
+-- Two huts on the bridge's western end, one on each side of the deck and three cells from its first section, as far
+-- as a mission's huts stand, each with an engineer at the same place beside it, so that both get into their huts in
+-- the same tick.
+HutCells = { CPos.New(56, 24), CPos.New(56, 20) }
+EngineerOffset = CVec.New(-1, 3)
 FallenCells = { CPos.New(62, 22), CPos.New(68, 22) }
 StartCell = CPos.New(60, 22)
 FarCell = CPos.New(65, 22)
 
--- The tank that tries to cross, which the last two cases share.
+-- The tank that tries to cross, and the huts, which the later cases share.
 Crosser = nil
+Huts = nil
 
 -- Far more than a few shells, a walk to the hut or a drive along a few cells of the deck take.
 ActTimeout = DateTime.Seconds(60)
 
--- The actor of the type that lies at the cell, or nil.
-PieceAt = function(type, cell)
+-- The actors of the type that lie at the cell.
+PiecesAt = function(type, cell)
+	local pieces = {}
 	for _, piece in ipairs(Neutral.GetActorsByType(type)) do
 		if piece.Location.X == cell.X and piece.Location.Y == cell.Y then
-			return piece
+			pieces[#pieces + 1] = piece
 		end
 	end
 
-	return nil
+	return pieces
+end
+
+-- The actor of the type that lies at the cell, or nil.
+PieceAt = function(type, cell)
+	return PiecesAt(type, cell)[1]
 end
 
 CheckHit = function(onDone)
@@ -95,38 +110,94 @@ CheckBlocked = function(onDone)
 	end)
 end
 
-CheckRepaired = function()
-	local case = "repaired"
-	local hut = Actor.Create("cabhut", true, { Owner = Neutral, Location = HutCell })
-	local engineer = Actor.Create("engineer", true, { Owner = Tester, Location = HutCell + CVec.New(-1, 3) })
+-- Every fallen section stands again, once.
+SectionsBack = function()
+	for _, cell in ipairs(FallenCells) do
+		if #PiecesAt("bridge1", cell) ~= 1 or PieceAt("bridge1.dead", cell) ~= nil then
+			return false
+		end
+	end
+
+	return true
+end
+
+CheckOnce = function(onDone)
+	local case = "once"
+	local damaged = Deck65
+	damaged.Health = math.floor(damaged.MaxHealth / 2)
+	Huts = {}
+	local engineers = {}
+	for i, cell in ipairs(HutCells) do
+		Huts[i] = Actor.Create("cabhut", true, { Owner = Neutral, Location = cell })
+		engineers[i] = Actor.Create("engineer", true, { Owner = Tester, Location = cell + EngineerOffset })
+	end
+
 	Trigger.AfterDelay(DateTime.Seconds(1), function()
-		local order = engineer.ClickOn(hut)
-		if order ~= "RepairBridge" then
-			TestMap.Report(case, false, "a click on the hut gives the engineer " .. tostring(order))
-			return
-		end
-
-		local function Repaired()
-			for _, cell in ipairs(FallenCells) do
-				if PieceAt("bridge1", cell) == nil or PieceAt("bridge1.dead", cell) ~= nil then
-					return false
-				end
+		for i, engineer in ipairs(engineers) do
+			local order = engineer.ClickOn(Huts[i])
+			if order ~= "RepairBridge" then
+				TestMap.Report(case, false, "a click on a hut gives an engineer " .. tostring(order))
+				return
 			end
-
-			return true
 		end
 
-		TestMap.WaitFor(case, Repaired, ActTimeout, function()
-			Crosser.Move(OnDeck(FarCell))
-			TestMap.WaitFor(case, function() return Crosser.Location == OnDeck(FarCell) end, ActTimeout, function()
-				TestMap.Report(case, true, "both sections are back, and the tank crossed")
-			end, "the sections are back, but the tank never crossed")
+		local function Done()
+			return SectionsBack() or #PiecesAt("bridge1", FallenCells[1]) > 1 or #PiecesAt("bridge1", FallenCells[2]) > 1
+		end
+
+		TestMap.WaitFor(case, Done, ActTimeout, function()
+			-- Let a second section that a later step would make show, as it would the next tick.
+			Trigger.AfterDelay(DateTime.Seconds(3), function()
+				local first, second = #PiecesAt("bridge1", FallenCells[1]), #PiecesAt("bridge1", FallenCells[2])
+				local passed = SectionsBack()
+				TestMap.Report(case, passed, "the fallen sections stand " .. first .. " and " .. second .. " times")
+				if passed then
+					onDone()
+				end
+			end)
 		end, "the fallen sections never came back")
 	end)
 end
 
+CheckHealed = function(onDone)
+	local case = "healed"
+	TestMap.WaitFor(case, function() return Deck65.Health == Deck65.MaxHealth end, ActTimeout, function()
+		TestMap.Report(case, true, "the damaged section is whole")
+		onDone()
+	end, "the damaged section was never healed")
+end
+
+CheckRepaired = function(onDone)
+	local case = "repaired"
+	Crosser.Move(OnDeck(FarCell))
+	TestMap.WaitFor(case, function() return Crosser.Location == OnDeck(FarCell) end, ActTimeout, function()
+		TestMap.Report(case, true, "both sections are back, and the tank crossed")
+		onDone()
+	end, "the sections are back, but the tank never crossed")
+end
+
+CheckDemolished = function()
+	local case = "demolished"
+	local commando = Actor.Create("tany", true, { Owner = Tester, Location = HutCells[1] + EngineerOffset })
+	commando.Demolish(Huts[1])
+	local sections = { Deck59, Deck65, Deck71 }
+	local function Down()
+		for _, section in ipairs(sections) do
+			if not section.IsDead then
+				return false
+			end
+		end
+
+		return Crosser.IsDead
+	end
+
+	TestMap.WaitFor(case, Down, ActTimeout, function()
+		TestMap.Report(case, true, "the sections at both ends and in the middle fell, with the tank on the deck")
+	end, "a section stands, or the tank on the deck, after a minute")
+end
+
 WorldLoaded = function()
-	TestMap.Start("high-bridge-repair", { "hit", "falls", "blocked", "repaired" })
+	TestMap.Start("high-bridge-repair", { "hit", "falls", "blocked", "once", "healed", "repaired", "demolished" })
 	TestMap.Look(StartCell)
-	TestMap.RunInTurn({ CheckHit, CheckFalls, CheckBlocked, CheckRepaired })
+	TestMap.RunInTurn({ CheckHit, CheckFalls, CheckBlocked, CheckOnce, CheckHealed, CheckRepaired, CheckDemolished })
 end

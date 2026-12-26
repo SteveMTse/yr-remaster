@@ -73,15 +73,7 @@ interface or reach a layer that is internal to the engine's assembly.
  		}
 --- a/OpenRA.Mods.Common/Traits/World/ElevatedBridgeLayer.cs
 +++ b/OpenRA.Mods.Common/Traits/World/ElevatedBridgeLayer.cs
-@@ -10,6 +10,7 @@
- #endregion
- 
- using System.Collections.Generic;
-+using System.Linq;
- using OpenRA.Mods.Common.Pathfinder;
- using OpenRA.Traits;
- 
-@@ -24,21 +25,28 @@
+@@ -24,21 +24,28 @@
  		public override object Create(ActorInitializer init) { return new ElevatedBridgeLayer(init.Self, this); }
  	}
  
@@ -112,7 +104,7 @@ interface or reach a layer that is internal to the engine's assembly.
  
  			// The map's actors are placed while the world loads, and those on this layer need its height.
  			var cellHeight = map.CellHeightStep.Length;
-@@ -51,6 +59,7 @@
+@@ -51,6 +58,7 @@
  				{
  					var uv = c.ToMPos(map);
  					terrainIndices[uv] = terrain;
@@ -120,39 +112,31 @@ interface or reach a layer that is internal to the engine's assembly.
  
  					var pos = map.CenterOfCell(c);
  					cellCenters[uv] = pos - new WVec(0, 0, pos.Z - cellHeight * tti.Height);
-@@ -63,6 +72,36 @@
+@@ -63,6 +71,28 @@
  					ends.Add(new CPos(c.X, c.Y, 0));
  					ends.Add(new CPos(c.X, c.Y, CustomMovementLayerType.ElevatedBridge));
  				}
 +			}
 +		}
 +
-+		/// <summary>Whether units can stand on the deck over the cell, which they can't where it has been destroyed or
-+		/// where there is none.</summary>
-+		public bool IsPassable(CPos cell)
-+		{
-+			return terrainIndices[cell] != impassableTerrainIndex;
-+		}
-+
 +		/// <summary>Makes the deck over the cells impassable as that part of it is destroyed, or passable again as it is
 +		/// repaired.</summary>
 +		public void SetDestroyed(IEnumerable<CPos> cells, bool destroyed)
 +		{
-+			var locomotors = world.WorldActor.TraitsImplementing<Locomotor>().ToArray();
 +			foreach (var cell in cells)
 +			{
 +				var uv = cell.ToMPos(map);
 +				if (!terrainIndices.Contains(uv) || deckTerrainIndices[uv] == impassableTerrainIndex)
 +					continue;
 +
-+				// A section joins the world as the map loads, before the locomotors know the layer, and changes nothing.
++				// A part that is already as asked, such as one repaired that was never destroyed, needs no update.
 +				var terrain = destroyed ? impassableTerrainIndex : deckTerrainIndices[uv];
 +				if (terrainIndices[uv] == terrain)
 +					continue;
 +
 +				terrainIndices[uv] = terrain;
 +				var layerCell = new CPos(cell.X, cell.Y, CustomMovementLayerType.ElevatedBridge);
-+				foreach (var locomotor in locomotors)
++				foreach (var locomotor in world.WorldActor.TraitsImplementing<Locomotor>())
 +					locomotor.UpdateCellCost(layerCell);
  			}
  		}
@@ -164,7 +148,7 @@ interface or reach a layer that is internal to the engine's assembly.
  		}
  
 -		void UpdateCellCost(CPos cell)
-+		/// <summary>Called for a cell of a custom movement layer whose terrain the layer has changed.</summary>
++		/// <summary>Recomputes the cached cost of a cell, on any layer, after its terrain has changed.</summary>
 +		public void UpdateCellCost(CPos cell)
  		{
  			var index = cell.Layer == 0
