@@ -128,3 +128,14 @@ label-game-speed = Game speed: { $speed }
 game-speed =
     .double = 2× speed
     .triple = 3× speed
+
+## settings-display.yaml: the interface's language (D-423)
+label-language-dropdown = Language:
+options-language =
+    .own = English
+
+dialog-language-restart =
+    .title = Restart to change the language
+    .prompt = The game shows the new language once it starts again. Restart now?
+    .confirm = Restart now
+    .cancel = Later
