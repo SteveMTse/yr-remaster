@@ -4959,3 +4959,15 @@ than by the original's chance on each hit, the same on average; only force fire 
 where the original's walls-only rule would; a section falls alone unless the blasts of what dies on it bring the next
 down; broken ends, the falling explosions, a map's switch, the repair's sound and the units too tall to pass beneath
 are known gaps. Design: `docs/design/original-mechanics.md`.
+
+## D-416 — Checkpoints and a quick save; saving is tested end to end (2026-12-26, M11j)
+
+A playtester wanted to save more often. Saving and loading from the menus work as upstream's do, which a new test map
+now proves end to end (save, load, the replay's check, Resume, the game going on). On top, a single-player game saves
+itself every five minutes of game time at the default speed, keeping the newest ten checkpoints in the Load menu, and
+Command-S saves at once as a new save. Both are ours, after upstream's later AutoSave and quick-save key, because
+upstream's AutoSave isn't in our engine and keeps its settings in the engine's settings file. The timer is in game
+time and unsynced, since a save's orders never reach the simulation. Rejected: an engine patch backporting upstream's
+AutoSave with its settings page, and checkpoints at mission objectives, which the original doesn't have either.
+Consequences: no setting for the interval; quick saves pile up until the player deletes them in the Load menu.
+Design: `docs/design/original-mechanics.md`.

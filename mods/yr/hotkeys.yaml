@@ -16,6 +16,12 @@ MainMenuQuit: Q Meta
 	Types: MainMenu
 	Contexts: menu
 
+# Saves the game as a new save beside the others, as the Mac's Save does elsewhere (D-416).
+QuickSave: S Meta
+	Description: hotkey-description-quick-save
+	Types: World
+	Contexts: player
+
 # The original's key layout is the default (docs/design/original-commands.md): its keys override the engine's and
 # upstream ra2's definitions of the same commands, so the hotkeys panel's reset gives back the original's key. A command
 # of the engine's whose key the original gives to another loses its key (UNKNOWN). hotkey-layouts.yaml lists the engine's

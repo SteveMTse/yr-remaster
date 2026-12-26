@@ -98,6 +98,9 @@ hotkey-description-main-menu-load = Load game
 hotkey-description-main-menu-settings = Settings
 hotkey-description-main-menu-quit = Quit
 
+## hotkeys.yaml: saving the game at a key (D-416).
+hotkey-description-quick-save = Quick save
+
 ## The original's commands (docs/design/original-commands.md)
 hotkey-description-next-unit = Next unit
 hotkey-description-previous-unit = Previous unit

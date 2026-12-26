@@ -180,6 +180,30 @@ Rejected: a layer of our own beside the engine's (it would copy the engine's lay
 locomotors still couldn't be told of a changed cell); the engine's low bridge segments (they are buildings whose cells
 are those of the ground, which a high bridge must leave free beneath it).
 
+## Saved games and checkpoints (D-416)
+
+The original saves a single-player game at any moment, from its menu, under a name. Upstream's in-game menu does the
+same, and the Load menu loads any save; a loaded game replays the saved orders to the moment of the save, checks that
+the replay reached the state the save recorded, and opens paused with the game menu up, until the player resumes.
+Nothing had ever tried that round trip in the remaster, so the test map `game-saves` now does: it saves a game with
+two AIs half a minute in, loads it, presses Resume as the player would, and checks that the replay kept in step, that
+orders given before the save still finish and that the AIs go on. It found nothing broken.
+
+What a player missed was saving more often without the menu. `Checkpoints`, after upstream's later AutoSave, saves a
+single-player game by itself every five minutes of game time at the default speed (7500 ticks), keeping the newest ten
+as `checkpoint-<time>` saves beside the player's own, the oldest going as a new one is written; the Load menu lists
+them with the rest. Command-S saves at once, as `quicksave-<time>`, a new save each time; quick saves are never deleted.
+Neither saves where the menu couldn't: a replay, a game being loaded, one with other players, or one the player has
+won or lost. The saves' orders never reach the simulation, so the checkpoints' timer needs no sync, and the moment in a
+name is the clock's, never the game's state.
+
+Rejected: upstream's AutoSave itself (it isn't in our engine, and its settings live in the engine's settings file, which
+a mod can't extend without a patch); a settings page for the interval (the original has none; a known gap if it's
+wanted); a checkpoint at each mission objective (the original has none, and a timed one covers skirmishes too).
+
+Known gaps: the Command-S key can't be pressed in a headless run, so only its code's review covers it; saves belong to
+the build's version, as upstream's do, so a new build's Load menu doesn't list the last build's saves.
+
 ## Interfaces
 
 - `IProductionLowPowerModifier.LowPowerModifier(ProductionQueueInfo)` (engine patch 0140), implemented by
@@ -196,6 +220,10 @@ are those of the ground, which a high bridge must leave free beneath it).
   `ElevatedBridgeLayer.SetDestroyed(cells, destroyed)`, `BridgeLayer.Add(actor, cells)` and
   `Remove(actor, cells)`, with `Locomotor.UpdateCellCost(cell)` open to the engine's assembly.
 - Lua: `Player.Sees(cell)`, beside `Player.HasExplored(cell)`, for test maps that tell fog from shroud.
+- `Checkpoints` (world trait: `Interval`, `Keep`, `Prefix`), `QuickSaveHotkeyLogic` (`QuickSaveKey`), and
+  `GameSaveFiles` (the saves' folder, timestamped names, and which old saves go).
+- Lua: `GameSaves.Save(name)`, `Exists(name)`, `Count(prefix)`, `Load(name)`, `ResumeWhenLoaded()`, `FromSave`,
+  `Loading` and `GameOver`, for test maps that save and load.
 
 ## Tests
 
@@ -241,3 +269,7 @@ are those of the ground, which a high bridge must leave free beneath it).
   falls, and an engineer in that hut brings it back. Planted mistakes: a section that needs the layer fails the map's
   load; cells kept only inside the playable area crash the hut in `border`.
 - pytest: the bridges' strength on every section, and a strength of none kept hand-written.
+- NUnit: `GameSaveFilesTest` (names carry the moment and sort as it does; which old checkpoints go, never other saves).
+- Test map `game-saves`: a save is written, loads, keeps in step, goes on, and never more checkpoints stay than kept.
+  Planted mistakes: a change only the loaded game makes ends it out of step, and the cases left never report; keeping
+  a hundred checkpoints fails `checkpoints`.

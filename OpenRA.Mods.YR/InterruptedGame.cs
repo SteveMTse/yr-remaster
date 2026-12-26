@@ -41,7 +41,7 @@ namespace OpenRA.Mods.YR
 		/// <summary>The files of the given mod's saves, where the server writes them.</summary>
 		public static InterruptedGame Of(ModData modData)
 		{
-			return new InterruptedGame(Path.Combine(Platform.SupportDir, "Saves", modData.Manifest.Id, modData.Manifest.Metadata.Version));
+			return new InterruptedGame(GameSaveFiles.Folder(modData));
 		}
 
 		/// <summary>Records that the app left the screen with the saved game in it.</summary>
