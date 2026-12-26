@@ -1,14 +1,16 @@
 Lets an elevated bridge's deck be destroyed and repaired (D-415). The
-elevated bridge layer can make the cells of a part of its deck impassable
-and passable again, and tells every locomotor of each cell it changes, for
-which a locomotor's own update of a cell's cost becomes public. The bridge
-layer and its segment interface become public, with a way to add a segment
-that isn't a building, so that a mod's segments of an elevated bridge join
-the bridge hut's repair and demolition.
+elevated bridge layer can make the cells of a part of its deck
+impassable and passable again, and tells every locomotor of each cell it
+changes, through the locomotor's own update of a cell's cost, now open
+to its assembly. The bridge layer and its segment interface become
+public, with a way to add a segment that isn't a building, so that a
+mod's segments of an elevated bridge join the bridge hut's repair and
+demolition.
 
-The engine's own comment on the layer awaited bridge destruction. A mod
-can't tell a locomotor that a custom layer's cell changed, nor implement an
-interface or reach a layer that is internal to the engine's assembly.
+The engine's own comment on the layer awaited bridge destruction.
+Nothing can tell a locomotor that a custom layer's cell changed, and a
+mod can't implement an interface or reach a layer that is internal to
+the engine.
 
 --- a/OpenRA.Mods.Common/Traits/World/BridgeLayer.cs
 +++ b/OpenRA.Mods.Common/Traits/World/BridgeLayer.cs
@@ -42,7 +44,7 @@ interface or reach a layer that is internal to the engine's assembly.
  	{
  		readonly CellLayer<Actor> bridges;
  
-@@ -45,15 +46,24 @@
+@@ -45,15 +46,25 @@
  
  		public void Add(Actor b)
  		{
@@ -65,6 +67,7 @@ interface or reach a layer that is internal to the engine's assembly.
 +			Remove(b, b.Info.TraitInfo<BuildingInfo>().PathableTiles(b.Location));
 +		}
 +
++		/// <summary>Removes a segment that was added over the given cells.</summary>
 +		public void Remove(Actor b, IEnumerable<CPos> cells)
 +		{
 +			foreach (var c in cells)
@@ -149,7 +152,7 @@ interface or reach a layer that is internal to the engine's assembly.
  
 -		void UpdateCellCost(CPos cell)
 +		/// <summary>Recomputes the cached cost of a cell, on any layer, after its terrain has changed.</summary>
-+		public void UpdateCellCost(CPos cell)
++		internal void UpdateCellCost(CPos cell)
  		{
  			var index = cell.Layer == 0
  				? world.Map.GetTerrainIndex(cell)

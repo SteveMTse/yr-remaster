@@ -65,7 +65,7 @@ namespace OpenRA.Mods.YR.Traits
 			health = self.Trait<IHealth>();
 			bridges = self.World.WorldActor.Trait<BridgeLayer>();
 			deck = self.World.WorldActor.TraitOrDefault<ElevatedBridgeLayer>();
-			cells = HighBridgeSections.Cells(self.Location, info.Way).Where(self.World.Map.Contains).ToArray();
+			cells = HighBridgeSections.Cells(self.Location, info.Way).Where(self.World.Map.Tiles.Contains).ToArray();
 			neighbourOffsets = HighBridgeSections.NeighbourOffsets(info.Way);
 		}
 
@@ -79,7 +79,8 @@ namespace OpenRA.Mods.YR.Traits
 		void INotifyRemovedFromWorld.RemovedFromWorld(Actor self)
 		{
 			bridges.Remove(self, cells);
-			deck?.SetDestroyed(cells, true);
+			if (!self.World.Disposing)
+				deck?.SetDestroyed(cells, true);
 		}
 
 		void INotifyKilled.Killed(Actor self, AttackInfo e)

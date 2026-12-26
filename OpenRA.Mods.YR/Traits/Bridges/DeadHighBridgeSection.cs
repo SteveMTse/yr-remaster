@@ -56,7 +56,7 @@ namespace OpenRA.Mods.YR.Traits
 			this.self = self;
 			this.info = info;
 			bridges = self.World.WorldActor.Trait<BridgeLayer>();
-			cells = HighBridgeSections.Cells(self.Location, info.Way).Where(self.World.Map.Contains).ToArray();
+			cells = HighBridgeSections.Cells(self.Location, info.Way).Where(self.World.Map.Tiles.Contains).ToArray();
 			neighbourOffsets = HighBridgeSections.NeighbourOffsets(info.Way);
 		}
 

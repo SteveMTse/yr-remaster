@@ -44,13 +44,17 @@ namespace OpenRA.Mods.YR.Tests
 		}
 
 		// A section and its dead actor make one pair: the rules refuse a pair that would lie over other cells, or that
-		// the hut would know by another type, as one of them takes the other's place.
-		static void CheckPair(string sectionWay, string deadWay, string deadType = HighBridgeSections.Type)
+		// the hut would know by another type, as one of them takes the other's place. Each case leaves one side wrong
+		// and gives the other a partner that fits it, so that only the wrong side's check can refuse it.
+		static ActorInfo Section(string name, string way, string dead, string type = HighBridgeSections.Type)
 		{
-			var section = TraitYaml.Load<HighBridgeSectionInfo>(("Way", sectionWay), ("DeadActor", "piece.dead"));
-			var dead = TraitYaml.Load<DeadHighBridgeSectionInfo>(
-				("Way", deadWay), ("RepairedActor", "piece"), ("Type", deadType));
-			Rules(new ActorInfo("piece", section), new ActorInfo("piece.dead", dead));
+			return new ActorInfo(name, TraitYaml.Load<HighBridgeSectionInfo>(("Way", way), ("DeadActor", dead), ("Type", type)));
+		}
+
+		static ActorInfo Dead(string name, string way, string repaired, string type = HighBridgeSections.Type)
+		{
+			return new ActorInfo(name, TraitYaml.Load<DeadHighBridgeSectionInfo>(
+				("Way", way), ("RepairedActor", repaired), ("Type", type)));
 		}
 
 		// The engine's rules check every actor's traits as they are made.
@@ -66,29 +70,43 @@ namespace OpenRA.Mods.YR.Tests
 		[Test]
 		public void APairOfTheSameWayAndTypeIsAccepted()
 		{
-			Assert.DoesNotThrow(() => CheckPair("X", "X"));
+			Assert.DoesNotThrow(() => Rules(Section("piece", "X", "piece.dead"), Dead("piece.dead", "X", "piece")));
 		}
 
-		[Test]
-		public void APairOfOtherWaysIsRefused()
+		[TestCase("Y", HighBridgeSections.Type)]
+		[TestCase("X", "Other")]
+		public void ASectionWhoseDeadActorLiesOtherwiseIsRefused(string deadWay, string deadType)
 		{
-			var error = Assert.Throws<YamlException>(() => CheckPair("X", "Y"));
-			Assert.That(error.Message, Does.Contain("piece"));
+			var error = Assert.Throws<YamlException>(() => Rules(
+				Section("piece", "X", "piece.dead"),
+				Dead("piece.dead", deadWay, "other", deadType),
+				Section("other", deadWay, "piece.dead", deadType)));
+			Assert.That(error.Message, Does.Contain("piece.dead must be a dead section"));
 		}
 
-		[Test]
-		public void APairOfOtherTypesIsRefused()
+		[TestCase("Y", HighBridgeSections.Type)]
+		[TestCase("X", "Other")]
+		public void ADeadSectionWhoseRepairLiesOtherwiseIsRefused(string sectionWay, string sectionType)
 		{
-			var error = Assert.Throws<YamlException>(() => CheckPair("Y", "Y", "Other"));
-			Assert.That(error.Message, Does.Contain("piece"));
+			var error = Assert.Throws<YamlException>(() => Rules(
+				Dead("piece.dead", "X", "piece"),
+				Section("piece", sectionWay, "other.dead", sectionType),
+				Dead("other.dead", sectionWay, "piece", sectionType)));
+			Assert.That(error.Message, Does.Contain("piece must be a section"));
 		}
 
 		[Test]
 		public void ADeadActorThatIsNoDeadSectionIsRefused()
 		{
-			var section = TraitYaml.Load<HighBridgeSectionInfo>(("Way", "X"), ("DeadActor", "rubble"));
-			var error = Assert.Throws<YamlException>(() => Rules(new ActorInfo("piece", section), new ActorInfo("rubble")));
-			Assert.That(error.Message, Does.Contain("rubble"));
+			var error = Assert.Throws<YamlException>(() => Rules(Section("piece", "X", "rubble"), new ActorInfo("rubble")));
+			Assert.That(error.Message, Does.Contain("rubble must be a dead section"));
+		}
+
+		[Test]
+		public void ARepairThatIsNoSectionIsRefused()
+		{
+			var error = Assert.Throws<YamlException>(() => Rules(Dead("piece.dead", "X", "rubble"), new ActorInfo("rubble")));
+			Assert.That(error.Message, Does.Contain("rubble must be a section"));
 		}
 	}
 }
