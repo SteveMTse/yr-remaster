@@ -139,6 +139,10 @@
 ^Infantry:
 	Inherits@industrialplant: ^IndustrialPlantDiscount
 	Inherits@erasable: ^Erasable
+	# A spy in an enemy barracks makes every soldier its owner trains a veteran; the import takes this from a soldier
+	# the original never promotes (D-412).
+	ProducibleWithLevel:
+		Prerequisites: barracks.infiltrated
 	# The original's guard area and waypoint loops (docs/design/original-commands.md).
 	AreaGuard:
 	WaypointLoop:
@@ -285,6 +289,10 @@ ccomand:
 	Inherits@industrialplant: ^IndustrialPlantDiscount
 	Inherits@erasable: ^Erasable
 	Inherits@berserk: ^Berserkable
+	# A spy in an enemy war factory makes every vehicle its owner builds a veteran; the import takes this from a vehicle
+	# the original never promotes (D-412).
+	ProducibleWithLevel:
+		Prerequisites: warfactory.infiltrated
 	# The original's guard area and waypoint loops (docs/design/original-commands.md).
 	AreaGuard:
 	WaypointLoop:

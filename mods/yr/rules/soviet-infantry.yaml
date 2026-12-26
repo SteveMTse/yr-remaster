@@ -8,6 +8,7 @@ dog:
 	-RevealsShroudMultiplier@ELITE:
 	-RankSound@veteran:
 	-RankSound@elite:
+	-ProducibleWithLevel:
 	Armament:
 		Weapon: BadTeeth
 	RenderSprites:

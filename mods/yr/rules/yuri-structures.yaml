@@ -308,6 +308,16 @@ yarefn:
 		ShowTicks: True
 		TickRate: 10
 		UseStorage: false
+	# The original lets a spy into every building that stores ore, and the Yuri side's refinery is one: the spy steals
+	# as from the other sides' refineries, whose numbers these are (D-412).
+	InfiltrateForCash:
+		Types: SpyInfiltrate
+		Percentage: 50
+		InfiltrationNotification: BuildingInfiltratedCashStolen
+		InfiltratedNotification: CashStolen
+		Minimum: 500
+	Targetable:
+		TargetTypes: Ground, C4, DetonateAttack, Structure, SpyInfiltrate
 	Transforms:
 		IntoActor: smin
 		Offset: 1,1

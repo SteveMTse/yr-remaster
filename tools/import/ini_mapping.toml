@@ -441,6 +441,12 @@ ini = "Crewed"
 traits = ["BuildingCrew"]
 default = false
 
+# A spied barracks or war factory makes no veteran of a unit the original never promotes (D-412).
+[[removal]]
+ini = "Trainable"
+traits = ["ProducibleWithLevel"]
+lists = ["InfantryTypes", "VehicleTypes"]
+
 [[removal]]
 ini = "RevealToAll"
 traits = ["RevealsShroud@all"]
