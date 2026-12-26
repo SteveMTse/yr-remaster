@@ -73,6 +73,7 @@ files["mods/yr/maps/test/cheats-tab"] = { read_globals = cheats }
 files["mods/yr/scripts/bridge-test.lua"] = { read_globals = { "CreateHoldingFire" } }
 local bridge = { "DeckLayer", "OnDeck", "CreateOnDeck" }
 files["mods/yr/maps/test/high-bridge"] = { read_globals = join(drone, bridge) }
+files["mods/yr/maps/test/high-bridge-repair"] = { read_globals = join(drone, bridge) }
 files["mods/yr/maps/test/berserk-gas"] = { read_globals = join(drone, bridge) }
 files["mods/yr/maps/test/virus-cloud"] = { read_globals = join(drone, bridge) }
 

@@ -1,0 +1,136 @@
+MapFormat: 11
+
+RequiresMod: yr
+
+Title: Test: a high bridge destroyed and repaired
+
+Author: YR Remaster (upstream ra2's Blank map by Matthias Mailänder)
+
+Tileset: TEMPERATE
+
+MapSize: 130,146
+
+Bounds: 1,1,128,144
+
+Visibility: MissionSelector
+
+Categories: Test
+
+Players:
+	PlayerReference@Neutral:
+		Name: Neutral
+		OwnsWorld: True
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Creeps:
+		Name: Creeps
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Tester:
+		Name: Tester
+		AllowBots: False
+		Playable: True
+		Required: True
+		LockFaction: True
+		Faction: russia
+		LockColor: True
+		Color: 4A7DFF
+		LockSpawn: True
+		LockTeam: True
+		Enemies: Enemy
+	PlayerReference@Enemy:
+		Name: Enemy
+		Faction: russia
+		Color: FE1100
+		Enemies: Tester
+
+Actors:
+	# The deck as a mission's map draws it: a piece on each step along its middle.
+	Deck59: bridge1
+		Owner: Neutral
+		Location: 59,22
+	Deck60: bridge1
+		Owner: Neutral
+		Location: 60,22
+	Deck61: bridge1
+		Owner: Neutral
+		Location: 61,22
+	Deck62: bridge1
+		Owner: Neutral
+		Location: 62,22
+	Deck63: bridge1
+		Owner: Neutral
+		Location: 63,22
+	Deck64: bridge1
+		Owner: Neutral
+		Location: 64,22
+	Deck65: bridge1
+		Owner: Neutral
+		Location: 65,22
+	Deck66: bridge1
+		Owner: Neutral
+		Location: 66,22
+	Deck67: bridge1
+		Owner: Neutral
+		Location: 67,22
+	Deck68: bridge1
+		Owner: Neutral
+		Location: 68,22
+	Deck69: bridge1
+		Owner: Neutral
+		Location: 69,22
+	Deck70: bridge1
+		Owner: Neutral
+		Location: 70,22
+	Deck71: bridge1
+		Owner: Neutral
+		Location: 71,22
+	# The other three pieces, each in a short deck of its own on the ground, for the pictures of the HD art: where
+	# the pieces meet, and the deck's two ends. Those whose names end in 2 are drawn for decks along y.
+	Bridge2Deck26: bridge2
+		Owner: Neutral
+		Location: 73,26
+	Bridge2Deck27: bridge2
+		Owner: Neutral
+		Location: 73,27
+	Bridge2Deck28: bridge2
+		Owner: Neutral
+		Location: 73,28
+	Bridge2Deck29: bridge2
+		Owner: Neutral
+		Location: 73,29
+	Bridge2Deck30: bridge2
+		Owner: Neutral
+		Location: 73,30
+	Bridgb1Deck50: bridgb1
+		Owner: Neutral
+		Location: 50,27
+	Bridgb1Deck51: bridgb1
+		Owner: Neutral
+		Location: 51,27
+	Bridgb1Deck52: bridgb1
+		Owner: Neutral
+		Location: 52,27
+	Bridgb1Deck53: bridgb1
+		Owner: Neutral
+		Location: 53,27
+	Bridgb1Deck54: bridgb1
+		Owner: Neutral
+		Location: 54,27
+	Bridgb2Deck29: bridgb2
+		Owner: Neutral
+		Location: 61,29
+	Bridgb2Deck30: bridgb2
+		Owner: Neutral
+		Location: 61,30
+	Bridgb2Deck31: bridgb2
+		Owner: Neutral
+		Location: 61,31
+	Bridgb2Deck32: bridgb2
+		Owner: Neutral
+		Location: 61,32
+	Bridgb2Deck33: bridgb2
+		Owner: Neutral
+		Location: 61,33
+
+Rules: yr|rules/test-map.yaml, rules.yaml
