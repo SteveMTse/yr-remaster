@@ -131,6 +131,9 @@
 ^Infantry:
 	Inherits@industrialplant: ^IndustrialPlantDiscount
 	Inherits@erasable: ^Erasable
+	# The original's guard area and waypoint loops (docs/design/original-commands.md).
+	AreaGuard:
+	WaypointLoop:
 	# The share of a hit that a soldier takes lying down. The import names one of these for each weapon, and refuses
 	# a share that isn't among them (docs/design/blasts.md, D-149).
 	TakeCover:
@@ -219,7 +222,8 @@
 # The rocketeer flies as an aircraft does, so it goes into no grinder, and no vehicle crushes it. Whatever kills it, its
 # husk falls from where it was: upstream's rules take away a soldier's death animations from it for that, and ours take
 # away the brute's and the mutation's too, for the blow or the blast that reaches it where a hospital heals it on the
-# ground. Nothing left on it reads the condition `human`, so it isn't granted. Nor does the chaos gas reach it.
+# ground. Nothing left on it reads the condition `human`, so it isn't granted. Nor does the chaos gas reach it. A
+# waypoint loop gives a walker's moves, so it has none.
 jumpjet:
 	-Crushable@omni:
 	-Grindable:
@@ -232,6 +236,7 @@ jumpjet:
 	-MutatesOnDeath:
 	-WithDeathAnimation@brute:
 	-WithDeathAnimation@nothuman:
+	-WaypointLoop:
 
 # Upstream's animals die by their own animations to a soldier's radiation and electric deaths, but merge their death
 # types into the soldier's and so keep its psychic death, whose animation their images lack: a psychic wave that killed
@@ -272,6 +277,9 @@ ccomand:
 	Inherits@industrialplant: ^IndustrialPlantDiscount
 	Inherits@erasable: ^Erasable
 	Inherits@berserk: ^Berserkable
+	# The original's guard area and waypoint loops (docs/design/original-commands.md).
+	AreaGuard:
+	WaypointLoop:
 	# Its owner may send it into a grinder of theirs (docs/design/grinder.md).
 	Grindable:
 	# Every vehicle is in the crush class omnicrushable, which only the battle fortress's locomotor crushes; the
@@ -296,6 +304,9 @@ ccomand:
 	Inherits@industrialplant: ^IndustrialPlantDiscount
 	Inherits@erasable: ^Erasable
 	Inherits@berserk: ^Berserkable
+	# The original's guard area and waypoint loops (docs/design/original-commands.md).
+	AreaGuard:
+	WaypointLoop:
 	-Repairable:
 	RepairableNear:
 		Voice: Move

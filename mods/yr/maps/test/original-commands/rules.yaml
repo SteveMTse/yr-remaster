@@ -1,0 +1,11 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, original-commands.lua
+	MissionData:
+		Briefing: Regression test for the original's commands, given through their keys. Runs by itself and writes its results to lua.log.
+	# Each command as a player gives it, by a tap on a unit to select it and the original's key (docs/design/original-
+	# commands.md): N and M from the follower, F with a tap on the leader, G for the guard, and Z with four taps for a
+	# path whose last tap, on its first cell, closes it. The cells are original-commands.lua's.
+	InterfaceSteps:
+		StartTick: 75
+		Steps: drag-cell 42 7 42 9, wait 600, picture oc-1-tap, key N, wait 1500, picture oc-2-next, key M, wait 1500, key F, wait 400, order-cell 44 8, wait 1500, picture oc-3-follow, drag-cell 40 7 40 9, wait 600, key G, wait 1500, picture oc-4-guard, tap-cell 46 10, wait 600, order-cell 47 12, wait 1500, picture oc-5-looper, key Z, wait 400, order-cell 46 14, wait 400, order-cell 50 14, wait 400, order-cell 50 10, wait 400, picture oc-6-path, order-cell 46 14, wait 400, key Z, wait 3000, picture original-commands

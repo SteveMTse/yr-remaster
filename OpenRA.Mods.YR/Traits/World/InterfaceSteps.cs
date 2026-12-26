@@ -20,7 +20,7 @@ using OpenRA.Widgets;
 
 namespace OpenRA.Mods.YR.Traits
 {
-	public enum InterfaceStepKind { Click, Hidden, Disabled, Wait, Picture, Tap, Hold, Pan, TapCell, DragCell, CursorCell, Key }
+	public enum InterfaceStepKind { Click, Hidden, Disabled, Wait, Picture, Tap, Hold, Pan, TapCell, OrderCell, DragCell, CursorCell, Key }
 
 	public readonly struct InterfaceStep
 	{
@@ -79,7 +79,8 @@ namespace OpenRA.Mods.YR.Traits
 			"\"tap <widget id> [<x> <y>]\" taps a widget on screen at a point from its top left corner, its centre where none",
 			"is given, and \"hold <widget id> [<x> <y>]\" holds a finger there, which comes as the context-menu key;",
 			"\"pan <widget id> <x> <y>\" moves two fingers from a widget's centre by x and y points, either of them below 0,",
-			"which comes as a drag of the right button; \"tap-cell <x> <y>\" taps the map at a cell's centre, and",
+			"which comes as a drag of the right button; \"tap-cell <x> <y>\" taps the map at a cell's centre,",
+			"\"order-cell <x> <y>\" clicks there with the button that gives orders in the mouse style the settings have, and",
 			"\"drag-cell <x> <y> <x> <y>\" drags one finger from a cell's centre to another's. A drag's and a pan's moves",
 			"carry no deltas, as a mouse's need not chain with where they are. \"cursor-cell <x> <y> <cursor>\" requires the",
 			"cursor that a mouse over a cell's centre shows, named as the mod's cursors are, such as select. A cell must be",
@@ -140,6 +141,9 @@ namespace OpenRA.Mods.YR.Traits
 				case "tap-cell":
 					var cell = Numbers(step, argument, 2);
 					return new InterfaceStep(InterfaceStepKind.TapCell, argument, text, point: Point(step, cell[0], cell[1]));
+				case "order-cell":
+					var orderAt = Numbers(step, argument, 2);
+					return new InterfaceStep(InterfaceStepKind.OrderCell, argument, text, point: Point(step, orderAt[0], orderAt[1]));
 				case "drag-cell":
 					var cells = Numbers(step, argument, 4);
 					return new InterfaceStep(InterfaceStepKind.DragCell, argument, text,
@@ -173,7 +177,7 @@ namespace OpenRA.Mods.YR.Traits
 				default:
 					throw new YamlException(
 						$"InterfaceSteps: step `{step}` is none of click, hidden, disabled, wait, picture, tap, hold, pan, tap-cell, " +
-						"drag-cell, cursor-cell and key.");
+						"order-cell, drag-cell, cursor-cell and key.");
 			}
 		}
 
@@ -344,6 +348,9 @@ namespace OpenRA.Mods.YR.Traits
 				case InterfaceStepKind.TapCell:
 					Tap(CellOnScreen(index, step.Point.Value));
 					break;
+				case InterfaceStepKind.OrderCell:
+					Click(CellOnScreen(index, step.Point.Value), Game.Settings.Game.MouseButtonPreference.Action);
+					break;
 				case InterfaceStepKind.DragCell:
 					Drag(CellOnScreen(index, step.Point.Value), CellOnScreen(index, step.To.Value), MouseButton.Left);
 					break;
@@ -385,9 +392,16 @@ namespace OpenRA.Mods.YR.Traits
 		// As the touch screen's recognizer gives a tap: the pointer moves to it, then the left button goes down and up.
 		static void Tap(int2 point)
 		{
+			Click(point, MouseButton.Left);
+		}
+
+		// A desktop gives orders with the right button in the modern mouse style and the left in the classic, which a map's
+		// order step must not depend on.
+		static void Click(int2 point, MouseButton button)
+		{
 			Ui.HandleInput(new MouseInput(MouseInputEvent.Move, MouseButton.None, point, int2.Zero, Modifiers.None, 0));
-			Ui.HandleInput(new MouseInput(MouseInputEvent.Down, MouseButton.Left, point, int2.Zero, Modifiers.None, 1));
-			Ui.HandleInput(new MouseInput(MouseInputEvent.Up, MouseButton.Left, point, int2.Zero, Modifiers.None, 1));
+			Ui.HandleInput(new MouseInput(MouseInputEvent.Down, button, point, int2.Zero, Modifiers.None, 1));
+			Ui.HandleInput(new MouseInput(MouseInputEvent.Up, button, point, int2.Zero, Modifiers.None, 1));
 		}
 
 		// As it gives a hold (docs/design/touch-input.md): the pointer moves to it, then the context-menu key goes down and

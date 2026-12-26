@@ -555,6 +555,7 @@ Container@TOUCH_HUD:
 									ImageCollection: command-icons
 									ImageName: scatter
 						Button@QUEUE_ORDERS:
+							Key: WaypointMode
 							X: 156 * (WINDOW_HEIGHT >= 600) + 144 * (WINDOW_HEIGHT < 600)
 							Width: 48 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 							Height: 48 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)

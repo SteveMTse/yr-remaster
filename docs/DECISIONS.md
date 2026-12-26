@@ -4736,3 +4736,45 @@ change; the scripts' `DeployState` now says `Undeploying` while the unit stands 
 Rejected: telling the two apart in our logic by the trait's condition tokens, which are private, or by the
 animation, which not every toggle has; and leaving the case as a known gap, when the fix is one line and
 upstream-able.
+
+## D-405 — The original's key layout is the default, the engine's a choice (2026-12-25, M11h)
+Context: Wenbo's word of 25 December asks for the original's commands; the plan's M11h makes its keys the default and
+keeps the engine's. His folder holds no keyboard settings (the original keeps its defaults in its program), so the
+layout comes from the public key lists of the original's manual. Decision: `mods/yr/hotkeys.yaml` overrides the
+engine's and upstream ra2's definitions with the original's keys, so the hotkeys panel's reset gives back the
+original's; an engine command whose key the original gives to another loses its key. `mods/yr/hotkey-layouts.yaml`
+lists the engine's keys for those commands, and a Key layout dropdown in yr's copy of the hotkeys panel sets them or
+the defaults through the engine's `HotkeyManager`, so the layout is the keys themselves. The view bookmarks keep the
+engine's keys: the original's F1 to F4 belong to the spectators' statistics and the editor's overlays. Rejected:
+writing the original's keys into the settings on the first start (the reset would undo them, and the game would
+write settings unasked), and a layout setting beside the keys (two sources of truth). Consequences: one more copy of
+an engine panel to bring over by hand at an engine update; a unit test reads the mod's hotkey files as the engine
+does and fails on a key bound twice in one context.
+
+## D-406 — Guard area is an order of its own, sharing the missions' measures (2026-12-25, M11h)
+Context: the original's G has a unit guard the area where it stands. The engine's Guard follows an actor, and a stance
+neither walks home nor ends with the next order. Our missions' `MissionPosture` already guards areas, but only for
+the computer's houses and only in a mission, with teams, slaves and hunts besides. Decision: `AreaGuard`, a trait of
+the player's units, resolves the order `AreaGuard`: it takes the cell as a post, sets the unit to attack anything,
+calls it back once it follows an enemy past its guard range and a leash, walks it home when idle, and ends with any
+order that isn't queued, giving back the stance it had; a stance the player picks meanwhile stays. The guard range,
+whether a unit fights and whether it has gone too far moved into `GuardPost`, a static class both use. Rejected:
+reusing `MissionPosture` for players (its teams and hunts don't apply) and a stance (it would not end with the next
+order). Consequences: `MissionPosture`'s behaviour is unchanged, as its test maps show.
+
+## D-407 — Waypoint loops close on the first waypoint; the waypoint key is a switch (2026-12-25, M11h)
+Context: in waypoint mode the original closes a path into a loop when the player clicks its first waypoint again; the
+community pages reached for M11h don't spell this out, so it rests on the Tiberian Sun and Red Alert 2 manuals'
+description as commonly given. The original's Z is held while clicking. Decision: `WaypointLoop` remembers the cells of
+a unit's move and the queued moves after it (a queued move given to an idle unit begins a path, so that a unit moved
+before still closes its loop on the first waypoint clicked), offers `LoopWaypoints` above the engine's move over the
+first cell, and gives the moves again through the engine's own queued move order whenever the looping unit falls idle,
+so the moves wrap as a player's do; any order that isn't queued forgets the path, and the loop holds back while the unit
+refuses moves, as a berserk one does. Z presses the engine's Queue Orders button, which is a switch: pressing it again,
+or Escape, ends the mode, and units set off at the first click rather than at the release. Rejected: a held key, which
+the engine's hotkeys don't offer for buttons. Consequences: the rocketeer, which flies, has no loop.
+
+## D-408 — No power switch: the original Red Alert 2 has none (2026-12-25, M11h)
+Context: the audit of 25 December listed a building's power switch among the original's commands. Tiberian Sun had
+one; Red Alert 2 took it out, and only the Ares extension brought it back, as its documentation says. Decision: the
+plan's item goes, and nothing is built. Consequences: the engine's power-down order and button stay unused in yr.

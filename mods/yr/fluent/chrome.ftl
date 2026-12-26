@@ -94,6 +94,17 @@ hotkey-description-main-menu-load = Load game
 hotkey-description-main-menu-settings = Settings
 hotkey-description-main-menu-quit = Quit
 
+## The original's commands (docs/design/original-commands.md)
+hotkey-description-next-unit = Next unit
+hotkey-description-previous-unit = Previous unit
+hotkey-description-guard-area = Guard area
+hotkey-description-waypoint-mode = Waypoint mode
+label-hotkeys-panel-key-layout-dropdown = Key layout:
+options-key-layout =
+    .original = Original
+    .openra = OpenRA
+    .custom = Custom
+
 ## GameSpeeds in mod.yaml: the two fastest say how much faster than Normal they are.
 game-speed =
     .double = 2× speed
