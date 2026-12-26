@@ -100,10 +100,17 @@ The vehicle is one picked at random among those the rules mark as a crate's good
 so `GiveRandomUnitCrateAction` picks one among those with room beside the crate, and is never drawn where none has.
 The MCV for a player without a base stays upstream's.
 
+Known gaps: an entry's water field isn't read, so a powerup that the original keeps off a crate at sea can come from one
+here, but for the vehicle, which has no room there; a check of Wenbo's rules (private) found that no powerup without an
+action has a share, but the import doesn't check it; the multipliers of armor, firepower and speed and the veteran's
+levels stay upstream's, as for the missions' crates, which `mission-crates` already covers along with what armor,
+firepower and speed do.
+
 Rejected: one crate actor per powerup, drawn by the spawner (the spawner draws actors by shares too, but its lint and
 the missions' crates expect one skirmish crate); the engine's unit crate with one vehicle (it would always give the
 same one).
 
+## Interfaces
 
 - `IProductionLowPowerModifier.LowPowerModifier(ProductionQueueInfo)` (engine patch 0140), implemented by
   `LowPowerProduction`, whose static `Speed` is the rule above and `BuildTimeModifier` its build time.
@@ -121,7 +128,9 @@ same one).
 - pytest: the import row that takes the spied factories' veterancy from an untrainable unit.
 - pytest: the crate entry's two conversions, the `[[flagged_types]]` row kind, and the committed crate rows.
 - Test map `skirmish-crates`: crates that give one gift each, money, the map, a rank around, a heal of all the
-  finder's owner has and one vehicle beside the crate.
+  finder's owner has and one vehicle beside the crate; and a crate whose only vehicle has no room, which gives its
+  money instead.
+- NUnit: `GiveRandomUnitCrateActionInfoTest` (no units, and a unit without a place, are refused).
 - Test map `spy-effects`: a spy in the Yuri refinery takes half of its owner's money; a Yuri soldier and a Yuri vehicle
   are rookies before a spy goes into an enemy barracks or war factory and veterans after, and so is the Yuri war
   factory's aircraft after the spy. Each case fails with its new

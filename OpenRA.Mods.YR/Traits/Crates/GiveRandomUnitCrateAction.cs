@@ -18,14 +18,26 @@ using OpenRA.Traits;
 namespace OpenRA.Mods.YR.Traits
 {
 	[Desc("Gives the finder one unit, picked at random among those with room beside the crate, as the original's crate",
-		"gives one of the vehicles its rules allow (docs/design/original-mechanics.md). The engine's GiveUnitCrateAction",
-		"gives every unit of its list. A crate where none of them has room, such as one at sea, is never drawn for this.")]
+		"gives one of the vehicles its rules allow. The engine's GiveUnitCrateAction gives every unit of its list. A crate",
+		"where none of them has room, such as one at sea, is never drawn for this.")]
 	public class GiveRandomUnitCrateActionInfo : CrateActionInfo
 	{
 		[ActorReference]
 		[FieldLoader.Require]
 		[Desc("The units the crate picks one from.")]
 		public readonly string[] Units = Array.Empty<string>();
+
+		public override void RulesetLoaded(Ruleset rules, ActorInfo ai)
+		{
+			base.RulesetLoaded(rules, ai);
+
+			if (Units.Length == 0)
+				throw new YamlException($"{ai.Name}: {nameof(GiveRandomUnitCrateAction)} names no {nameof(Units)} to give.");
+
+			foreach (var unit in Units)
+				if (rules.Actors[unit].TraitInfoOrDefault<IPositionableInfo>() == null)
+					throw new YamlException($"{ai.Name}: {nameof(GiveRandomUnitCrateAction)} can't place {unit}, which has no position.");
+		}
 
 		public override object Create(ActorInitializer init) { return new GiveRandomUnitCrateAction(init.Self, this); }
 	}
@@ -44,7 +56,7 @@ namespace OpenRA.Mods.YR.Traits
 
 		public override int GetSelectionShares(Actor collector)
 		{
-			if (collector.Owner.NonCombatant || Choices(collector.Location).Count == 0)
+			if (collector.Owner.NonCombatant || UnitsWithRoom(collector.Location).Count == 0)
 				return 0;
 
 			return base.GetSelectionShares(collector);
@@ -54,11 +66,13 @@ namespace OpenRA.Mods.YR.Traits
 		{
 			collector.World.AddFrameEndTask(w =>
 			{
-				var choices = Choices(collector.Location);
-				if (choices.Count == 0)
+				var near = collector.Location;
+				var units = UnitsWithRoom(near);
+				if (units.Count == 0)
 					return;
 
-				var (unit, cell) = choices.Random(w.SharedRandom);
+				var unit = units.Random(w.SharedRandom);
+				var cell = RoomBeside(near, unit).Random(w.SharedRandom);
 				var actor = w.CreateActor(unit, new TypeDictionary
 				{
 					new LocationInit(cell),
@@ -73,28 +87,27 @@ namespace OpenRA.Mods.YR.Traits
 			base.Activate(collector);
 		}
 
-		/// <summary>Each unit that has room beside the cell, with a cell for it, in the order of the list.</summary>
-		List<(string Unit, CPos Cell)> Choices(CPos near)
+		/// <summary>The units of the list that have room beside the cell, in the list's order.</summary>
+		List<string> UnitsWithRoom(CPos near)
 		{
-			var pathFinder = self.World.WorldActor.TraitOrDefault<IPathFinder>();
-			var choices = new List<(string, CPos)>();
+			var units = new List<string>();
 			foreach (var unit in info.Units)
-			{
-				var cell = RoomBeside(near, unit, pathFinder);
-				if (cell != null)
-					choices.Add((unit, cell.Value));
-			}
+				if (RoomBeside(near, unit).Count > 0)
+					units.Add(unit);
 
-			return choices;
+			return units;
 		}
 
-		/// <summary>The first cell around the given one, itself included, that the unit may stand on and reach it from.
-		/// Tanks stay out of the sea and ships off the land.</summary>
-		CPos? RoomBeside(CPos near, string unit, IPathFinder pathFinder)
+		/// <summary>The cells around the given one, itself included, that the unit may stand on and reach it from, as the
+		/// engine's crate finds them: tanks stay out of the sea and ships off the land.</summary>
+		List<CPos> RoomBeside(CPos near, string unit)
 		{
 			var actorInfo = self.World.Map.Rules.Actors[unit];
-			var locomotor = pathFinder == null ? null : Locomotor(actorInfo.TraitInfoOrDefault<MobileInfo>()?.Locomotor);
+			var pathFinder = self.World.WorldActor.TraitOrDefault<IPathFinder>();
+			var locomotorName = actorInfo.TraitInfoOrDefault<MobileInfo>()?.Locomotor;
+			var locomotor = pathFinder == null || locomotorName == null ? null : LocomotorNamed(locomotorName);
 			var positionable = actorInfo.TraitInfo<IPositionableInfo>();
+			var cells = new List<CPos>();
 			for (var i = -1; i <= 1; i++)
 			{
 				for (var j = -1; j <= 1; j++)
@@ -102,23 +115,20 @@ namespace OpenRA.Mods.YR.Traits
 					var cell = near + new CVec(i, j);
 					if (positionable.CanEnterCell(self.World, self, cell) &&
 						(locomotor == null || pathFinder.PathMightExistForLocomotorBlockedByImmovable(locomotor, cell, near)))
-						return cell;
+						cells.Add(cell);
 				}
 			}
 
-			return null;
+			return cells;
 		}
 
-		Locomotor Locomotor(string name)
+		Locomotor LocomotorNamed(string name)
 		{
-			if (name == null)
-				return null;
-
 			foreach (var locomotor in self.World.WorldActor.TraitsImplementing<Locomotor>())
 				if (locomotor.Info.Name == name)
 					return locomotor;
 
-			return null;
+			throw new InvalidOperationException($"No locomotor is named {name}.");
 		}
 	}
 }

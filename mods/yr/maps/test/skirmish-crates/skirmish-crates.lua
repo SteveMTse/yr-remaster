@@ -13,7 +13,8 @@
    - reveal: a far cell that Tester never saw is explored;
    - veteran: the taker and a stranger beside the crate rise one rank, a comrade off stays a rookie;
    - healbase: all that Tester has is whole again, a soldier far off too, and a stranger's tank beside the crate is not;
-   - unit: one vehicle of the crate's list, and only one, comes for Tester beside the crate.
+   - unit: one vehicle of the crate's list, and only one, comes for Tester beside the crate;
+   - no-room: a crate whose only vehicle is a ship, on dry land, gives its money instead, and no ship.
 ]]
 
 Tester = Player.GetPlayer("Tester")
@@ -130,7 +131,23 @@ CheckUnit = function()
 	end)
 end
 
+CheckNoRoom = function(onDone)
+	local case = "no-room"
+	Tester.Cash = 0
+	TakeCrate(case, "skirmishcrate.shipless", CPos.New(80, 20), function()
+		Trigger.AfterDelay(DateTime.Seconds(1), function()
+			local ships = #Tester.GetActorsByType("dest")
+			local passed = Tester.Cash == CrateSum and ships == 0
+			TestMap.Report(case, passed, "Tester has " .. Tester.Cash .. " of the crate's " .. CrateSum .. " and "
+				.. ships .. " ships")
+			if passed then
+				onDone()
+			end
+		end)
+	end)
+end
+
 WorldLoaded = function()
-	TestMap.Start("skirmish-crates", { "money", "reveal", "veteran", "healbase", "unit" })
-	TestMap.RunInTurn({ CheckMoney, CheckReveal, CheckVeteran, CheckHealBase, CheckUnit })
+	TestMap.Start("skirmish-crates", { "money", "reveal", "veteran", "healbase", "no-room", "unit" })
+	TestMap.RunInTurn({ CheckMoney, CheckReveal, CheckVeteran, CheckHealBase, CheckNoRoom, CheckUnit })
 end

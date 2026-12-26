@@ -61,6 +61,17 @@ skirmishcrate.healbase:
 	HealActorsCrateAction@healbase:
 		SelectionShares: 1
 
+# Its one vehicle is a ship, which has no room on dry land, so the crate gives the money it holds at a far smaller share.
+skirmishcrate.shipless:
+	Inherits: crate
+	Inherits@one: ^OneGift
+	GiveCashCrateAction@money:
+		SelectionShares: 1
+		Amount: 600
+	GiveRandomUnitCrateAction@unit:
+		SelectionShares: 1000
+		Units: dest
+
 skirmishcrate.unit:
 	Inherits: crate
 	Inherits@one: ^OneGift
