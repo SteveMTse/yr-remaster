@@ -90,6 +90,8 @@ namespace OpenRA.Mods.YR.Tests
 		[TestCase("选择Allies阵营", 8, "选择Allies", "阵营")]
 		[TestCase("保存游戏，然后退出", 4, "保存游", "戏，然后退出")]
 		[TestCase("请按“确定”继续", 3, "请按", "“确定”继续")]
+		[TestCase("ab 中文", 3, "ab", "中文")]
+		[TestCase("Tester 已断开连接", 7, "Tester", "已断开连接")]
 		public void ChineseBreaksBesideACharacterAndKeepsPunctuationWithItsWord(string line, int width, string first,
 			string rest)
 		{

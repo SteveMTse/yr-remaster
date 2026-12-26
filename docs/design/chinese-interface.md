@@ -52,13 +52,17 @@ The mod:
 - `Settings.Player.Language` (string, default none), the `FluentLanguages` mod module (language → its name and
   files), read through `Manifest.Get` like any other module.
 - `FontData.Fallbacks` (font paths; one the machine lacks is left out), `IFont.HasGlyph(char)`.
-- `WidgetUtils.WrapText` breaks at CJK characters; `WidgetUtils.CanBreakBetween` is the pure rule, unit-tested.
+- `WidgetUtils.WrapText` breaks at CJK characters; `WidgetUtils.FindLineBreak` is the pure break search and
+  `WidgetUtils.CanBreakBetween` the rule between two characters, both unit-tested (`LineBreakTest`).
+- `FluentLanguages.Interface(language, ownCulture, ownFiles)` picks the culture and files, unit-tested
+  (`TranslationsTest`, which also parses every Chinese file as the game does).
 
 ## Tests
 
 - NUnit: where a line may break (spaces, before and after CJK characters, never before CJK closing punctuation).
 - pytest: every message of a translation file exists in the English file it translates, with the same variables,
-  once; mod.yaml names every translation file.
+  once; a translated message keeps every attribute and the value of its English one; mod.yaml names every
+  translation file.
 - Test map `chinese-interface`: its `launch.settings` starts the game with `Player.Language=zh` (the test-map runner
   passes a map's own settings to the game); messages of ours and of upstream's come out Chinese, values filled in.
   The headless platform's fonts have no width, so wrapping is checked by the unit tests and a drawn picture.

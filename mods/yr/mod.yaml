@@ -24,7 +24,8 @@ FileSystem: ContentInstallerFileSystem
 		# Larger artwork, which tools/art makes from the game's own files (docs/design/hd-art.md).
 		~^SupportDir|Content/yr-hd: hd
 		# The system's own fonts, for the characters of languages such as Chinese that the interface fonts lack
-		# (docs/design/chinese-interface.md). Read only; a machine without the folder goes without them.
+		# (docs/design/chinese-interface.md). Read only; the leading ~ marks the mount optional, so a machine without the
+		# folder goes without them.
 		~/System/Library/Fonts: systemfonts
 	ContentInstallerMod: yr-content
 	ContentPackages:

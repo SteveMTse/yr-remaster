@@ -124,6 +124,13 @@ game-speed =
     .double = 2 倍速
     .triple = 3 倍速
 
+## settings.yaml: the settings' tabs, as messages so that they are translated (D-423)
+button-settings-tab-display = 显示
+button-settings-tab-audio = 音频
+button-settings-tab-input = 输入
+button-settings-tab-hotkeys = 快捷键
+button-settings-tab-advanced = 高级
+
 ## settings-display.yaml: the interface's language (D-423)
 label-language-dropdown = 语言：
 dialog-language-restart =

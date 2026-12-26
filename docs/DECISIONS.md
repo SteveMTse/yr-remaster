@@ -5045,6 +5045,6 @@ text (unit names, briefings) comes from his string table and stays as his copy h
 from the system's Hiragino Sans GB, mounted read-only from `/System/Library/Fonts`, so no font is downloaded or
 committed; a machine without it leaves the fallback out. The choice takes effect when the game starts again, which
 the settings offer at once. Rejected: switching every font to a CJK font when Chinese is chosen, which would change
-the look of the English interface's Latin letters and digits; downloading Noto Sans CJK, which the rules on
-downloads exclude and which weighs far more than the interface needs; a live language switch, which would have to
+the look of the English interface's Latin letters and digits; downloading Noto Sans CJK, which would put tens of
+megabytes of font into the repository where macOS has its own; a live language switch, which would have to
 rebuild every open widget's text.

@@ -12,6 +12,8 @@ interface draw and wrap the characters of languages such as Chinese
 - WrapText may break a line beside a CJK character, whose script puts no
   spaces between words, but not before closing punctuation nor after
   opening punctuation.
+- A settings tab's label may be a Fluent message, so that it is translated;
+  the lint counts such a message as used and requires none.
 
 diff -ruN a/OpenRA.Game/FluentLanguages.cs b/OpenRA.Game/FluentLanguages.cs
 --- /dev/null
@@ -78,7 +80,7 @@ diff -ruN a/OpenRA.Game/FluentLanguages.cs b/OpenRA.Game/FluentLanguages.cs
 diff -ruN a/OpenRA.Game/FluentProvider.cs b/OpenRA.Game/FluentProvider.cs
 --- a/OpenRA.Game/FluentProvider.cs
 +++ b/OpenRA.Game/FluentProvider.cs
-@@ -21,12 +21,23 @@
+@@ -21,12 +21,24 @@
  		static readonly object SyncObject = new();
  		static FluentBundle modFluentBundle;
  		static FluentBundle mapFluentBundle;
@@ -86,7 +88,8 @@ diff -ruN a/OpenRA.Game/FluentProvider.cs b/OpenRA.Game/FluentProvider.cs
  
 +		/// <summary>
 +		/// The language that the player picked, as it was when the game started: a choice made since takes effect when
-+		/// the game starts again, so that a map loaded meanwhile doesn't show half the interface in each.
++		/// the game starts again, so that a map loaded meanwhile doesn't show half the interface in each. The utility
++		/// reads the same settings; its checks build their own bundles from the mod's files.
 +		/// </summary>
 +		static string Language => language ??= Game.Settings?.Player.Language ?? "";
 +
@@ -168,16 +171,17 @@ diff -ruN a/OpenRA.Game/Graphics/SpriteFont.cs b/OpenRA.Game/Graphics/SpriteFont
  		{
  			if (builder.Type != SheetType.BGRA)
  				throw new ArgumentException("The sheet builder must create BGRA sheets.", nameof(builder));
-@@ -37,6 +44,8 @@
+@@ -37,6 +44,9 @@
  			this.builder = builder;
  
  			font = platform.CreateFont(data);
-+			fallbacks = fallbackData.Select(data => CreateFallback(platform, name, data)).Where(f => f != null).ToArray();
++			fallbacks = fallbackData.Select(fallback => CreateFallback(platform, name, fallback))
++				.Where(created => created != null).ToArray();
 +
  			glyphs = new Cache<char, GlyphInfo>(CreateGlyph);
  			contrastGlyphs = new Cache<(char, int), Sprite>(CreateContrastGlyph);
  			dilationElements = new Cache<int, float[]>(CreateCircularWeightMap);
-@@ -256,7 +265,7 @@
+@@ -256,7 +266,7 @@
  
  		GlyphInfo CreateGlyph(char c)
  		{
@@ -186,7 +190,7 @@ diff -ruN a/OpenRA.Game/Graphics/SpriteFont.cs b/OpenRA.Game/Graphics/SpriteFont
  			if (glyph.Data == null)
  			{
  				return new GlyphInfo
-@@ -416,6 +425,33 @@
+@@ -416,6 +426,33 @@
  			return s;
  		}
  
@@ -220,7 +224,7 @@ diff -ruN a/OpenRA.Game/Graphics/SpriteFont.cs b/OpenRA.Game/Graphics/SpriteFont
  		static Color GetContrastColor(Color fgColor, Color bgDark, Color bgLight)
  		{
  			return fgColor == Color.White || fgColor.GetBrightness() > 0.33 ? bgDark : bgLight;
-@@ -424,6 +460,8 @@
+@@ -424,6 +461,8 @@
  		public void Dispose()
  		{
  			font.Dispose();
@@ -274,6 +278,62 @@ diff -ruN a/OpenRA.Game/Settings.cs b/OpenRA.Game/Settings.cs
  	}
  
  	public class GameSettings
+diff -ruN a/OpenRA.Mods.Common/Lint/CheckFluentReferences.cs b/OpenRA.Mods.Common/Lint/CheckFluentReferences.cs
+--- a/OpenRA.Mods.Common/Lint/CheckFluentReferences.cs
++++ b/OpenRA.Mods.Common/Lint/CheckFluentReferences.cs
+@@ -297,15 +297,20 @@
+ 				(obj, field) => $"`{field.ReflectedType.Name}.{field.Name}`");
+ 
+ 			foreach (var filename in modData.Manifest.ChromeLayout)
+-				CheckHotkeysSettingsLogic(usedKeys, MiniYaml.FromStream(modData.DefaultFileSystem.Open(filename), filename));
++				CheckSettingsLogic(usedKeys, MiniYaml.FromStream(modData.DefaultFileSystem.Open(filename), filename));
+ 
+-			static void CheckHotkeysSettingsLogic(Keys usedKeys, IEnumerable<MiniYamlNode> nodes)
++			static void CheckSettingsLogic(Keys usedKeys, IEnumerable<MiniYamlNode> nodes)
+ 			{
+ 				foreach (var node in nodes)
+ 				{
+ 					if (node.Value.Nodes != null)
+-						CheckHotkeysSettingsLogic(usedKeys, node.Value.Nodes);
++						CheckSettingsLogic(usedKeys, node.Value.Nodes);
+ 
++					// A settings tab's label is a message, which is then used, or the text itself, which is no key.
++					if (node.Key == "Logic" && FieldLoader.GetValue<string[]>("Logic", node.Value.Value).Contains("SettingsLogic"))
++						foreach (var panel in node.Value.NodeWithKeyOrDefault("Panels")?.Value.Nodes ?? Enumerable.Empty<MiniYamlNode>())
++							usedKeys.MarkUsedIfDefined(panel.Value.Value);
++
+ 					if (node.Key != "Logic" || node?.Value.Value != "HotkeysSettingsLogic")
+ 						continue;
+ 
+@@ -526,6 +531,13 @@
+ 
+ 				keys.Add(key);
+ 				keysWithContext.Add((key, context));
++			}
++
++			// For a field that may hold a message or plain text: a message it names is used, and none is required.
++			public void MarkUsedIfDefined(string key)
++			{
++				if (!string.IsNullOrEmpty(key))
++					keys.Add(key);
+ 			}
+ 
+ 			public bool TryGetRequiredVariables(string key, out ISet<string> requiredVariables)
+diff -ruN a/OpenRA.Mods.Common/Widgets/Logic/Settings/SettingsLogic.cs b/OpenRA.Mods.Common/Widgets/Logic/Settings/SettingsLogic.cs
+--- a/OpenRA.Mods.Common/Widgets/Logic/Settings/SettingsLogic.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/Settings/SettingsLogic.cs
+@@ -175,8 +175,10 @@
+ 				tab.Bounds.Y = lastButton.Bounds.Y + buttonStride.Y;
+ 			}
+ 
++			// A tab's label may be a Fluent message, so that it is translated, or the text itself.
++			var text = FluentProvider.TryGetMessage(label, out var message) ? message : label;
+ 			tab.Id = id;
+-			tab.GetText = () => label;
++			tab.GetText = () => text;
+ 			tab.IsHighlighted = () => activePanel == id;
+ 			tab.OnClick = () =>
+ 			{
 diff -ruN a/OpenRA.Mods.Common/Widgets/WidgetUtils.cs b/OpenRA.Mods.Common/Widgets/WidgetUtils.cs
 --- a/OpenRA.Mods.Common/Widgets/WidgetUtils.cs
 +++ b/OpenRA.Mods.Common/Widgets/WidgetUtils.cs
@@ -297,7 +357,7 @@ diff -ruN a/OpenRA.Mods.Common/Widgets/WidgetUtils.cs b/OpenRA.Mods.Common/Widge
 -						start = spaceIndex + 1;
 -					}
 -
-+					var (end, start) = FindLineBreak(line, width, text => font.Measure(text).X);
++					var (end, start) = FindLineBreak(line, width, prefix => font.Measure(prefix).X);
  					if (start > 0)
  					{
 -						lines[i] = line[..(start - 1)];
@@ -305,7 +365,7 @@ diff -ruN a/OpenRA.Mods.Common/Widgets/WidgetUtils.cs b/OpenRA.Mods.Common/Widge
  						lines.Insert(i + 1, line[start..]);
  					}
  				}
-@@ -279,6 +264,60 @@
+@@ -279,6 +264,61 @@
  			}
  
  			return text;
@@ -323,8 +383,9 @@ diff -ruN a/OpenRA.Mods.Common/Widgets/WidgetUtils.cs b/OpenRA.Mods.Common/Widge
 +			var start = 0;
 +			for (var j = 0; j < line.Length; j++)
 +			{
++				// A CJK character after a space breaks at the space, which the first part mustn't end with.
 +				var atSpace = line[j] == ' ';
-+				if (!atSpace && (j == 0 || !CanBreakBetween(line[j - 1], line[j])))
++				if (!atSpace && (j == 0 || line[j - 1] == ' ' || !CanBreakBetween(line[j - 1], line[j])))
 +					continue;
 +
 +				if (measure(line[..j]) > width)
@@ -379,10 +440,15 @@ diff -ruN a/OpenRA.Platforms.Default/FreeTypeFont.cs b/OpenRA.Platforms.Default/
  		internal static extern uint FT_Load_Char(IntPtr face, uint char_code, int load_flags);
  	}
  
-@@ -74,6 +77,11 @@
+@@ -73,7 +76,16 @@
+ 
  			faceHandle = GCHandle.Alloc(data, GCHandleType.Pinned);
  			if (FreeType.FT_New_Memory_Face(library, faceHandle.AddrOfPinnedObject(), data.Length, 0, out face) != FreeType.OK)
++			{
++				// A font that can't be read may be left out, as a fallback is: its data mustn't stay pinned.
++				faceHandle.Free();
  				throw new InvalidDataException("Failed to initialize font");
++			}
 +		}
 +
 +		public bool HasGlyph(char c)

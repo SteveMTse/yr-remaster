@@ -45,6 +45,9 @@ def _parts(path: pathlib.Path) -> tuple[Parts, list[str]]:
                 twice.append(name)
             seen.add(name)
             key = (name, "")
+            # A message's value is a part only where it has text: on this line or the lines that continue it.
+            if not line.split("=", 1)[1].strip():
+                continue
         elif (attribute := ATTRIBUTE.match(line)) and key is not None:
             key = (key[0], attribute.group(1))
         if key is not None:
