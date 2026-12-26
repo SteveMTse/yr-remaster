@@ -164,3 +164,22 @@ TeslaLeap:
 	Inherits: ^TeslaZap
 	InvalidTargets: Wall, Bridge
 	-Report:
+
+# The beam a prism tower sends a charging one, as the original's: in its owner's colour, as thick as a shot, and
+# harmless, with no warhead (D-419). The import fills in the tower's secondary weapon's numbers, whose range is how far
+# a supporter may stand.
+PrismSupport:
+	ValidTargets: Structure
+	Range: 8c0
+	ReloadDelay: 1
+	Projectile: LaserZap
+		Width: 70
+		UsePlayerColor: true
+		ZOffset: 2047
+
+# A supported shot, drawn as the original draws it, thicker than the tower's own; its damage is the shot's, which the
+# supporters raise.
+PrismShotSupported:
+	Inherits: PrismShot
+	Projectile: LaserZap
+		Width: 117

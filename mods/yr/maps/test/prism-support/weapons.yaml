@@ -1,0 +1,6 @@
+# The test's own reach: a tower hits what stands within 5 cells, and supports one that stands within 7.
+PrismShot:
+	Range: 5c0
+
+PrismSupport:
+	Range: 7c0

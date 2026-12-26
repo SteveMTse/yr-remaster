@@ -32,6 +32,31 @@ garobo:
 		RequiresCondition: !build-incomplete
 
 # The Allied battle lab holds the force shield, as the original's does.
+# The prism tower fires with the support of its owner's idle towers in reach, as the original's (D-419): while it
+# charges, each beams it support, and each adds to the shot. The import sets the bonus, the cap and the delay from
+# [General], and the reach from the tower's secondary weapon. A supported shot is drawn thicker.
+atesla:
+	-AttackTesla:
+	AttackPrismTower:
+		Voice: Attack
+		ReloadDelay: 60
+		ChargeAudio: bpripow.wav
+		Armaments: primary, supported
+		SupportedCondition: prism-supported
+		PauseOnCondition: lowpower
+		RequiresCondition: !build-incomplete
+	Armament:
+		RequiresCondition: !prism-supported
+	Armament@supported:
+		Name: supported
+		Weapon: PrismShotSupported
+		LocalOffset: 0,0,2500
+		RequiresCondition: prism-supported
+	Armament@support:
+		Name: support
+		Weapon: PrismSupport
+		LocalOffset: 0,0,2500
+
 gatech:
 	Inherits@forceshield: ^ForceShield
 

@@ -4991,3 +4991,12 @@ engine's statistics, with no engine patch. Rejected: opening the observers' stat
 and shows only once the menu is closed. Consequences: a mission's objectives are no longer listed at its end (its status
 line still says whether it was accomplished); test maps gain two Lua helpers for what the screen shows, as the world
 pauses at a game's end. Design: `docs/design/original-mechanics.md`.
+
+## D-419 — Prism towers support each other, as the original's (2026-12-26, M11j)
+
+A playtester found that our prism towers never linked up. `AttackPrismTower`, a port of the engine's sealed
+`AttackTesla` with support added, replaces it on the tower: while a tower charges, its owner's idle towers in reach
+beam it support one a tick, up to a cap, each adding a percentage to the shot, after which each rests. The import sets
+the bonus, cap and rest from `[General]` and the reach from the tower's secondary weapon; a supported shot is drawn
+thicker. Rejected: chains of support and allies' support, which only Ares has, and an engine patch to open
+`AttackTesla`, since the port is small. Design: `docs/design/prism-support.md`.

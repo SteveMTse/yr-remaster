@@ -1283,6 +1283,13 @@ ini = "Bunkerable"
 traits = ["Bunkerable", "FirepowerMultiplier@bunkered", "ReloadDelayMultiplier@bunkered", "RangeMultiplier@bunkered"]
 lists = ["VehicleTypes"]
 
+# M11j: the beam a prism tower sends a charging one: its secondary weapon, whose range is how far a supporter may
+# stand (D-419).
+[[unit_weapon]]
+actor = "atesla"
+ini = "Secondary"
+weapon = "PrismSupport"
+
 # M4f: the Magnetron's weapons, which our rules name for what they do (docs/design/tractor-beam.md): its tractor beam
 # and the wave it fires at buildings, each with a veteran's. A veteran's weapon our rules inherit from the rookie's,
 # so one the original doesn't name keeps the rookie's values.
@@ -1788,6 +1795,26 @@ ini = "RepairRate"
 trait = "ChangesHealth@ELITE"
 field = "Delay"
 conversion = "minutes"
+
+# M11j: prism towers' support (D-419): what each supporter adds to the shot, how many one shot takes on, and how long
+# a supporter can neither fire nor support again.
+[[general]]
+ini = "PrismSupportModifier"
+trait = "AttackPrismTower"
+field = "SupportModifier"
+conversion = "percent"
+
+[[general]]
+ini = "PrismSupportMax"
+trait = "AttackPrismTower"
+field = "MaxSupporters"
+conversion = "integer"
+
+[[general]]
+ini = "PrismSupportDelay"
+trait = "AttackPrismTower"
+field = "SupportDelay"
+conversion = "frames"
 
 [[actor]]
 ini = "Trainable"

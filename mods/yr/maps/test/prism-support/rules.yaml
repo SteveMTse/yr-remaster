@@ -1,0 +1,21 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, prism-support.lua
+	MissionData:
+		Briefing: Prism towers fire at a sturdy target, alone and with the support of others, and the damage of each first shot is checked against the bonus that each supporter adds. Runs by itself and writes its results to lua.log.
+
+# The test's own numbers, not the original's: each supporter adds half, a shot takes two at most, and a supporter rests
+# for four seconds. The towers need no power, so that none waits on a power plant.
+atesla:
+	AttackPrismTower:
+		InitialChargeDelay: 20
+		SupportModifier: 50
+		MaxSupporters: 2
+		SupportDelay: 100
+	Power:
+		Amount: 0
+
+# A target that outlasts every shot of the test, and that towers attack by themselves.
+amcv:
+	Health:
+		HP: 10000000
