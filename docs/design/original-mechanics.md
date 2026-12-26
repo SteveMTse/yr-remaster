@@ -72,7 +72,7 @@ Wenbo's rules (private) found two gaps:
 - **The Yuri refinery** stores ore and is spyable, but had no spy effect. It now has the other refineries' theft.
 - **The Yuri side's veterans.** Upstream gives the spied barracks' and war factory's veterancy
   (`ProducibleWithLevel`) to a list of Allied and Soviet units only. It now sits on the infantry and vehicle templates,
-  so every soldier and vehicle has it, and the two aircraft the war factory builds, and an import row takes it from a
+  so every soldier and vehicle has it, and the aircraft the war factory builds, and an import row takes it from a
   unit whose `Trainable` is off, as the engine would otherwise give such a unit its levels directly. Ships keep none,
   as no spy enters a shipyard. A mission team's rank counts from what its member already has, so a spy doesn't add one
   to it. The engine's trait goes by the owner's prerequisites, not the factory, so a unit got by a deploy, a crate or a
@@ -100,7 +100,8 @@ would only repeat the hand-written list) and a veterancy list per side (it would
 - pytest: the importer's rows for low power and the two rank sounds.
 - pytest: the import row that takes the spied factories' veterancy from an untrainable unit.
 - Test map `spy-effects`: a spy in the Yuri refinery takes half of its owner's money; a Yuri soldier and a Yuri vehicle
-  are rookies before a spy goes into an enemy barracks or war factory and veterans after. Each case fails with its new
+  are rookies before a spy goes into an enemy barracks or war factory and veterans after, and so is the Yuri war
+  factory's aircraft after the spy. Each case fails with its new
   piece taken out.
 - Test map `skirmish-rules`: the fog stays off once a unit has gone, the superweapons checkbox is ticked, and three
   players short of power build at the rule's pace, at the floor and at the ceiling. A run with fog on fails its fog

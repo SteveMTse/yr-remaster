@@ -31,10 +31,14 @@ spyp:
 camera.spyplane:
 	Inherits: CAMERA
 
+# Upstream's Night Hawk comes from the war factory, like the airship below.
+shad:
+	Inherits@spiedfactory: ^FromSpiedWarFactory
+
 # Upstream's airship, which keeps no distance from other aircraft, as the original's doesn't (D-263). The engine
 # pushed it away from every aircraft at its height at its full speed, so airships sent at one target pushed one
 # another out of their bombs' short reach for as long as they flew, and turned in place there. It comes from the war
-# factory, so a spy there makes it a veteran too (D-412).
+# factory, so a spy there makes it a veteran too (D-412), as it does the Night Hawk, the siege chopper and the disc.
 zep:
 	Inherits@spiedfactory: ^FromSpiedWarFactory
 	Aircraft:
@@ -50,6 +54,7 @@ schp:
 	Inherits: ^Aircraft
 	Inherits@AUTOTARGET: ^AutoTargetGroundAssaultMove
 	Inherits@MC: ^MindControllable
+	Inherits@spiedfactory: ^FromSpiedWarFactory
 	Tooltip:
 		Name: actor-shad.name
 	Selectable:

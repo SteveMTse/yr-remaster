@@ -4,12 +4,17 @@ World:
 	MissionData:
 		Briefing: Regression test for spies in the Yuri side's buildings and for the veterans a spied barracks or war factory gives the Yuri side. Runs by itself and writes its results to lua.log.
 
-# Tester's factories draw no power, so that it trains at the normal speed with no power plant.
+# Tester's factories and battle lab, which the disc needs, draw no power, so that it trains at the normal speed with
+# no power plant.
 yabrck:
 	Power:
 		Amount: 0
 
 yaweap:
+	Power:
+		Amount: 0
+
+yatech:
 	Power:
 		Amount: 0
 
