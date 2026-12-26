@@ -575,17 +575,17 @@ M13f2's:
 M13g2's:
 
 - **NUnit:** the closed Duo's test of a screen, the groups in use and the second tap's test; the pad opened and
-  closed by the button, a pick and the Duo opening or closing (`GroupPadTest`); each image name that the
-  chrome and the engine's logic give the HUD's icons, mapped to its icon and its ink in each state of its button; the
-  view's offset for the preview at each screen; the touch HUD's chrome at each touch screen (`TouchHudChromeTest`):
-  the pad's keys in two rows of five, 44 square, inside the screen below the Groups button and clear of the menu and
-  the commands, the strip's row on the other screens, the support powers below the credits on the closed Duo and below
+  closed by the button, a pick and the Duo opening or closing (`GroupPadTest`); each image name that the chrome and
+  the engine's logic give the HUD's icons, mapped to its icon and its ink in each state of its button; the view's
+  offset for the preview at each screen; the touch HUD's chrome at each touch screen (`TouchHudChromeTest`): the
+  pad's keys in two rows of five, 44 square, inside the screen below the Groups button and clear of the menu and the
+  commands, the strip's row on the other screens, the support powers below the credits on the closed Duo and below
   the strip elsewhere, every button 44 points or more on a compact screen, no part of a button that takes its taps,
-  and no icon or frame of the HUD taking a side's art; every control that a finger uses inside the sheets 44 points high on a compact screen and apart from
-  the others and from the lists (`PanelSheetChromeTest`); each row of the lobby's lists and of a dropdown's list as
-  high, its controls with it, inside its height, apart, and left of its list's scroll bar, and common's on the other
-  screens (`ListRowsChromeTest`); a touch checkbox's box and a touch slider's thumb where they draw them; the settings'
-  tabs stacked (`StackLogicTest`).
+  and no icon or frame of the HUD taking a side's art; every control that a finger uses inside the sheets 44 points
+  high on a compact screen and apart from the others and from the lists (`PanelSheetChromeTest`); each row of the
+  lobby's lists and of a dropdown's list as high, its controls with it, inside its height, apart, and left of its
+  list's scroll bar, and common's on the other screens (`ListRowsChromeTest`); a touch checkbox's box and a touch
+  slider's thumb where they draw them; the settings' tabs stacked (`StackLogicTest`).
 - **pytest:** the flat chrome's new pieces in the palette's colours; the menu's map and its test twin with the same
   ground, players and actors.
 - **A drawn test map, `menu-base`,** the menu's map's twin, which shows the menu over its world as `preview-menu`
@@ -600,6 +600,6 @@ M13g2's:
   puts the selection in it, a tap on the key selects it and folds the pad, a second tap on it shows the group, the
   button folds the pad without a pick, and the "more" commands fold it as it folds them.
 - **The device tests** on Wenbo's iPhone and iPad, and the frame rate and memory measured again with
-  `PerformanceTests`. On a closed Duo, `TouchTests` plays the groups' steps on the pad, which the Groups button opens,
-  and holds the Groups button where the strip's fold button is held elsewhere. `KeyboardTests` and `ListTests` tap the lobby's first row and the faction list by the rows'
-  height, 44 points on an iPhone.
+  `PerformanceTests`. On a closed Duo, `TouchTests` plays the groups' steps on the pad, which the Groups button
+  opens, and holds the Groups button where the strip's fold button is held elsewhere. `KeyboardTests` and
+  `ListTests` tap the lobby's first row and the faction list by the rows' height, 44 points on an iPhone.
