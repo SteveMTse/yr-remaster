@@ -84,14 +84,14 @@ namespace OpenRA.Mods.YR.Tests
 			Assert.DoesNotThrow(() => Info(yaml).RulesetLoaded(null, null));
 		}
 
-		[TestCase("PenaltyModifier: -1", "PenaltyModifier")]
-		[TestCase("MinimumSpeed: 0", "MinimumSpeed")]
-		[TestCase("MinimumSpeed: 60\nMaximumSpeed: 50", "MinimumSpeed")]
-		[TestCase("MaximumSpeed: 101", "MaximumSpeed")]
-		public void RulesOutsideTheBoundsAreRefused(string yaml, string field)
+		[TestCase("PenaltyModifier: -1", "PenaltyModifier must be at least 0, but was -1")]
+		[TestCase("MinimumSpeed: 0", "were 0 and 100")]
+		[TestCase("MinimumSpeed: 60\nMaximumSpeed: 50", "were 60 and 50")]
+		[TestCase("MaximumSpeed: 101", "were 50 and 101")]
+		public void RulesOutsideTheBoundsAreRefused(string yaml, string reported)
 		{
 			var error = Assert.Throws<YamlException>(() => Info(yaml).RulesetLoaded(null, null));
-			Assert.That(error.Message, Does.Contain(field));
+			Assert.That(error.Message, Does.Contain(reported));
 		}
 	}
 }

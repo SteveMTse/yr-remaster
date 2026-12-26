@@ -28,7 +28,7 @@ MaximumSpeed = 90
 -- Each player's barracks, what drains its power beside the source every player has, and the speed that power is to
 -- give; Tester's time is the normal one the others are judged by.
 Builders = {
-	{ Player = Tester, Cell = CPos.New(30, 20), Case = "normal-time" },
+	{ Player = Tester, Cell = CPos.New(30, 20), Case = "normal-time", Speed = 100 },
 	{
 		Player = Player.GetPlayer("Short75"), Cell = CPos.New(40, 20), Drain = "power.drain133", Speed = 75,
 		Case = "low-power-scaled"
@@ -105,7 +105,9 @@ TrainAll = function()
 		TestMap.Train(builder.Player, "e1", builder.Case, function()
 			builder.Ticks = DateTime.GameTime - ordered
 			if builder.Player == Tester then
-				TestMap.Report(builder.Case, true, "Tester, with power to spare, trained in " .. builder.Ticks .. " ticks")
+				local speed = Speed(Tester.PowerProvided, Tester.PowerDrained)
+				TestMap.Report(builder.Case, speed == builder.Speed, "Tester, at speed " .. speed .. "%, trained in "
+					.. builder.Ticks .. " ticks")
 			end
 
 			left = left - 1

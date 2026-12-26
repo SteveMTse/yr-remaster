@@ -36,7 +36,7 @@ namespace OpenRA.Mods.YR.Traits
 		public override object Create(ActorInitializer init) { return new RankSound(this); }
 	}
 
-	public class RankSound : ConditionalTrait<RankSoundInfo>, INotifyAddedToWorld
+	public class RankSound : ConditionalTrait<RankSoundInfo>, INotifyAddedToWorld, INotifyEnteredCargo
 	{
 		Passenger passenger;
 		bool cameIntoWorld;
@@ -50,9 +50,14 @@ namespace OpenRA.Mods.YR.Traits
 			base.Created(self);
 		}
 
-		// Ranks given as the actor is made are granted before it is first added; a passenger leaves the world and comes
-		// back, and is promoted in between.
+		// Ranks given as the actor is made are granted before it is first added or loaded; a passenger leaves the world
+		// and comes back, and is promoted in between. A mission's team may be made straight into its transport.
 		void INotifyAddedToWorld.AddedToWorld(Actor self)
+		{
+			cameIntoWorld = true;
+		}
+
+		void INotifyEnteredCargo.OnEnteredCargo(Actor self, Actor cargo)
 		{
 			cameIntoWorld = true;
 		}

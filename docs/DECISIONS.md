@@ -4813,7 +4813,12 @@ Consequences: without the trait the engine behaves as before, which keeps the pa
 Context: the original lets a spy into every building its rules mark spyable, with an effect that follows from what the
 building is. A check of Wenbo's rules found the Yuri refinery spyable but without an effect here, and upstream gives a
 spied barracks' or war factory's veterans only to a list of Allied and Soviet units. Decision: the Yuri refinery steals
-as the other refineries do; `ProducibleWithLevel` moves to the infantry and vehicle templates, and an import row takes
-it from a unit whose `Trainable` is off, since the engine gives the levels directly. Rejected: making buildings
-spyable from `Spyable` at the import (every spyable building already has its effect) and lists per side. Consequences:
-civilians and other unbuilt units carry the trait unused. Design: `docs/design/original-mechanics.md`.
+as the other refineries do; `ProducibleWithLevel` moves to the infantry and vehicle templates, and to the two aircraft
+the war factory builds, and an import row takes it from a unit whose `Trainable` is off, since the engine gives the
+levels directly. Ships keep none: the shipyard takes no spy. A mission team's rank counts from what its member already
+has. Rejected: making buildings spyable from `Spyable` at the import (every spyable building already has its effect)
+and lists per side. Consequences: civilians and other unbuilt units carry the trait unused, and the engine's trait goes
+by the owner's prerequisites rather than the factory, so a unit that its owner gets another way after the spy, by a
+deploy, a crate or a script, also comes as a veteran; the original's comes so only from a factory. Gating it on
+production would take an engine change for a rare case, so it stays a known gap. Design:
+`docs/design/original-mechanics.md`.

@@ -33,8 +33,10 @@ camera.spyplane:
 
 # Upstream's airship, which keeps no distance from other aircraft, as the original's doesn't (D-263). The engine
 # pushed it away from every aircraft at its height at its full speed, so airships sent at one target pushed one
-# another out of their bombs' short reach for as long as they flew, and turned in place there.
+# another out of their bombs' short reach for as long as they flew, and turned in place there. It comes from the war
+# factory, so a spy there makes it a veteran too (D-412).
 zep:
+	Inherits@spiedfactory: ^FromSpiedWarFactory
 	Aircraft:
 		Repulsable: false
 

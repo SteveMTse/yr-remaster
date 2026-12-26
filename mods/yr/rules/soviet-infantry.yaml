@@ -102,8 +102,6 @@ boris:
 		Voice: Build
 	Voiced:
 		VoiceSet: BorisVoice
-	ProducibleWithLevel:
-		Prerequisites: barracks.infiltrated
 	QuantizeFacingsFromSequence:
 		Sequence: stand
 	WithInfantryBody:

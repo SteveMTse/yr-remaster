@@ -24,17 +24,20 @@ World:
 			medium: 2
 
 # What a house builds comes in seconds, and three times as slowly in low power at any shortage: the low-power rule
-# keeps a third of the speed (D-411). The map isn't explored, as in a mission: the houses see it all the same.
+# keeps a third of the speed (D-411). The queues' own modifier gives no slowdown, so a house that went by it rather than
+# by the rule would build as fast in low power. The map isn't explored, as in a mission: the houses see it all the same.
 # A sold Soviet building's refund pays for crews by a divisor of the test's own, whatever the import gives (D-155).
 Player:
 	ClassicProductionQueue@Building:
 		BuildDurationModifier: 5
+		LowPowerModifier: 100
 	ClassicProductionQueue@Infantry:
 		BuildDurationModifier: 5
 	ClassicProductionQueue@Vehicle:
 		BuildDurationModifier: 5
 	ClassicProductionQueue@Support:
 		BuildDurationModifier: 5
+		LowPowerModifier: 100
 	LowPowerProduction:
 		MinimumSpeed: 33
 		MaximumSpeed: 33

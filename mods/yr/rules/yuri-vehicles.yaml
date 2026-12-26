@@ -350,6 +350,7 @@ disk:
 	Inherits: ^Aircraft
 	Inherits@AUTOTARGET: ^AutoTargetAllAssaultMove
 	Inherits@MC: ^MindControllable
+	Inherits@spiedfactory: ^FromSpiedWarFactory
 	Valued:
 		Cost: 1000
 	UpdatesPlayerStatistics:

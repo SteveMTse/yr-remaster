@@ -289,10 +289,7 @@ ccomand:
 	Inherits@industrialplant: ^IndustrialPlantDiscount
 	Inherits@erasable: ^Erasable
 	Inherits@berserk: ^Berserkable
-	# A spy in an enemy war factory makes every vehicle its owner builds a veteran; the import takes this from a vehicle
-	# the original never promotes (D-412).
-	ProducibleWithLevel:
-		Prerequisites: warfactory.infiltrated
+	Inherits@spiedfactory: ^FromSpiedWarFactory
 	# The original's guard area and waypoint loops (docs/design/original-commands.md).
 	AreaGuard:
 	WaypointLoop:
@@ -313,6 +310,13 @@ ccomand:
 	Targetable@infestable:
 		TargetTypes: Infestable
 		RequiresCondition: !infested && !parachute && !chronodisable
+
+# A spy in an enemy war factory makes every unit its owner builds there a veteran; the import takes this from a unit the
+# original never promotes (D-412). Ships come from the shipyard, which no spy enters, and the bonus goes by the player's
+# prerequisites rather than the factory, so they don't have it.
+^FromSpiedWarFactory:
+	ProducibleWithLevel:
+		Prerequisites: warfactory.infiltrated
 
 # A ship is repaired beside a naval yard, any of the three sides', since it can't reach the yard's centre, where
 # upstream's Repairable would take it (D-102).
