@@ -13,8 +13,8 @@ _Claude Code updates this file at the end of every session and every milestone._
   of 24 December showed: airships in a crowd that never bombed (D-263), the shadows of models in the air (D-264,
   D-265), and a short game's victory, which a test map now proves; and it gives the Mac version trackpad controls
   (D-266).
-- **Merged into `main`:** everything up to #135 (26 December): M0 to M4, M5a to M5k, M6a to M6g, M7 to M10, M11a to
-  M11h, M11i's first two parts, M12, M13a to M13g and M14's two parts. Before M9's six PRs went in, each of their
+- **Merged into `main`:** everything up to #137 (26 December): M0 to M4, M5a to M5k, M6a to M6g, M7 to M10, M11a to
+  M11h, M11i's first three parts, M12, M13a to M13g and M14's two parts. Before M9's six PRs went in, each of their
   commits passed CI's checks on its own, and so did their merge with `main`.
 - **Merged as #126 (25 December):** M13f2 (`m13f2-placing-menu`), the rest of the iOS layouts that Wenbo
   picked (D-291): placing by drag, then confirm (D-293), and main menu 2 with its Continue entry (D-294, D-295), on
@@ -39,7 +39,7 @@ _Claude Code updates this file at the end of every session and every milestone._
   archive installed is the game's own byte for byte, and the game started afterwards loads `yr`. It passed on both
   devices on 25 and 26 December; the review approves on its third round. M13 is complete with it, and with it every
   milestone of `docs/PLAN.md`.
-- **Next:** nothing of the plan is left. M11i, the original's mechanics, goes on in its own session. The simulators'
+- **Next:** nothing of the plan is left. M11i, the original's mechanics, is done with its fourth part. The simulators'
   run of the import's test waits for a restart of the Mac.
 - **Played again after the true speeds:** on `main`, every mission of both campaigns of Yuri's Revenge is still won
   and lost on hard, now that units move at the original's speeds (task 112).
@@ -85,7 +85,7 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M11f | A speed at three times Normal; the two fastest speeds say 2× and 3× (D-400) | ✅ merged (#128) | [M11f](reports/M11f.md) |
 | M11g | A friend's findings: mixed-selection deploy (D-401, D-404), harvesters' reach (D-402), what keeps a player in (D-403), a garrison's promotions and the stance button's names, each with a test | 🟡 PR open | [M11g](reports/M11g.md) |
 | M11h | The original's commands: its keys and a choice of layout, waypoint loops, next and previous unit, guard area (D-405 to D-408) | ✅ done | — |
-| M11i | The original's mechanics: ore growth, high bridges, Random's Yuri, fog and lobby options, spies, low power, crates | 🟡 in progress: part 1 (lobby, low power, promotion sounds, spies; [report](reports/M11i-1.md)), part 2 (crates; [report](reports/M11i-2.md)), part 3 (ore growth; [report](reports/M11i-3.md)); high bridges next | — |
+| M11i | The original's mechanics: ore growth, high bridges, Random's Yuri, fog and lobby options, spies, low power, crates | ✅ done: part 1 (lobby, low power, promotion sounds, spies; [report](reports/M11i-1.md)), part 2 (crates; [report](reports/M11i-2.md)), part 3 (ore growth; [report](reports/M11i-3.md)), part 4 (high bridges; [report](reports/M11i-4.md)) | — |
 | M12 | iOS feasibility spike | ✅ merged (#105): passes on the iPad and iPhone simulators and on Wenbo's iPhone, the menu, a map, units ordered by touch; a Go for M13 | [M12](reports/M12.md) |
 | M13 | iOS full port | ✅ complete with M13h: M13a (#107), M13b (#108), M13c1 (#109), M13c2 (#117), M13d (#119), M13e (#121), M13f1, the touch HUD (#124), and M13f2, placing by drag and main menu 2 (#126), merged; M13g1, the flat panels and sheets (#129), merged; M13g2, the lively menu, the Duo's group pad, the flat touch HUD and touch targets (#131), merged; M13h, the import's test on the iPhone and the iPad (#136) | [M13a](reports/M13a.md), [M13b](reports/M13b.md), [M13c1](reports/M13c1.md), [M13c2](reports/M13c2.md), [M13d](reports/M13d.md), [M13e](reports/M13e.md), [M13f1](reports/M13f1.md), [M13f2](reports/M13f2.md), [M13g1](reports/M13g1.md), [M13g2](reports/M13g2.md), [M13h](reports/M13h.md) |
 | M14 | Cutscenes (stretch) | ✅ merged (#122, #123), in two stacked parts: part 1, the Bink decoder in C# (D-230), `m14a-bink-decoder`; part 2, the films' playing, `m14b-film-playback`: every film of both games passes the films' check, and a mission's films played in a drawn run | [M14](reports/M14.md) |
