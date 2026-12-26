@@ -9,13 +9,15 @@
      tap               a tap on a tank selects it, and a tap on open ground sends it there;
      double-tap        a double tap on a soldier selects every soldier on the screen, and a tap sends them;
      box               one finger dragged around both tanks selects them, and a tap sends them;
-     strip             a hold on the strip's first button makes the tanks its group, a two-finger tap deselects
-                       them, and a tap on the button and one on open ground send the group;
+     strip             a hold on the first group's button, in the strip or on a closed Duo's pad, makes the tanks
+                       its group, a two-finger tap deselects them, and a tap on the button and one on open ground
+                       send the group;
      deselect          the tap on open ground right after the two-finger tap sends no tank there;
      ring-force-move   with the group still selected, a hold on open ground opens the ring there, and its
                        force-move sends the tanks to the spot held;
      ring-attack-move  the same with the ring's attack-move;
-     fold-hold         a hold on the strip's fold button leaves the group selected, and a tap sends it;
+     fold-hold         a hold on the strip's fold button, or on a closed Duo's Groups button, leaves the group
+                       selected, and a tap sends it;
      minimap           a tap on the minimap moves the view there, and sends nothing;
      placement         a tap on the build bar's first card builds it, a tap on the card once it is ready shows
                        its outline, a tap on the ground moves the outline there, and the check mark places it
@@ -148,8 +150,8 @@ WorldLoaded = function()
 		Arrival("ring-attack-move", function() return AnyNear(tanks, AttackMoveSpot, 1) end,
 			"the ring's attack-move sent the group to the spot held", "no tank reached the spot held for the attack-move"),
 		Arrival("fold-hold", function() return AnyNear(tanks, FoldSpot, 1) end,
-			"the group stayed selected through the hold on the fold button, and went to the ground tapped",
-			"no tank reached the ground tapped after the hold on the fold button"),
+			"the group stayed selected through the hold on the fold or Groups button, and went to the ground tapped",
+			"no tank reached the ground tapped after the hold on the fold or Groups button"),
 		function(onPassed)
 			local centre = Map.CenterOfCell(Centre)
 			TestMap.WaitFor("minimap", function() return FartherThan(Camera.Position - centre, ViewMoved) end, CaseTime,

@@ -1,8 +1,9 @@
 # common's chrome/missionbrowser.yaml as of the engine's release-20250330, laid out again by the compact rule of D-279:
 # a screen under 600 of the UI's units high takes the iPhone's missions, a sheet that fills the screen (D-299), with the
-# way back at its top left, the list at the left, the preview and the briefing at the right, and the films and play in
-# the bottom row (docs/design/adaptive-ui.md, docs/design/flat-panels.md). On a screen that isn't compact every widget
-# stands where common has it. The layout expressions count a comparison as 1 where it holds and 0 where it doesn't, so
+# way back at its top left, the list at the left, the preview and the briefing at the right, the difficulty, the speed
+# and the tabs a touch target high below them, and the films and play in the bottom row (docs/design/adaptive-ui.md,
+# docs/design/flat-panels.md, docs/design/ios-layouts.md). On a screen that isn't compact every widget stands where
+# common has it. The layout expressions count a comparison as 1 where it holds and 0 where it doesn't, so
 # `a * (WINDOW_HEIGHT >= 600) + b * (WINDOW_HEIGHT < 600)` is a on a screen that isn't compact and b on one that is. A
 # compact screen under 700 wide, the closed screen of a foldable iPhone, stacks the difficulty over the speed, where
 # `- c * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)` takes c off (D-287).
@@ -78,17 +79,17 @@ Background@MISSIONBROWSER_PANEL:
 							ShowSpawnPoints: False
 				Container@MISSION_TABS:
 					Width: PARENT_WIDTH
-					Y: PARENT_HEIGHT - 31
+					Y: PARENT_HEIGHT - 31 * (WINDOW_HEIGHT >= 600) - 44 * (WINDOW_HEIGHT < 600)
 					Children:
 						Button@MISSIONINFO_TAB:
 							Width: PARENT_WIDTH / 2
-							Height: 31
+							Height: 31 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 							Font: Bold
 							Text: button-missionbrowser-panel-mission-info
 						Button@OPTIONS_TAB:
 							X: PARENT_WIDTH / 2
 							Width: PARENT_WIDTH / 2
-							Height: 31
+							Height: 31 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 							Font: Bold
 							Text: button-missionbrowser-panel-mission-options
 				Container@MISSION_MINIFIED_OPTIONS:
@@ -97,17 +98,17 @@ Background@MISSIONBROWSER_PANEL:
 					Visible: False
 					Children:
 						LabelForInput@DIFFICULTY_DESC:
-							Y: PARENT_HEIGHT - HEIGHT - 30 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
+							Y: PARENT_HEIGHT - HEIGHT - 50 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
 							Width: 56
-							Height: 25
+							Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 							Align: Right
 							Text: dropdown-missionbrowser-difficulty.label
 							For: DIFFICULTY
 						DropDownButton@DIFFICULTY:
 							X: 61
-							Y: PARENT_HEIGHT - HEIGHT - 30 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
+							Y: PARENT_HEIGHT - HEIGHT - 50 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
 							Width: 135
-							Height: 25
+							Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 							Font: Regular
 							Text: label-missionbrowser-normal-difficulty
 							TooltipText: dropdown-missionbrowser-difficulty.description
@@ -117,7 +118,7 @@ Background@MISSIONBROWSER_PANEL:
 							X: (PARENT_WIDTH - WIDTH - 115) * ((WINDOW_HEIGHT >= 600) + (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH >= 700)) - 64 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
 							Y: PARENT_HEIGHT - HEIGHT
 							Width: 120
-							Height: 25
+							Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 							Align: Right
 							Text: dropdown-missionbrowser-gamespeed
 							For: GAMESPEED
@@ -125,7 +126,7 @@ Background@MISSIONBROWSER_PANEL:
 							X: (PARENT_WIDTH - WIDTH) * ((WINDOW_HEIGHT >= 600) + (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH >= 700)) + 61 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
 							Y: PARENT_HEIGHT - HEIGHT
 							Width: 110 + 25 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
-							Height: 25
+							Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 							Font: Regular
 							PanelRoot: MISSION_DROPDOWN_PANEL_ROOT
 							TooltipContainer: TOOLTIP_CONTAINER
@@ -135,7 +136,7 @@ Background@MISSIONBROWSER_PANEL:
 					Height: (PARENT_HEIGHT - 212) * (WINDOW_HEIGHT >= 600) + (PARENT_HEIGHT - 134) * (WINDOW_HEIGHT < 600)
 					Children:
 						ScrollPanel@MISSION_DESCRIPTION_PANEL:
-							Height: PARENT_HEIGHT - 30 - 30 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
+							Height: PARENT_HEIGHT - 30 * (WINDOW_HEIGHT >= 600) - 50 * (WINDOW_HEIGHT < 600) - 50 * (WINDOW_HEIGHT < 600) * (WINDOW_WIDTH < 700)
 							Width: PARENT_WIDTH
 							TopBottomSpacing: 5
 							Children:
@@ -145,28 +146,28 @@ Background@MISSIONBROWSER_PANEL:
 									VAlign: Top
 									Font: Small
 						ScrollPanel@MISSION_OPTIONS:
-							Height: PARENT_HEIGHT - 30
+							Height: PARENT_HEIGHT - 30 * (WINDOW_HEIGHT >= 600) - 50 * (WINDOW_HEIGHT < 600)
 							Width: PARENT_WIDTH
 							TopBottomSpacing: 5
 							Children:
 								Container@CHECKBOX_ROW_TEMPLATE:
 									Width: PARENT_WIDTH
-									Height: 30
+									Height: 30 * (WINDOW_HEIGHT >= 600) + 50 * (WINDOW_HEIGHT < 600)
 									Children:
-										Checkbox@A:
+										TouchCheckbox@A:
 											X: 10
 											Width: PARENT_WIDTH / 2 - 25
-											Height: 20
+											Height: 20 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 											Visible: False
 											TooltipContainer: TOOLTIP_CONTAINER
-										Checkbox@B:
+										TouchCheckbox@B:
 											X: PARENT_WIDTH / 2 + 5
 											Width: PARENT_WIDTH / 2 - 25
-											Height: 20
+											Height: 20 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 											Visible: False
 											TooltipContainer: TOOLTIP_CONTAINER
 								Container@DROPDOWN_ROW_TEMPLATE:
-									Height: 60
+									Height: 60 * (WINDOW_HEIGHT >= 600) + 79 * (WINDOW_HEIGHT < 600)
 									Width: PARENT_WIDTH
 									Children:
 										LabelForInput@A_DESC:
@@ -179,7 +180,7 @@ Background@MISSIONBROWSER_PANEL:
 											X: 10
 											Width: PARENT_WIDTH / 2 - 35
 											Y: 25
-											Height: 25
+											Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 											Visible: False
 											PanelRoot: MISSION_DROPDOWN_PANEL_ROOT
 											TooltipContainer: TOOLTIP_CONTAINER
@@ -193,7 +194,7 @@ Background@MISSIONBROWSER_PANEL:
 											X: PARENT_WIDTH / 2 + 5
 											Width: PARENT_WIDTH / 2 - 35
 											Y: 25
-											Height: 25
+											Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 											Visible: False
 											PanelRoot: MISSION_DROPDOWN_PANEL_ROOT
 											TooltipContainer: TOOLTIP_CONTAINER

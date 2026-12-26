@@ -11,6 +11,10 @@ button-production-bar-next-row-tooltip = More to build
 button-command-column-more = ...
 button-command-column-more-tooltip = More commands and stances
 
+## touch.yaml: the closed iPhone Duo's button that opens the control groups, and the line below their pad.
+label-touch-groups = Groups
+label-touch-groups-hint = Tap selects; hold puts the selection in it
+
 ## The sidebar's button that opens the Cheats tab keeps upstream's message id: a message here replaces upstream's.
 button-top-buttons-debug-tooltip = Cheats
 

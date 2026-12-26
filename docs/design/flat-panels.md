@@ -12,12 +12,13 @@ the two that concern the panels:
   the top left and the panel's title at the top centre. An iPad and a Mac keep the panels as dialogs.
 
 His other two picks, the lively base in the menu's preview (2B) and the closed Duo's folded groups (3A), are the
-next part, M13g2 (`ios-layouts.md`).
+next part, M13g2 (`ios-layouts.md`), with the touch HUD's flat buttons and the touch targets inside the sheets.
 
 | Part | What |
 |------|------|
 | M13g1 | The flat look; the sheets on a compact screen |
-| M13g2 | The menu's base; the closed Duo's groups; the import's runs, once the Mac has restarted |
+| M13g2 | The menu's base; the closed Duo's groups; the touch HUD's flat buttons; 44-point controls in the sheets, the lobby's rows and the dropdowns' |
+| Then | The import's run, once the Mac has restarted |
 
 ## The flat look
 
@@ -80,13 +81,11 @@ The sheet's ground and the game menu's veil are one colour each, so they aren't 
 yr's own, fills its bounds with one colour in one quad and takes the mouse as a background does. The veil, the
 windows' ground at 60 per cent, dims the world in place of common's metal frame, `mainmenu-border`.
 
-What keeps ra2's art: the Mac's sidebar and its buttons, which are each side's own; for now, the touch HUD's buttons
-that take them too, the production tabs' button, sell, repair and the commands' icons, red on the Soviets' side,
-which M13g2 draws flat with its work on the touch HUD, whose frames are dark already (`ios-layouts.md`); the
-lobby's flags and bits, the music player's symbols and the logo, which aren't red; `dialog5`, the film player's
-black; `mainmenu-border`, which main menu 2's backdrop covers. `mods/yr/metrics.yaml` gives text, buttons and fields
-menu 2's text colours and greys. The notices' colours, the players' stances and an error's red keep the engine's
-meaning.
+What keeps ra2's art: the Mac's sidebar and its buttons, which are each side's own; the touch HUD's buttons took
+them too until M13g2, which draws them flat with line icons (D-301, `ios-layouts.md`); the lobby's flags and bits,
+the music player's symbols and the logo, which aren't red; `dialog5`, the film player's black; `mainmenu-border`,
+which main menu 2's backdrop covers. `mods/yr/metrics.yaml` gives text, buttons and fields menu 2's text colours and
+greys. The notices' colours, the players' stances and an error's red keep the engine's meaning.
 
 The content installer (`yr-content`) is a mod of its own with OpenRA's grey chrome, which has no red: it keeps it.
 

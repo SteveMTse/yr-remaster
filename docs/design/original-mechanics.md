@@ -35,7 +35,7 @@ ModEnc describes the original's rule: with too little power, building slows by t
 
 and the build time is multiplied by `100 * 100 / speed` percent. Enough power keeps the normal pace.
 
-The engine's queues slow by a flat `LowPowerModifier` each, the same at any shortage. Engine patch 0139 lets a
+The engine's queues slow by a flat `LowPowerModifier` each, the same at any shortage. Engine patch 0140 lets a
 player trait answer that modifier instead (`IProductionLowPowerModifier`); the queues, their items and the
 production tooltip ask the queue's `LowPowerModifier`, which asks the trait when the player has one. The player trait
 `LowPowerProduction` holds the three numbers, which the importer writes from `[General]`. Everything is integer
@@ -86,7 +86,7 @@ would only repeat the hand-written list) and a veterancy list per side (it would
 
 ## Interfaces
 
-- `IProductionLowPowerModifier.LowPowerModifier(ProductionQueueInfo)` (engine patch 0139), implemented by
+- `IProductionLowPowerModifier.LowPowerModifier(ProductionQueueInfo)` (engine patch 0140), implemented by
   `LowPowerProduction`, whose static `Speed` is the rule above and `BuildTimeModifier` its build time.
 - `RankSound` (conditional trait, `Sounds`).
 - `CheckRandomFactions` (lint pass, static `Check` for its unit tests).

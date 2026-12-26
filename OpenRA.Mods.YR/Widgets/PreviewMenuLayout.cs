@@ -11,6 +11,7 @@
 
 using System;
 using System.Collections.Generic;
+using OpenRA.Primitives;
 
 namespace OpenRA.Mods.YR.Widgets
 {
@@ -81,6 +82,17 @@ namespace OpenRA.Mods.YR.Widgets
 				return chosen < removed ? chosen : chosen - 1;
 
 			return Math.Min(removed, count - 2);
+		}
+
+		/// <summary>
+		/// How far the middle of the <paramref name="open"/> part of the preview, above its caption, stands from the
+		/// middle of a <paramref name="screen"/> whose top left is the origin: the view moves the other way, so that the
+		/// menu's base shows where the preview leaves the map in sight.
+		/// </summary>
+		public static int2 ViewOffset(Rectangle open, Size screen)
+		{
+			var middle = new int2(open.X + open.Width / 2, open.Y + open.Height / 2);
+			return middle - new int2(screen.Width / 2, screen.Height / 2);
 		}
 	}
 }

@@ -1,0 +1,14 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, yr|maps/menu/base/base.lua, menu-base.lua
+	MissionData:
+		Briefing: The menu's base, drawn under main menu 2: tools/testmaps/run_test_map.py menu-base, in the Mac's own window or with --touch-window 832x419 for the iPhone's.
+	# The game shows the main menu over the base in place of its HUD, as the menu's own map does. The touch controls go
+	# too: they look for the player's root, which the menu has none of, and their gestures would take the menu's taps.
+	LoadWidgetAtGameStart:
+		IngameRoot: MAINMENU
+	-TouchControls:
+	# The menu centres the base in its preview as it opens; the patrols are on their rounds by the second picture.
+	InterfaceSteps:
+		StartTick: 25
+		Steps: wait 1500, picture menu-base, wait 8000, picture menu-base-patrols

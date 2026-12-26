@@ -12,6 +12,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using OpenRA.Graphics;
 using OpenRA.Mods.Common.Widgets;
 using OpenRA.Mods.YR.Traits;
 using OpenRA.Primitives;
@@ -33,6 +34,9 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 		const string ContinueEntry = "CONTINUE";
 		const string ExtrasEntry = "EXTRAS";
 
+		// The waypoint of the menu's map that its preview shows (docs/design/ios-layouts.md, "The menu's base").
+		const string FocusWaypoint = "MenuFocus";
+
 		[FluentReference]
 		const string SkirmishSaved = "label-preview-menu-skirmish-saved";
 
@@ -40,6 +44,8 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 		const string MissionSaved = "label-preview-menu-mission-saved";
 
 		readonly ModData modData;
+		readonly WorldRenderer worldRenderer;
+		readonly WPos? focus;
 		readonly MenuLayouts layout;
 		readonly Widget menu;
 		readonly Widget entriesContainer;
@@ -77,9 +83,12 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 		bool footerFits;
 
 		[ObjectCreator.UseCtor]
-		public PreviewMenuLogic(Widget widget, ModData modData, Dictionary<string, MiniYaml> logicArgs)
+		public PreviewMenuLogic(Widget widget, World world, WorldRenderer worldRenderer, ModData modData,
+			Dictionary<string, MiniYaml> logicArgs)
 		{
 			this.modData = modData;
+			this.worldRenderer = worldRenderer;
+			focus = FindFocus(world.Map);
 			layout = Game.Settings.Graphics.TouchLayout ? MenuLayouts.Touch : MenuLayouts.Classic;
 			spacing = Argument(logicArgs, "Spacing", 4);
 			gap = Argument(logicArgs, "Gap", 16);
@@ -182,6 +191,42 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 
 			PlaceEntries();
 			Choose(0);
+			ShowFocus();
+		}
+
+		// The map's definitions say where the waypoint stands before the world spawns it, whichever of the world's traits
+		// loads this menu.
+		static WPos? FindFocus(Map map)
+		{
+			foreach (var definition in map.ActorDefinitions)
+			{
+				if (definition.Key != FocusWaypoint)
+					continue;
+
+				var reference = new ActorReference(definition.Value.Value, definition.Value.ToDictionary());
+				return map.CenterOfCell(reference.Get<LocationInit>().Value);
+			}
+
+			return null;
+		}
+
+		// The preview is the menu's only window onto the map, and its caption covers its foot, so the view puts the focus
+		// in the middle of the part above the caption rather than the screen's. It stays there as other entries change
+		// the caption.
+		void ShowFocus()
+		{
+			if (focus == null)
+				return;
+
+			var viewport = worldRenderer.Viewport;
+			var screen = Game.Renderer.Resolution;
+			var middle = new int2(screen.Width / 2, screen.Height / 2);
+			var bounds = preview.RenderBounds;
+			var open = new Rectangle(bounds.X, bounds.Y, bounds.Width, caption.Bounds.Y);
+			var offset = PreviewMenuLayout.ViewOffset(open, screen);
+			var centre = worldRenderer.ScreenPxPosition(focus.Value)
+				+ viewport.ViewToWorldPx(middle) - viewport.ViewToWorldPx(middle + offset);
+			viewport.Center(worldRenderer.ProjectedPosition(centre));
 		}
 
 		static int Argument(Dictionary<string, MiniYaml> logicArgs, string name, int fallback)
@@ -297,6 +342,7 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 		{
 			PlaceEntries();
 			LayOutCaption();
+			ShowFocus();
 		}
 
 		void PlaceEntries()

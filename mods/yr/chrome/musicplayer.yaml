@@ -1,9 +1,11 @@
 # common's chrome/musicplayer.yaml as of the engine's release-20250330, laid out again by the compact rule of D-279: a
 # screen under 600 of the UI's units high takes the iPhone's music player, a sheet that fills the screen (D-299), with
-# the way back at its top left, a title of its own, the list at the left and the controls at the right
-# (docs/design/adaptive-ui.md, docs/design/flat-panels.md). On a screen that isn't compact every widget stands where
-# common has it. The layout expressions count a comparison as 1 where it holds and 0 where it doesn't, so
-# `a * (WINDOW_HEIGHT >= 600) + b * (WINDOW_HEIGHT < 600)` is a on a screen that isn't compact and b on one that is.
+# the way back at its top left, a title of its own, the list at the left and the controls at the right, each a touch
+# target high, where the checkboxes' boxes and the slider's thumb keep their size (TouchCheckbox, TouchSlider;
+# docs/design/adaptive-ui.md, docs/design/flat-panels.md, docs/design/ios-layouts.md). On a screen that isn't compact
+# every widget stands where common has it. The layout expressions count a comparison as 1 where it holds and 0 where it
+# doesn't, so `a * (WINDOW_HEIGHT >= 600) + b * (WINDOW_HEIGHT < 600)` is a on a screen that isn't compact and b on one
+# that is.
 Background@MUSIC_PANEL:
 	Logic: MusicPlayerLogic
 	X: (WINDOW_WIDTH - WIDTH) / 2
@@ -132,11 +134,11 @@ Background@MUSIC_PANEL:
 							Y: 5 * (WINDOW_HEIGHT >= 600) + 14 * (WINDOW_HEIGHT < 600)
 							ImageCollection: music
 							ImageName: next
-				ExponentialSlider@MUSIC_SLIDER:
+				TouchSlider@MUSIC_SLIDER:
 					X: PARENT_WIDTH - WIDTH
 					Y: 3 * (WINDOW_HEIGHT >= 600) + 64 * (WINDOW_HEIGHT < 600)
 					Width: (PARENT_WIDTH - 145) * (WINDOW_HEIGHT >= 600) + PARENT_WIDTH * (WINDOW_HEIGHT < 600)
-					Height: 20
+					Height: 20 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 					Ticks: 7
 		Label@TIME_LABEL:
 			X: ((PARENT_WIDTH - WIDTH) / 2) * (WINDOW_HEIGHT >= 600) + (PARENT_WIDTH * 3 / 4 - 5 - WIDTH / 2) * (WINDOW_HEIGHT < 600)
@@ -145,17 +147,17 @@ Background@MUSIC_PANEL:
 			Height: 25
 			Align: Center
 			Font: Bold
-		Checkbox@SHUFFLE:
+		TouchCheckbox@SHUFFLE:
 			X: 20 * (WINDOW_HEIGHT >= 600) + (PARENT_WIDTH / 2 + 10) * (WINDOW_HEIGHT < 600)
-			Y: (PARENT_HEIGHT - HEIGHT - 95) * (WINDOW_HEIGHT >= 600) + 230 * (WINDOW_HEIGHT < 600)
-			Width: 85
-			Height: 20
+			Y: (PARENT_HEIGHT - HEIGHT - 95) * (WINDOW_HEIGHT >= 600) + 238 * (WINDOW_HEIGHT < 600)
+			Width: 85 * (WINDOW_HEIGHT >= 600) + 120 * (WINDOW_HEIGHT < 600)
+			Height: 20 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 			Text: checkbox-music-controls-shuffle
-		Checkbox@REPEAT:
+		TouchCheckbox@REPEAT:
 			X: (PARENT_WIDTH - 15 - WIDTH) * (WINDOW_HEIGHT >= 600) + (PARENT_WIDTH - 20 - WIDTH) * (WINDOW_HEIGHT < 600)
-			Y: (PARENT_HEIGHT - HEIGHT - 95) * (WINDOW_HEIGHT >= 600) + 230 * (WINDOW_HEIGHT < 600)
-			Width: 70
-			Height: 20
+			Y: (PARENT_HEIGHT - HEIGHT - 95) * (WINDOW_HEIGHT >= 600) + 238 * (WINDOW_HEIGHT < 600)
+			Width: 70 * (WINDOW_HEIGHT >= 600) + 120 * (WINDOW_HEIGHT < 600)
+			Height: 20 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 			Text: checkbox-music-controls-loop
 		Container@NO_MUSIC_LABEL:
 			X: 20
@@ -193,7 +195,7 @@ Background@MUSIC_PANEL:
 			Chevron: True
 		Label@MUTE_LABEL:
 			X: 25 * (WINDOW_HEIGHT >= 600) + (PARENT_WIDTH / 2 + 10) * (WINDOW_HEIGHT < 600)
-			Y: (PARENT_HEIGHT - 45) * (WINDOW_HEIGHT >= 600) + 270 * (WINDOW_HEIGHT < 600)
+			Y: (PARENT_HEIGHT - 45) * (WINDOW_HEIGHT >= 600) + 292 * (WINDOW_HEIGHT < 600)
 			Width: 300 * (WINDOW_HEIGHT >= 600) + (PARENT_WIDTH / 2 - 30) * (WINDOW_HEIGHT < 600)
 			Height: 20
 			Font: Small

@@ -1,17 +1,17 @@
 # common's chrome/replaybrowser.yaml as of the engine's release-20250330, laid out again by the compact rule of D-279: a
 # screen under 600 of the UI's units high takes the iPhone's replays, a sheet that fills the screen (D-299), with the
-# way back at its top left, the filters and the management folded behind a button at its top right (FlyoutLogic), the
-# list at the left, the preview and the details at the right and watch in the bottom row (docs/design/adaptive-ui.md,
-# docs/design/flat-panels.md). On a screen that isn't compact every widget stands where common has it. The layout
-# expressions count a comparison as 1 where it holds and 0 where it doesn't, so
-# `a * (WINDOW_HEIGHT >= 600) + b * (WINDOW_HEIGHT < 600)` is a on a screen that isn't compact and b on one that is. On
-# a screen under 700 wide, the closed screen of a foldable iPhone, the details stand under the preview rather than
-# beside it, where `c * (WINDOW_WIDTH >= 700)` and `c * (WINDOW_WIDTH < 700)` give c on a wide and a narrow screen
-# (D-287).
+# way back at its top left, the filters folded behind a button at its top right (FlyoutLogic) in two columns of rows a
+# touch target high, the list at the left, the preview and the details at the right, and the management and watch in the
+# bottom row (docs/design/adaptive-ui.md, docs/design/flat-panels.md, docs/design/ios-layouts.md). On a screen that
+# isn't compact every widget stands where common has it. The layout expressions count a comparison as 1 where it holds
+# and 0 where it doesn't, so `a * (WINDOW_HEIGHT >= 600) + b * (WINDOW_HEIGHT < 600)` is a on a screen that isn't
+# compact and b on one that is. On a screen under 700 wide, the closed screen of a foldable iPhone, the details stand
+# under the preview rather than beside it, where `c * (WINDOW_WIDTH >= 700)` and `c * (WINDOW_WIDTH < 700)` give c on a
+# wide and a narrow screen (D-287).
 Background@REPLAYBROWSER_PANEL:
 	Logic: ReplayBrowserLogic, FlyoutLogic
 		Button: FILTERS_BUTTON
-		Items: FILTER_AND_MANAGE_CONTAINER
+		Items: FILTERS
 		CompactOnly: True
 	X: (WINDOW_WIDTH - WIDTH) / 2
 	Y: (WINDOW_HEIGHT - HEIGHT) / 2
@@ -148,23 +148,24 @@ Background@REPLAYBROWSER_PANEL:
 			Key: escape
 			Chevron: True
 		Container@FILTER_AND_MANAGE_CONTAINER:
-			X: 20 * (WINDOW_HEIGHT >= 600) + (PARENT_WIDTH - WIDTH - 20) * (WINDOW_HEIGHT < 600)
+			X: 20
 			Y: 37 * (WINDOW_HEIGHT >= 600) + 62 * (WINDOW_HEIGHT < 600)
-			Width: 280 * (WINDOW_HEIGHT >= 600) + 460 * (WINDOW_HEIGHT < 600)
-			Height: (PARENT_HEIGHT - 75) * (WINDOW_HEIGHT >= 600) + 240 * (WINDOW_HEIGHT < 600)
+			Width: 280 * (WINDOW_HEIGHT >= 600) + (PARENT_WIDTH - 40) * (WINDOW_HEIGHT < 600)
+			Height: (PARENT_HEIGHT - 75) * (WINDOW_HEIGHT >= 600) + (PARENT_HEIGHT - 72) * (WINDOW_HEIGHT < 600)
 			Children:
-				Background@FILTERS_CARD:
-					Logic: ShowOnCompactScreenLogic
-					X: 0 - 12
-					Y: 0 - 6
-					Width: PARENT_WIDTH + 24
-					Height: PARENT_HEIGHT + 12
-					Background: dialog
 				Container@FILTERS:
-					Width: 280
-					Height: 320
+					Width: 280 * (WINDOW_HEIGHT >= 600) + PARENT_WIDTH * (WINDOW_HEIGHT < 600)
+					Height: 320 * (WINDOW_HEIGHT >= 600) + 194 * (WINDOW_HEIGHT < 600)
 					Children:
+						Background@FILTERS_CARD:
+							Logic: ShowOnCompactScreenLogic
+							X: 0 - 12
+							Y: 0 - 6
+							Width: PARENT_WIDTH + 24
+							Height: PARENT_HEIGHT + 12
+							Background: dialog
 						Label@FILTERS_TITLE:
+							Logic: HideOnCompactScreenLogic
 							X: 85
 							Y: 6
 							Width: PARENT_WIDTH - 85
@@ -174,108 +175,109 @@ Background@REPLAYBROWSER_PANEL:
 							Text: label-filters-title
 						Label@FLT_GAMETYPE_DESC:
 							X: 0
-							Y: 30
+							Y: 30 * (WINDOW_HEIGHT >= 600)
 							Width: 80
-							Height: 25
+							Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 							Text: label-filters-flt-gametype-desc
 							Align: Right
 						DropDownButton@FLT_GAMETYPE_DROPDOWNBUTTON:
 							X: 85
-							Y: 30
-							Width: PARENT_WIDTH - 85
-							Height: 25
+							Y: 30 * (WINDOW_HEIGHT >= 600)
+							Width: (PARENT_WIDTH - 85) * (WINDOW_HEIGHT >= 600) + ((PARENT_WIDTH - 10) / 2 - 85) * (WINDOW_HEIGHT < 600)
+							Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 							Text: dropdownbutton-filters-any
 						Label@FLT_DATE_DESC:
 							X: 0
-							Y: 60
+							Y: 60 * (WINDOW_HEIGHT >= 600) + 50 * (WINDOW_HEIGHT < 600)
 							Width: 80
-							Height: 25
+							Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 							Text: label-filters-flt-date-desc
 							Align: Right
 						DropDownButton@FLT_DATE_DROPDOWNBUTTON:
 							X: 85
-							Y: 60
-							Width: PARENT_WIDTH - 85
-							Height: 25
+							Y: 60 * (WINDOW_HEIGHT >= 600) + 50 * (WINDOW_HEIGHT < 600)
+							Width: (PARENT_WIDTH - 85) * (WINDOW_HEIGHT >= 600) + ((PARENT_WIDTH - 10) / 2 - 85) * (WINDOW_HEIGHT < 600)
+							Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 							Text: dropdownbutton-filters-any
 						Label@FLT_DURATION_DESC:
 							X: 0
-							Y: 90
+							Y: 90 * (WINDOW_HEIGHT >= 600) + 100 * (WINDOW_HEIGHT < 600)
 							Width: 80
-							Height: 25
+							Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 							Text: label-filters-flt-duration-desc
 							Align: Right
 						DropDownButton@FLT_DURATION_DROPDOWNBUTTON:
 							X: 85
-							Y: 90
-							Width: PARENT_WIDTH - 85
-							Height: 25
+							Y: 90 * (WINDOW_HEIGHT >= 600) + 100 * (WINDOW_HEIGHT < 600)
+							Width: (PARENT_WIDTH - 85) * (WINDOW_HEIGHT >= 600) + ((PARENT_WIDTH - 10) / 2 - 85) * (WINDOW_HEIGHT < 600)
+							Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 							Text: dropdownbutton-filters-any
 						Label@FLT_MAPNAME_DESC:
 							X: 0
-							Y: 120
+							Y: 120 * (WINDOW_HEIGHT >= 600) + 150 * (WINDOW_HEIGHT < 600)
 							Width: 80
-							Height: 25
+							Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 							Text: label-filters-flt-mapname-desc
 							Align: Right
 						DropDownButton@FLT_MAPNAME_DROPDOWNBUTTON:
 							X: 85
-							Y: 120
-							Width: PARENT_WIDTH - 85
-							Height: 25
+							Y: 120 * (WINDOW_HEIGHT >= 600) + 150 * (WINDOW_HEIGHT < 600)
+							Width: (PARENT_WIDTH - 85) * (WINDOW_HEIGHT >= 600) + ((PARENT_WIDTH - 10) / 2 - 85) * (WINDOW_HEIGHT < 600)
+							Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 							Text: dropdownbutton-filters-any
 						Label@FLT_PLAYER_DESC:
-							X: 0
-							Y: 150
+							X: (PARENT_WIDTH + 10) / 2 * (WINDOW_HEIGHT < 600)
+							Y: 150 * (WINDOW_HEIGHT >= 600)
 							Width: 80
-							Height: 25
+							Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 							Text: label-filters-flt-player-desc
 							Align: Right
 						DropDownButton@FLT_PLAYER_DROPDOWNBUTTON:
-							X: 85
-							Y: 150
-							Width: PARENT_WIDTH - 85
-							Height: 25
+							X: 85 + (PARENT_WIDTH + 10) / 2 * (WINDOW_HEIGHT < 600)
+							Y: 150 * (WINDOW_HEIGHT >= 600)
+							Width: (PARENT_WIDTH - 85) * (WINDOW_HEIGHT >= 600) + ((PARENT_WIDTH - 10) / 2 - 85) * (WINDOW_HEIGHT < 600)
+							Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 							Text: dropdownbutton-filters-flt-player
 						Label@FLT_OUTCOME_DESC:
-							X: 0
-							Y: 180
+							X: (PARENT_WIDTH + 10) / 2 * (WINDOW_HEIGHT < 600)
+							Y: 180 * (WINDOW_HEIGHT >= 600) + 50 * (WINDOW_HEIGHT < 600)
 							Width: 80
-							Height: 25
+							Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 							Text: label-filters-flt-outcome-desc
 							Align: Right
 						DropDownButton@FLT_OUTCOME_DROPDOWNBUTTON:
-							X: 85
-							Y: 180
-							Width: PARENT_WIDTH - 85
-							Height: 25
+							X: 85 + (PARENT_WIDTH + 10) / 2 * (WINDOW_HEIGHT < 600)
+							Y: 180 * (WINDOW_HEIGHT >= 600) + 50 * (WINDOW_HEIGHT < 600)
+							Width: (PARENT_WIDTH - 85) * (WINDOW_HEIGHT >= 600) + ((PARENT_WIDTH - 10) / 2 - 85) * (WINDOW_HEIGHT < 600)
+							Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 							Text: dropdownbutton-filters-any
 						Label@FLT_FACTION_DESC:
-							X: 0
-							Y: 210
+							X: (PARENT_WIDTH + 10) / 2 * (WINDOW_HEIGHT < 600)
+							Y: 210 * (WINDOW_HEIGHT >= 600) + 100 * (WINDOW_HEIGHT < 600)
 							Width: 80
-							Height: 25
+							Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 							Text: label-filters-flt-faction-desc
 							Align: Right
 						DropDownButton@FLT_FACTION_DROPDOWNBUTTON:
-							X: 85
-							Y: 210
-							Width: PARENT_WIDTH - 85
-							Height: 25
+							X: 85 + (PARENT_WIDTH + 10) / 2 * (WINDOW_HEIGHT < 600)
+							Y: 210 * (WINDOW_HEIGHT >= 600) + 100 * (WINDOW_HEIGHT < 600)
+							Width: (PARENT_WIDTH - 85) * (WINDOW_HEIGHT >= 600) + ((PARENT_WIDTH - 10) / 2 - 85) * (WINDOW_HEIGHT < 600)
+							Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 							Text: dropdownbutton-filters-any
 						Button@FLT_RESET_BUTTON:
-							X: 85 * (WINDOW_HEIGHT >= 600) + 290 * (WINDOW_HEIGHT < 600)
-							Y: 250 * (WINDOW_HEIGHT >= 600) + 210 * (WINDOW_HEIGHT < 600)
-							Width: (PARENT_WIDTH - 85) * (WINDOW_HEIGHT >= 600) + 170 * (WINDOW_HEIGHT < 600)
-							Height: 25
+							X: 85 + (PARENT_WIDTH + 10) / 2 * (WINDOW_HEIGHT < 600)
+							Y: 250 * (WINDOW_HEIGHT >= 600) + 150 * (WINDOW_HEIGHT < 600)
+							Width: (PARENT_WIDTH - 85) * (WINDOW_HEIGHT >= 600) + ((PARENT_WIDTH - 10) / 2 - 85) * (WINDOW_HEIGHT < 600)
+							Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 							Text: button-filters-flt-reset
 							Font: Bold
 				Container@MANAGEMENT:
-					X: 85 * (WINDOW_HEIGHT >= 600) + 290 * (WINDOW_HEIGHT < 600)
-					Y: 395 * (WINDOW_HEIGHT >= 600)
-					Width: (PARENT_WIDTH - 85) * (WINDOW_HEIGHT >= 600) + 170 * (WINDOW_HEIGHT < 600)
+					X: 85 * (WINDOW_HEIGHT >= 600)
+					Y: 395 * (WINDOW_HEIGHT >= 600) + (PARENT_HEIGHT - 44) * (WINDOW_HEIGHT < 600)
+					Width: (PARENT_WIDTH - 85) * (WINDOW_HEIGHT >= 600) + 380 * (WINDOW_HEIGHT < 600)
 					Children:
 						Label@MANAGE_TITLE:
+							Logic: HideOnCompactScreenLogic
 							Y: 1
 							Width: PARENT_WIDTH
 							Height: 25
@@ -283,23 +285,25 @@ Background@REPLAYBROWSER_PANEL:
 							Align: Center
 							Text: label-management-manage-title
 						Button@MNG_RENSEL_BUTTON:
-							Y: 30
-							Width: PARENT_WIDTH
-							Height: 25
+							Y: 30 * (WINDOW_HEIGHT >= 600)
+							Width: PARENT_WIDTH * (WINDOW_HEIGHT >= 600) + 120 * (WINDOW_HEIGHT < 600)
+							Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 							Text: button-management-mng-rensel
 							Font: Bold
 							Key: F2
 						Button@MNG_DELSEL_BUTTON:
-							Y: 60
-							Width: PARENT_WIDTH
-							Height: 25
+							X: 130 * (WINDOW_HEIGHT < 600)
+							Y: 60 * (WINDOW_HEIGHT >= 600)
+							Width: PARENT_WIDTH * (WINDOW_HEIGHT >= 600) + 120 * (WINDOW_HEIGHT < 600)
+							Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 							Text: button-management-mng-delsel
 							Font: Bold
 							Key: Delete
 						Button@MNG_DELALL_BUTTON:
-							Y: 90
-							Width: PARENT_WIDTH
-							Height: 25
+							X: 260 * (WINDOW_HEIGHT < 600)
+							Y: 90 * (WINDOW_HEIGHT >= 600)
+							Width: PARENT_WIDTH * (WINDOW_HEIGHT >= 600) + 120 * (WINDOW_HEIGHT < 600)
+							Height: 25 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 							Text: button-management-mng-delall
 							Font: Bold
 		TooltipContainer@TOOLTIP_CONTAINER:

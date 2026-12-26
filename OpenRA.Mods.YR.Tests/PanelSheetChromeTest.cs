@@ -13,7 +13,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
-using OpenRA.Mods.YR.Widgets;
 using OpenRA.Primitives;
 
 namespace OpenRA.Mods.YR.Tests
@@ -38,8 +37,11 @@ namespace OpenRA.Mods.YR.Tests
 			/// <summary>Groups of widgets that share a place, of which the panel's logic shows one at a time.</summary>
 			public readonly string[][] Alternates;
 
+			/// <summary>Groups of widgets that the panel's layout puts in one place and its logic moves apart.</summary>
+			public readonly string[][] Apart;
+
 			public Sheet(string file, string panel, string wayBack,
-				string[] bar = null, string[] foot = null, string[][] alternates = null)
+				string[] bar = null, string[] foot = null, string[][] alternates = null, string[][] apart = null)
 			{
 				File = file;
 				Panel = panel;
@@ -47,12 +49,18 @@ namespace OpenRA.Mods.YR.Tests
 				Bar = bar ?? Array.Empty<string>();
 				Foot = foot ?? Array.Empty<string>();
 				Alternates = alternates ?? Array.Empty<string[]>();
+				Apart = apart ?? Array.Empty<string[]>();
 			}
 
 			/// <summary>Whether <paramref name="a"/> and <paramref name="b"/> are, or stand in, different widgets of one group of alternates.</summary>
-			public bool AreAlternates(LaidOutWidget a, LaidOutWidget b)
+			public bool AreAlternates(LaidOutWidget a, LaidOutWidget b) => InDifferentWidgetsOf(Alternates, a, b);
+
+			/// <summary>Whether the panel's logic moves <paramref name="a"/> and <paramref name="b"/>, or what they stand in, apart.</summary>
+			public bool AreMovedApart(LaidOutWidget a, LaidOutWidget b) => InDifferentWidgetsOf(Apart, a, b);
+
+			static bool InDifferentWidgetsOf(string[][] groups, LaidOutWidget a, LaidOutWidget b)
 			{
-				return Alternates.Any(group =>
+				return groups.Any(group =>
 				{
 					var ofA = group.FirstOrDefault(id => a.SelfAndAncestors().Any(w => w.Id == id));
 					var ofB = group.FirstOrDefault(id => b.SelfAndAncestors().Any(w => w.Id == id));
@@ -63,28 +71,6 @@ namespace OpenRA.Mods.YR.Tests
 			public override string ToString()
 			{
 				return File;
-			}
-		}
-
-		/// <summary>A device's screen or a window, with the safe area that the layout counts from.</summary>
-		public sealed class Screen
-		{
-			readonly string name;
-			public readonly WindowLayout Layout;
-
-			public Screen(string name, int width, int height, int left = 0, int right = 0, int bottom = 0, bool touchLayout = true)
-			{
-				this.name = name;
-				Layout = new WindowLayout(new Size(width, height), Rectangle.FromLTRB(left, 0, width - right, height - bottom), touchLayout);
-			}
-
-			public int Width => Layout.SafeArea.Width;
-
-			public int Height => Layout.SafeArea.Height;
-
-			public override string ToString()
-			{
-				return name;
 			}
 		}
 
@@ -114,10 +100,15 @@ namespace OpenRA.Mods.YR.Tests
 			new("map-chooser.yaml", "Background@MAPCHOOSER_PANEL", "BUTTON_CANCEL",
 				bar: new[] { "SYSTEM_MAPS_TAB_BUTTON", "REMOTE_MAPS_TAB_BUTTON", "USER_MAPS_TAB_BUTTON" },
 				foot: new[] { "RANDOMMAP_BUTTON", "DELETE_MAP_BUTTON", "DELETE_ALL_MAPS_BUTTON", "BUTTON_OK" },
-				alternates: new[] { new[] { "SYSTEM_MAPS_TAB_BUTTON", "REMOTE_MAPS_TAB_BUTTON" } }),
+				alternates: new[]
+				{
+					new[] { "SYSTEM_MAPS_TAB_BUTTON", "REMOTE_MAPS_TAB_BUTTON" },
+					new[] { "SYSTEM_MAPS_TAB", "REMOTE_MAPS_TAB", "USER_MAPS_TAB" }
+				}),
 			new("gamesave-browser.yaml", "Background@GAMESAVE_BROWSER_PANEL", "CANCEL_BUTTON",
 				foot: new[] { "DELETE_ALL_BUTTON", "DELETE_BUTTON", "RENAME_BUTTON", "LOAD_BUTTON", "SAVE_BUTTON" },
-				alternates: new[] { new[] { "LOAD_BUTTON", "SAVE_BUTTON" } }),
+				alternates: new[] { new[] { "LOAD_BUTTON", "SAVE_BUTTON" } },
+				apart: new[] { new[] { "GAME_LIST", "SAVE_WIDGETS" } }),
 			new("missionbrowser.yaml", "Background@MISSIONBROWSER_PANEL", "BACK_BUTTON",
 				foot: new[]
 				{
@@ -127,37 +118,28 @@ namespace OpenRA.Mods.YR.Tests
 				alternates: new[]
 				{
 					new[] { "START_BRIEFING_VIDEO_BUTTON", "STOP_BRIEFING_VIDEO_BUTTON" },
-					new[] { "START_INFO_VIDEO_BUTTON", "STOP_INFO_VIDEO_BUTTON" }
+					new[] { "START_INFO_VIDEO_BUTTON", "STOP_INFO_VIDEO_BUTTON" },
+					new[] { "MISSION_DESCRIPTION_PANEL", "MISSION_OPTIONS" },
+					new[] { "MISSION_TABS", "MISSION_MINIFIED_OPTIONS" },
+					new[] { "MISSION_MINIFIED_OPTIONS", "MISSION_OPTIONS" }
 				}),
 			new("replaybrowser.yaml", "Background@REPLAYBROWSER_PANEL", "CANCEL_BUTTON",
-				bar: new[] { "FILTERS_BUTTON" }, foot: new[] { "WATCH_BUTTON" }),
+				bar: new[] { "FILTERS_BUTTON" },
+				foot: new[]
+				{
+					"FILTER_AND_MANAGE_CONTAINER/MANAGEMENT/MNG_RENSEL_BUTTON", "FILTER_AND_MANAGE_CONTAINER/MANAGEMENT/MNG_DELSEL_BUTTON",
+					"FILTER_AND_MANAGE_CONTAINER/MANAGEMENT/MNG_DELALL_BUTTON", "WATCH_BUTTON"
+				}),
 			new("multiplayer-browser.yaml", "Background@MULTIPLAYER_PANEL", "BACK_BUTTON",
 				bar: new[] { "DIRECTCONNECT_BUTTON", "CREATE_BUTTON" },
 				foot: new[] { "FILTERS_DROPDOWNBUTTON", "RELOAD_BUTTON", "SELECTED_SERVER/JOIN_BUTTON" }),
-			new("musicplayer.yaml", "Background@MUSIC_PANEL", "BACK_BUTTON"),
-			new("credits.yaml", "Background@CREDITS_PANEL", "BACK_BUTTON"),
+			new("musicplayer.yaml", "Background@MUSIC_PANEL", "BACK_BUTTON", alternates: new[] { new[] { "BUTTON_PLAY", "BUTTON_PAUSE" } }),
+			new("credits.yaml", "Background@CREDITS_PANEL", "BACK_BUTTON", apart: new[] { new[] { "TAB_CONTAINER", "CREDITS_DISPLAY" } }),
 		};
 
-		// The iPhones' safe areas are cut at both sides and at the foot, the closed iPhone Duo's at its camera's side and
-		// at its foot (docs/design/adaptive-ui.md). A Mac's window that a large UI scale makes compact, and one that it
-		// makes narrow as well, have no insets.
-		static readonly Screen[] CompactScreens =
-		{
-			new("iPhone 17 Pro Max", 956, 440, left: 62, right: 62, bottom: 21),
-			new("iPhone 18 Pro", 874, 402, left: 62, right: 62, bottom: 21),
-			new("closed iPhone Duo", 678, 466, left: 84, bottom: 33),
-			new("compact Mac window", 1024, 576, touchLayout: false),
-			new("narrow compact Mac window", 699, 599, touchLayout: false),
-		};
+		static readonly Screen[] CompactScreens = Screens.Compact;
 
-		static readonly Screen[] RegularScreens =
-		{
-			new("iPad Pro 11-inch", 1210, 834, bottom: 20),
-			new("open iPhone Duo", 951, 669, bottom: 21),
-			new("Mac window", 1280, 800, touchLayout: false),
-			new("Mac window at the classes' border", 700, 600, touchLayout: false),
-			new("narrow Mac window", 650, 800, touchLayout: false),
-		};
+		static readonly Screen[] RegularScreens = Screens.Regular;
 
 		static IEnumerable<TestCaseData> SheetsOn(IEnumerable<Screen> screens)
 		{
@@ -362,6 +344,49 @@ namespace OpenRA.Mods.YR.Tests
 			Assert.That(name.Bottom, Is.LessThanOrEqualTo(save.Top), "the name's foot");
 		}
 
+		// What a finger uses: PLAN's M13 asks each to be a touch target on an iPhone.
+		static readonly string[] ControlTypes =
+		{
+			"Button", "SheetBarButton", "DropDownButton", "Checkbox", "TouchCheckbox", "ExponentialSlider", "TouchSlider", "TextField"
+		};
+
+		[TestCaseSource(nameof(SheetsOnCompactScreens))]
+		public void EveryControlItShowsIsATouchTarget(Sheet sheet, Screen screen)
+		{
+			var small = Lay(sheet, screen).Descendants()
+				.Where(w => ControlTypes.Contains(w.Type) && StandsOnACompactScreen(w) && w.ScreenBounds.Height < TouchTarget)
+				.Select(w => $"{w.IdPath}, {w.ScreenBounds.Height} high");
+
+			Assert.That(small, Is.Empty);
+		}
+
+		// The ids of what a compact screen folds behind a button (FlyoutLogic), which stands over the rest while it's open.
+		static string[] FoldedOnACompactScreen(LaidOutWidget panel)
+		{
+			return panel.HasLogic("FlyoutLogic") && panel.LogicArgument("CompactOnly") == "True"
+				? panel.LogicArgument("Items").Split(',', StringSplitOptions.TrimEntries)
+				: Array.Empty<string>();
+		}
+
+		// A finger finds each control apart from the others and from the lists, whose drags scroll them.
+		[TestCaseSource(nameof(SheetsOnCompactScreens))]
+		public void NoControlItShowsOverlapsAnotherOrAList(Sheet sheet, Screen screen)
+		{
+			var panel = Lay(sheet, screen);
+			var folded = FoldedOnACompactScreen(panel);
+			bool IsFolded(LaidOutWidget w) => w.SelfAndAncestors().Any(a => folded.Contains(a.Id));
+
+			var shown = panel.Descendants()
+				.Where(w => (ControlTypes.Contains(w.Type) || w.Type == "ScrollPanel") && StandsOnACompactScreen(w))
+				.ToList();
+			var overlaps = shown.SelectMany((a, i) => shown.Skip(i + 1)
+				.Where(b => a.ScreenBounds.IntersectsWith(b.ScreenBounds) && IsFolded(a) == IsFolded(b)
+					&& !sheet.AreAlternates(a, b) && !sheet.AreMovedApart(a, b))
+				.Select(b => $"{a.IdPath} at {a.ScreenBounds} and {b.IdPath} at {b.ScreenBounds}"));
+
+			Assert.That(overlaps, Is.Empty);
+		}
+
 		[TestCaseSource(nameof(CompactScreens))]
 		public void OnACompactScreenTheNameOfASaveIsATouchTarget(Screen screen)
 		{
@@ -382,7 +407,7 @@ namespace OpenRA.Mods.YR.Tests
 		[TestCaseSource(nameof(CompactScreens))]
 		public void OnACompactScreenTheReplaysFiltersOpenBelowTheBar(Screen screen)
 		{
-			var card = Lay(SheetOf("replaybrowser.yaml"), screen).Get("FILTER_AND_MANAGE_CONTAINER/FILTERS_CARD");
+			var card = Lay(SheetOf("replaybrowser.yaml"), screen).Get("FILTER_AND_MANAGE_CONTAINER/FILTERS/FILTERS_CARD");
 
 			Assert.That(card.HasLogic("ShowOnCompactScreenLogic"), "the filters' card, which only a compact screen shows");
 			Assert.That(card.ScreenBounds.Top, Is.GreaterThanOrEqualTo(Margin + TouchTarget));
@@ -392,9 +417,9 @@ namespace OpenRA.Mods.YR.Tests
 		public void OnACompactScreenTheReplaysFiltersCardHoldsThemAboveTheFoot(Screen screen)
 		{
 			var panel = Lay(SheetOf("replaybrowser.yaml"), screen);
-			var group = panel.Get("FILTER_AND_MANAGE_CONTAINER");
-			var card = group.Get("FILTERS_CARD").ScreenBounds;
-			var outside = group.Descendants()
+			var filters = panel.Get("FILTER_AND_MANAGE_CONTAINER/FILTERS");
+			var card = filters.Get("FILTERS_CARD").ScreenBounds;
+			var outside = filters.Descendants()
 				.Where(w => w.Id != "FILTERS_CARD" && !InvisibleTypes.Contains(w.Type) && !Inside(w.ScreenBounds, card))
 				.Select(w => w.ToString());
 

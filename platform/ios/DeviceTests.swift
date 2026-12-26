@@ -83,9 +83,11 @@ final class TouchTests: GameTestCase {
 		wait(10)
 		keepScreen(named: "box")
 
-		// strip and deselect: a hold on the strip's first button makes the tanks its group; a two-finger tap, at
-		// the centre of the game's area, deselects them, so the tap on open ground that follows sends nothing; a tap
-		// on the button selects the group again, and a tap on open ground sends it.
+		// strip and deselect: a hold on the first group's button makes the tanks its group; a two-finger tap, at the
+		// centre of the game's area, deselects them, so the tap on open ground that follows sends nothing; a tap on the
+		// button selects the group again, and a tap on open ground sends it. A closed iPhone Duo's group buttons are on
+		// the pad, which its Groups button opens and a pick folds again (D-300).
+		openGroups()
 		firstGroup.press(forDuration: 1)
 		wait(1)
 		game.gameElement.twoFingerTap()
@@ -93,6 +95,7 @@ final class TouchTests: GameTestCase {
 		screen.map(60, 30).tap()
 		// Long enough for a tank that the two-finger tap left selected to reach the ground tapped.
 		wait(10)
+		openGroups()
 		firstGroup.tap()
 		wait(1)
 		screen.map(120, -90).tap()
@@ -115,7 +118,8 @@ final class TouchTests: GameTestCase {
 		wait(10)
 		keepScreen(named: "ring-attack-move")
 
-		// fold-hold: a hold on the strip's fold button leaves the group selected, so a tap on open ground sends it.
+		// fold-hold: a hold on the strip's fold button, or on a closed iPhone Duo's Groups button, leaves the group
+		// selected, so a tap on open ground sends it.
 		foldButton.press(forDuration: 1)
 		wait(1)
 		screen.map(-60, 30).tap()
@@ -157,19 +161,41 @@ final class TouchTests: GameTestCase {
 		keepScreen(named: "pinched")
 	}
 
-	/// The strip's button of group 1 (mods/yr/chrome/touch.yaml): on an iPhone with buttons of 44 points, right of the
-	/// fold button's 44.
+	/// Group 1's button (mods/yr/chrome/touch.yaml): in the strip, on an iPhone with buttons of 44 points right of the
+	/// fold button's 44; on a closed iPhone Duo at the top left of the pad, which stands 6 points below the Groups button,
+	/// its keys 44 points square and 8 points in.
 	private var firstGroup: XCUICoordinate {
-		screen.isCompact
+		if screen.isNarrow {
+			return screen.point(screen.strip.x + 8 + 22, screen.strip.y + 44 + 6 + 8 + 22)
+		}
+
+		return screen.isCompact
 			? screen.point(screen.strip.x + 48 + 22, screen.strip.y + 22)
 			: screen.point(screen.strip.x + 28 + 19, screen.strip.y + 18)
 	}
 
-	/// The strip's fold button, left of its group buttons.
+	/// The strip's fold button, left of its group buttons, or on a closed iPhone Duo the Groups button: a hold on either
+	/// goes to the holder behind it rather than to the map.
 	private var foldButton: XCUICoordinate {
-		screen.isCompact
+		if screen.isNarrow {
+			return groupsButton
+		}
+
+		return screen.isCompact
 			? screen.point(screen.strip.x + 22, screen.strip.y + 22)
 			: screen.point(screen.strip.x + 12, screen.strip.y + 18)
+	}
+
+	/// A closed iPhone Duo's Groups button, 148 by 44 points where the strip stands elsewhere.
+	private var groupsButton: XCUICoordinate {
+		screen.point(screen.strip.x + 74, screen.strip.y + 22)
+	}
+
+	/// Opens a closed iPhone Duo's pad of groups with its Groups button; the strip elsewhere is always open.
+	private func openGroups() {
+		guard screen.isNarrow else { return }
+		groupsButton.tap()
+		wait(1)
 	}
 
 	/// The centre of the minimap, in the top left corner (mods/yr/chrome/ingame-touch-hud.yaml).
@@ -245,6 +271,12 @@ class LobbyTestCase: GameTestCase {
 		lobby(20 + x, (area.isCompactGameArea ? 84 : 67) + y)
 	}
 
+	/// The height of a row of the lobby's players and of a dropdown's list, and of the controls in it: a touch
+	/// target's on an iPhone (mods/yr/chrome/lobby-players.yaml, dropdowns.yaml).
+	var rowHeight: CGFloat {
+		area.isCompactGameArea ? 44 : 25
+	}
+
 	/// The point at an offset in points from the top left corner of the game's area.
 	func screen(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
 		gameScreen.point(x, y)
@@ -263,10 +295,10 @@ final class KeyboardTests: LobbyTestCase {
 		try openLobby()
 		XCTAssertFalse(keyboardShows(), "the keyboard came up with the lobby, untapped")
 
-		// The local player's name, in the first row of the players' list: its field is 165 by 25 points, 15 into a row
-		// that stands 5 into the list (common's lobby-players.yaml). The keyboard leaves it in sight, as it comes up
-		// from the bottom of the screen.
-		let nameField = players(5 + 15 + 82, 5 + 12)
+		// The local player's name, in the first row of the players' list: its field is 165 points wide and as high as
+		// the row, 15 into a row that stands 5 into the list (lobby-players.yaml). The keyboard leaves it in sight, as
+		// it comes up from the bottom of the screen.
+		let nameField = players(5 + 15 + 82, 5 + rowHeight / 2)
 		nameField.tap()
 		XCTAssertTrue(keyboardShows(), "a tap on the name field raised no keyboard")
 		keepScreen(named: "keyboard")
@@ -322,28 +354,29 @@ final class ListTests: LobbyTestCase {
 	func testFingerDragsAList() throws {
 		try openLobby()
 
-		// The local player's row is the first of the players' list; its faction dropdown is 140 by 25 points. Its list
-		// hangs below it, as wide, with its scroll bar at its right (common's lobby-players.yaml).
+		// The local player's row is the first of the players' list; its faction dropdown is 140 points wide and as high
+		// as the row. Its list hangs below it, as wide, with its scroll bar at its right (lobby-players.yaml).
 		let dropdownX: CGFloat = 5 + 270
-		let listTop: CGFloat = 5 + 25
-		players(dropdownX + 70, listTop - 12).tap()
+		let listTop = 5 + rowHeight
+		players(dropdownX + 70, listTop - rowHeight / 2).tap()
 		wait(2)
 		keepScreen(named: "list")
 
-		// Two drags of 200 points take the list to its end, from wherever it began: the lobby opens it at the faction
-		// chosen last. Each ends within the lobby, on an iPhone over its tabs.
+		// Three drags of 200 points take the list to its end, from wherever it began: the lobby opens it at the faction
+		// chosen last, and on an iPhone, whose rows are 44 points high, the list scrolls 474. Each ends within the
+		// lobby, on an iPhone over its tabs.
 		let dragStart = players(dropdownX + 50, listTop + 140)
 		let dragEnd = players(dropdownX + 50, listTop - 60)
-		for _ in 0..<2 {
+		for _ in 0..<3 {
 			dragStart.press(forDuration: 0.1, thenDragTo: dragEnd)
 			wait(1)
 		}
 		wait(1)
 		keepScreen(named: "list-dragged")
 
-		// The middle of the last row, 25 points high, which ends 2 points above the bottom of the list's 154: the
-		// scroll panel's spacing at its top and bottom.
-		players(dropdownX + 50, listTop + 154 - 2 - 12).tap()
+		// The middle of the last row, which ends 2 points above the bottom of the list's 154: the scroll panel's
+		// spacing at its top and bottom.
+		players(dropdownX + 50, listTop + 154 - 2 - rowHeight / 2).tap()
 		wait(2)
 		keepScreen(named: "list-chosen")
 		XCTAssertEqual(game.state, .runningForeground, "the game stopped")
@@ -602,7 +635,7 @@ struct GameScreen {
 	}
 
 	/// Whether the screen is a closed iPhone Duo's too: compact, and under 700 points wide.
-	private var isNarrow: Bool {
+	var isNarrow: Bool {
 		isCompact && area.width < 700
 	}
 
@@ -617,13 +650,14 @@ struct GameScreen {
 			x: margin, y: margin, width: isNarrow ? 124 : isCompact ? 148 : 240, height: isNarrow ? 86 : isCompact ? 108 : 170)
 	}
 
-	/// The control groups' strip's top left corner: right of the minimap at the top, or on a closed iPhone Duo below
-	/// the credits.
+	/// The control groups' strip's top left corner, right of the minimap at the top. A closed iPhone Duo shows its
+	/// Groups button there instead, as high as an iPhone's strip, which opens the groups in a pad below it (D-300).
 	var strip: CGPoint {
-		isNarrow ? CGPoint(x: 12, y: 160) : isCompact ? CGPoint(x: 164, y: 10) : CGPoint(x: 264, y: 16)
+		isNarrow ? CGPoint(x: 144, y: 12) : isCompact ? CGPoint(x: 164, y: 10) : CGPoint(x: 264, y: 16)
 	}
 
-	/// The strip's bottom, from the app's top, with a few points to spare: the world below it is clear.
+	/// The strip's bottom, or the Groups button's, from the app's top, with a few points to spare: the world below
+	/// it is clear.
 	var stripBottom: CGFloat {
 		area.minY + strip.y + (isCompact ? 44 : 36) + 6
 	}
