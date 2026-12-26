@@ -16,6 +16,9 @@ caairp:
 	ParatroopersPower@Yuri:
 		EndChargeSpeechNotification: YuriParatroopersReady
 		SelectTargetSpeechNotification: SelectTarget
+	ParatroopersPower@China:
+		EndChargeSpeechNotification: ParatroopersReady
+		SelectTargetSpeechNotification: SelectTarget
 
 gacsph:
 	ChronoshiftPower@chronoshift:

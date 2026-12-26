@@ -136,6 +136,19 @@ def test_each_sides_paradrop_reads_its_own_list(
     assert actors["tdrop"][trait]["DropItems"] == "tscout, tscout, tscout"
 
 
+def test_chinas_paradrop_drops_the_twins_of_the_soviet_drop(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Each type of the Soviet list stands for its China twin, as often as its count says; a type without a
+    twin is left out and reported (docs/design/china-side.md)."""
+    monkeypatch.setitem(ACTORS, "cntsoldier", _node(Buildable=_node()))
+    monkeypatch.setitem(
+        ACTORS, "tdrop", _node(**{"ParatroopersPower@China": _node(DropItems=_node("someone"))})
+    )
+    lists = "SovParaDropInf=TSOLDIER,TSCOUT\nSovParaDropNum=2,1\n"
+    actors, summary = _import(RULES.replace("AllyParaDropInf=TSOLDIER,TSCOUT\nAllyParaDropNum=2,1\n", lists))
+    assert actors["tdrop"]["ParatroopersPower@China"]["DropItems"] == "cntsoldier, cntsoldier"
+    assert "[General] SovParaDropInf: TSCOUT left out of ParatroopersPower@China, no cntscout" in summary.kept
+
+
 def test_an_empty_entry_moves_no_count_to_another_type() -> None:
     rules = RULES.replace("TSOLDIER,TSCOUT", "TSOLDIER,,TSCOUT").replace("Num=2,1", "Num=2,,1,")
     assert _import(rules)[0]["tdrop"]["ParatroopersPower@Allies"]["DropItems"] == "tsoldier, tsoldier, tscout"

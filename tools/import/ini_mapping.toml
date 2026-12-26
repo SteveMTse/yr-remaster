@@ -468,14 +468,14 @@ traits = ["ExternalCondition@CHARGED"]
 default = false
 
 # Who comes out of a building: each side's soldier, its engineer, and the technician (D-155). A mission's map
-# may name another for each.
+# may name another for each. China's crew is the Soviet side's twin and follows it (docs/design/china-side.md).
 [[crew]]
 ini = "AlliedCrew"
 actors = ["e1"]
 
 [[crew]]
 ini = "SovietCrew"
-actors = ["e2"]
+actors = ["e2", "cne2"]
 
 [[crew]]
 ini = "ThirdCrew"
@@ -483,7 +483,7 @@ actors = ["init"]
 
 [[crew]]
 ini = "Engineer"
-actors = ["engineer", "sengineer", "yengineer"]
+actors = ["engineer", "sengineer", "yengineer", "cnsengineer"]
 
 [[crew]]
 ini = "Technician"
@@ -508,6 +508,14 @@ conversion = "integer"
 ini = "ThirdSurvivorDivisor"
 actor = "Player"
 trait = "SideCrew@yuri"
+field = "SurvivorDivisor"
+conversion = "integer"
+
+# China's crew is the Soviet side's twin, counted by the Soviet divisor (docs/design/china-side.md).
+[[general]]
+ini = "SovietSurvivorDivisor"
+actor = "Player"
+trait = "SideCrew@china"
 field = "SurvivorDivisor"
 conversion = "integer"
 
@@ -1621,6 +1629,7 @@ field = "Interval"
 conversion = "frames"
 
 # Whom each side's paradrop drops: the American radar's own power, and the tech airport's for each side.
+# A row's twin_prefix names, for each type, the twin of our actor for it.
 [[general_types]]
 keys = ["AmerParaDropInf"]
 counts = "AmerParaDropNum"
@@ -1644,6 +1653,14 @@ keys = ["YuriParaDropInf"]
 counts = "YuriParaDropNum"
 trait = "ParatroopersPower@Yuri"
 field = "DropItems"
+
+# China's drop is the Soviet one in China's twins (docs/design/china-side.md).
+[[general_types]]
+keys = ["SovParaDropInf"]
+counts = "SovParaDropNum"
+trait = "ParatroopersPower@China"
+field = "DropItems"
+twin_prefix = "cn"
 
 # How fast each kind of movement crosses each kind of land (D-145). FLAMEGUY has no row: it is upstream's, for a burning
 # man, whom the original only draws.

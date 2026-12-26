@@ -23,8 +23,13 @@ from test_rules_from_ini import MAPPING, _import_with, _node
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 COMMITTED = (ROOT / "tools" / "import" / "ini_mapping.toml").read_text(encoding="utf-8")
 
-SIDES = {"SideCrew@allies": "e1", "SideCrew@soviets": "e2", "SideCrew@yuri": "init"}
-ENGINEERS = {"SideCrew@allies": "engineer", "SideCrew@soviets": "sengineer", "SideCrew@yuri": "yengineer"}
+SIDES = {"SideCrew@allies": "e1", "SideCrew@soviets": "e2", "SideCrew@yuri": "init", "SideCrew@china": "cne2"}
+ENGINEERS = {
+    "SideCrew@allies": "engineer",
+    "SideCrew@soviets": "sengineer",
+    "SideCrew@yuri": "yengineer",
+    "SideCrew@china": "cnsengineer",
+}
 
 GENERAL = "[General]\nAlliedCrew=TDIVER\nEngineer=YENGINEER\n"
 RULES = f"""{GENERAL}
@@ -119,9 +124,9 @@ def test_the_committed_flags_give_nothing_to_a_building_that_leaves_them_out(fla
 def test_the_committed_crews_stand_for_every_side_of_ours() -> None:
     assert {row.ini: row.actors for row in MAPPING.crew_rows} == {
         "AlliedCrew": ("e1",),
-        "SovietCrew": ("e2",),
+        "SovietCrew": ("e2", "cne2"),
         "ThirdCrew": ("init",),
-        "Engineer": ("engineer", "sengineer", "yengineer"),
+        "Engineer": ("engineer", "sengineer", "yengineer", "cnsengineer"),
         "Technician": ("ctech",),
     }
 
@@ -214,16 +219,17 @@ def test_a_crew_of_ours_leaves_the_player_as_it_is() -> None:
 
 
 @pytest.mark.parametrize(
-    ("key", "side"),
+    ("key", "sides"),
     [
-        ("AlliedSurvivorDivisor", "SideCrew@allies"),
-        ("SovietSurvivorDivisor", "SideCrew@soviets"),
-        ("ThirdSurvivorDivisor", "SideCrew@yuri"),
+        ("AlliedSurvivorDivisor", ["SideCrew@allies"]),
+        ("SovietSurvivorDivisor", ["SideCrew@soviets", "SideCrew@china"]),
+        ("ThirdSurvivorDivisor", ["SideCrew@yuri"]),
     ],
 )
-def test_each_side_counts_its_crew_by_its_own_divisor(key: str, side: str) -> None:
+def test_each_side_counts_its_crew_by_its_own_divisor(key: str, sides: list[str]) -> None:
+    """China's crew, the Soviet side's twin, is counted by the Soviet divisor (docs/design/china-side.md)."""
     player = _imported(RULES.replace(GENERAL, f"[General]\n{key}=321\n"))[0]["Player"]
-    assert player == {side: {"SurvivorDivisor": "321"}}
+    assert player == {side: {"SurvivorDivisor": "321"} for side in sides}
 
 
 def test_a_building_counts_its_crew_from_the_refund_that_selling_it_pays() -> None:
@@ -316,7 +322,10 @@ def test_a_map_counts_a_sides_crew_by_a_divisor_of_its_own() -> None:
     own = _changed_by_a_map("[General]\nSovietSurvivorDivisor=321\n")
     assert own.left_out == []
     divisor = {"SurvivorDivisor": {"value": "321"}}
-    assert _tree_of(own.actors["Player"]) == {"SideCrew@soviets": {"nodes": divisor}}
+    assert _tree_of(own.actors["Player"]) == {
+        "SideCrew@soviets": {"nodes": divisor},
+        "SideCrew@china": {"nodes": divisor},
+    }
 
 
 def test_a_map_that_goes_back_to_our_soldiers_goes_back_to_our_crew() -> None:
