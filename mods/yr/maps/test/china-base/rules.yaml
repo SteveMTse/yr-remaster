@@ -3,3 +3,8 @@ World:
 		Scripts: yr|scripts/test-map.lua, china-base.lua
 	MissionData:
 		Briefing: Regression test for the China side's country, MCV and build list. Runs by itself and writes its results to lua.log.
+	# A drawn run's picture of China's base, its twins in Soviet art and the player's colour, once the cases have
+	# passed, which take seconds.
+	InterfaceSteps:
+		StartTick: 25
+		Steps: wait 20000, picture china-base

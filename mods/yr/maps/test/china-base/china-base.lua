@@ -20,7 +20,9 @@
                   conscript, which ask for those buildings alone, but not China's dog or engineer, which ask for the
                   China country, nor China's power plant, which asks for China's yard.
    The cases run one after another, and a failed case ends the run; every case without a verdict then fails as not
-   run. The camera looks at each case's place, so a run can also be watched.
+   run. The camera looks at each case's place, so a run can also be watched, and comes back to China's base at the
+   end, where the map's rules take the picture china-base, which a drawn run keeps:
+     picture      the game went on past the picture's time.
 ]]
 
 Tester = Player.GetPlayer("Tester")
@@ -65,6 +67,10 @@ Twins = {
 NotBuilt = { cncnst = true }
 
 SettleDelay = DateTime.Seconds(1)
+
+-- The rules' steps take the picture twenty seconds in; saving it takes up to twenty more in the Mac's own window.
+PictureDone = DateTime.Seconds(30)
+PictureTimeout = DateTime.Seconds(50)
 TransformTimeout = DateTime.Seconds(30)
 GrantTimeout = DateTime.Seconds(10)
 
@@ -236,8 +242,15 @@ local function RunCaptured(onDone)
 	end)
 end
 
+local function RunPicture()
+	TestMap.Look(YardCell)
+	TestMap.WaitFor("picture", function() return DateTime.GameTime > PictureDone end, PictureTimeout, function()
+		TestMap.Report("picture", true, "the game went on past the picture's time")
+	end, "the game didn't go on past the picture's time")
+end
+
 WorldLoaded = function()
-	TestMap.Start("china-base", { "country", "deploy", "yard-offers", "whole-list", "captured" })
+	TestMap.Start("china-base", { "country", "deploy", "yard-offers", "whole-list", "captured", "picture" })
 
 	Tester.Cash = StartingCash
 	Rival.Cash = StartingCash
@@ -249,7 +262,8 @@ WorldLoaded = function()
 			RunDeploy,
 			RunYardOffers,
 			RunWholeList,
-			RunCaptured
+			RunCaptured,
+			RunPicture
 		})
 	end)
 end
