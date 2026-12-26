@@ -137,7 +137,7 @@ apoc:
 		PauseOnCondition: chronodisable
 
 atesla:
-	AttackTesla:
+	AttackPrismTower:
 		PauseOnCondition: lowpower || chronodisable
 
 bfrt:

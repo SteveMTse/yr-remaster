@@ -233,6 +233,7 @@ ChromeLayout:
 	yr|chrome/mainmenu-prerelease-notification.yaml
 	yr|chrome/ingame-infoobjectives.yaml
 	yr|chrome/ingame-infostats.yaml
+	yr|chrome/ingame-score.yaml
 	yr|chrome/musicplayer.yaml
 	common|chrome/tooltips.yaml
 	yr|chrome/ingame.yaml

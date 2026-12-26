@@ -46,11 +46,19 @@ OUR_OWN = {
     "GrinderBotModule",
     "CaptureManagerBotModule@test",
 }
-# The one value the mod puts in the place of upstream's: the name of upstream's bot, now one of three.
-RENAMED = ("ModularBot@testai", "Name")
+# The values the mod puts in the place of upstream's: the name of upstream's bot, now one of three, and the
+# numbers by which its squads gather waves and defend its base (D-421).
+REPLACED = {
+    ("ModularBot@testai", "Name"),
+    ("SquadManagerBotModule@test", "SquadSize"),
+    ("SquadManagerBotModule@test", "MinimumAttackForceDelay"),
+    ("SquadManagerBotModule@test", "RushInterval"),
+    ("SquadManagerBotModule@test", "ProtectUnitScanRadius"),
+}
 ALL_OURS = _modules("mods/yr/rules/ai.yaml")
 OUR_LISTS = _lists({key: module for key, module in ALL_OURS.items() if key not in OUR_OWN})
-del OUR_LISTS[RENAMED]
+for replaced in REPLACED:
+    del OUR_LISTS[replaced]
 
 
 def test_the_mods_own_modules_are_those_upstream_lacks() -> None:
@@ -75,3 +83,10 @@ def test_no_list_names_a_type_twice(module: str, field: str) -> None:
     """No list names a type twice."""
     names = OUR_LISTS[(module, field)]
     assert len(names) == len(set(names))
+
+
+@pytest.mark.parametrize(("module", "field"), sorted(REPLACED - {("ModularBot@testai", "Name")}))
+def test_a_replaced_squad_setting_is_one_number(module: str, field: str) -> None:
+    """A squad setting the mod replaces is a single number, not a list that should have kept upstream's."""
+    (value,) = _lists(ALL_OURS)[(module, field)]
+    assert value.isdigit()

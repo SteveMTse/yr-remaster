@@ -1,0 +1,122 @@
+# The score table that the game info window shows once a game is over, in place of its own lists (GameScoreLogic,
+# D-418): the game's length, then a row for each side with what it destroyed and lost of units and buildings and the
+# credits it earned. Its columns share the width that the name leaves, so they fit the compact window too.
+Container@GAME_SCORE:
+	Width: PARENT_WIDTH
+	Height: PARENT_HEIGHT
+	Children:
+		Label@TIME:
+			X: 10
+			Width: PARENT_WIDTH - 20
+			Height: 25
+			Font: Bold
+		Container@SCORE_HEADERS:
+			X: 2
+			Y: 25
+			Width: PARENT_WIDTH - 26
+			Height: 40
+			Children:
+				Label@UNITS:
+					X: PARENT_WIDTH * 28 / 100
+					Width: PARENT_WIDTH * 72 / 100 * 2 / 5
+					Height: 20
+					Align: Center
+					Font: Bold
+					Text: label-game-score-units
+				Label@BUILDINGS:
+					X: PARENT_WIDTH * 28 / 100 + PARENT_WIDTH * 72 / 100 * 2 / 5
+					Width: PARENT_WIDTH * 72 / 100 * 2 / 5
+					Height: 20
+					Align: Center
+					Font: Bold
+					Text: label-game-score-buildings
+				Label@CREDITS:
+					X: PARENT_WIDTH * 28 / 100 + PARENT_WIDTH * 72 / 100 * 4 / 5
+					Width: PARENT_WIDTH * 72 / 100 / 5
+					Height: 20
+					Align: Center
+					Font: Bold
+					Text: label-game-score-credits
+				Label@NAME:
+					X: 8
+					Y: 20
+					Width: PARENT_WIDTH * 28 / 100 - 8
+					Height: 20
+					Font: Bold
+					Text: label-stats-player
+				Label@UNITS_KILLED:
+					X: PARENT_WIDTH * 28 / 100
+					Y: 20
+					Width: PARENT_WIDTH * 72 / 100 / 5
+					Height: 20
+					Align: Center
+					Text: label-game-score-destroyed
+				Label@UNITS_LOST:
+					X: PARENT_WIDTH * 28 / 100 + PARENT_WIDTH * 72 / 100 / 5
+					Y: 20
+					Width: PARENT_WIDTH * 72 / 100 / 5
+					Height: 20
+					Align: Center
+					Text: label-game-score-lost
+				Label@BUILDINGS_KILLED:
+					X: PARENT_WIDTH * 28 / 100 + PARENT_WIDTH * 72 / 100 * 2 / 5
+					Y: 20
+					Width: PARENT_WIDTH * 72 / 100 / 5
+					Height: 20
+					Align: Center
+					Text: label-game-score-destroyed
+				Label@BUILDINGS_LOST:
+					X: PARENT_WIDTH * 28 / 100 + PARENT_WIDTH * 72 / 100 * 3 / 5
+					Y: 20
+					Width: PARENT_WIDTH * 72 / 100 / 5
+					Height: 20
+					Align: Center
+					Text: label-game-score-lost
+				Label@EARNED:
+					X: PARENT_WIDTH * 28 / 100 + PARENT_WIDTH * 72 / 100 * 4 / 5
+					Y: 20
+					Width: PARENT_WIDTH * 72 / 100 / 5
+					Height: 20
+					Align: Center
+					Text: label-game-score-earned
+		ScrollPanel@SCORE_LIST:
+			Y: 70
+			Width: PARENT_WIDTH
+			Height: PARENT_HEIGHT - 70
+			ItemSpacing: 5
+			Children:
+				Container@SCORE_TEMPLATE:
+					X: 2
+					Width: PARENT_WIDTH - 26
+					Height: 25
+					Children:
+						Label@NAME:
+							X: 8
+							Width: PARENT_WIDTH * 28 / 100 - 8
+							Height: 25
+							Shadow: True
+						Label@UNITS_KILLED:
+							X: PARENT_WIDTH * 28 / 100
+							Width: PARENT_WIDTH * 72 / 100 / 5
+							Height: 25
+							Align: Center
+						Label@UNITS_LOST:
+							X: PARENT_WIDTH * 28 / 100 + PARENT_WIDTH * 72 / 100 / 5
+							Width: PARENT_WIDTH * 72 / 100 / 5
+							Height: 25
+							Align: Center
+						Label@BUILDINGS_KILLED:
+							X: PARENT_WIDTH * 28 / 100 + PARENT_WIDTH * 72 / 100 * 2 / 5
+							Width: PARENT_WIDTH * 72 / 100 / 5
+							Height: 25
+							Align: Center
+						Label@BUILDINGS_LOST:
+							X: PARENT_WIDTH * 28 / 100 + PARENT_WIDTH * 72 / 100 * 3 / 5
+							Width: PARENT_WIDTH * 72 / 100 / 5
+							Height: 25
+							Align: Center
+						Label@EARNED:
+							X: PARENT_WIDTH * 28 / 100 + PARENT_WIDTH * 72 / 100 * 4 / 5
+							Width: PARENT_WIDTH * 72 / 100 / 5
+							Height: 25
+							Align: Center

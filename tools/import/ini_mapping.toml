@@ -1789,6 +1789,26 @@ trait = "ChangesHealth@ELITE"
 field = "Delay"
 conversion = "minutes"
 
+# M11j: prism towers' support (D-419): what each supporter adds to the shot, how many one shot takes on, and how long
+# a supporter can neither fire nor support again.
+[[general]]
+ini = "PrismSupportModifier"
+trait = "AttackPrismTower"
+field = "SupportModifier"
+conversion = "percent"
+
+[[general]]
+ini = "PrismSupportMax"
+trait = "AttackPrismTower"
+field = "MaxSupporters"
+conversion = "integer"
+
+[[general]]
+ini = "PrismSupportDelay"
+trait = "AttackPrismTower"
+field = "SupportDelay"
+conversion = "frames"
+
 [[actor]]
 ini = "Trainable"
 trait = "GainsExperienceMultiplier@trainable"

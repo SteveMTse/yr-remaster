@@ -4959,3 +4959,75 @@ than by the original's chance on each hit, the same on average; only force fire 
 where the original's walls-only rule would; a section falls alone unless the blasts of what dies on it bring the next
 down; broken ends, the falling explosions, a map's switch, the repair's sound and the units too tall to pass beneath
 are known gaps. Design: `docs/design/original-mechanics.md`.
+
+## D-416 — Checkpoints and a quick save; saving is tested end to end (2026-12-26, M11j)
+
+A playtester wanted to save more often. Saving and loading from the menus work as upstream's do, which a new test map
+now proves end to end (save, load, the replay's check, Resume, the game going on). On top, a single-player game saves
+itself every five minutes of game time at the default speed, keeping the newest ten checkpoints in the Load menu, and
+Command-S saves at once as a new save. Both are ours, after upstream's later AutoSave and quick-save key, because
+upstream's AutoSave isn't in our engine and keeps its settings in the engine's settings file. The timer is in game
+time and unsynced, since a save's orders never reach the simulation. Rejected: an engine patch backporting upstream's
+AutoSave with its settings page, and checkpoints at mission objectives, which the original doesn't have either.
+Consequences: no setting for the interval; quick saves pile up until the player deletes them in the Load menu.
+Design: `docs/design/original-mechanics.md`.
+
+## D-417 — The game menu's speed slider changes a single player's pace (2026-12-26, M11j)
+
+A playtester missed the original's speed slider during play. The game menu now shows one in a single-player game, its
+steps the mod's speeds. It changes only the pace: engine patch 0142 lets a world set a local timestep that the order
+manager ticks by, while the simulation keeps reckoning game time by the lobby's speed, so timers, saves and replays
+don't change. This revisits D-400's rejection: the patch is two lines, and the pace touches no simulated state, so no
+order is needed for a single player. Rejected: changing the speed itself, which every player's simulation and the
+saves share. Consequences: a loaded game opens at its lobby speed; multiplayer games keep no slider.
+Design: `docs/design/original-mechanics.md`.
+
+## D-418 — The game info window shows a score table once a game is over (2026-12-26, M11j)
+
+A playtester found no statistics after a game, where the original shows each side's score. Once a game is over, the
+info window's skirmish and mission panels show a table in place of their lists: the game's length, and for each side
+the units and buildings it destroyed and lost and the credits it earned. It is mod-side chrome and logic over the
+engine's statistics, with no engine patch. Rejected: opening the observers' statistics at the end, which needs a patch
+and shows only once the menu is closed. Consequences: a mission's objectives are no longer listed at its end (its status
+line still says whether it was accomplished); test maps gain two Lua helpers for what the screen shows, as the world
+pauses at a game's end. Design: `docs/design/original-mechanics.md`.
+
+## D-419 — Prism towers support each other, as the original's (2026-12-26, M11j)
+
+A playtester found that our prism towers never linked up. `AttackPrismTower`, a port of the engine's sealed
+`AttackTesla` with support added, replaces it on the tower: while a tower charges, its owner's idle towers in reach
+beam it support one a tick, up to a cap, each adding a percentage to the shot, after which each rests. The import sets
+the bonus, cap and rest from `[General]` and the reach from the tower's secondary weapon; a supported shot is drawn
+thicker. Rejected: chains of support and allies' support, which only Ares has, and an engine patch to open
+`AttackTesla`, since the port is small. Design: `docs/design/prism-support.md`.
+
+## D-420 — Homing missiles fly at the original's speed (2026-12-26, M11j)
+
+A playtester found that the Allied anti-aircraft missiles never caught aircraft. D-153 left shots' speeds
+hand-written for want of a source for their unit, and upstream's missile speed is slower than some aircraft. The
+import now reads `Speed` for weapons whose projectile is one of our missiles, as leptons a frame, the reading it
+already gives a leaping unit's weapon; read so, the original's anti-aircraft missile outruns every aircraft, which
+the original's play shows it does. Upstream's lock-on misses go from the anti-aircraft missiles. Rejected: importing
+every shot's speed, whose unit no source confirms; a hand-written faster missile, which would be a number of ours in
+place of the game's. Consequences: every missile's speed changes to the original's.
+
+## D-421 — The AI gathers waves and keeps a base to defend (2026-12-26, M11j)
+
+A playtester found the Normal AI aggressive but blind to an attack on its base. Upstream's squad settings send any
+five units off at once and rush often, leaving the base empty, so the engine's defence squad found no one. Ours
+gathers ten, waits a minute between waves, rushes a fifth as often and calls units from its whole base to its
+defence. These are numbers of ours, as upstream's were: the original's AI teams live in its AI files, which no
+import reads yet. Rejected: a module of ours that keeps a home guard, more code than the settings need.
+Consequences: all three bots attack later and in larger waves. Design: `docs/design/bots.md`.
+
+## D-422 — Shadows fall on a high bridge's deck (2026-12-26, M11j)
+
+A playtester saw units on a high bridge cast their shadows on the water below. Every shadow-drawing site in the
+engine measures down to the ground with `Map.DistanceAboveTerrain`, and a mod can't reach into it: the sprite
+animation, the voxel renderable, the projectiles and the shadow traits each call it directly. Engine patch 0143 adds
+an optional world trait interface, `IShadowSurface`, and `World.DistanceAboveShadowSurface`, which falls back to the
+ground; the shadow sites call that. `ShadowsOnDecks` answers with the deck where it stands below the thing, else the
+ground. The patch also gives the deck's layer `IsDestroyed`, since its terrain index can't tell a destroyed part
+from one impassable by its art, which should still take shadows. Rejected: changing `DistanceAboveTerrain` itself,
+which the simulation uses for flight and landings; replacing every shadow trait with ours, which can't reach the
+sprite animation's built-in shadow frames.

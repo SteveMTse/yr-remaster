@@ -56,3 +56,14 @@ poor and keeps it once it is rich, and one whose slave miners all drive builds a
 easy bot builds more slowly, the brutal one is paid more, a bot takes a tech building with an engineer, and each
 side's bot fires each of its powers once it is charged. `maps/test/four-sides`: four bots of different sides fight
 until one is left. `BotModuleInfosTest` and `CheckBotPowersTest` cover the rules' errors.
+
+## Waves and the base's defence (M11j, D-421)
+
+A playtester found the Normal AI aggressive yet defenceless: a sneak attack on its base met no one. Upstream's bot
+sends any five units to attack, starts a new squad as soon as it may and rushes about every half minute, so its
+base is empty most of the time; its defence, a squad of the units near its base that it forms when a building of
+its `ProtectionTypes` is hit, then finds no one. Ours gathers ten before a wave goes (plus upstream's random bonus),
+waits a minute between waves, rushes a fifth as often, and calls to the defence the units anywhere in its base, the
+20 cells that it builds in, where upstream looked 15 around one of its yards. The three bots share these settings.
+Test map `ai-defence`: eight soldiers stay home for 40 seconds, and attack tanks that come for the AI's power plant;
+with upstream's settings all eight leave.

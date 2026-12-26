@@ -1,0 +1,35 @@
+Lets a single-player game run at a pace its player changes while playing,
+as the original's speed slider does: when the world's LocalTimestep is set,
+the order manager ticks the game at it in place of the speed's Timestep.
+Game time, which the simulation reckons by Timestep, doesn't change, so
+saves and replays are unaffected; only a game without other players sets
+it (D-417).
+
+--- a/OpenRA.Game/Network/OrderManager.cs
++++ b/OpenRA.Game/Network/OrderManager.cs
+@@ -213,6 +213,9 @@
+ 				if (World.IsReplay)
+ 					return World.ReplayTimestep;
+ 
++				if (World.LocalTimestep > 0)
++					return World.LocalTimestep;
++
+ 				if (tickScale != 1f)
+ 					return Math.Max((int)(tickScale * World.Timestep), 1);
+ 
+--- a/OpenRA.Game/World.cs
++++ b/OpenRA.Game/World.cs
+@@ -44,6 +44,13 @@
+ 
+ 		public int ReplayTimestep;
+ 
++		/// <summary>
++		/// When above zero, the milliseconds between ticks that a game without other players runs at, in place of its speed's:
++		/// its player may change the pace while playing. Game time, which the simulation reckons by <see cref="Timestep"/>,
++		/// doesn't change with it.
++		/// </summary>
++		public int LocalTimestep;
++
+ 		internal readonly OrderManager OrderManager;
+ 		public Session LobbyInfo => OrderManager.LobbyInfo;
+ 

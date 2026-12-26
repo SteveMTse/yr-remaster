@@ -9,11 +9,16 @@
  */
 #endregion
 
+using System;
+using System.Collections.Generic;
 using System.Linq;
+using Eluant;
 using OpenRA.Mods.Common.Orders;
+using OpenRA.Mods.Common.Scripting;
 using OpenRA.Mods.Common.Widgets;
 using OpenRA.Scripting;
 using OpenRA.Traits;
+using OpenRA.Widgets;
 
 namespace OpenRA.Mods.YR.Scripting
 {
@@ -85,6 +90,49 @@ namespace OpenRA.Mods.YR.Scripting
 		{
 			var pixel = PixelOf(actor.CenterPosition);
 			return ((UnitOrderGenerator)world.OrderGenerator).InputOverridesSelection(world, pixel, ClickAt(pixel));
+		}
+
+		[Desc("The texts of the labels with this id that the player at this machine can see on the screen, in the order the",
+			"interface lists them: what a panel shows, for a test of it.")]
+		public string[] VisibleTexts(string id)
+		{
+			var texts = new List<string>();
+			AddVisibleTexts(Ui.Root, id, texts);
+			return texts.ToArray();
+		}
+
+		[Desc("Calls a function once the game is over and the screens that its end opens are up. The world pauses as a game",
+			"ends, and a script's triggers with it, so a test of what the player sees then needs this.")]
+		public void OnGameOver([ScriptEmmyTypeOverride("fun()")] LuaFunction func)
+		{
+			var f = (LuaFunction)func.CopyReference();
+			void DoCall()
+			{
+				try
+				{
+					using (f)
+						f.Call().Dispose();
+				}
+				catch (Exception e)
+				{
+					Context.FatalError(e);
+				}
+			}
+
+			// The game's end opens its menu in a handler of the same event, which may come after this one.
+			world.GameOver += () => Game.RunAfterTick(DoCall);
+		}
+
+		static void AddVisibleTexts(Widget widget, string id, List<string> texts)
+		{
+			if (!widget.IsVisible())
+				return;
+
+			if (widget.Id == id && widget is LabelWidget label)
+				texts.Add(label.GetText());
+
+			foreach (var child in widget.Children)
+				AddVisibleTexts(child, id, texts);
 		}
 
 		MouseInput ClickAt(int2 pixel)

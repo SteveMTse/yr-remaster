@@ -1,8 +1,11 @@
 # The iOS app keeps a single-player game across its time in the background (docs/design/ios-port.md), and puts the
 # touch controls over the map (docs/design/touch-input.md). The first acts only on iOS, the second only where the UI is
 # laid out for a touch screen, as the iOS host has it (docs/design/ios-layouts.md), so the Mac's game carries them too,
-# unused.
+# unused. Checkpoints save a single-player game on both (D-416); the map editor's world carries none of these.
 
 World:
 	ResumableGame:
+	# A single-player game saves itself every five minutes of game time at the default speed, keeping the newest ten
+	# saves as checkpoints that the Load menu offers (D-416).
+	Checkpoints:
 	TouchControls:

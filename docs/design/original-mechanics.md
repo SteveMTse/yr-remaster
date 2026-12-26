@@ -180,6 +180,91 @@ Rejected: a layer of our own beside the engine's (it would copy the engine's lay
 locomotors still couldn't be told of a changed cell); the engine's low bridge segments (they are buildings whose cells
 are those of the ground, which a high bridge must leave free beneath it).
 
+## Saved games and checkpoints (D-416)
+
+The original saves a single-player game at any moment, from its menu, under a name. Upstream's in-game menu does the
+same, and the Load menu loads any save; a loaded game replays the saved orders to the moment of the save, checks that
+the replay reached the state the save recorded, and opens paused with the game menu up, until the player resumes.
+Nothing had ever tried that round trip in the remaster, so the test map `game-saves` now does: it saves a game with
+two AIs half a minute in, loads it, presses Resume as the player would, and checks that the replay kept in step, that
+orders given before the save still finish and that the AIs go on. It found nothing broken.
+
+What a player missed was saving more often without the menu. `Checkpoints`, after upstream's later AutoSave, saves a
+single-player game by itself every five minutes of game time at the default speed (7500 ticks), keeping the newest ten
+of each map as `checkpoint-<map>-<time>` saves beside the player's own, the oldest going as a new one is written, so
+that a skirmish never prunes a mission's; only a moment may follow a map's prefix, so another map whose title starts
+the same keeps its own. A save that can't be deleted stays, and is logged. The Load menu lists them with the rest. Command-S saves at once, as `quicksave-<time>`, a new save each time; quick saves are never deleted.
+Neither saves where the menu couldn't: a replay, a game being loaded, one with other players, or one the player has
+won or lost. The saves' orders never reach the simulation, so the checkpoints' timer needs no sync, and the moment in a
+name is the clock's, never the game's state. The clock is local, so in the hour that daylight saving gives back a
+newer checkpoint may sort before an older one and go first, a cost of names the player can read.
+
+Rejected: upstream's AutoSave itself (it isn't in our engine, and its settings live in the engine's settings file, which
+a mod can't extend without a patch); a settings page for the interval (the original has none; a known gap if it's
+wanted); a checkpoint at each mission objective (the original has none, and a timed one covers skirmishes too).
+
+Known gaps: the Command-S key can't be pressed in a headless run, so only its code's review covers it; saves belong to
+the build's version, as upstream's do, so a new build's Load menu doesn't list the last build's saves.
+
+## Game speed while playing (D-417)
+
+The original's options let a single player move the game speed on a slider while playing. Ours set the speed only in
+the lobby and the mission browser (D-400 put off a change in play, which needs an engine patch). The game menu now has
+the slider, for a single player only: its steps are the mod's speeds, slowest first, and the game opens at its lobby
+speed. Moving it changes only the pace, the milliseconds between ticks: engine patch 0142 gives the world a local
+timestep that the order manager ticks a game by in place of its speed's. Game time, by which the simulation and Lua
+reckon seconds, stays the lobby's, so missions' timers, saves and replays are as they would be at that speed. A loaded
+game starts again at its lobby's speed. Other players' games keep the lobby's pace for all, so the slider isn't shown
+there.
+
+Rejected: changing the world's speed itself (it is the simulation's measure of time, shared by every player and
+recorded in saves); buttons as a replay's bar has (the original's is a slider).
+
+Known gaps: headless runs tick as fast as they can, so no test map can tell the pace; the slider's look on each screen
+size waits for a drawn run.
+
+## The score table at a game's end (D-418)
+
+The original shows each side's score when a game ends. Ours ended on the game menu with the info window's usual
+panel: in a skirmish the players' names, factions and experience, in a mission its objectives. Once the game is over,
+that panel now shows a score table instead of its lists: the game's length, then a row for each side with the units and
+buildings it destroyed and lost and the credits it earned, from the engine's PlayerStatistics and PlayerResources.
+The local player's row comes first, then its allies', then the rest. Every side that could be played has a row, and a
+mission's other sides have one once they fought or earned, which leaves out onlookers. Until the game is over the
+panels stay as they were, since the table would show what the other sides have. `GameScoreLogic` sits on a container at
+the end of each panel, so that the lists it hides, which its logic argument `Replaces` names, already exist.
+
+Rejected: opening the observers' statistics panel at the end (an engine patch, and it shows only once the menu is
+closed); a panel of its own in the info window (the engine fixes its tabs).
+
+The world pauses as a game ends, and a script's triggers with it, so the test map reads the table through
+`Controls.OnGameOver`, which calls back once the end's screens are up, and `Controls.VisibleTexts`, which reads the
+labels on screen.
+
+## Homing missiles' speed (D-420)
+
+A playtester found that the Allied anti-aircraft missiles were slow and never hit aircraft. Our shots' speeds were
+hand-written (D-153), so the missiles flew at upstream's generic missile speed while aircraft flew at the original's,
+and some aircraft outran them; upstream also let some missiles miss their lock now and then. The import now reads a
+weapon's `Speed` for every weapon whose projectile is one of our missiles, as leptons a frame, which is how it already
+reads a leaping unit's weapon. Read that way, the original's anti-aircraft missile outruns every aircraft by a good
+margin, as its play needs; ModEnc gives the key no unit, so the rest of our shots keep their hand-written speeds. The
+anti-aircraft missiles always lock on.
+
+## Shadows on a high bridge's deck (D-422)
+
+A playtester saw units crossing a high bridge cast their shadows on the water far below. The engine draws every
+shadow, of a sprite, a voxel model, a projectile, a parachute or an aircraft, as far below its thing as the thing is
+above the ground. Engine patch 0143 lets a world trait say how far above the surface its shadow falls on a thing is,
+and our `ShadowsOnDecks` answers with the surface nearest below the thing: a high bridge's deck for anything on or
+over it, the ground for anything beneath it, such as a boat or a shell fired from below, and the ground under a part
+of the deck that is destroyed, which the deck's layer now tells. The audit of every kind of shadow, against the
+original: buildings' shadows are frames of their art, on the ground they stand on; infantry's and other sprites'
+shadow frames, voxel units' projected shadows, missiles', bombs', parachutes' and aircraft's shadows all go through
+the hook, straight below (D-264); a low bridge is part of the ground, so it needs nothing. A voxel's shadow still
+takes the slope of the ground under a deck's cell, which is flat water on every bridge but at its ends (known gap).
+Test: `high-bridge`'s `shadows` case, through the `ShadowDepth` actor property; with the trait taken away, it fails.
+
 ## Interfaces
 
 - `IProductionLowPowerModifier.LowPowerModifier(ProductionQueueInfo)` (engine patch 0140), implemented by
@@ -196,6 +281,14 @@ are those of the ground, which a high bridge must leave free beneath it).
   `ElevatedBridgeLayer.SetDestroyed(cells, destroyed)`, `BridgeLayer.Add(actor, cells)` and
   `Remove(actor, cells)`, with `Locomotor.UpdateCellCost(cell)` open to the engine's assembly.
 - Lua: `Player.Sees(cell)`, beside `Player.HasExplored(cell)`, for test maps that tell fog from shroud.
+- `Checkpoints` (world trait: `Interval`, `Keep`, `Prefix`), `QuickSaveHotkeyLogic` (`QuickSaveKey`), and
+  `GameSaveFiles` (the saves' folder, timestamped names, and which old saves go).
+- `World.LocalTimestep` (engine patch 0142), set by `GameSpeedLogic` through `GameSpeedSteps` (the speeds as a
+  slider's steps: `Steps`, `StepOf(timestep)`, `StepAt(value)`).
+- `GameScoreLogic` (logic argument `Replaces`), `GameScoreOrder` (`IsListed`, `GroupOf`); Lua for test maps:
+  `Controls.VisibleTexts(id)`, `Controls.OnGameOver(func)`.
+- Lua: `GameSaves.Save(name)`, `Exists(name)`, `Count(prefix)`, `Load(name)`, `ResumeWhenLoaded()`, `FromSave`,
+  `Loading` and `GameOver`, for test maps that save and load.
 
 ## Tests
 
@@ -241,3 +334,16 @@ are those of the ground, which a high bridge must leave free beneath it).
   falls, and an engineer in that hut brings it back. Planted mistakes: a section that needs the layer fails the map's
   load; cells kept only inside the playable area crash the hut in `border`.
 - pytest: the bridges' strength on every section, and a strength of none kept hand-written.
+- NUnit: `GameSaveFilesTest` (names carry the moment and sort as it does; which old checkpoints go, never other saves
+  nor another map's; a map's prefix from its title).
+- Test map `game-saves`: a save is written, loads, keeps in step, goes on, and never more checkpoints stay than kept.
+  Planted mistakes: a change only the loaded game makes ends it out of step, and the cases left never report; keeping
+  a hundred checkpoints fails `checkpoints`.
+- NUnit: `GameSpeedStepsTest` (slowest first, ties by name, a pace's step and the nearest, a slider's value within the
+  steps, no speeds refused). The `game-saves` map's loaded game opens the game menu, which builds the slider headless.
+- NUnit: `GameScoreOrderTest`. Test map `game-score`: tanks win the game; the table's rows, columns and time line are
+  checked against the players' statistics, and the panel's own list is out of sight. Planted fault: a column showing
+  losses as kills fails `counts`.
+- pytest: `test_rules_from_ini_missile_speed.py`. Test map `aa-missiles`: an aircraft faster than upstream's missile
+  flies straight away from an anti-aircraft site five times, and is hit every time; with the old speed it is hit
+  none.

@@ -192,3 +192,12 @@ Container@SKIRMISH_STATS:
 									ImageName: kick
 									X: 7
 									Y: 7
+		# The score table once the game is over, in place of the panel's lists, which it follows so that they
+		# exist as its logic hides them (GameScoreLogic, D-418).
+		Container@SCORE_ROOT:
+			Logic: GameScoreLogic
+				Replaces: STATS_HEADERS, PLAYER_LIST
+			X: 20
+			Y: 81
+			Width: PARENT_WIDTH - 40
+			Height: 304 * (WINDOW_HEIGHT >= 600) + (PARENT_HEIGHT - 101) * (WINDOW_HEIGHT < 600)

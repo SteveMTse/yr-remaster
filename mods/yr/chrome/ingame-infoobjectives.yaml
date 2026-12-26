@@ -51,3 +51,12 @@ Container@MISSION_OBJECTIVES:
 							Height: 15
 							VAlign: Top
 							WordWrap: True
+		# The score table once the game is over, in place of the panel's lists, which it follows so that they
+		# exist as its logic hides them (GameScoreLogic, D-418).
+		Container@SCORE_ROOT:
+			Logic: GameScoreLogic
+				Replaces: OBJECTIVES_PANEL
+			X: 20
+			Y: 60
+			Width: PARENT_WIDTH - 40
+			Height: 325 * (WINDOW_HEIGHT >= 600) + (PARENT_HEIGHT - 80) * (WINDOW_HEIGHT < 600)

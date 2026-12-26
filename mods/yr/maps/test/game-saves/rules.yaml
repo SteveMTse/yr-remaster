@@ -1,0 +1,11 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, game-saves.lua
+	MissionData:
+		Briefing: Saves a game with two AIs mid-way, loads the save and checks that the loaded game is the one saved and goes on. Runs by itself and writes its results to lua.log.
+	# Checkpoints come every ten seconds here, so that a few minutes write more of them than are kept, under a prefix
+	# of their own, so that the test never prunes a player's checkpoints.
+	Checkpoints:
+		Prefix: test-checkpoint-
+		Interval: 250
+		Keep: 3

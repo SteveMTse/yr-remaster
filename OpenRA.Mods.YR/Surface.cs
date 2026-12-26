@@ -53,13 +53,8 @@ namespace OpenRA.Mods.YR
 			return Math.Abs(height - surface) < Math.Abs(height - other);
 		}
 
-		static CPos OnDeck(CPos cell)
-		{
-			return new CPos(cell.X, cell.Y, CustomMovementLayerType.ElevatedBridge);
-		}
-
-		// The height of the deck over the cell, or null where there is none.
-		static int? DeckHeight(World world, CPos cell)
+		/// <summary>The height of the deck over the cell, or null where there is none.</summary>
+		public static int? DeckHeight(World world, CPos cell)
 		{
 			var layers = world.GetCustomMovementLayers();
 			var decks = layers.Length > CustomMovementLayerType.ElevatedBridge
@@ -70,6 +65,11 @@ namespace OpenRA.Mods.YR
 			// The layer leaves the centre of a cell without a deck at zero, the map's corner, where no cell has its centre.
 			var center = decks.CenterOfCell(cell);
 			return center != WPos.Zero ? center.Z : null;
+		}
+
+		static CPos OnDeck(CPos cell)
+		{
+			return new CPos(cell.X, cell.Y, CustomMovementLayerType.ElevatedBridge);
 		}
 	}
 }

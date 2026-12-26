@@ -79,3 +79,13 @@ BoomerTorpedo:
 
 BoomerTorpedoE:
 	Inherits: SubTorpedoE
+
+# Upstream lets these missiles miss their lock now and then, which the original's homing missiles never do; their
+# speed is the original's, from the import (D-420).
+RedEye2:
+	Projectile: Missile
+		LockOnProbability: 100
+
+Medusa:
+	Projectile: Missile
+		LockOnProbability: 100

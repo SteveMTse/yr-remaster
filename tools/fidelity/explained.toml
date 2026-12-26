@@ -132,7 +132,7 @@ reason = "The harm a shot does on its way, in numbers our warheads take by hand;
 verdict = "unmapped"
 subject = "(weapon sections)"
 key = "Speed"
-reason = "How fast a shot flies: our projectiles' speeds, hand-written and not compared, since no primary source gives the unit of a shot's speed (D-153). The import reads it only where a leaping unit is its own weapon's projectile."
+reason = "How fast a shot flies: our projectiles' speeds, hand-written and not compared, since no primary source gives the unit of a shot's speed (D-153). The import reads it, as leptons a frame, only where a leaping unit is its own weapon's projectile and for our homing missiles (D-420)."
 
 [[explained]]
 verdict = "unmapped"

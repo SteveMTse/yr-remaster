@@ -98,6 +98,9 @@ hotkey-description-main-menu-load = Load game
 hotkey-description-main-menu-settings = Settings
 hotkey-description-main-menu-quit = Quit
 
+## hotkeys.yaml: saving the game at a key (D-416).
+hotkey-description-quick-save = Quick save
+
 ## The original's commands (docs/design/original-commands.md)
 hotkey-description-next-unit = Next unit
 hotkey-description-previous-unit = Previous unit
@@ -108,6 +111,18 @@ options-key-layout =
     .original = Original
     .openra = OpenRA
     .custom = Custom
+
+## ingame-score.yaml: the score table at a game's end (D-418).
+label-game-score-time = Game time: { $time }
+label-game-score-units = Units
+label-game-score-buildings = Buildings
+label-game-score-credits = Credits
+label-game-score-destroyed = Destroyed
+label-game-score-lost = Lost
+label-game-score-earned = Earned
+
+## ingame-menu.yaml: the game menu's speed slider (D-417).
+label-game-speed = Game speed: { $speed }
 
 ## GameSpeeds in mod.yaml: the two fastest say how much faster than Normal they are.
 game-speed =
