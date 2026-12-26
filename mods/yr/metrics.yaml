@@ -11,3 +11,5 @@ Metrics:
 	TextHighlightColor: FBBF24
 	TextfieldColor: F8FAFC
 	TextfieldColorDisabled: 94A3B8
+	# The China side's sidebar and chrome are the Soviet side's (docs/design/china-side.md).
+	FactionSuffix-china: soviets

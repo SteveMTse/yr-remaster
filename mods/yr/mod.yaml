@@ -159,6 +159,10 @@ Rules:
 	yr|rules/bridges.yaml
 	yr|rules/prerequisites.yaml
 	yr|rules/yuri-vehicles.yaml
+	yr|rules/china-structures.yaml
+	yr|rules/china-infantry.yaml
+	yr|rules/china-vehicles.yaml
+	yr|rules/china-naval.yaml
 	yr|rules/aircraft.yaml
 	yr|rules/cargo.yaml
 	yr|rules/bunker.yaml
@@ -345,7 +349,7 @@ Music:
 FluentLanguages:
 	zh:
 		Name: 简体中文
-		Files: yr|fluent/zh/common.ftl, yr|fluent/zh/common-chrome.ftl, yr|fluent/zh/ra2-chrome.ftl, yr|fluent/zh/chrome.ftl, yr|fluent/zh/mod.ftl
+		Files: yr|fluent/zh/common.ftl, yr|fluent/zh/common-chrome.ftl, yr|fluent/zh/ra2-chrome.ftl, yr|fluent/zh/chrome.ftl, yr|fluent/zh/mod.ftl, yr|fluent/zh/rules.ftl
 
 FluentMessages:
 	common|fluent/common.ftl

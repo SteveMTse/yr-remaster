@@ -1,7 +1,7 @@
 """Checks that every voice and notification set that the mod plays by country names every country a player
-may take, the Yuri one among them. The engine plays such a set's sound under the prefix of its player's
-country, and for a country the set doesn't name it looks for a file that doesn't exist, so the player hears
-nothing."""
+may take, the Yuri one and China among them. The engine plays such a set's sound under the prefix of its
+player's country, and for a country the set doesn't name it looks for a file that doesn't exist, so the
+player hears nothing."""
 
 from __future__ import annotations
 
@@ -81,10 +81,10 @@ PREFIXED = {
 }
 
 
-def test_the_countries_are_the_nine_of_upstream_and_the_yuri_one() -> None:
+def test_the_countries_are_the_nine_of_upstream_the_yuri_one_and_china() -> None:
     """The countries read from the rules are those a player may take, so the checks below are not vacuous."""
-    assert len(COUNTRIES) == 10
-    assert {"america", "russia", "yuri"} <= COUNTRIES
+    assert len(COUNTRIES) == 11
+    assert {"america", "russia", "yuri", "china"} <= COUNTRIES
 
 
 def test_the_engineers_voices_and_the_announcer_are_played_by_country() -> None:

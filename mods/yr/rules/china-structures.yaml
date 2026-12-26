@@ -1,0 +1,145 @@
+# The China side's buildings (docs/design/china-side.md). China is no side of the original: each building is a twin of
+# the Soviet building whose name follows `cn` in place of `na`, takes its numbers, name, art and sounds from the game's
+# files through it, and asks for China's buildings where its Soviet kind asks for Soviet ones. Each grants its own name
+# and the generic names its kind grants, never its kind's own, so that neither side builds the other's types. Where a
+# Soviet building names a Soviet unit, its twin names China's.
+
+# China's construction yard: it grants structures.china, which every China building asks for, and packs up into
+# China's MCV.
+cncnst:
+	Inherits: nacnst
+	RenderSprites:
+		Image: nacnst
+	-ProvidesPrerequisite@soviets:
+	ProvidesPrerequisite@china:
+		Prerequisite: structures.china
+	Transforms:
+		IntoActor: cnsmcv
+
+cnpowr:
+	Inherits: napowr
+	RenderSprites:
+		Image: napowr
+	Buildable:
+		Prerequisites: ~structures.china
+
+cnhand:
+	Inherits: nahand
+	RenderSprites:
+		Image: nahand
+	Buildable:
+		Prerequisites: power, ~structures.china
+
+cnrefn:
+	Inherits: narefn
+	RenderSprites:
+		Image: narefn
+	Buildable:
+		Prerequisites: power, ~structures.china
+	FreeActor:
+		Actor: cnharv
+
+# Its roof opens for China's airship as the Soviet factory's does for the Soviet one.
+cnweap:
+	Inherits: naweap
+	RenderSprites:
+		Image: naweap
+	Buildable:
+		Prerequisites: refinery, cnhand, ~structures.china
+	GrantConditionOnProduction@zeppelins:
+		Actors: cnzep
+
+cnradr:
+	Inherits: naradr
+	RenderSprites:
+		Image: naradr
+	Buildable:
+		Prerequisites: cnrefn, ~structures.china
+
+cndept:
+	Inherits: nadept
+	RenderSprites:
+		Image: nadept
+	Buildable:
+		Prerequisites: cnweap, ~structures.china
+
+cntech:
+	Inherits: natech
+	RenderSprites:
+		Image: natech
+	Buildable:
+		Prerequisites: cnweap, radar, ~structures.china
+
+cnyard:
+	Inherits: nayard
+	RenderSprites:
+		Image: nayard
+	Buildable:
+		Prerequisites: power, refinery, ~structures.china
+
+cnindp:
+	Inherits: naindp
+	RenderSprites:
+		Image: naindp
+	Buildable:
+		Prerequisites: cntech, refinery, ~structures.china
+
+cnnrct:
+	Inherits: nanrct
+	RenderSprites:
+		Image: nanrct
+	Buildable:
+		Prerequisites: cntech, ~structures.china
+
+cnwall:
+	Inherits: nawall
+	RenderSprites:
+		Image: nawall
+	Buildable:
+		Prerequisites: cnhand, ~structures.china
+
+cnbnkr:
+	Inherits: nabnkr
+	RenderSprites:
+		Image: nabnkr
+	Buildable:
+		Prerequisites: ~structures.china
+
+cnflak:
+	Inherits: naflak
+	RenderSprites:
+		Image: naflak
+	RenderVoxels:
+		Image: naflak
+	Buildable:
+		Prerequisites: barracks, ~structures.china
+
+cnlasr:
+	Inherits: nalasr
+	RenderSprites:
+		Image: nalasr
+	RenderVoxels:
+		Image: nalasr
+	Buildable:
+		Prerequisites: barracks, ~structures.china
+
+cntesla:
+	Inherits: tesla
+	RenderSprites:
+		Image: tesla
+	Buildable:
+		Prerequisites: power, radar, ~structures.china
+
+cnmisl:
+	Inherits: namisl
+	RenderSprites:
+		Image: namisl
+	Buildable:
+		Prerequisites: cntech, ~structures.china, ~techlevel.unrestricted, ~global-superweapons
+
+cniron:
+	Inherits: nairon
+	RenderSprites:
+		Image: nairon
+	Buildable:
+		Prerequisites: cntech, ~structures.china, ~techlevel.unrestricted, ~global-superweapons

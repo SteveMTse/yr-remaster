@@ -122,6 +122,23 @@ def test_the_list_reads_flags_and_insignias_and_refuses_a_bool_frame() -> None:
         ui_art.load_list(text.replace("frame = 2", "frame = true"))
 
 
+def test_the_list_reads_a_drawn_flag() -> None:
+    """A flag that no game file holds names its drawing instead of a file."""
+    text = '[[flag]]\nfaction = "china"\ndrawing = "china"\n'
+    assert ui_art.load_list(text) == ui_art.ArtList((ui_art.Flag("china", drawing="china"),), ())
+
+
+def test_a_drawn_flag_is_drawn_at_the_flag_size_and_a_filed_one_read_from_its_folder(
+    tmp_path: pathlib.Path,
+) -> None:
+    """flag_image draws a drawn flag at the size it is given, opaque, and reads a PCX flag from the folder."""
+    drawn = ui_art.flag_image(ui_art.Flag("china", drawing="china"), tmp_path, (45, 21))
+    assert (drawn.width, drawn.height) == (45, 21)
+    assert all(drawn.pixels[index] == 255 for index in range(3, len(drawn.pixels), 4))
+    with pytest.raises(FileNotFoundError):
+        ui_art.flag_image(ui_art.Flag("yuri", file="absent.pcx"), tmp_path, (45, 21))
+
+
 def test_cover_of_a_tall_image_keeps_its_middle_rows() -> None:
     """A 1 by 4 image is taller than a 1 by 2 target's shape, so its middle two rows are kept."""
     image = _image(1, 4, [(0, y, 0, 255) for y in range(4)])
@@ -190,7 +207,9 @@ FLAG = '[[flag]]\nfaction = "a"\nfile = "b"\n'
         ("flag = 1\n", "not an array of tables"),
         ("flag = [1]\n", "flag 1 is not a table"),
         (FLAG + 'size = "big"\n', "unexpected field 'size'"),
-        ('[[flag]]\nfaction = "a"\n', "flag 1 has no 'file'"),
+        ('[[flag]]\nfaction = "a"\n', "flag 1 needs either a 'file' or a 'drawing'"),
+        (FLAG + 'drawing = "china"\n', "flag 1 needs either a 'file' or a 'drawing'"),
+        ('[[flag]]\nfaction = "a"\ndrawing = "mars"\n', "drawing 'mars' is not one of flag_drawings'"),
         ('[[flag]]\nfaction = ""\nfile = "b"\n', "not a non-empty string"),
         ('[[insignia]]\nsuffix = "c"\nsprite = "d"\npalette = "e"\n', "has no 'frame'"),
         ('[[insignia]]\nsuffix = "c"\nsprite = "d"\npalette = "e"\nframe = -1\n', "at least 0"),
@@ -202,6 +221,8 @@ FLAG = '[[flag]]\nfaction = "a"\nfile = "b"\n'
         "not a table",
         "extra",
         "missing",
+        "both",
+        "unknown drawing",
         "empty",
         "no frame",
         "below 0",

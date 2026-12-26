@@ -20,6 +20,7 @@ SOURCES = {
     "ra2-chrome.ftl": "mods/ra2/fluent/chrome.ftl",
     "chrome.ftl": "mods/yr/fluent/chrome.ftl",
     "mod.ftl": "mods/yr/fluent/mod.ftl",
+    "rules.ftl": "mods/yr/fluent/rules.ftl",
 }
 
 MESSAGE = re.compile(r"^(-?[a-zA-Z][a-zA-Z0-9_-]*) *=")

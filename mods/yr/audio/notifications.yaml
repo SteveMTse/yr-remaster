@@ -2,6 +2,7 @@
 Speech:
 	Prefixes:
 		yuri: cyur
+		china: csof
 	Notifications:
 		# Upstream has these two the wrong way round.
 		BuildingOffline: 060

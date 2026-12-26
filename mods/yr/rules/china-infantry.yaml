@@ -1,0 +1,48 @@
+# The China side's infantry (docs/design/china-side.md): each a twin of the Soviet infantry type whose name follows
+# `cn`, taking its numbers, name, art and sounds from the game's files through it, and asking for China's buildings
+# where its Soviet kind asks for Soviet ones.
+
+cne2:
+	Inherits: e2
+	RenderSprites:
+		Image: e2
+	Buildable:
+		Prerequisites: ~cnhand
+
+cnflakt:
+	Inherits: flakt
+	RenderSprites:
+		Image: flakt
+	Buildable:
+		Prerequisites: cnradr, ~cnhand
+
+cnshk:
+	Inherits: shk
+	RenderSprites:
+		Image: shk
+	Buildable:
+		Prerequisites: ~cnhand
+
+cnivan:
+	Inherits: ivan
+	RenderSprites:
+		Image: ivan
+	Buildable:
+		Prerequisites: cnradr, ~cnhand
+
+cnboris:
+	Inherits: boris
+	RenderSprites:
+		Image: boris
+	Buildable:
+		Prerequisites: ~cnhand, cntech
+
+cndog:
+	Inherits: dog
+	Buildable:
+		Prerequisites: ~barracks, ~player.china
+
+cnsengineer:
+	Inherits: sengineer
+	Buildable:
+		Prerequisites: ~barracks, ~player.china

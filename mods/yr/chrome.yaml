@@ -10,6 +10,7 @@ flags:
 	Image: yr|uibits/imported/flags.png
 	Regions:
 		yuri: 0, 256, 45, 21
+		china: 45, 256, 45, 21
 
 sidebar-yuri:
 	Inherits: sidebar-soviets

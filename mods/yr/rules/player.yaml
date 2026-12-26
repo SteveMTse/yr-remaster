@@ -18,6 +18,11 @@ Player:
 		Crew: init
 		Engineer: yengineer
 		Technician: ctech
+	SideCrew@china:
+		Side: China
+		Crew: cne2
+		Engineer: cnsengineer
+		Technician: ctech
 	ProvidesPrerequisite@allies:
 		Prerequisite: player.allies
 		Factions: america, germany, england, france, korea
@@ -27,6 +32,9 @@ Player:
 	ProvidesPrerequisite@yuri:
 		Prerequisite: player.yuri
 		Factions: yuri
+	ProvidesPrerequisite@china:
+		Prerequisite: player.china
+		Factions: china
 	ProvidesPrerequisite@america:
 		Prerequisite: player.america
 		Factions: america
