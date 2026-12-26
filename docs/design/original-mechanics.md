@@ -249,6 +249,19 @@ reads a leaping unit's weapon. Read that way, the original's anti-aircraft missi
 margin, as its play needs; ModEnc gives the key no unit, so the rest of our shots keep their hand-written speeds. The
 anti-aircraft missiles always lock on.
 
+## Shadows on a high bridge's deck (D-422)
+
+A playtester saw units crossing a high bridge cast their shadows on the water far below. The engine draws every
+shadow, of a sprite, a voxel model, a projectile, a parachute or an aircraft, as far below its thing as the thing is
+above the ground. Engine patch 0143 lets a world trait say how far above the surface its shadow falls on a thing is,
+and our `ShadowsOnDecks` answers with the surface nearest below the thing (`Surface.Nearest`): a high bridge's deck
+for anything on or over it, the ground for a boat beneath it. The audit of every kind of shadow, against the
+original: buildings' shadows are frames of their art, on the ground they stand on; infantry's and other sprites'
+shadow frames, voxel units' projected shadows, missiles', bombs', parachutes' and aircraft's shadows all go through
+the hook, straight below (D-264); a low bridge is part of the ground, so it needs nothing. A voxel's shadow still
+takes the slope of the ground under a deck's cell, which is flat water on every bridge but at its ends (known gap).
+Test: `high-bridge`'s `shadows` case, through the `ShadowDepth` actor property; with the trait taken away, it fails.
+
 ## Interfaces
 
 - `IProductionLowPowerModifier.LowPowerModifier(ProductionQueueInfo)` (engine patch 0140), implemented by

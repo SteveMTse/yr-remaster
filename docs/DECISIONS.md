@@ -5019,3 +5019,13 @@ gathers ten, waits a minute between waves, rushes a fifth as often and calls uni
 defence. These are numbers of ours, as upstream's were: the original's AI teams live in its AI files, which no
 import reads yet. Rejected: a module of ours that keeps a home guard, more code than the settings need.
 Consequences: all three bots attack later and in larger waves. Design: `docs/design/bots.md`.
+
+## D-422 — Shadows fall on a high bridge's deck (2026-12-26, M11j)
+
+A playtester saw units on a high bridge cast their shadows on the water below. Every shadow-drawing site in the
+engine measures down to the ground with `Map.DistanceAboveTerrain`, and a mod can't reach into it: the sprite
+animation, the voxel renderable, the projectiles and the shadow traits each call it directly. Engine patch 0143 adds
+an optional world trait interface, `IShadowSurface`, and `World.DistanceAboveShadowSurface`, which falls back to the
+ground; the shadow sites call that. `ShadowsOnDecks` answers with the nearest surface below, the deck or the ground.
+Rejected: changing `DistanceAboveTerrain` itself, which the simulation uses for flight and landings; replacing every
+shadow trait with ours, which can't reach the sprite animation's built-in shadow frames.

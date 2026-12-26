@@ -16,7 +16,9 @@
      wreck              the soldier in a transport that has driven along the deck, and is destroyed there, gets out
                         onto it;
      crushes-on-deck    a tank crushes the soldier it drives over on the deck, and not the one beneath him;
-     crushes-beneath    a tank that drives beneath the bridge crushes the soldier there, and not the one above him.
+     crushes-beneath    a tank that drives beneath the bridge crushes the soldier there, and not the one above him;
+     shadows            the shadow of a soldier on the deck falls on the deck, and that of one beneath it on the
+                        ground (D-422).
    Each case runs after the last and its verdict starts the next, so a failed case stops the later ones.
    The map's rules lay the deck, whose pieces the map's actors draw, keep the soldiers from stepping aside for a tank,
    let the dog kill with its first bite, and let the transport's passenger out of its wreck.
@@ -217,10 +219,22 @@ RunCrushesBeneath = function(onDone)
 	DriveOver("crushes-beneath", FirstCell, Further(6), beneath, on, onDone)
 end
 
+RunShadows = function(onDone)
+	local case = "shadows"
+	local on = CreateOnDeck("e1", Tester, Further(2))
+	local beneath = CreateHoldingFire("e1", Tester, Further(2))
+	local onDepth = on.ShadowDepth
+	local beneathDepth = beneath.ShadowDepth
+	TestMap.Report(case, onDepth == 0 and beneathDepth == 0, "the shadow of the soldier on the deck falls "
+		.. onDepth .. " below him, and that of the one beneath " .. beneathDepth)
+	Utils.Do({ on, beneath }, Remove)
+	onDone()
+end
+
 WorldLoaded = function()
 	TestMap.Start("high-bridge", { "placed", "created", "stops", "leaps", "moves-in", "mutates", "wreck",
-		"crushes-on-deck", "crushes-beneath" })
+		"crushes-on-deck", "crushes-beneath", "shadows" })
 
 	TestMap.RunInTurn({ RunPlaced, RunCreated, RunStops, RunLeaps, RunMovesIn, RunMutates, RunWreck,
-		RunCrushesOnDeck, RunCrushesBeneath })
+		RunCrushesOnDeck, RunCrushesBeneath, RunShadows })
 end

@@ -1,6 +1,8 @@
 # The Yuri side's one country (docs/design/yuri-side.md). Its name comes from the imported string table. Random deals
 # one of the countries, the Yuri side's among them, as the original's lobby does (D-409).
 ^BaseWorld:
+	# A shadow falls on the deck of a high bridge under a thing over it, not on the water below (D-422).
+	ShadowsOnDecks:
 	Faction@random:
 		RandomFactionMembers: america, germany, england, france, korea, cuba, libya, iraq, russia, yuri
 	Faction@yuri:

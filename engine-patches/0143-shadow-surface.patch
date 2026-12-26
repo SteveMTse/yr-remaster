@@ -1,0 +1,188 @@
+Lets a world say where shadows fall, so that a shadow may fall on
+something above the ground, such as the deck of a high bridge (D-422).
+
+Every shadow, of a sprite, a voxel model, a projectile, a parachute or
+an aircraft, is drawn as far below its thing as the thing is above the
+ground. A unit on a bridge over water then casts its shadow on the water
+far below the deck it stands on. The world now asks an optional world
+trait, IShadowSurface, how far above the surface its shadow falls on a
+thing is, and measures to the ground as before when there is none.
+
+diff -ruN a/OpenRA.Game/Graphics/Animation.cs b/OpenRA.Game/Graphics/Animation.cs
+--- a/OpenRA.Game/Graphics/Animation.cs
++++ b/OpenRA.Game/Graphics/Animation.cs
+@@ -22,7 +22,7 @@
+ 		public string Name { get; private set; }
+ 		public bool IsDecoration { get; set; }
+ 
+-		readonly Map map;
++		readonly World world;
+ 		readonly SequenceSet sequences;
+ 		readonly Func<WAngle> facingFunc;
+ 		readonly Func<bool> paused;
+@@ -44,7 +44,7 @@
+ 
+ 		public Animation(World world, string name, Func<WAngle> facingFunc, Func<bool> paused)
+ 		{
+-			map = world.Map;
++			this.world = world;
+ 			sequences = world.Map.Sequences;
+ 			Name = name.ToLowerInvariant();
+ 			this.facingFunc = facingFunc;
+@@ -67,7 +67,7 @@
+ 			var shadow = CurrentSequence.GetShadow(CurrentFrame, facingFunc());
+ 			if (shadow != null)
+ 			{
+-				var height = map.DistanceAboveTerrain(pos).Length;
++				var height = world.DistanceAboveShadowSurface(pos).Length;
+ 
+ 				var shadowRenderable = new SpriteRenderable(
+ 					shadow, pos, offset - new WVec(0, 0, height), CurrentSequence.ShadowZOffset + zOffset + height, palette,
+diff -ruN a/OpenRA.Game/Traits/TraitsInterfaces.cs b/OpenRA.Game/Traits/TraitsInterfaces.cs
+--- a/OpenRA.Game/Traits/TraitsInterfaces.cs
++++ b/OpenRA.Game/Traits/TraitsInterfaces.cs
+@@ -260,6 +260,14 @@
+ 		event Action<CPos> CellUpdated;
+ 	}
+ 
++	/// <summary>Where shadows fall, for a world whose shadows may fall on something above the ground.</summary>
++	[RequireExplicitImplementation]
++	public interface IShadowSurface
++	{
++		/// <summary>How far above the surface that its shadow falls on a thing at <paramref name="pos"/> is.</summary>
++		WDist DistanceAboveShadowSurface(WPos pos);
++	}
++
+ 	[RequireExplicitImplementation]
+ 	public interface IRenderModifier
+ 	{
+diff -ruN a/OpenRA.Game/World.cs b/OpenRA.Game/World.cs
+--- a/OpenRA.Game/World.cs
++++ b/OpenRA.Game/World.cs
+@@ -150,9 +150,19 @@
+ 
+ 		public readonly IValidateOrder[] OrderValidators;
+ 		readonly INotifyPlayerDisconnected[] notifyDisconnected;
++		readonly IShadowSurface shadowSurface;
+ 
+ 		readonly GameInformation gameInfo;
+ 
++		/// <summary>
++		/// How far above the surface that its shadow falls on a thing at <paramref name="pos"/> is: the ground's,
++		/// unless a trait of the world says that something above the ground takes shadows too.
++		/// </summary>
++		public WDist DistanceAboveShadowSurface(WPos pos)
++		{
++			return shadowSurface?.DistanceAboveShadowSurface(pos) ?? Map.DistanceAboveTerrain(pos);
++		}
++
+ 		// Hide the OrderManager from mod code
+ 		public void IssueOrder(Order o) { OrderManager.IssueOrder(o); }
+ 
+@@ -233,6 +243,7 @@
+ 			ControlGroups = WorldActor.Trait<IControlGroups>();
+ 			OrderValidators = WorldActor.TraitsImplementing<IValidateOrder>().ToArray();
+ 			notifyDisconnected = WorldActor.TraitsImplementing<INotifyPlayerDisconnected>().ToArray();
++			shadowSurface = WorldActor.TraitOrDefault<IShadowSurface>();
+ 
+ 			LongBitSet<PlayerBitMask>.Reset();
+ 
+diff -ruN a/OpenRA.Mods.Cnc/Graphics/ModelRenderable.cs b/OpenRA.Mods.Cnc/Graphics/ModelRenderable.cs
+--- a/OpenRA.Mods.Cnc/Graphics/ModelRenderable.cs
++++ b/OpenRA.Mods.Cnc/Graphics/ModelRenderable.cs
+@@ -140,7 +140,7 @@
+ 			public void Render(WorldRenderer wr)
+ 			{
+ 				var map = wr.World.Map;
+-				var groundPos = model.Pos - new WVec(0, 0, map.DistanceAboveTerrain(model.Pos).Length);
++				var groundPos = model.Pos - new WVec(0, 0, wr.World.DistanceAboveShadowSurface(model.Pos).Length);
+ 				var groundZ = (float)map.Grid.TileSize.Height * (groundPos.Z - model.Pos.Z) / map.Grid.TileScale;
+ 				var pxOrigin = wr.Screen3DPosition(model.Pos);
+ 
+@@ -179,7 +179,7 @@
+ 
+ 			public void RenderDebugGeometry(WorldRenderer wr)
+ 			{
+-				var groundPos = model.Pos - new WVec(0, 0, wr.World.Map.DistanceAboveTerrain(model.Pos).Length);
++				var groundPos = model.Pos - new WVec(0, 0, wr.World.DistanceAboveShadowSurface(model.Pos).Length);
+ 				var groundZ = (float)wr.World.Map.Grid.TileSize.Height * (groundPos.Z - model.Pos.Z) / wr.World.Map.Grid.TileScale;
+ 				var pxOrigin = wr.Screen3DPosition(model.Pos);
+ 				var shadowOrigin = pxOrigin - new float2(0, groundZ);
+diff -ruN a/OpenRA.Mods.Common/Projectiles/Bullet.cs b/OpenRA.Mods.Common/Projectiles/Bullet.cs
+--- a/OpenRA.Mods.Common/Projectiles/Bullet.cs
++++ b/OpenRA.Mods.Common/Projectiles/Bullet.cs
+@@ -346,7 +346,7 @@
+ 
+ 				if (info.Shadow)
+ 				{
+-					var dat = world.Map.DistanceAboveTerrain(pos);
++					var dat = world.DistanceAboveShadowSurface(pos);
+ 					var shadowPos = pos - new WVec(0, 0, dat.Length);
+ 					foreach (var r in Animation.Render(shadowPos, palette))
+ 						yield return ((IModifyableRenderable)r)
+diff -ruN a/OpenRA.Mods.Common/Projectiles/GravityBomb.cs b/OpenRA.Mods.Common/Projectiles/GravityBomb.cs
+--- a/OpenRA.Mods.Common/Projectiles/GravityBomb.cs
++++ b/OpenRA.Mods.Common/Projectiles/GravityBomb.cs
+@@ -129,7 +129,7 @@
+ 
+ 				if (info.Shadow)
+ 				{
+-					var dat = world.Map.DistanceAboveTerrain(pos);
++					var dat = world.DistanceAboveShadowSurface(pos);
+ 					var shadowPos = pos - new WVec(0, 0, dat.Length);
+ 					foreach (var r in anim.Render(shadowPos, palette))
+ 						yield return ((IModifyableRenderable)r)
+diff -ruN a/OpenRA.Mods.Common/Projectiles/Missile.cs b/OpenRA.Mods.Common/Projectiles/Missile.cs
+--- a/OpenRA.Mods.Common/Projectiles/Missile.cs
++++ b/OpenRA.Mods.Common/Projectiles/Missile.cs
+@@ -963,7 +963,7 @@
+ 
+ 				if (info.Shadow)
+ 				{
+-					var dat = world.Map.DistanceAboveTerrain(pos);
++					var dat = world.DistanceAboveShadowSurface(pos);
+ 					var shadowPos = pos - new WVec(0, 0, dat.Length);
+ 					foreach (var r in anim.Render(shadowPos, palette))
+ 						yield return ((IModifyableRenderable)r)
+diff -ruN a/OpenRA.Mods.Common/Traits/Render/WithParachute.cs b/OpenRA.Mods.Common/Traits/Render/WithParachute.cs
+--- a/OpenRA.Mods.Common/Traits/Render/WithParachute.cs
++++ b/OpenRA.Mods.Common/Traits/Render/WithParachute.cs
+@@ -177,7 +177,7 @@
+ 			if (self.World.FogObscures(self))
+ 				return Enumerable.Empty<IRenderable>();
+ 
+-			var dat = self.World.Map.DistanceAboveTerrain(self.CenterPosition);
++			var dat = self.World.DistanceAboveShadowSurface(self.CenterPosition);
+ 			var pos = self.CenterPosition - new WVec(0, 0, dat.Length);
+ 			var palette = wr.Palette(info.Palette);
+ 			var alpha = shadow.CurrentSequence.GetAlpha(shadow.CurrentFrame);
+@@ -199,7 +199,7 @@
+ 			if (self.World.FogObscures(self))
+ 				return Enumerable.Empty<Rectangle>();
+ 
+-			var dat = self.World.Map.DistanceAboveTerrain(self.CenterPosition);
++			var dat = self.World.DistanceAboveShadowSurface(self.CenterPosition);
+ 			var pos = self.CenterPosition - new WVec(0, 0, dat.Length);
+ 			return new Rectangle[] { shadow.ScreenBounds(wr, pos, info.ShadowOffset) };
+ 		}
+diff -ruN a/OpenRA.Mods.Common/Traits/Render/WithShadow.cs b/OpenRA.Mods.Common/Traits/Render/WithShadow.cs
+--- a/OpenRA.Mods.Common/Traits/Render/WithShadow.cs
++++ b/OpenRA.Mods.Common/Traits/Render/WithShadow.cs
+@@ -52,7 +52,7 @@
+ 				return r;
+ 
+ 			var renderables = r.ToList();
+-			var height = self.World.Map.DistanceAboveTerrain(self.CenterPosition).Length;
++			var height = self.World.DistanceAboveShadowSurface(self.CenterPosition).Length;
+ 			var shadowSprites = renderables.Where(s => !s.IsDecoration && s is IModifyableRenderable)
+ 				.Select(ma => ((IModifyableRenderable)ma).WithTint(shadowColor, ((IModifyableRenderable)ma).TintModifiers | TintModifiers.ReplaceColor)
+ 					.WithAlpha(shadowAlpha)
+@@ -69,7 +69,7 @@
+ 				return bounds;
+ 
+ 			var boundsList = bounds.ToList();
+-			var height = self.World.Map.DistanceAboveTerrain(self.CenterPosition).Length;
++			var height = self.World.DistanceAboveShadowSurface(self.CenterPosition).Length;
+ 			var offset = wr.ScreenPxOffset(info.Offset - new WVec(0, 0, height));
+ 			return boundsList.Concat(boundsList.Select(r => new Rectangle(r.X + offset.X, r.Y + offset.Y, r.Width, r.Height)));
+ 		}
