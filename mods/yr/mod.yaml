@@ -106,6 +106,8 @@ MapFolders:
 	# The test maps stay out of the Mac and iOS apps (platform/apple/game-data.sh), so their folder may be missing.
 	~yr|maps/test: System
 	yr|maps/campaign: System
+	# The menu's map, which the engine shows rather than ra2's (D-302).
+	yr|maps/menu: System
 	~^SupportDir|maps/yr/{DEV_VERSION}: User
 
 Rules:
@@ -269,7 +271,7 @@ ChromeLayout:
 	yr|chrome/missionbrowser.yaml
 	common|chrome/confirmation-dialogs.yaml
 	common|chrome/color-picker.yaml
-	common|chrome/dropdowns.yaml
+	yr|chrome/dropdowns.yaml
 	common|chrome/editor.yaml
 	common|chrome/playerprofile.yaml
 	yr|chrome/gamesave-browser.yaml

@@ -1,0 +1,4 @@
+# The menu's map (docs/design/ios-layouts.md, "The menu's base"), behind main menu 2's preview.
+World:
+	LuaScript:
+		Scripts: base.lua

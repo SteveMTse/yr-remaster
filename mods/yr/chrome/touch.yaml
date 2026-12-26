@@ -1,42 +1,126 @@
 # The touch controls (docs/design/touch-input.md), which the world's TouchControls trait loads where the UI is laid out
-# for a touch screen: the strip of control groups, the minimap's taps, which move the view, the ring of commands that a
-# hold opens, and the buttons that place a building or cancel its placing. The strip stands right of the touch HUD's
-# minimap, or on a compact screen under 700 wide, the closed screen of a foldable iPhone, below its credits and power
-# (docs/design/ios-layouts.md); the support powers stand below it. Its buttons are 44 points square on a compact screen
-# (docs/design/adaptive-ui.md). Its sizes count the comparisons as ingame-player.yaml's header says.
+# for a touch screen: the control groups, the minimap's taps, which move the view, the ring of commands that a hold
+# opens, and the buttons that place a building or cancel its placing. The groups stand in a strip right of the touch
+# HUD's minimap; on a compact screen under 700 wide, the closed screen of a foldable iPhone, a Groups button in the top
+# row opens them in a pad of two rows of five (docs/design/ios-layouts.md, D-300). Their buttons are 44 points square
+# on a compact screen (docs/design/adaptive-ui.md). Its sizes count the comparisons as ingame-player.yaml's header says.
 Container@TOUCH_CONTROLS:
 	Width: WINDOW_WIDTH
 	Height: WINDOW_HEIGHT
 	Children:
+		# One logic keeps the strip and the pad, the same ten groups, and swaps them as a foldable iPhone opens and
+		# closes. The pad opens where the "more" commands do, which fold it as it folds them.
 		Container@CONTROL_GROUP_STRIP:
 			Logic: ControlGroupStripLogic
 				Spacing: 4
-			X: 264 * (WINDOW_HEIGHT >= 600) + 164 * (WINDOW_HEIGHT < 600) - 152 * (WINDOW_WIDTH < 700)
-			Y: 16 * (WINDOW_HEIGHT >= 600) + 10 * (WINDOW_HEIGHT < 600) + 150 * (WINDOW_WIDTH < 700)
-			Width: 470 * (WINDOW_HEIGHT >= 600) + 528 * (WINDOW_HEIGHT < 600)
-			Height: 36 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+				OtherFlyouts: MORE_BUTTON
+			Width: WINDOW_WIDTH
+			Height: WINDOW_HEIGHT
 			Children:
-				# A hold gives a right click, which a plain button lets through to the map, where it deselects: the fold
-				# button's holder and the groups' container take what their buttons leave.
-				Container@FOLD_HOLDER:
-					Width: 24 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+				Container@STRIP:
+					X: 264 * (WINDOW_HEIGHT >= 600) + 164 * (WINDOW_HEIGHT < 600)
+					Y: 16 * (WINDOW_HEIGHT >= 600) + 10 * (WINDOW_HEIGHT < 600)
+					Width: 470 * (WINDOW_HEIGHT >= 600) + 528 * (WINDOW_HEIGHT < 600)
 					Height: 36 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
-					ClickThrough: False
 					Children:
-						Button@FOLD:
+						# A hold gives a right click, which a plain button lets through to the map, where it deselects: the
+						# fold button's holder and the groups' container take what their buttons leave.
+						Container@FOLD_HOLDER:
 							Width: 24 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 							Height: 36 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
-							Font: Bold
-				Container@GROUPS:
-					X: 28 * (WINDOW_HEIGHT >= 600) + 48 * (WINDOW_HEIGHT < 600)
-					Width: 420 * (WINDOW_HEIGHT >= 600) + 480 * (WINDOW_HEIGHT < 600) - 4 * (WINDOW_WIDTH < 700)
-					Height: 36 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							ClickThrough: False
+							Children:
+								Button@FOLD:
+									Width: 24 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+									Height: 36 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+									Background: hud-button
+									Font: Bold
+						Container@GROUPS:
+							X: 28 * (WINDOW_HEIGHT >= 600) + 48 * (WINDOW_HEIGHT < 600)
+							Width: 420 * (WINDOW_HEIGHT >= 600) + 480 * (WINDOW_HEIGHT < 600)
+							Height: 36 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+							ClickThrough: False
+							Children:
+								ControlGroupButton@GROUP_TEMPLATE:
+									Width: 38 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+									Height: 36 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
+									Background: hud-key
+									Font: Bold
+				# The closed Duo's Groups button, 8 points right of the minimap and level with the menu, with the number of
+				# groups that hold units, and the pad that it opens 6 points below it. The holder takes a hold's right click.
+				Container@GROUPS_BUTTON_HOLDER:
+					X: 144
+					Y: 12
+					Width: 148
+					Height: 44
 					ClickThrough: False
 					Children:
-						ControlGroupButton@GROUP_TEMPLATE:
-							Width: 38 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
-							Height: 36 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
-							Font: Bold
+						Button@GROUPS_BUTTON:
+							Width: PARENT_WIDTH
+							Height: PARENT_HEIGHT
+							Background: hud-button
+							Children:
+								LineIcon@ICON:
+									X: 10
+									Y: 10
+									Width: 24
+									Height: 24
+									ImageName: groups
+								Label@LABEL:
+									X: 40
+									Width: 56
+									Height: PARENT_HEIGHT
+									Font: Bold
+									Text: label-touch-groups
+								# A background takes a tap where it stands, which the button's would lose on the badge.
+								Background@BADGE:
+									X: 100
+									Y: 12
+									Width: 20
+									Height: 20
+									Background: hud-key-highlighted
+									ClickThrough: True
+									Children:
+										Label@COUNT:
+											Width: PARENT_WIDTH
+											Height: PARENT_HEIGHT
+											Font: TinyBold
+											Align: Center
+											TextColor: FBBF24
+								LineIcon@CHEVRON:
+									X: 124
+									Y: 14
+									Width: 16
+									Height: 16
+									ImageName: chevron-down
+				Background@PAD:
+					X: 144
+					Y: 62
+					Width: 260
+					Height: 130
+					Background: dialog4
+					Children:
+						Container@PAD_KEYS:
+							X: 8
+							Y: 8
+							Width: 244
+							Height: 94
+							Children:
+								ControlGroupButton@PAD_KEY_TEMPLATE:
+									Width: 44
+									Height: 44
+									Background: hud-key
+									Font: Bold
+									ShowsCount: True
+						Label@HINT:
+							X: 8
+							Y: 106
+							Width: 244
+							Height: 16
+							Font: Tiny
+							Align: Center
+							TextColor: 94A3B8
+							Text: label-touch-groups-hint
 		MinimapTouch@MINIMAP_TOUCH:
 		CommandRing@COMMAND_RING:
 			Width: WINDOW_WIDTH
@@ -51,52 +135,48 @@ Container@TOUCH_CONTROLS:
 							Y: 0
 							Width: 44
 							Height: 44
+							Background: hud-button
 							DisableKeySound: True
 							Children:
-								Image@ICON:
-									Logic: AddFactionSuffixLogic
-									X: 9
-									Y: 9
-									ImageCollection: command-icons
+								LineIcon@ICON:
+									Width: PARENT_WIDTH
+									Height: PARENT_HEIGHT
 									ImageName: force-attack
 						Button@FORCE_MOVE:
 							X: 0
 							Y: 48
 							Width: 44
 							Height: 44
+							Background: hud-button
 							DisableKeySound: True
 							Children:
-								Image@ICON:
-									Logic: AddFactionSuffixLogic
-									X: 9
-									Y: 9
-									ImageCollection: command-icons
+								LineIcon@ICON:
+									Width: PARENT_WIDTH
+									Height: PARENT_HEIGHT
 									ImageName: force-move
 						Button@ATTACK_MOVE:
 							X: 96
 							Y: 48
 							Width: 44
 							Height: 44
+							Background: hud-button
 							DisableKeySound: True
 							Children:
-								Image@ICON:
-									Logic: AddFactionSuffixLogic
-									X: 5
-									Y: 9
-									ImageCollection: command-icons
+								LineIcon@ICON:
+									Width: PARENT_WIDTH
+									Height: PARENT_HEIGHT
 									ImageName: attack-move
 						Button@GUARD:
 							X: 48
 							Y: 96
 							Width: 44
 							Height: 44
+							Background: hud-button
 							DisableKeySound: True
 							Children:
-								Image@ICON:
-									Logic: AddFactionSuffixLogic
-									X: 7
-									Y: 9
-									ImageCollection: command-icons
+								LineIcon@ICON:
+									Width: PARENT_WIDTH
+									Height: PARENT_HEIGHT
 									ImageName: guard
 		# The buttons that cancel and confirm a building's placing, beside its outline while it is placed by drag, then
 		# confirm (docs/design/ios-layouts.md, D-293), over the HUD. Their widget puts them there at each frame.

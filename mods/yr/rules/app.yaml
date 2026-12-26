@@ -1,9 +1,8 @@
 # The iOS app keeps a single-player game across its time in the background (docs/design/ios-port.md), and puts the
 # touch controls over the map (docs/design/touch-input.md). The first acts only on iOS, the second only where the UI is
 # laid out for a touch screen, as the iOS host has it (docs/design/ios-layouts.md), so the Mac's game carries them too,
-# unused. The support powers and their timers stand below the touch controls' strip.
+# unused.
 
 World:
 	ResumableGame:
 	TouchControls:
-		BelowStrip: SUPPORT_POWERS, SUPPORT_POWER_TIMER

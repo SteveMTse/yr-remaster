@@ -2,8 +2,9 @@
 
 Every panel draws its frames from a few chrome collections, which ra2 cuts from one sheet of red art. This
 tool draws flat art of the mod's own for them, main menu 2's navy with rounded corners and amber for what is
-chosen (docs/design/flat-panels.md). It draws one sheet at each density that the engine picks by the screen's
-scale, and writes mods/yr/chrome-flat.yaml, which cuts the collections from the sheets at their places at 1x.
+chosen (docs/design/flat-panels.md), and the touch HUD's buttons, which have collections of their own (D-301).
+It draws one sheet at each density that the engine picks by the screen's scale, and writes
+mods/yr/chrome-flat.yaml, which cuts the collections from the sheets at their places at 1x.
 The plan below is the one place that says where each piece stands and how it looks, so the sheets and the
 collections can't disagree. Nothing here comes from the game's files.
 
@@ -267,6 +268,16 @@ PIECES: tuple[Piece, ...] = (
     Panel("thumb-pressed", AMBER_DARK, radius=10, corner=10, middle=SMALL_MIDDLE),
     Panel("thumb-disabled", LINE_HOVER, radius=10, corner=10, middle=SMALL_MIDDLE),
     Panel("bar", AMBER, radius=6, corner=6),
+    Panel("amber", AMBER, radius=8, corner=8, middle=SMALL_MIDDLE),
+    Panel("amber-hover", AMBER_LIGHT, radius=8, corner=8, middle=SMALL_MIDDLE),
+    Panel("amber-pressed", AMBER_DARK, radius=8, corner=8, middle=SMALL_MIDDLE),
+    Panel("amber-disabled", AMBER_DIM, radius=8, corner=8, middle=SMALL_MIDDLE),
+    Panel("key", BUTTON_DISABLED, radius=8, corner=8, border=LINE_STRONG, middle=SMALL_MIDDLE),
+    Panel("key-hover", BUTTON_HOVER, radius=8, corner=8, border=LINE_HOVER, middle=SMALL_MIDDLE),
+    Panel("key-pressed", BUTTON_PRESSED, radius=8, corner=8, border=LINE_STRONG, middle=SMALL_MIDDLE),
+    Panel("key-used", BUTTON, radius=8, corner=8, border=AMBER, middle=SMALL_MIDDLE),
+    Panel("key-used-hover", BUTTON_HOVER, radius=8, corner=8, border=AMBER_LIGHT, middle=SMALL_MIDDLE),
+    Panel("key-used-pressed", BUTTON_PRESSED, radius=8, corner=8, border=AMBER_DARK, middle=SMALL_MIDDLE),
     _symbol("down", INK_SOFT, DOWN),
     _symbol("down-disabled", LINE_HOVER, DOWN),
     _symbol("up", INK_SOFT, UP),
@@ -385,6 +396,28 @@ COLLECTIONS: tuple[tuple[str, str | RegionCut], ...] = (
     ),
 )
 
+# The touch HUD's own collections (docs/design/ios-layouts.md, D-301), which ra2 has none of: its buttons,
+# the panels' buttons that turn amber where chosen, and the keys of the control groups, whose edge turns
+# amber where a group has units. Each family has every frame that a button asks for.
+HUD_COLLECTIONS: tuple[tuple[str, str | RegionCut], ...] = (
+    ("hud-button", "button"),
+    ("hud-button-hover", "button-hover"),
+    ("hud-button-pressed", "button-pressed"),
+    ("hud-button-disabled", "button-disabled"),
+    ("hud-button-highlighted", "amber"),
+    ("hud-button-highlighted-hover", "amber-hover"),
+    ("hud-button-highlighted-pressed", "amber-pressed"),
+    ("hud-button-highlighted-disabled", "amber-disabled"),
+    ("hud-key", "key"),
+    ("hud-key-hover", "key-hover"),
+    ("hud-key-pressed", "key-pressed"),
+    ("hud-key-disabled", "button-disabled"),
+    ("hud-key-highlighted", "key-used"),
+    ("hud-key-highlighted-hover", "key-used-hover"),
+    ("hud-key-highlighted-pressed", "key-used-pressed"),
+    ("hud-key-highlighted-disabled", "button-disabled"),
+)
+
 # ra2's collections that cut named images from its sheet and that are panels here: their images go, since the
 # engine would cut them from the flat sheet at ra2's places.
 DROPPED_REGIONS = frozenset({"dialog"})
@@ -397,7 +430,8 @@ CHROME = pathlib.Path("mods/yr/chrome-flat.yaml")
 HEADER = (
     "# The flat chrome of the panels (docs/design/flat-panels.md, D-298), written by",
     "# tools/art/flat_chrome.py: change the tool and run it, rather than this file. It gives ra2's",
-    "# collections flat art of the mod's own drawing, which the sheets beside it hold at each density.",
+    "# collections, and the touch HUD's own, flat art of the mod's own drawing, which the sheets",
+    "# beside it hold at each density.",
 )
 
 
@@ -455,7 +489,8 @@ def draw(density: int, pieces: Sequence[Piece] = PIECES) -> Image:
 
 
 def chrome_yaml(
-    pieces: Sequence[Piece] = PIECES, collections: Sequence[tuple[str, str | RegionCut]] = COLLECTIONS
+    pieces: Sequence[Piece] = PIECES,
+    collections: Sequence[tuple[str, str | RegionCut]] = COLLECTIONS + HUD_COLLECTIONS,
 ) -> str:
     """mods/yr/chrome-flat.yaml: each of `collections` cut from the sheets at its pieces' places."""
     places, _ = layout(pieces)

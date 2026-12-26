@@ -23,11 +23,14 @@ namespace OpenRA.Mods.YR.Tests
 	/// <summary>
 	/// A widget of a chrome layout file among the tests' fixtures, laid out for a window as Widget.Initialize lays it
 	/// out: from the expressions of its X, Y, Width and Height, with the window's variables and its parent's size, and
-	/// for X and Y its own size too. An expression that names a variable the layout doesn't have fails the test, where
-	/// the engine would count the variable as nothing.
+	/// for X and Y its own size too, and with the variables that the logic that loads it gives, as a dropdown's width. An
+	/// expression that names a variable the layout doesn't have fails the test, where the engine would count the variable
+	/// as nothing.
 	/// </summary>
 	public sealed class LaidOutWidget
 	{
+		static readonly IReadOnlyDictionary<string, int> NoSubstitutions = new Dictionary<string, int>();
+
 		readonly MiniYaml yaml;
 		readonly List<LaidOutWidget> children = new();
 
@@ -42,13 +45,13 @@ namespace OpenRA.Mods.YR.Tests
 		/// <summary>Its bounds on the screen, counted from the safe area's top left corner, as Widget.RenderBounds has them.</summary>
 		public readonly Rectangle ScreenBounds;
 
-		LaidOutWidget(MiniYamlNode node, LaidOutWidget parent, WindowLayout window)
+		LaidOutWidget(MiniYamlNode node, LaidOutWidget parent, WindowLayout window, IReadOnlyDictionary<string, int> substitutions)
 		{
 			Key = node.Key;
 			Parent = parent;
 			yaml = node.Value;
 
-			var variables = new Dictionary<string, int>();
+			var variables = new Dictionary<string, int>(substitutions);
 			Widget.AddWindowSubstitutions(variables, window.SafeArea, window.Window, window.TouchLayout);
 			var parentSize = parent?.Bounds.Size ?? window.SafeArea.Size;
 			variables.Add("PARENT_WIDTH", parentSize.Width);
@@ -64,19 +67,22 @@ namespace OpenRA.Mods.YR.Tests
 			var childNodes = yaml.NodeWithKeyOrDefault("Children");
 			if (childNodes != null)
 				foreach (var child in childNodes.Value.Nodes)
-					children.Add(new LaidOutWidget(child, this, window));
+					children.Add(new LaidOutWidget(child, this, window, substitutions));
 		}
 
-		/// <summary>Lays out <paramref name="key"/>, at the top of the fixture <paramref name="fixture"/>, as a window that the UI's root opens.</summary>
-		public static LaidOutWidget Load(string fixture, string key, WindowLayout window)
+		/// <summary>
+		/// Lays out <paramref name="key"/>, at the top of the fixture <paramref name="fixture"/>, as a window that the UI's
+		/// root opens, with the <paramref name="substitutions"/> that the logic which opens it gives, if any.
+		/// </summary>
+		public static LaidOutWidget Load(string fixture, string key, WindowLayout window, IReadOnlyDictionary<string, int> substitutions = null)
 		{
-			return new LaidOutWidget(TopLevelNode(fixture, key), null, window);
+			return new LaidOutWidget(TopLevelNode(fixture, key), null, window, substitutions ?? NoSubstitutions);
 		}
 
 		/// <summary>Lays out <paramref name="key"/>, at the top of <paramref name="fixture"/>, inside this widget, as a logic that loads it here.</summary>
 		public LaidOutWidget LoadInside(string fixture, string key, WindowLayout window)
 		{
-			return new LaidOutWidget(TopLevelNode(fixture, key), this, window);
+			return new LaidOutWidget(TopLevelNode(fixture, key), this, window, NoSubstitutions);
 		}
 
 		static MiniYamlNode TopLevelNode(string fixture, string key)

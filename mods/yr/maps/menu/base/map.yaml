@@ -1,0 +1,110 @@
+MapFormat: 11
+
+RequiresMod: yr
+
+Title: The menu's base
+
+Author: YR Remaster (the chrono-miner test map's ground: upstream ra2's Blank map by Matthias Mailänder, with two ore fields added)
+
+Tileset: TEMPERATE
+
+MapSize: 130,146
+
+Bounds: 1,1,128,144
+
+Visibility: Shellmap
+
+Categories: Shellmap
+
+Players:
+	PlayerReference@Neutral:
+		Name: Neutral
+		OwnsWorld: True
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Creeps:
+		Name: Creeps
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Base:
+		Name: Base
+		NonCombatant: True
+		Faction: america
+		Color: 4A7DFF
+		Allies: Convoy
+	PlayerReference@Convoy:
+		Name: Convoy
+		NonCombatant: True
+		Faction: america
+		Color: F97316
+		Allies: Base
+
+Actors:
+	MenuFocus: waypoint
+		Owner: Neutral
+		Location: 80,20
+	Yard: gacnst
+		Owner: Base
+		Location: 76,17
+	PowerPlant1: gapowr
+		Owner: Base
+		Location: 73,19
+	PowerPlant2: gapowr
+		Owner: Base
+		Location: 72,22
+	Refinery: garefn
+		Owner: Base
+		Location: 82,17
+	Barracks: gapile
+		Owner: Base
+		Location: 81,22
+	Factory: gaweap
+		Owner: Base
+		Location: 75,23
+	Pillbox1: gapill
+		Owner: Base
+		Location: 86,22
+	Pillbox2: gapill
+		Owner: Base
+		Location: 80,13
+	Tank1: mtnk
+		Owner: Base
+		Location: 80,27
+		Facing: 256
+	Tank2: mtnk
+		Owner: Base
+		Location: 81,28
+		Facing: 256
+	Tank3: mtnk
+		Owner: Base
+		Location: 82,29
+		Facing: 256
+	Soldier1: e1
+		Owner: Base
+		Location: 84,25
+	Soldier2: e1
+		Owner: Base
+		Location: 84,25
+	Soldier3: e1
+		Owner: Base
+		Location: 84,25
+	Soldier4: e1
+		Owner: Base
+		Location: 85,25
+	Soldier5: e1
+		Owner: Base
+		Location: 85,25
+	Convoy1: mtnk
+		Owner: Convoy
+		Location: 104,10
+		Facing: 640
+	Convoy2: mtnk
+		Owner: Convoy
+		Location: 105,9
+		Facing: 640
+	Convoy3: mtnk
+		Owner: Convoy
+		Location: 106,8
+		Facing: 640
+
+Rules: rules.yaml

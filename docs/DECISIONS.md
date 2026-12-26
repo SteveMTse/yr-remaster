@@ -4677,6 +4677,67 @@ each panel its rows; a second back button of yr's own, which the engine's panel 
 Consequences: seven more copies to bring an engine update over by hand; the back button's look follows the screen's
 class at each frame, so a Duo that folds turns it as the panel relays out.
 
+## D-300 — The closed Duo folds its control groups into a pad behind one button (2026-12-25, M13)
+Context: Wenbo picked the canvas's board 3A for the closed iPhone Duo, where the strip of ten group buttons crossed the
+battlefield's middle below the credits: one Groups button in the top row whose tap opens the ten groups in a pad of
+2 × 5 that folds again after a pick, rather than only the groups in use in the top row with a "+" (3B).
+Decision: where the screen is compact and narrow, the strip's logic shows a Groups button 8 points right of the minimap,
+with a badge of the groups in use, and the pad below it: keys 44 points square, an in-use key's border amber with its
+units' count. A tap selects and folds, a hold makes the selection that group and folds, and a tap on a group that is
+already the selection centres the view on it, the strip's double tap; the button folds the pad, a tap on the world
+doesn't. The support powers and their timers move below the credits there, and their places on every screen are the
+chrome's: the touch controls' trait stops moving them below the strip, which the chrome's sums have matched since
+M13f1.
+Rejected: 3B, not picked; one row of ten keys, the strip's width again; folding at a tap on the world, which would take
+the tap from the world or need it twice.
+Consequences: a key's two meanings, a tap and a second tap, depend on the selection, which a pad that folds can show
+only by the view's move; the badge counts groups, not units.
+
+## D-301 — The touch HUD draws flat frames and line icons, not each side's sidebar art (2026-12-25, M13)
+Context: Wenbo asked on 24 December for the HUD and the panels without red. M13g1 made the panels flat (D-298); the
+touch HUD's production tabs, sell, repair, commands, stances and its credits' and power's icons kept ra2's sidebar art,
+each side's own, red on the Soviets' side.
+Decision: those buttons take a flat chrome collection of their own, `hud-button`, the panels' button for its normal
+states and amber for its highlighted ones, and their icons are line icons drawn in code by `LineIconWidget`, an
+`ImageWidget` to the engine's logic, which names each image by its state (`infantry-alert`, `sell-active`,
+`power-critical`): the name's stem picks the icon and its suffix and the button's state the ink. `ButtonArtLogic`, which
+drew a button as its parent's art, goes with the art.
+Rejected: the Allies' art for both sides, a bevelled sidebar's art in a flat HUD; ra2's icons tinted, drawn for their
+frames' bevels; widgets of yr's own for the tabs and orders, which would copy the engine's logic for a change of look.
+Consequences: about twenty more line icons in `MenuIcons`; the Mac's sidebar keeps each side's art.
+
+## D-302 — The menu shows a base of yr's own, which an engine patch lets the engine choose (2026-12-25, M13)
+Context: Wenbo picked board 2B for main menu 2's preview: a lively base built from upstream's Blank as the test maps
+are, rather than the empty field (2A). The engine picks a shellmap at random among the maps that it can show, and yr
+plays ra2's maps (`SupportsMapsFrom: ra2`), whose Blank shellmap would come up as often as a map of yr's own.
+Decision: `maps/menu/base`, on the chrono-miner test map's ground (Blank with two ore fields), holds a small Allied
+base, its miner at work, patrols that its script sends round and an allied patrol of another colour; main menu 2
+centres the view so that the map's waypoint `MenuFocus` stands at the preview's middle. Engine patch 0139 keeps each
+map's `RequiresMod` in its preview and has the engine choose among the shellmaps made for the running mod where there
+are any. A twin in the test maps, kept equal to it by a test, draws it under the menu at every screen's size.
+Rejected: editing ra2's Blank, upstream's and ra2's own shellmap; naming ra2's maps one by one, which the manifest's map
+folders can't; a world trait that builds the base on Blank, a map in code; a load screen of yr's own that picks the
+map, which needs the engine's internal `StartGame`.
+Consequences: one more engine patch to carry across engine updates; a mod that borrows maps never shows the lender's
+shellmap while it has one of its own.
+
+## D-303 — An iPhone's controls are touch targets in the sheets, the lobby and the dropdowns (2026-12-25, M13)
+Context: PLAN's M13 asks an iPhone for hit targets of at least 44 points. M13g1's sheets gave their bars and feet that
+height; the controls inside them, the lobby's rows and a dropdown's rows kept common's 20 to 31 points.
+Decision: on a compact screen each grows to 44 points by a compact term in its sums, as the sheets' others have.
+Checkboxes and the music player's slider become `TouchCheckbox` and `TouchSlider`, which draw their box and thumb 24
+points across inside the 44, where common's draw them as high as the widget. The settings' tabs stand in a column 10
+apart by `StackLogic`, as the settings' logic stacks them by a fixed stride of 35 points; the replays' filters stand in
+two columns inside their card, and the buttons that manage replays move to the foot beside Watch; yr copies common's
+`dropdowns.yaml` for its rows. On a narrow screen the lobby's ready checkbox is as wide as its box, which ends where the
+list's scroll bar begins.
+Rejected: boxes and thumbs 44 points across, which looked heavy when drawn; engine patches to the settings' stride and
+to the checkbox's drawing, where a logic and two widgets of the mod's do; a larger UI scale on an iPhone, which would
+shrink what shows of the battlefield and of every list.
+Consequences: the narrow lobby's team and spawn dropdowns stay 40 points wide (D-287); the controls inside the settings'
+five panels and the lobby's music tab, in common's files, keep common's sizes until a later part; one more of common's
+files to carry across engine updates.
+
 ## D-401 — The deploy button deploys a mixed selection's undeployed units first (2026-12-25, M11g)
 Context: a friend of Wenbo's who played the Mac version found that a group of infantry of which some had deployed
 swapped on the deploy key: those deployed stood up, the others deployed, and the group could never stand deployed

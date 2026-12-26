@@ -20,6 +20,12 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 		/// <summary>The height, in the UI's units, from which a screen isn't compact.</summary>
 		public const int Height = 600;
 
+		/// <summary>
+		/// The width, in the UI's units, under which a compact screen is narrow, as the closed iPhone Duo's is (D-287):
+		/// the chrome's <c>WINDOW_WIDTH &lt; 700</c>.
+		/// </summary>
+		public const int NarrowWidth = 700;
+
 		public static bool IsCompact(int windowHeight) => windowHeight < Height;
 
 		/// <summary>

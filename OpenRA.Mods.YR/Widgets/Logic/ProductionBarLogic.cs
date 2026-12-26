@@ -19,16 +19,13 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 	/// <summary>
 	/// The touch HUD's build bar (docs/design/ios-layouts.md): its palette shows one row of as many cards as its width
 	/// holds, which a foldable iPhone changes as it opens and closes (D-286), and a button shows the next row, or the
-	/// first after the last. On a compact screen the button that opens the production tabs looks as the chosen tab does:
-	/// its art and its icon, which ra2 draws for each other.
+	/// first after the last. On a compact screen the button that opens the production tabs shows the chosen tab's icon.
 	/// </summary>
 	public class ProductionBarLogic : ChromeLogic, INotifyRelayout
 	{
 		readonly ProductionPaletteWidget palette;
 		readonly ProductionTypeButtonWidget[] tabs;
-		readonly ButtonWidget[] tabArts;
 		readonly ImageWidget[] tabIcons;
-		readonly ButtonWidget groupArt;
 
 		// The tab whose cards the palette shows, found once a frame.
 		int chosenTab;
@@ -50,10 +47,8 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 					found.Add(tab);
 
 			tabs = found.ToArray();
-			tabArts = Array.ConvertAll(tabs, tab => tab.Get<ButtonWidget>("ART"));
 			tabIcons = Array.ConvertAll(tabs, tab => tab.Get<ImageWidget>("ICON"));
 			var groupButton = widget.Get<ButtonWidget>("GROUP_BUTTON");
-			groupArt = groupButton.Get<ButtonWidget>("ART");
 			groupButton.Get<ImageWidget>("ICON").GetImageName = () => tabIcons[chosenTab].GetImageName();
 			Tick();
 		}
@@ -92,7 +87,6 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 		public override void Tick()
 		{
 			chosenTab = ChosenTab();
-			groupArt.Background = tabArts[chosenTab].Background;
 		}
 
 		// The index of the chosen tab, which the production logic highlights; the first's before one is chosen.

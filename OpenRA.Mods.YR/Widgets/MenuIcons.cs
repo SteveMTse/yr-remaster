@@ -15,11 +15,17 @@ using OpenRA.Primitives;
 
 namespace OpenRA.Mods.YR.Widgets
 {
-	public enum MenuIcon { None, Play, Flag, Swords, People, Folder, Replay, Gear, Power, Grid, Command, Back }
+	public enum MenuIcon
+	{
+		None, Play, Flag, Swords, People, Folder, Replay, Gear, Power, Grid, Command, Back,
+		Building, Defence, Infantry, Vehicle, Aircraft, Ship, Sell, Repair, Deploy, Stop, Guard, AttackMove, ForceMove,
+		ForceAttack, Scatter, QueueOrders, AttackAnything, Defend, ReturnFire, HoldFire, Cash, Bolt, ChevronDown, ChevronUp
+	}
 
 	/// <summary>
-	/// The main menu's icons, drawn with lines as the game's fonts and art have none of them (docs/design/ios-layouts.md,
-	/// "Main menu 2"): each is a few strokes and filled triangles in a box 24 units square, after the designs' icons.
+	/// The main menu's icons and the touch HUD's, drawn with lines as the game's fonts and art have none of them
+	/// (docs/design/ios-layouts.md, "Main menu 2" and "The touch HUD's flat buttons"): each is a few strokes and filled
+	/// triangles in a box 24 units square, after the designs' icons.
 	/// </summary>
 	public static class MenuIcons
 	{
@@ -43,6 +49,20 @@ namespace OpenRA.Mods.YR.Widgets
 			}
 		}
 
+		// Selling and the credits share the sign of money.
+		static readonly Shape[] Money =
+		{
+			Arc(12, 8.5f, 3.5f, 90, 330), Arc(12, 15.5f, 3.5f, 270, 510), Stroke(12, 3, 12, 21)
+		};
+
+		// The swords of the main menu's skirmish and of the stance that attacks anything.
+		// Each sword's blade, its guard and its grip; guards that met would close a diamond under the blades.
+		static readonly Shape[] CrossedSwords =
+		{
+			Stroke(4, 4, 15, 15), Stroke(13, 17, 17, 13), Stroke(15, 15, 19.5f, 19.5f),
+			Stroke(20, 4, 9, 15), Stroke(7, 13, 11, 17), Stroke(9, 15, 4.5f, 19.5f)
+		};
+
 		static readonly Dictionary<MenuIcon, Shape[]> Shapes = new()
 		{
 			{ MenuIcon.None, Array.Empty<Shape>() },
@@ -54,15 +74,7 @@ namespace OpenRA.Mods.YR.Widgets
 					Stroke(5, 4, 17, 4, 14.5f, 8, 17, 12, 5, 12)
 				}
 			},
-			{
-				MenuIcon.Swords, new[]
-				{
-					Stroke(4, 4, 15, 15),
-					Stroke(12, 18, 18, 12),
-					Stroke(20, 4, 9, 15),
-					Stroke(6, 12, 12, 18)
-				}
-			},
+			{ MenuIcon.Swords, CrossedSwords },
 			{
 				MenuIcon.People, new[]
 				{
@@ -102,6 +114,122 @@ namespace OpenRA.Mods.YR.Widgets
 				// A sheet's way back (D-299): a chevron twice as tall as it is wide, as an iOS app's.
 				MenuIcon.Back, new[] { Stroke(15, 5, 8, 12, 15, 19) }
 			},
+
+			// The touch HUD's (D-301): its production tabs, its orders, its commands and stances, and its counters.
+			{
+				MenuIcon.Building, new[] { Closed(4, 11, 12, 4.5f, 20, 11, 20, 20, 4, 20), Stroke(10, 20, 10, 15, 14, 15, 14, 20) }
+			},
+			{
+				// A wall with battlements.
+				MenuIcon.Defence, new[]
+				{
+					Closed(
+						4, 20, 4, 8, 7.5f, 8, 7.5f, 11, 10.25f, 11, 10.25f, 8, 13.75f, 8, 13.75f, 11, 16.5f, 11, 16.5f, 8, 20, 8,
+						20, 20),
+					Stroke(10, 20, 10, 16, 14, 16, 14, 20)
+				}
+			},
+			{
+				MenuIcon.Infantry, new[]
+				{
+					Circle(12, 6, 2.5f), Stroke(12, 9.5f, 12, 15), Stroke(7.5f, 12.5f, 16.5f, 12.5f),
+					Stroke(8.5f, 21, 12, 15, 15.5f, 21)
+				}
+			},
+			{
+				// A tank on its tracks, which round its ends and show three wheels, rather than a hull that would read as
+				// the ship's.
+				MenuIcon.Vehicle, new[]
+				{
+					Closed(5.5f, 14.5f, 18.5f, 14.5f, 21, 17.25f, 18.5f, 20, 5.5f, 20, 3, 17.25f),
+					Circle(7.5f, 17.25f, 0.75f), Circle(12, 17.25f, 0.75f), Circle(16.5f, 17.25f, 0.75f),
+					Closed(7, 14.5f, 8.5f, 10.5f, 14, 10.5f, 15.5f, 14.5f), Stroke(14.5f, 12, 21, 10)
+				}
+			},
+			{
+				MenuIcon.Aircraft, new[]
+				{
+					Stroke(12, 3, 12, 21), Stroke(3.5f, 13.5f, 12, 9.5f, 20.5f, 13.5f), Stroke(8.5f, 20.5f, 12, 18.5f, 15.5f, 20.5f)
+				}
+			},
+			{
+				MenuIcon.Ship, new[]
+				{
+					Closed(3, 14, 21, 14, 18, 19, 6, 19), Closed(9, 14, 9, 10, 15, 10, 15, 14), Stroke(12, 10, 12, 4.5f)
+				}
+			},
+			{ MenuIcon.Sell, Money },
+			{
+				// A wrench, its jaw open at the top right.
+				MenuIcon.Repair, new[] { Stroke(4.5f, 19.5f, 12.3f, 11.7f), Arc(15.5f, 8.5f, 4.5f, 355, 635) }
+			},
+			{
+				// An arrow down onto the ground.
+				MenuIcon.Deploy, new[]
+				{
+					Stroke(12, 3.5f, 12, 14.5f), Stroke(7.5f, 10, 12, 14.5f, 16.5f, 10), Stroke(4, 15, 4, 20, 20, 20, 20, 15)
+				}
+			},
+			{
+				MenuIcon.Stop, new[]
+				{
+					Closed(9, 3.5f, 15, 3.5f, 20.5f, 9, 20.5f, 15, 15, 20.5f, 9, 20.5f, 3.5f, 15, 3.5f, 9), Stroke(8, 12, 16, 12)
+				}
+			},
+			{
+				// An eye that watches.
+				MenuIcon.Guard, new[] { Closed(2.5f, 12, 6, 8, 12, 6, 18, 8, 21.5f, 12, 18, 16, 12, 18, 6, 16), Circle(12, 12, 3) }
+			},
+			{
+				// An arrow that ends at a target.
+				MenuIcon.AttackMove, new[]
+				{
+					Stroke(3, 12, 11.5f, 12), Stroke(8.5f, 8.5f, 12, 12, 8.5f, 15.5f), Circle(17, 12, 4.5f)
+				}
+			},
+			{
+				// An arrow that starts from a bar.
+				MenuIcon.ForceMove, new[]
+				{
+					Stroke(4.5f, 6.5f, 4.5f, 17.5f), Stroke(8, 12, 20, 12), Stroke(15.5f, 7.5f, 20, 12, 15.5f, 16.5f)
+				}
+			},
+			{
+				// A target's cross hairs.
+				MenuIcon.ForceAttack, new[]
+				{
+					Circle(12, 12, 6.5f), Stroke(12, 2.5f, 12, 7.5f), Stroke(12, 16.5f, 12, 21.5f), Stroke(2.5f, 12, 7.5f, 12),
+					Stroke(16.5f, 12, 21.5f, 12)
+				}
+			},
+			{
+				// Four arrows out to the corners.
+				MenuIcon.Scatter, new[]
+				{
+					Stroke(9.5f, 9.5f, 4.5f, 4.5f), Stroke(14.5f, 9.5f, 19.5f, 4.5f), Stroke(14.5f, 14.5f, 19.5f, 19.5f),
+					Stroke(9.5f, 14.5f, 4.5f, 19.5f), Stroke(4.5f, 9, 4.5f, 4.5f, 9, 4.5f), Stroke(15, 4.5f, 19.5f, 4.5f, 19.5f, 9),
+					Stroke(19.5f, 15, 19.5f, 19.5f, 15, 19.5f), Stroke(9, 19.5f, 4.5f, 19.5f, 4.5f, 15)
+				}
+			},
+			{
+				// A route through three waypoints.
+				MenuIcon.QueueOrders, new[]
+				{
+					Circle(5.5f, 18, 2), Circle(12, 7, 2), Circle(18.5f, 15, 2), Stroke(6.5f, 16.3f, 11, 8.7f),
+					Stroke(13.3f, 8.6f, 17.2f, 13.4f)
+				}
+			},
+			{ MenuIcon.AttackAnything, CrossedSwords },
+			{ MenuIcon.Defend, new[] { Closed(12, 3, 19, 6, 19, 12, 17.2f, 16.4f, 12, 21, 6.8f, 16.4f, 5, 12, 5, 6) } },
+			{
+				// An arrow that turns back.
+				MenuIcon.ReturnFire, new[] { Stroke(19.5f, 19, 19.5f, 14, 17.5f, 10.5f, 14, 9, 5, 9), Stroke(9, 5, 5, 9, 9, 13) }
+			},
+			{ MenuIcon.HoldFire, new[] { Circle(12, 12, 8), Stroke(6.3f, 17.7f, 17.7f, 6.3f) } },
+			{ MenuIcon.Cash, Money },
+			{ MenuIcon.Bolt, new[] { Closed(13.5f, 2.5f, 5.5f, 13.5f, 11.5f, 13.5f, 10, 21.5f, 18.5f, 10, 12.5f, 10) } },
+			{ MenuIcon.ChevronDown, new[] { Stroke(6, 9, 12, 15, 18, 9) } },
+			{ MenuIcon.ChevronUp, new[] { Stroke(6, 15, 12, 9, 18, 15) } },
 		};
 
 		/// <summary>Draws <paramref name="icon"/> in the square of <paramref name="size"/> at <paramref name="topLeft"/>.</summary>

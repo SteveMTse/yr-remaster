@@ -11,6 +11,7 @@
 
 using NUnit.Framework;
 using OpenRA.Mods.YR.Widgets;
+using OpenRA.Primitives;
 
 namespace OpenRA.Mods.YR.Tests
 {
@@ -112,6 +113,18 @@ namespace OpenRA.Mods.YR.Tests
 		public void TheChoiceStaysWithItsEntryWhenAnotherLeaves(int chosen, int removed, int count, int expected)
 		{
 			Assert.That(PreviewMenuLayout.ChosenAfterRemoval(chosen, removed, count), Is.EqualTo(expected));
+		}
+
+		// Main menu 2 sets its preview at the right of its list, so the middle of the part above the caption stands right
+		// of the screen's middle, and above it by half the caption's height.
+		[TestCase(376, 16, 888, 768, 1280, 800, 180, 0, TestName = "A preview at the right stands right of the middle")]
+		[TestCase(360, 18, 534, 290, 956, 440, 149, -57, TestName = "The part above a caption stands above the middle")]
+		[TestCase(0, 0, 1280, 800, 1280, 800, 0, 0, TestName = "A preview as large as the screen needs no offset")]
+		public void TheViewMovesThePreviewsMiddleOntoTheBase(int x, int y, int width, int height, int screenWidth,
+			int screenHeight, int offsetX, int offsetY)
+		{
+			var offset = PreviewMenuLayout.ViewOffset(new Rectangle(x, y, width, height), new Size(screenWidth, screenHeight));
+			Assert.That(offset, Is.EqualTo(new int2(offsetX, offsetY)));
 		}
 	}
 }

@@ -22,6 +22,7 @@ PANELS = {piece.name: piece for piece in fc.PIECES if isinstance(piece, fc.Panel
 ICONS = [piece for piece in fc.PIECES if isinstance(piece, fc.Icon)]
 BLOCKS = [piece for piece in fc.PIECES if isinstance(piece, fc.Block)]
 CUTS = dict(fc.COLLECTIONS)
+HUD_CUTS = dict(fc.HUD_COLLECTIONS)
 
 # ra2's collections that keep its art: the film player's black and the frame that main menu 2's backdrop
 # covers.
@@ -55,6 +56,8 @@ LARGEST = {
     "scroll": (24, 600),  # a scroll bar's thumb, ScrollPanelWidget's ScrollbarWidth, along a dialog's list
     "box": (25, 25),
     "thumb": (25, 25),
+    "amber": (400, 48),  # a chosen button of the touch HUD
+    "key": (48, 48),  # a control group's key
 }
 MOST_QUADS = 200
 
@@ -114,6 +117,42 @@ def test_the_mod_loads_the_collections_last_and_the_metrics() -> None:
 
 def test_every_collection_is_ra2s() -> None:
     assert set(CUTS) <= set(UPSTREAM)
+
+
+def test_the_huds_collections_are_the_mods_own() -> None:
+    assert HUD_CUTS
+    assert set(HUD_CUTS).isdisjoint(UPSTREAM)
+
+
+@pytest.mark.parametrize("family", ["hud-button", "hud-key"])
+def test_a_hud_family_has_every_frame_that_a_button_asks_for(family: str) -> None:
+    """A button asks for its background, -highlighted where it is, then -disabled, -pressed or -hover."""
+    states = ("", "-hover", "-pressed", "-disabled")
+    frames = {family + chosen + state for chosen in ("", "-highlighted") for state in states}
+    assert {name for name in HUD_CUTS if name == family or name.startswith(family + "-")} == frames
+
+
+def _hud_panel(collection: str) -> fc.Panel:
+    piece = HUD_CUTS[collection]
+    assert isinstance(piece, str)
+    return PANELS[piece]
+
+
+def test_a_hud_button_is_a_panels_button_that_turns_amber_where_chosen() -> None:
+    for state in ("", "-hover", "-pressed", "-disabled"):
+        assert HUD_CUTS["hud-button" + state] == CUTS["button" + state]
+    chosen = [_hud_panel("hud-button-highlighted" + state) for state in ("", "-hover", "-pressed")]
+    assert [(panel.fill, panel.border) for panel in chosen] == [
+        (fc.AMBER, None),
+        (fc.AMBER_LIGHT, None),
+        (fc.AMBER_DARK, None),
+    ]
+
+
+def test_a_keys_edge_turns_amber_where_its_group_has_units() -> None:
+    empty, used = _hud_panel("hud-key"), _hud_panel("hud-key-highlighted")
+    assert (empty.border, used.border) == (fc.LINE_STRONG, fc.AMBER)
+    assert _contrast(fc.AMBER, used.fill) > _contrast(fc.LINE_STRONG, empty.fill)
 
 
 @pytest.mark.parametrize("name", [name for name, cut in fc.COLLECTIONS if isinstance(cut, dict)])
@@ -380,6 +419,10 @@ def _metric(name: str) -> tuple[int, int, int, int]:
         "row-hover",
         "row-chosen",
         "band",
+        "key",
+        "key-hover",
+        "key-pressed",
+        "key-used",
     ],
 )
 def test_text_stands_out_from_every_ground(metric: str, ground: str) -> None:
@@ -441,6 +484,43 @@ def test_a_sheets_bar_buttons_have_the_palettes_colours() -> None:
         "SheetPressedColor": fc.AMBER_DARK,
         "SheetDisabledColor": fc.INK_GREY,
     }
+
+
+def _line_icon_inks() -> dict[str, tuple[int, int, int, int]]:
+    widget = REPO_ROOT / "OpenRA.Mods.YR" / "Widgets" / "LineIconWidget.cs"
+    source = widget.read_text(encoding="utf-8")
+    pattern = r"^\t+public readonly Color (\w+) = Color\.FromArgb\(0x(\w\w), 0x(\w\w), 0x(\w\w)\);$"
+    found = re.findall(pattern, source, re.M)
+    return {name: fc.colour(red + green + blue) for name, red, green, blue in found}
+
+
+def test_the_huds_line_icons_have_the_palettes_inks() -> None:
+    assert _line_icon_inks() == {
+        "LightColor": fc.INK_SOFT,
+        "DarkColor": fc.BUTTON_PRESSED,
+        "GreyColor": fc.LINE_LIGHT,
+        "AmberColor": fc.AMBER_LIGHT,
+    }
+
+
+# Each ink of the touch HUD's icons on the frames that it is drawn on: an icon is a picture, which needs a
+# contrast of 3 to 1.
+@pytest.mark.parametrize(
+    ("ink", "frame"),
+    [
+        ("LightColor", "hud-button"),
+        ("LightColor", "hud-button-hover"),
+        ("LightColor", "hud-button-pressed"),
+        ("AmberColor", "hud-button"),
+        ("AmberColor", "hud-button-pressed"),
+        ("DarkColor", "hud-button-highlighted"),
+        ("DarkColor", "hud-button-highlighted-hover"),
+        ("DarkColor", "hud-button-highlighted-pressed"),
+        ("GreyColor", "hud-button-disabled"),
+    ],
+)
+def test_a_line_icon_stands_out_from_its_frame(ink: str, frame: str) -> None:
+    assert _contrast(_line_icon_inks()[ink], _hud_panel(frame).fill) >= 3
 
 
 def test_check_passes_on_the_repository() -> None:

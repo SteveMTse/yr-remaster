@@ -168,6 +168,9 @@ sits at the top left, beside the column in the corner where ra2 shows the suppor
 powers' timers, which ra2 shows there, move down below it. The strip takes every press in it, the fold
 button's too, so that a hold there never reaches the map, where its right click would deselect.
 
+On the closed iPhone Duo a Groups button opens the ten groups in a pad that folds after each pick, where a
+second tap on the group that is the selection shows it (docs/design/ios-layouts.md, D-300).
+
 ## The minimap
 
 The engine's minimap moves the view for the cancel button only, and takes the action button, which a tap is

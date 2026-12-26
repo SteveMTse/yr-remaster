@@ -86,9 +86,10 @@ _ReSharper.*/
 # imported.bak among them. Only folders count there: imported.md may be a note of ours.
 [iI][mM][pP][oO][rR][tT][eE][dD]
 [iI][mM][pP][oO][rR][tT][eE][dD][ .]*/
-# Assembled maps are built from Wenbo's files; our own test maps are committed.
+# Assembled maps are built from Wenbo's files; our own maps, the test maps and the menu's, are committed.
 /mods/yr/maps/*
 !/mods/yr/maps/test/
+!/mods/yr/maps/menu/
 # Only this folder's own note, so that the engine always finds it.
 !/mods/yr/maps/campaign/
 /mods/yr/maps/campaign/*
