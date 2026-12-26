@@ -4316,6 +4316,8 @@ def _import_weapon(
             rules, section, warhead_node=node.nodes[key], path=(weapon_key, key), tree=tree, summary=summary
         )
 
+    _import_missile_speed(section, weapon_key=weapon_key, node=node, tree=tree, summary=summary)
+
     if is_blast_general or _is_harmless(rules, warhead_name, mapping.harmless_warhead_flags, summary):
         summary.use(section, "Warhead")
         return
@@ -4429,6 +4431,26 @@ def _import_shrapnel_count(
         return
     _store(tree, (*path, "Count"), count, _current(warhead_node, "Count"), summary)
     _keep_warhead_type(tree, *path, warhead_node)
+
+
+def _import_missile_speed(
+    section: IniSection, *, weapon_key: str, node: Node, tree: Tree, summary: ImportSummary
+) -> None:
+    """Import how fast a weapon's homing missile flies, in leptons a frame, as a leaping unit's weapon.
+
+    Only a weapon whose projectile is one of our missiles takes it (D-420): an anti-aircraft missile slower
+    than the aircraft it chases never hits. The speeds of our other shots stay hand-written (D-153).
+    """
+    projectile = node.nodes.get("Projectile")
+    entry = section.get("Speed")
+    if projectile is None or projectile.value != "Missile" or entry is None:
+        return
+    summary.use(section, "Speed")
+    speed = _converted(entry.text, CONVERSIONS["leptons"], section.name, "Speed", summary)
+    if speed is None:
+        return
+    _store(tree, (weapon_key, "Projectile", "Speed"), speed, _current(projectile, "Speed"), summary)
+    _set_value(tree[weapon_key].nodes, "Projectile", projectile.value)
 
 
 def _import_missile_flight(

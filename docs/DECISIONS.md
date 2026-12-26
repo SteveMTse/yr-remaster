@@ -5000,3 +5000,13 @@ beam it support one a tick, up to a cap, each adding a percentage to the shot, a
 the bonus, cap and rest from `[General]` and the reach from the tower's secondary weapon; a supported shot is drawn
 thicker. Rejected: chains of support and allies' support, which only Ares has, and an engine patch to open
 `AttackTesla`, since the port is small. Design: `docs/design/prism-support.md`.
+
+## D-420 — Homing missiles fly at the original's speed (2026-12-26, M11j)
+
+A playtester found that the Allied anti-aircraft missiles never caught aircraft. D-153 left shots' speeds
+hand-written for want of a source for their unit, and upstream's missile speed is slower than some aircraft. The
+import now reads `Speed` for weapons whose projectile is one of our missiles, as leptons a frame, the reading it
+already gives a leaping unit's weapon; read so, the original's anti-aircraft missile outruns every aircraft, which
+the original's play shows it does. Upstream's lock-on misses go from the anti-aircraft missiles. Rejected: importing
+every shot's speed, whose unit no source confirms; a hand-written faster missile, which would be a number of ours in
+place of the game's. Consequences: every missile's speed changes to the original's.

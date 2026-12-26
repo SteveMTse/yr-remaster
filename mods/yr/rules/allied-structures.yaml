@@ -34,7 +34,8 @@ garobo:
 # The Allied battle lab holds the force shield, as the original's does.
 # The prism tower fires with the support of its owner's idle towers in reach, as the original's (D-419): while it
 # charges, each beams it support, and each adds to the shot. The import sets the bonus, the cap and the delay from
-# [General], and the reach from the tower's secondary weapon. A supported shot is drawn thicker.
+# [General], and the reach from its support weapon, which the INI names as the tower's secondary. A supported shot is
+# drawn thicker.
 atesla:
 	-AttackTesla:
 	AttackPrismTower:

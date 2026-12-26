@@ -239,6 +239,16 @@ The world pauses as a game ends, and a script's triggers with it, so the test ma
 `Controls.OnGameOver`, which calls back once the end's screens are up, and `Controls.VisibleTexts`, which reads the
 labels on screen.
 
+## Homing missiles' speed (D-420)
+
+A playtester found that the Allied anti-aircraft missiles were slow and never hit aircraft. Our shots' speeds were
+hand-written (D-153), so the missiles flew at upstream's generic missile speed while aircraft flew at the original's,
+and some aircraft outran them; upstream also let some missiles miss their lock now and then. The import now reads a
+weapon's `Speed` for every weapon whose projectile is one of our missiles, as leptons a frame, which is how it already
+reads a leaping unit's weapon. Read that way, the original's anti-aircraft missile outruns every aircraft by a good
+margin, as its play needs; ModEnc gives the key no unit, so the rest of our shots keep their hand-written speeds. The
+anti-aircraft missiles always lock on.
+
 ## Interfaces
 
 - `IProductionLowPowerModifier.LowPowerModifier(ProductionQueueInfo)` (engine patch 0140), implemented by
@@ -317,3 +327,6 @@ labels on screen.
 - NUnit: `GameScoreOrderTest`. Test map `game-score`: tanks win the game; the table's rows, columns and time line are
   checked against the players' statistics, and the panel's own list is out of sight. Planted fault: a column showing
   losses as kills fails `counts`.
+- pytest: `test_rules_from_ini_missile_speed.py`. Test map `aa-missiles`: an aircraft faster than upstream's missile
+  flies straight away from an anti-aircraft site five times, and is hit every time; with the old speed it is hit
+  none.

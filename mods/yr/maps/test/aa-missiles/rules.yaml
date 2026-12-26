@@ -1,0 +1,15 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, aa-missiles.lua
+	MissionData:
+		Briefing: Fast aircraft take off beside an Allied anti-aircraft site and fly straight away from it, so that its missiles must catch them from behind. Runs by itself and writes its results to lua.log.
+
+# The site needs no power here, so that it waits on no power plant.
+nasam:
+	Power:
+		Amount: 0
+
+# An aircraft that outlasts every missile of the test.
+orca:
+	Health:
+		HP: 10000000
