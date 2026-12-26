@@ -1,0 +1,5 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, ai-defence.lua
+	MissionData:
+		Briefing: Tanks sneak into a Normal AI's base and attack a building while the AI's soldiers stand at home; the soldiers must come to its defence. Runs by itself and writes its results to lua.log.

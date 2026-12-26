@@ -5010,3 +5010,12 @@ already gives a leaping unit's weapon; read so, the original's anti-aircraft mis
 the original's play shows it does. Upstream's lock-on misses go from the anti-aircraft missiles. Rejected: importing
 every shot's speed, whose unit no source confirms; a hand-written faster missile, which would be a number of ours in
 place of the game's. Consequences: every missile's speed changes to the original's.
+
+## D-421 — The AI gathers waves and keeps a base to defend (2026-12-26, M11j)
+
+A playtester found the Normal AI aggressive but blind to an attack on its base. Upstream's squad settings send any
+five units off at once and rush often, leaving the base empty, so the engine's defence squad found no one. Ours
+gathers ten, waits a minute between waves, rushes a fifth as often and calls units from its whole base to its
+defence. These are numbers of ours, as upstream's were: the original's AI teams live in its AI files, which no
+import reads yet. Rejected: a module of ours that keeps a home guard, more code than the settings need.
+Consequences: all three bots attack later and in larger waves. Design: `docs/design/bots.md`.

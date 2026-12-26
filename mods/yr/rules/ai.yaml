@@ -128,6 +128,13 @@ Player:
 			yappet: 1
 			yagntc: 1
 	SquadManagerBotModule@test:
+		# Upstream's bot sends any five units to attack, at once and as often as it likes, and rushes every half minute or
+		# so, which leaves its base empty; the original's Normal AI gathers a wave, gives it time, and keeps a base to
+		# defend (D-421). The units that come to the defence are those anywhere in its base, as far as it builds.
+		SquadSize: 10
+		MinimumAttackForceDelay: 1500
+		RushInterval: 3000
+		ProtectUnitScanRadius: 20
 		ConstructionYardTypes: gacnst, nacnst, yacnst
 		NavalProductionTypes: nayard, gayard, yayard
 		AirUnitsTypes: jumpjet, shad, zep, orca, beag, schp, disk
