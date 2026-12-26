@@ -126,3 +126,14 @@ namisl:
 nacnst:
 	TransformsIntoRepairable:
 		RepairActors: nadept, gadept, caoutp, cndept
+
+# The Soviet barracks and China's twin of it, which inherits this, are of one kind: a Yuri player who holds either
+# trains the Soviet kind of dog (docs/design/yuri-infantry.md, docs/design/china-side.md).
+nahand:
+	ProvidesPrerequisite@soviet-kind:
+		Prerequisite: barracks.soviet-kind
+
+# Its roof opens for China's airship too: a player who holds both factories may have one leave this one (D-219).
+naweap:
+	GrantConditionOnProduction@zeppelins:
+		Actors: zep, cnzep

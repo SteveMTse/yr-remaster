@@ -1,8 +1,8 @@
 # The China side's buildings (docs/design/china-side.md). China is no side of the original: each building is a twin of
-# the Soviet building whose name follows `cn` in place of `na`, takes its numbers, name, art and sounds from the game's
-# files through it, and asks for China's buildings where its Soviet kind asks for Soviet ones. Each grants its own name
-# and the generic names its kind grants, never its kind's own, so that neither side builds the other's types. Where a
-# Soviet building names a Soviet unit, its twin names China's.
+# a Soviet building, named `cn` and the Soviet name without its `na`; it takes its numbers, name, art and sounds
+# from the game's files through it, and asks for China's buildings where its Soviet kind asks for Soviet ones. Each
+# grants its own name and the generic names its kind grants, never its kind's own, so that neither side builds the
+# other's types. Where a Soviet building names a Soviet unit, its twin names China's.
 
 # China's construction yard: it grants structures.china, which every China building asks for, and packs up into
 # China's MCV.
@@ -39,15 +39,14 @@ cnrefn:
 	FreeActor:
 		Actor: cnharv
 
-# Its roof opens for China's airship as the Soviet factory's does for the Soviet one.
+# Its roof opens for either side's airship, as the Soviet factory's does, which it inherits (yr's
+# soviet-structures.yaml).
 cnweap:
 	Inherits: naweap
 	RenderSprites:
 		Image: naweap
 	Buildable:
 		Prerequisites: refinery, cnhand, ~structures.china
-	GrantConditionOnProduction@zeppelins:
-		Actors: cnzep
 
 cnradr:
 	Inherits: naradr
