@@ -9,6 +9,7 @@
  */
 #endregion
 
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using OpenRA.Mods.Common.Widgets;
@@ -37,6 +38,15 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 		[FluentReference]
 		const string RestartLater = "dialog-language-restart.cancel";
 
+		[FluentReference]
+		const string NextStartTitle = "dialog-language-next-start.title";
+
+		[FluentReference]
+		const string NextStartPrompt = "dialog-language-next-start.prompt";
+
+		[FluentReference]
+		const string NextStartAccept = "dialog-language-next-start.confirm";
+
 		[ObjectCreator.UseCtor]
 		public LanguageSettingsLogic(Widget widget, ModData modData)
 		{
@@ -45,7 +55,7 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 
 			// The mod's own language is no language of the list; each translation goes by its name in its own script.
 			var names = new Dictionary<string, string> { { "", FluentProvider.GetMessage(OwnLanguage) } };
-			foreach (var language in languages.OrderBy(l => l.Key, System.StringComparer.Ordinal))
+			foreach (var language in languages.OrderBy(l => l.Key, StringComparer.Ordinal))
 				names[language.Key] = language.Value.Name;
 
 			string Chosen() => settings.Language != null && languages.ContainsKey(settings.Language) ? settings.Language : "";
@@ -73,16 +83,25 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 			dropdown.OnMouseDown = _ => dropdown.ShowDropDown("LABEL_DROPDOWN_TEMPLATE", 500, names.Keys, SetupItem);
 		}
 
-		// As the settings do when a change needs a restart: a game without a way to start itself again changes on the next start.
+		// As the settings do when a change needs a restart; a game that can't start itself again says when the change shows.
 		static void OfferRestart(ModData modData)
 		{
+			void NextStart() => ConfirmationDialogs.ButtonPrompt(modData,
+				title: NextStartTitle,
+				text: NextStartPrompt,
+				onCancel: () => { },
+				cancelText: NextStartAccept);
+
 			if (!Game.ExternalMods.TryGetValue(ExternalMod.MakeKey(modData.Manifest), out var external))
+			{
+				NextStart();
 				return;
+			}
 
 			ConfirmationDialogs.ButtonPrompt(modData,
 				title: RestartTitle,
 				text: RestartPrompt,
-				onConfirm: () => Game.SwitchToExternalMod(external),
+				onConfirm: () => Game.SwitchToExternalMod(external, null, NextStart),
 				confirmText: RestartAccept,
 				onCancel: () => { },
 				cancelText: RestartLater);

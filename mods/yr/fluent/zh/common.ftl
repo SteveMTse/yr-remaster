@@ -34,7 +34,7 @@ notification-you-were-kicked = 你已被踢出服务器。
 notification-admin-kicked = { $admin } 将 { $player } 踢出了服务器。
 notification-kicked = { $player } 已被踢出服务器。
 notification-temp-ban = { $admin } 临时封禁了 { $player }。
-notification-admin-transfer-admin = 只有管理员可以将管理员权限转交给其他玩家。
+notification-admin-transfer-admin = 只有主机可以将主机权限转交给其他玩家。
 notification-admin-move-spectators = 只有主机可以将玩家移至观察者。
 notification-empty-slot = 该位置没有人。
 notification-move-spectators = { $admin } 将 { $player } 移至观察者。
@@ -56,7 +56,7 @@ notification-incompatible-protocol = 服务器运行的协议不兼容。
 notification-you-were-banned = 你已被服务器封禁。
 notification-you-were-temp-banned = 你已被服务器临时封禁。
 notification-game-full = 游戏人数已满。
-notification-new-admin = { $player } 现在是管理员。
+notification-new-admin = { $player } 现在是主机。
 notification-option-locked = { $option } 无法更改。
 notification-invalid-configuration-command = 配置命令无效。
 notification-admin-option = 只有主机可以设置该选项。
@@ -65,7 +65,7 @@ notification-admin-kick = 只有主机可以踢出玩家。
 notification-kick-self = 主机不能踢出自己。
 notification-kick-none = 该位置没有人。
 notification-no-kick-game-started = 游戏开始后只能踢出观察者和已战败的玩家。
-notification-admin-clear-spawn = 只有管理员可以清除出生点。
+notification-admin-clear-spawn = 只有主机可以清除出生点。
 notification-spawn-occupied = 你不能与其他玩家占用同一个出生点。
 notification-spawn-locked = 该出生点已锁定给其他玩家位置。
 notification-admin-lobby-info = 只有主机可以设置大厅信息。
@@ -144,8 +144,8 @@ dialog-vote-kick =
     .prompt = 该玩家将无法重新加入游戏。
     .prompt-break-bots =
     { $bots ->
-        [one] 踢出游戏管理员也会同时踢出 1 个电脑玩家。
-       *[other] 踢出游戏管理员也会同时踢出 { $bots } 个电脑玩家。
+        [one] 踢出主机也会同时踢出 1 个电脑玩家。
+       *[other] 踢出主机也会同时踢出 { $bots } 个电脑玩家。
     }
     .vote-start = 发起投票
     .vote-for = 赞成

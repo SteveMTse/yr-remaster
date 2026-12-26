@@ -5048,4 +5048,3 @@ the settings offer at once. Rejected: switching every font to a CJK font when Ch
 the look of the English interface's Latin letters and digits; downloading Noto Sans CJK, which the rules on
 downloads exclude and which weighs far more than the interface needs; a live language switch, which would have to
 rebuild every open widget's text.
-

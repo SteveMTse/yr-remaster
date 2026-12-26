@@ -128,6 +128,11 @@ game-speed =
 label-language-dropdown = 语言：
 dialog-language-restart =
     .title = 重新启动以更改语言
-    .prompt = 游戏重新启动后将显示新语言。是否立即重新启动？
+    .prompt = 游戏重新启动后将显示新语言，进行中的游戏将会结束。是否立即重新启动？
     .confirm = 立即重启
     .cancel = 稍后
+
+dialog-language-next-start =
+    .title = 语言已更改
+    .prompt = 游戏下次启动时将显示新语言。
+    .confirm = 确定

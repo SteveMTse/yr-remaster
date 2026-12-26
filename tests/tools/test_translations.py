@@ -88,3 +88,16 @@ def test_a_translation_gives_each_message_once(name: str) -> None:
     """A message given twice would leave one of the two unread."""
     _, twice = _parts(TRANSLATIONS / name)
     assert not twice
+
+
+@pytest.mark.parametrize("name", sorted(SOURCES))
+def test_a_translated_message_keeps_every_attribute(name: str) -> None:
+    """A translated message replaces the English one whole: an attribute it left out would be missing."""
+    source = REPO_ROOT / SOURCES[name]
+    if not source.exists():
+        pytest.skip(f"{SOURCES[name]} comes with the engine, which this checkout lacks")
+    english, _ = _parts(source)
+    translated, _ = _parts(TRANSLATIONS / name)
+    messages = {message for message, _ in translated}
+    missing = sorted(key for key in english if key[0] in messages and key not in translated)
+    assert not missing, f"attributes left out: {missing[:10]}"

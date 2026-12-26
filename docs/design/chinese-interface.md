@@ -32,7 +32,8 @@ The mod:
 - mounts macOS's own fonts folder read-only and names Hiragino Sans GB, the Simplified Chinese interface font that
   macOS ships as a file, as the fallback of every interface font. No font is downloaded or committed.
 - adds a language choice to the settings' display panel; it takes effect on the next start, as the engine's own
-  window settings do.
+  window settings do. The engine reads the language once a game, so a map loaded before the restart keeps the
+  interface in one language.
 - keeps its translations in `mods/yr/fluent/zh/`, one file for each of the interface's Fluent files: upstream's
   common files, the ra2 mod's interface files, and ours. Rules' names come from his string table and aren't
   translated.

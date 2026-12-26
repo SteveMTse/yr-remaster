@@ -136,6 +136,11 @@ options-language =
 
 dialog-language-restart =
     .title = Restart to change the language
-    .prompt = The game shows the new language once it starts again. Restart now?
+    .prompt = The game shows the new language once it starts again, and a game in progress ends. Restart now?
     .confirm = Restart now
     .cancel = Later
+
+dialog-language-next-start =
+    .title = Language changed
+    .prompt = The game shows the new language the next time it starts.
+    .confirm = OK

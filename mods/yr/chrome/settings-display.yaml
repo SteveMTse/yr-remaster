@@ -1,4 +1,5 @@
-# The engine's panel (common|chrome/settings-display.yaml) with a choice of artwork beside the OpenGL profile.
+# The engine's panel (common|chrome/settings-display.yaml) with a choice of artwork beside the OpenGL profile, and a
+# choice of the interface's language beside the player's name and colour (D-423).
 Container@DISPLAY_PANEL:
 	Logic: DisplaySettingsLogic, WorldArtworkSettingsLogic, LanguageSettingsLogic
 	Width: PARENT_WIDTH

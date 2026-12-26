@@ -16,7 +16,7 @@ interface draw and wrap the characters of languages such as Chinese
 diff -ruN a/OpenRA.Game/FluentLanguages.cs b/OpenRA.Game/FluentLanguages.cs
 --- /dev/null
 +++ b/OpenRA.Game/FluentLanguages.cs
-@@ -0,0 +1,41 @@
+@@ -0,0 +1,58 @@
 +#region Copyright & License Information
 +/*
 + * Copyright (c) The OpenRA Developers and Contributors
@@ -45,8 +45,10 @@ diff -ruN a/OpenRA.Game/FluentLanguages.cs b/OpenRA.Game/FluentLanguages.cs
 +	[Desc("The languages into which the mod's interface is translated, by the culture code of each.")]
 +	public class FluentLanguages : IGlobalModData
 +	{
++		// A mod without the module, such as a content installer, has no translations.
 +		[FieldLoader.LoadUsing(nameof(LoadLanguages))]
-+		public readonly Dictionary<string, FluentLanguage> Languages;
++		[Desc("Each language by its culture code: its name and its files.")]
++		public readonly Dictionary<string, FluentLanguage> Languages = new();
 +
 +		static object LoadLanguages(MiniYaml y)
 +		{
@@ -56,46 +58,51 @@ diff -ruN a/OpenRA.Game/FluentLanguages.cs b/OpenRA.Game/FluentLanguages.cs
 +
 +			return ret;
 +		}
++
++		/// <summary>
++		/// The culture and the Fluent files of the interface in `language`: the mod's own files, and after them the
++		/// translation's, whose messages take the place of the mod's. A language the mod lacks, or none, is the mod's own.
++		/// </summary>
++		public (string Culture, string[] Files) Interface(string language, string ownCulture, string[] ownFiles)
++		{
++			if (string.IsNullOrEmpty(language) || !Languages.TryGetValue(language, out var translation))
++				return (ownCulture, ownFiles);
++
++			var files = new string[ownFiles.Length + translation.Files.Length];
++			ownFiles.CopyTo(files, 0);
++			translation.Files.CopyTo(files, ownFiles.Length);
++			return (language, files);
++		}
 +	}
 +}
 diff -ruN a/OpenRA.Game/FluentProvider.cs b/OpenRA.Game/FluentProvider.cs
 --- a/OpenRA.Game/FluentProvider.cs
 +++ b/OpenRA.Game/FluentProvider.cs
-@@ -26,7 +26,8 @@
+@@ -21,12 +21,23 @@
+ 		static readonly object SyncObject = new();
+ 		static FluentBundle modFluentBundle;
+ 		static FluentBundle mapFluentBundle;
++		static string language;
+ 
++		/// <summary>
++		/// The language that the player picked, as it was when the game started: a choice made since takes effect when
++		/// the game starts again, so that a map loaded meanwhile doesn't show half the interface in each.
++		/// </summary>
++		static string Language => language ??= Game.Settings?.Player.Language ?? "";
++
+ 		public static void Initialize(ModData modData, IReadOnlyFileSystem fileSystem)
  		{
  			lock (SyncObject)
  			{
 -				modFluentBundle = new FluentBundle(modData.Manifest.FluentCulture, modData.Manifest.FluentMessages, fileSystem);
-+				var (culture, modFiles) = Language(modData);
++				// The uncached Get, as Game.ModData may still be the mod that this one replaces.
++				var manifest = modData.Manifest;
++				var (culture, modFiles) = manifest.Get<FluentLanguages>(modData.ObjectCreator)
++					.Interface(Language, manifest.FluentCulture, manifest.FluentMessages);
 +				modFluentBundle = new FluentBundle(culture, modFiles, fileSystem);
  				if (fileSystem is Map map && map.FluentMessageDefinitions != null)
  				{
  					var files = Array.Empty<string>();
-@@ -47,6 +48,24 @@
- 					mapFluentBundle = new FluentBundle(modData.Manifest.FluentCulture, files, fileSystem, text);
- 				}
- 			}
-+		}
-+
-+		/// <summary>
-+		/// The culture and the Fluent files of the interface: the mod's own, and after them the translation into the
-+		/// language that the player picked, whose messages take the place of the mod's.
-+		/// </summary>
-+		static (string Culture, string[] Files) Language(ModData modData)
-+		{
-+			var manifest = modData.Manifest;
-+			var language = Game.Settings?.Player.Language;
-+			if (string.IsNullOrEmpty(language)
-+				|| !manifest.Get<FluentLanguages>(modData.ObjectCreator).Languages.TryGetValue(language, out var translation))
-+				return (manifest.FluentCulture, manifest.FluentMessages);
-+
-+			var files = new string[manifest.FluentMessages.Length + translation.Files.Length];
-+			manifest.FluentMessages.CopyTo(files, 0);
-+			translation.Files.CopyTo(files, manifest.FluentMessages.Length);
-+			return (language, files);
- 		}
- 
- 		public static string GetMessage(string key, params object[] args)
 diff -ruN a/OpenRA.Game/Fonts.cs b/OpenRA.Game/Fonts.cs
 --- a/OpenRA.Game/Fonts.cs
 +++ b/OpenRA.Game/Fonts.cs
@@ -133,7 +140,15 @@ diff -ruN a/OpenRA.Game/Graphics/PlatformInterfaces.cs b/OpenRA.Game/Graphics/Pl
 diff -ruN a/OpenRA.Game/Graphics/SpriteFont.cs b/OpenRA.Game/Graphics/SpriteFont.cs
 --- a/OpenRA.Game/Graphics/SpriteFont.cs
 +++ b/OpenRA.Game/Graphics/SpriteFont.cs
-@@ -21,6 +21,7 @@
+@@ -10,6 +10,7 @@
+ #endregion
+ 
+ using System;
++using System.Linq;
+ using OpenRA.Primitives;
+ using OpenRA.Support;
+ 
+@@ -21,6 +22,7 @@
  		readonly int size;
  		readonly SheetBuilder builder;
  		readonly IFont font;
@@ -141,7 +156,7 @@ diff -ruN a/OpenRA.Game/Graphics/SpriteFont.cs b/OpenRA.Game/Graphics/SpriteFont
  		readonly Cache<char, GlyphInfo> glyphs;
  		readonly Cache<(char C, int Radius), Sprite> contrastGlyphs;
  		readonly Cache<int, float[]> dilationElements;
-@@ -28,6 +29,11 @@
+@@ -28,6 +30,11 @@
  		float deviceScale;
  
  		public SpriteFont(IPlatform platform, string name, byte[] data, int size, int ascender, float scale, SheetBuilder builder)
@@ -153,18 +168,16 @@ diff -ruN a/OpenRA.Game/Graphics/SpriteFont.cs b/OpenRA.Game/Graphics/SpriteFont
  		{
  			if (builder.Type != SheetType.BGRA)
  				throw new ArgumentException("The sheet builder must create BGRA sheets.", nameof(builder));
-@@ -37,6 +43,10 @@
+@@ -37,6 +44,8 @@
  			this.builder = builder;
  
  			font = platform.CreateFont(data);
-+			fallbacks = new IFont[fallbackData.Length];
-+			for (var i = 0; i < fallbackData.Length; i++)
-+				fallbacks[i] = platform.CreateFont(fallbackData[i]);
++			fallbacks = fallbackData.Select(data => CreateFallback(platform, name, data)).Where(f => f != null).ToArray();
 +
  			glyphs = new Cache<char, GlyphInfo>(CreateGlyph);
  			contrastGlyphs = new Cache<(char, int), Sprite>(CreateContrastGlyph);
  			dilationElements = new Cache<int, float[]>(CreateCircularWeightMap);
-@@ -256,7 +266,7 @@
+@@ -256,7 +265,7 @@
  
  		GlyphInfo CreateGlyph(char c)
  		{
@@ -173,10 +186,24 @@ diff -ruN a/OpenRA.Game/Graphics/SpriteFont.cs b/OpenRA.Game/Graphics/SpriteFont
  			if (glyph.Data == null)
  			{
  				return new GlyphInfo
-@@ -416,6 +426,19 @@
+@@ -416,6 +425,33 @@
  			return s;
  		}
  
++		// A fallback that can't be read is left out, as one that isn't there is.
++		static IFont CreateFallback(IPlatform platform, string name, byte[] data)
++		{
++			try
++			{
++				return platform.CreateFont(data);
++			}
++			catch (Exception e)
++			{
++				Log.Write("debug", $"A fallback font of {name} can't be read: {e.Message}");
++				return null;
++			}
++		}
++
 +		// A character that no font has is drawn by this font, as its glyph for a missing one.
 +		IFont FontFor(char c)
 +		{
@@ -193,7 +220,7 @@ diff -ruN a/OpenRA.Game/Graphics/SpriteFont.cs b/OpenRA.Game/Graphics/SpriteFont
  		static Color GetContrastColor(Color fgColor, Color bgDark, Color bgLight)
  		{
  			return fgColor == Color.White || fgColor.GetBrightness() > 0.33 ? bgDark : bgLight;
-@@ -424,6 +447,8 @@
+@@ -424,6 +460,8 @@
  		public void Dispose()
  		{
  			font.Dispose();
@@ -250,48 +277,64 @@ diff -ruN a/OpenRA.Game/Settings.cs b/OpenRA.Game/Settings.cs
 diff -ruN a/OpenRA.Mods.Common/Widgets/WidgetUtils.cs b/OpenRA.Mods.Common/Widgets/WidgetUtils.cs
 --- a/OpenRA.Mods.Common/Widgets/WidgetUtils.cs
 +++ b/OpenRA.Mods.Common/Widgets/WidgetUtils.cs
-@@ -252,25 +252,27 @@
+@@ -252,25 +252,10 @@
  					if (font.Measure(line).X <= width)
  						continue;
  
 -					// Scan forwards until we find the last word that fits
-+					// Scan forwards until we find the last break that fits: at a space, which the break takes,
-+					// or beside a CJK character, which has no spaces between words.
- 					// This guarantees a small bound on the amount of string we need to search before a linebreak
-+					var end = 0;
- 					var start = 0;
+-					// This guarantees a small bound on the amount of string we need to search before a linebreak
+-					var start = 0;
 -					while (true)
-+					for (var j = 1; j < line.Length; j++)
- 					{
+-					{
 -						var spaceIndex = line.IndexOf(' ', start);
 -						if (spaceIndex == -1)
 -							break;
-+						var atSpace = line[j] == ' ';
-+						if (!atSpace && !CanBreakBetween(line[j - 1], line[j]))
-+							continue;
- 
+-
 -						var fragmentWidth = font.Measure(line[..spaceIndex]).X;
 -						if (fragmentWidth > width)
-+						if (font.Measure(line[..j]).X > width)
- 							break;
- 
+-							break;
+-
 -						start = spaceIndex + 1;
-+						end = j;
-+						start = atSpace ? j + 1 : j;
- 					}
- 
--					if (start > 0)
-+					if (end > 0)
+-					}
+-
++					var (end, start) = FindLineBreak(line, width, text => font.Measure(text).X);
+ 					if (start > 0)
  					{
 -						lines[i] = line[..(start - 1)];
 +						lines[i] = line[..end];
  						lines.Insert(i + 1, line[start..]);
  					}
  				}
-@@ -279,6 +281,34 @@
+@@ -279,6 +264,60 @@
  			}
  
  			return text;
++		}
++
++		/// <summary>
++		/// The last break in `line` whose first part is no wider than `width`, `measure` giving a text's width: where
++		/// the first part ends, and where the rest starts. A break at a space takes the space; one beside a CJK
++		/// character, whose script puts no spaces between words, takes nothing. Both are 0 where nothing fits.
++		/// </summary>
++		public static (int End, int Start) FindLineBreak(string line, int width, Func<string, int> measure)
++		{
++			// Scanning forwards guarantees a small bound on the amount of string we need to search before a linebreak.
++			var end = 0;
++			var start = 0;
++			for (var j = 0; j < line.Length; j++)
++			{
++				var atSpace = line[j] == ' ';
++				if (!atSpace && (j == 0 || !CanBreakBetween(line[j - 1], line[j])))
++					continue;
++
++				if (measure(line[..j]) > width)
++					break;
++
++				end = j;
++				start = atSpace ? j + 1 : j;
++			}
++
++			return (end, start);
 +		}
 +
 +		/// <summary>
@@ -314,12 +357,12 @@ diff -ruN a/OpenRA.Mods.Common/Widgets/WidgetUtils.cs b/OpenRA.Mods.Common/Widge
 +
 +		static bool IsClosingPunctuation(char c)
 +		{
-+			return "，。、；：？！）」』》〉】〕…—,.;:?!)]}%".Contains(c);
++			return "，。、；：？！）」』》〉】〕”’…—,.;:?!)]}%".Contains(c);
 +		}
 +
 +		static bool IsOpeningPunctuation(char c)
 +		{
-+			return "（「『《〈【〔([{".Contains(c);
++			return "（「『《〈【〔“‘([{".Contains(c);
  		}
  
  		public static string TruncateText(string text, int width, SpriteFont font)
