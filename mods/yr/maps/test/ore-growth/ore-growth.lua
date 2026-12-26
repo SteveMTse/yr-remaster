@@ -32,6 +32,16 @@ Neighbours = {
 	CVec.New(0, 1), CVec.New(-1, 1), CVec.New(-1, 0), CVec.New(-1, -1)
 }
 
+-- Lays ore for a case, which fails at once where it can't lie, so that a cell off the map can't make it pass.
+LayFor = function(case, type, cell, density)
+	local laid = Resources.Lay(type, cell, density)
+	if laid == 0 then
+		TestMap.Report(case, false, "no " .. type .. " may lie at " .. cell.X .. "," .. cell.Y)
+	end
+
+	return laid
+end
+
 -- Calls watch every tick until it returns true, or for limit ticks.
 EveryTick = function(limit, watch, onEnd)
 	local ticks = 0
@@ -67,7 +77,7 @@ end
 
 CheckGrows = function(cell, maxDensity)
 	local case = "grows"
-	Resources.Lay("Ore", cell, ThinDensity)
+	LayFor(case, "Ore", cell, ThinDensity)
 	local last = ThinDensity
 	EveryTick(Scan * 40, function()
 		local density = Resources.DensityAt(cell)
@@ -108,7 +118,7 @@ end
 
 CheckThin = function(cell)
 	local case = "thin"
-	Resources.Lay("Ore", cell, SeedDensity)
+	LayFor(case, "Ore", cell, SeedDensity)
 	local before = SeedDensity
 	EveryTick(Scan * (SpreadDensity + 4), function()
 		local density = Resources.DensityAt(cell)
@@ -126,12 +136,12 @@ CheckThin = function(cell)
 end
 
 -- Cells across the map, so that a scan has looked at some of them whenever it is that the ore goes.
-GoneCells = { CPos.New(30, 10), CPos.New(60, 30), CPos.New(80, 50), CPos.New(70, 70), CPos.New(90, 40) }
+GoneCells = { CPos.New(30, 10), CPos.New(60, 30), CPos.New(80, 50), CPos.New(75, 65), CPos.New(90, 40) }
 
 CheckGone = function()
 	local case = "gone"
 	for _, cell in ipairs(GoneCells) do
-		Resources.Lay("Ore", cell, SeedDensity)
+		LayFor(case, "Ore", cell, SeedDensity)
 	end
 
 	-- Halfway through a scan, so the next scan's end grows what it saw if it doesn't look again.
@@ -155,7 +165,7 @@ end
 
 CheckGems = function(cell)
 	local case = "gems"
-	Resources.Lay("Gems", cell, ThinDensity)
+	LayFor(case, "Gems", cell, ThinDensity)
 	EveryTick(Scan * 10, function()
 		local density = Resources.DensityAt(cell)
 		local count = OreAround(cell)
@@ -173,7 +183,7 @@ WorldLoaded = function()
 
 	-- Laying more than ore holds lays as much as it holds.
 	local fullCell = CPos.New(70, 20)
-	local maxDensity = Resources.Lay("Ore", fullCell, 1000)
+	local maxDensity = LayFor("full", "Ore", fullCell, 1000)
 	TestMap.Look(fullCell)
 
 	CheckGrows(CPos.New(40, 20), maxDensity)

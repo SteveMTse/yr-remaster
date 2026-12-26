@@ -44,6 +44,9 @@ namespace OpenRA.Mods.YR.Scripting
 		public int Lay(string type, CPos cell, int density)
 		{
 			Clear(cell);
+			if (string.IsNullOrEmpty(type))
+				return 0;
+
 			density = Math.Clamp(density, 1, Math.Max(resources.GetMaxDensity(type), 1));
 			if (!resources.CanAddResource(type, cell, density))
 				return 0;

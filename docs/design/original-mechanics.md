@@ -179,5 +179,6 @@ as ore that comes back slowly).
 - Test map `ore-growth`: thin ore grows a step at a time until it is full; full ore stays full and seeds one neighbour
   with ore of the least density; ore of the least density seeds its first neighbour only in the scan that saw it at 8,
   having grown to 9 in it; ore taken away while a scan runs doesn't come back; gems neither grow nor spread. Planted
-  mistakes: growing two steps fails `grows`, spreading at any density fails `thin`.
+  mistakes: growing two steps fails `grows`; spreading at any density, or a step too thin, fails `thin`; growing a
+  sampled cell without looking at it again fails `gone`.
 - pytest: the yes-or-no and period conversions, and the growth rows on made-up rules, a rate under a tick among them.
