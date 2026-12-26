@@ -4778,3 +4778,32 @@ the engine's hotkeys don't offer for buttons. Consequences: the rocketeer, which
 Context: the audit of 25 December listed a building's power switch among the original's commands. Tiberian Sun had
 one; Red Alert 2 took it out, and only the Ares extension brought it back, as its documentation says. Decision: the
 plan's item goes, and nothing is built. Consequences: the engine's power-down order and button stay unused in yr.
+
+## D-409 — The original's skirmish lobby: Random deals every country, no fog, superweapons (2026-12-25, M11i)
+Context: the original's Random can deal the Yuri side, its skirmish has the shroud but no fog of war, and its lobby can
+forbid superweapons; upstream's Random picks between two sides, its fog is on and it has no such option. Decision:
+`Faction@random` lists every country, so each is equally likely; the lint pass `CheckRandomFactions` fails rules where
+a country the lobby offers can't be dealt; the fog checkbox is off by default and stays free; a
+`LobbyPrerequisiteCheckbox@SUPERWEAPONS`, ticked by default, grants `global-superweapons`, which every superweapon
+building requires. The test maps' shared rules no longer force the fog off, so a test map can keep the skirmish
+default. Rejected: a random that picks a side and then a country (the original weighs countries). Consequences: Random
+deals the Yuri side about one game in ten. Design: `docs/design/original-mechanics.md`.
+
+## D-410 — A sound for each promotion, heard by the owner (2026-12-25, M11i)
+Context: the original plays one sound for a veteran and another for elite, from `[AudioVisual]`; upstream plays one
+level-up notification. Decision: the conditional trait `RankSound` on `^GainsExperience` plays its rank's sounds to the
+owner when the rank's condition is granted, the importer writes each rank's sound, and the engine's
+`LevelUpNotification` is cleared. A unit made with a rank is silent, since the condition is granted before it is in
+the world. Rejected: two `LevelUpNotification`s (the engine's trait plays for any level). Consequences: dogs, which
+have no experience, take the traits out.
+
+## D-411 — Low power slows building by the original's sliding rule; engine patch 0139 (2026-12-25, M11i)
+Context: the original slows building by the shortage of power times a penalty, between a least and a most pace
+(ModEnc); the engine slows each queue by one flat modifier whatever the shortage, and the import set that modifier
+from the least pace. Decision: engine patch 0139 adds `IProductionLowPowerModifier`, a player trait that answers the
+modifier for every queue; the queues, their items and the production tooltip ask the queue, which asks the trait when
+there is one. The player trait `LowPowerProduction` applies the rule in integers with the three numbers the import
+writes. Why the mod-side alternative failed: the engine reads `ProductionQueueInfo.LowPowerModifier` directly in three
+places, a queue's info is shared and read-only, and no modifier interface reaches it. Rejected: a fixed modifier from
+the import (can't follow the shortage). Consequences: without the trait the engine behaves as before, which keeps the
+patch upstream-able.
