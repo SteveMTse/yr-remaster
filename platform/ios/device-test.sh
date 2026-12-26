@@ -48,13 +48,14 @@
 # a locked one. The screens that the test keeps go to build/screens/ios-device-test/TEST/, each as NAME.png.
 # The game's files that a test changes are kept aside in ~/Library/Application Support/yr-remaster/device-test-kept/,
 # in a folder for each device, named by its model, or a simulator's name, and a hash of its identifier, outside any
-# checkout, each under its path in the game's container, until it is back in its place. No run empties that folder: a
-# file that a run couldn't put back stays there, the only copy of the game's own, and so does every file of a run
-# stopped during the test, whose game may still be running and would save itself over what was put back. The run
-# fails, and the next run on that device refuses to start until they have been copied back (xcrun devicectl device
-# copy to) and the folder removed. The copies are made in a .partial folder, and are on the disk before it becomes
-# the kept one. ImportTests keeps the game's whole Documents there, in import/, all but the archives that the import
-# installs, which the game's folder holds; a run that stops before it has those back says how to put them back.
+# checkout, each under its path in the game's container, until it is back in its place, or dropped by an ImportTests
+# run that stops before it changed anything. A file that a run couldn't put back stays there, the only copy of the
+# game's own, and so does every file of a run stopped during the test, whose game may still be running and would save
+# itself over what was put back. The run fails, and the next run on that device refuses to start until they have been
+# copied back (xcrun devicectl device copy to) and the folder removed. The copies are made in a .partial folder, and
+# are on the disk before it becomes the kept one. ImportTests keeps the game's whole Documents there, in import/, all
+# but the archives that the import installs, which the game's folder holds; a run that stops once it has begun to
+# replace them, before it has them back, says how to put them back.
 #
 # Usage: platform/ios/device-test.sh TEAM DEVICE [TEST]
 #   TEAM    the ten-character ID of the team that signs the game, as provision.sh takes it
@@ -306,8 +307,8 @@ else
 	same_files() {
 		python3 tools/ios/import_stage.py compare "$@"
 	}
-	# Copies each entry of the game's Documents that holds a file whole, but Content, whose files go one by one, all
-	# but the archives, and checks the copies against the listing that list_documents read.
+	# Copies each entry of the game's Documents, all but the archives, in one copy unless an archive lies below it,
+	# and checks the copies against the listing that list_documents read.
 	keep_documents() {
 		local entry entries
 		entries=$(python3 tools/ios/import_stage.py keep "$project/documents.json" "${import_files[@]}") || return 1
@@ -410,9 +411,10 @@ unstage_runner() {
 	put_runner_documents "$project/import-unstage" && return
 	echo "The test's folders stay in $runner_id on $device" >&2
 	[[ $platform == simulator ]] ||
-		echo "The device's backups would take them: empty that app with xcrun devicectl device copy to --device" \
-			"'$device' --domain-type appDataContainer --domain-identifier $runner_id --source" \
-			"'$PWD/$project/import-unstage' --destination Documents --remove-existing-content true" >&2
+		echo "The device's backups would take them: empty that app with mkdir -p '$PWD/$project/import-unstage'" \
+			"&& xcrun devicectl device copy to --device '$device' --domain-type appDataContainer" \
+			"--domain-identifier $runner_id --source '$PWD/$project/import-unstage' --destination Documents" \
+			"--remove-existing-content true" >&2
 	return 1
 }
 
