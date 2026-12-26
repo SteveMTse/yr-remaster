@@ -597,6 +597,14 @@ def actor_name(text: str) -> str:
     return name.lower()
 
 
+def boolean(text: str) -> str:
+    """A yes or no as our rules write it, read from its first letter as the original reads it. Text it can't
+    read is refused, since the key's default there isn't known here."""
+    if not is_ini_bool(text):
+        raise ConversionError(f"{text!r} is neither yes nor no")
+    return "true" if ini_bool(text) else "false"
+
+
 def ini_bool(text: str, *, default: bool = False) -> bool:
     """Read a boolean from its first letter, as the original does; text it can't read keeps `default`, the
     key's default there."""
@@ -707,6 +715,14 @@ def _minutes_yaml(text: str) -> str:
     return str(minutes_to_ticks(text))
 
 
+def _period_minutes_yaml(text: str) -> str:
+    """A time in minutes as ticks, for a period that must last at least a tick; less is refused."""
+    ticks = minutes_to_ticks(text)
+    if ticks < 1:
+        raise ConversionError(f"{text!r} minutes is less than a tick")
+    return str(ticks)
+
+
 def _yes_percent_yaml(text: str) -> str:
     return str(yes_percent(text))
 
@@ -775,6 +791,7 @@ CONVERSIONS: dict[str, Callable[[str], str]] = {
     "integer": _integer_yaml,
     "powerup_share": powerup_share,
     "powerup_amount": powerup_amount,
+    "boolean": boolean,
     "cells": cells_to_wdist,
     "sight": sight,
     "frames": _frames_yaml,
@@ -786,6 +803,7 @@ CONVERSIONS: dict[str, Callable[[str], str]] = {
     "facing_rate": _facing_rate_yaml,
     "armor": armor,
     "minutes": _minutes_yaml,
+    "period_minutes": _period_minutes_yaml,
     "percent": _percent_yaml,
     "exact_percent": _exact_percent_yaml,
     "whole_cells": _whole_cells_yaml,

@@ -1,0 +1,11 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, ore-growth.lua
+	MissionData:
+		Briefing: Regression test for ore that grows and spreads. Runs by itself and writes its results to lua.log.
+	# A scan of the map every two seconds or so, so that a case sees many; growth and spreading on, whatever the
+	# imported rules say. The densities a case counts on are the trait's own defaults.
+	OreGrowth:
+		ScanTicks: 50
+		Grows: true
+		Spreads: true

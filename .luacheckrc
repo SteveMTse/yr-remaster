@@ -6,10 +6,10 @@ std = "lua51"
 ignore = { "131/WorldLoaded", "131/Tick" }
 
 -- The engine's scripting API: every [ScriptGlobal] in OpenRA.Game and OpenRA.Mods.Common
--- at ENGINE_VERSION release-20250330, and our own Controls and Mission (OpenRA.Mods.YR/Scripting).
+-- at ENGINE_VERSION release-20250330, and our own Controls, Mission and Resources (OpenRA.Mods.YR/Scripting).
 read_globals = {
 	"Actor", "Angle", "Beacon", "Controls", "CPos", "CVec", "DateTime", "HSLColor", "Lighting",
-	"Map", "Media", "Mission", "Player", "Radar", "Reinforcements", "Trigger", "UserInterface",
+	"Map", "Media", "Mission", "Player", "Radar", "Reinforcements", "Resources", "Trigger", "UserInterface",
 	"WDist", "WPos", "WVec",
 	-- Named one by one, for scripts expect more of it than it has, such as a Map.
 	Utils = {
