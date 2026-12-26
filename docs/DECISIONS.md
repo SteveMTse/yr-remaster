@@ -4839,3 +4839,48 @@ the engine's hotkeys don't offer for buttons. Consequences: the rocketeer, which
 Context: the audit of 25 December listed a building's power switch among the original's commands. Tiberian Sun had
 one; Red Alert 2 took it out, and only the Ares extension brought it back, as its documentation says. Decision: the
 plan's item goes, and nothing is built. Consequences: the engine's power-down order and button stay unused in yr.
+
+## D-409 — The original's skirmish lobby: Random deals every country, no fog, superweapons (2026-12-25, M11i)
+Context: the original's Random can deal the Yuri side, its skirmish has the shroud but no fog of war, and its lobby can
+forbid superweapons; upstream's Random picks between two sides, its fog is on and it has no such option. Decision:
+`Faction@random` lists every country, so each is equally likely; the lint pass `CheckRandomFactions` fails rules where
+a country the lobby offers can't be dealt; the fog checkbox is off by default and stays free; a
+`LobbyPrerequisiteCheckbox@SUPERWEAPONS`, ticked by default, grants `global-superweapons`, which every superweapon
+building requires. The test maps' shared rules no longer force the fog off, so a test map can keep the skirmish
+default. Rejected: a random that picks a side and then a country (the original weighs countries). Consequences: Random
+deals the Yuri side about one game in ten. Design: `docs/design/original-mechanics.md`.
+
+## D-410 — A sound for each promotion, heard by the owner (2026-12-25, M11i)
+Context: the original plays one sound for a veteran and another for elite, from `[AudioVisual]`; upstream plays one
+level-up notification. Decision: the conditional trait `RankSound` on `^GainsExperience` plays its rank's sounds to the
+owner when the rank's condition is granted, the importer writes each rank's sound, and `GainsExperience`'s
+`LevelUpNotification` is cleared. A unit made with a rank is silent, since the condition is granted before it first
+comes into the world; a unit promoted in a garrison or a transport is heard at the transport. Rejected: a second
+notification on `GainsExperience` (it has one field, played for any level). Consequences: dogs, which have no
+experience, take the traits out; a unit that gains two ranks at once plays both sounds.
+
+## D-411 — Low power slows building by the original's sliding rule; engine patch 0140 (2026-12-25, M11i)
+Context: the original slows building by the shortage of power times a penalty, between a least and a most pace
+(ModEnc); the engine slows each queue by one flat modifier whatever the shortage, and the import set that modifier
+from the least pace. Decision: engine patch 0140 adds `IProductionLowPowerModifier`, a player trait that answers the
+modifier for every queue; the queues, their items and the production tooltip ask the queue, which asks the trait when
+there is one. The player trait `LowPowerProduction` applies the rule in integers with the three numbers the import
+writes. Why the mod-side alternative failed: the engine reads `ProductionQueueInfo.LowPowerModifier` directly in three
+places, a queue's info is shared and read-only, and no modifier interface reaches it. Our mission houses' unlisted
+buildings read it through the queue too. Rejected: a fixed modifier from the import (can't follow the shortage).
+Consequences: without the trait the engine behaves as before, which keeps the patch upstream-able.
+
+## D-412 — Spies: the Yuri refinery, and veterans for every side (2026-12-25, M11i)
+Context: the original lets a spy into every building its rules mark spyable, with an effect that follows from what the
+building is. A check of Wenbo's rules found the Yuri refinery spyable but without an effect here, and upstream gives a
+spied barracks' or war factory's veterans only to a list of Allied and Soviet units. Decision: the Yuri refinery steals
+as the other refineries do; `ProducibleWithLevel` moves to the infantry and vehicle templates, and to the aircraft the
+war factory builds, and an import row takes it from a soldier or vehicle whose `Trainable` is off, since the engine
+gives the levels directly; the war factory's aircraft are all trainable in Wenbo's rules, and a row over every aircraft
+would flag the airfield's, which no spy's bonus reaches. Ships keep none: the shipyard takes no spy. A mission team's
+rank counts from what its member already has. Rejected: making buildings spyable from `Spyable` at the import (every
+spyable building already has its effect) and lists per side. Consequences: civilians and other unbuilt units carry the
+trait unused, and the engine's trait goes by the owner's prerequisites rather than the factory, so a unit that its owner
+gets another way after the spy, by a deploy, a crate or a script, also comes as a veteran, or a rank higher where a
+deploy carries its experience over; the original's comes so only from a factory. Gating it on production would take an
+engine change for a rare case, so it stays a known gap. Design: `docs/design/original-mechanics.md`.

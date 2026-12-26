@@ -107,7 +107,7 @@ namespace OpenRA.Mods.YR.Missions
 			if (slowdown >= 0)
 				return true;
 
-			slowdown += queue.Info.LowPowerModifier;
+			slowdown += queue.LowPowerModifier;
 			return false;
 		}
 	}

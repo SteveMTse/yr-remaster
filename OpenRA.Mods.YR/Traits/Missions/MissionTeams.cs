@@ -366,9 +366,11 @@ namespace OpenRA.Mods.YR.Traits
 			if (aircraft != null)
 				inits.Add(new CenterPositionInit(World.Map.CenterOfCell(cell) + new WVec(0, 0, aircraft.CruiseAltitude.Length)));
 
+			// The team's rank is the one its member has, not one on top of what a spied barracks or factory gave it.
 			var member = World.CreateActor(false, type, inits);
-			if (level > 0)
-				member.TraitOrDefault<GainsExperience>()?.GiveLevels(level, true);
+			var experience = member.TraitOrDefault<GainsExperience>();
+			if (experience != null && level > experience.Level)
+				experience.GiveLevels(level - experience.Level, true);
 
 			return member;
 		}

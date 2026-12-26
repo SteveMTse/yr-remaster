@@ -328,6 +328,8 @@ def test_the_real_tables_keys_are_the_games() -> None:
         "Die": ("DieSound", "VoiceCrashing", "CrashingSound"),
     }
     assert {row.ini for row in table.shared} == {
+        "UpgradeVeteranSound",
+        "UpgradeEliteSound",
         "YuriMindControlSound",
         "MindClearedSound",
         "EnterGrinderSound",

@@ -25,6 +25,14 @@
 			-1000:
 			100: rank-veteran
 			200: rank-elite
+		LevelUpNotification:
+	# The original has a sound for each rank, which the import gives (D-410); upstream's level-up sound stands in.
+	RankSound@veteran:
+		RequiresCondition: rank-veteran
+		Sounds: gupgrad1.wav
+	RankSound@elite:
+		RequiresCondition: rank-elite
+		Sounds: gupgrad1.wav
 	GainsExperienceMultiplier@trainable:
 		Modifier: 100
 	RevealsShroudMultiplier@VETERAN:
@@ -131,6 +139,10 @@
 ^Infantry:
 	Inherits@industrialplant: ^IndustrialPlantDiscount
 	Inherits@erasable: ^Erasable
+	# A spy in an enemy barracks makes every soldier its owner trains a veteran; the import takes this from a soldier
+	# the original never promotes (D-412).
+	ProducibleWithLevel:
+		Prerequisites: barracks.infiltrated
 	# The original's guard area and waypoint loops (docs/design/original-commands.md).
 	AreaGuard:
 	WaypointLoop:
@@ -277,6 +289,7 @@ ccomand:
 	Inherits@industrialplant: ^IndustrialPlantDiscount
 	Inherits@erasable: ^Erasable
 	Inherits@berserk: ^Berserkable
+	Inherits@spiedfactory: ^FromSpiedWarFactory
 	# The original's guard area and waypoint loops (docs/design/original-commands.md).
 	AreaGuard:
 	WaypointLoop:
@@ -297,6 +310,13 @@ ccomand:
 	Targetable@infestable:
 		TargetTypes: Infestable
 		RequiresCondition: !infested && !parachute && !chronodisable
+
+# A spy in an enemy war factory makes every unit its owner builds there a veteran; the import takes this from a unit the
+# original never promotes (D-412). Ships come from the shipyard, which no spy enters, and the bonus goes by the player's
+# prerequisites rather than the factory, so they don't have it.
+^FromSpiedWarFactory:
+	ProducibleWithLevel:
+		Prerequisites: warfactory.infiltrated
 
 # A ship is repaired beside a naval yard, any of the three sides', since it can't reach the yard's centre, where
 # upstream's Repairable would take it (D-102).

@@ -542,7 +542,7 @@ then.
 | build speed (`BuildSpeed`) | percentage of the engine's build time | × 150, rounded half up | minutes for 1000 credits (ModEnc), of the 900 frames that the original's animations count a minute by; a frame is a tick, and the engine takes 60 ticks for 100 credits |
 | multiple of the build time (`BuildTimeMultiplier`) | percentage of the cost | × 60, rounded half up | the engine's 60 is a factor of one |
 | build time of further factories (`MultipleFactory`) | percentages | its powers, for one to seven factories | the share compounds (ModEnc), and the engine's queue takes a list |
-| least pace in a shortage of power (`MinLowPowerProductionSpeed`) | percentage of the build time | 100 divided by it | a pace is the inverse of a time |
+| low power's penalty and pace bounds (`LowPowerPenaltyModifier`, `Min…`/`MaxLowPowerProductionSpeed`) | integer percent | as percentages above | one player trait applies the original's rule to every queue (D-411) |
 | fraction (`UnitsCostBonus`) | integer percent | as percentages above | a plain decimal is a fraction |
 | string-table label (`UIName`) | Fluent key | the string import's key for the label | "Fluent keys" above |
 | boolean (`Occupier`) | cargo type | true → `Occupier`, else `Infantry` | a passenger has one cargo type; garrisons take only `Occupier` |
