@@ -128,3 +128,26 @@ label-game-speed = Game speed: { $speed }
 game-speed =
     .double = 2× speed
     .triple = 3× speed
+
+## settings.yaml: the settings' tabs, as messages so that they are translated (D-423)
+button-settings-tab-display = Display
+button-settings-tab-audio = Audio
+button-settings-tab-input = Input
+button-settings-tab-hotkeys = Hotkeys
+button-settings-tab-advanced = Advanced
+
+## settings-display.yaml: the interface's language (D-423)
+label-language-dropdown = Language:
+options-language =
+    .own = English
+
+dialog-language-restart =
+    .title = Restart to change the language
+    .prompt = The game shows the new language once it starts again, and a game in progress ends. Restart now?
+    .confirm = Restart now
+    .cancel = Later
+
+dialog-language-next-start =
+    .title = Language changed
+    .prompt = The game shows the new language the next time it starts.
+    .confirm = OK

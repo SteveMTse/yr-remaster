@@ -5031,3 +5031,20 @@ ground. The patch also gives the deck's layer `IsDestroyed`, since its terrain i
 from one impassable by its art, which should still take shadows. Rejected: changing `DistanceAboveTerrain` itself,
 which the simulation uses for flight and landings; replacing every shadow trait with ours, which can't reach the
 sprite animation's built-in shadow frames.
+
+## D-423 — The interface in Chinese: a language setting, fallback fonts and CJK line breaks (2026-12-26, M11k)
+
+A friend's play-test asked for a Chinese version; Wenbo chose the Chinese interface first and a China faction after
+it. The engine has no language choice (its `FluentCulture` is fixed, with a TODO), its fonts draw only the
+characters of their own file, and `WrapText` breaks lines only at spaces, which Chinese doesn't have; none of the
+three can be changed from the mod, so engine patch 0144 adds them as small, general pieces: `Player.Language`, a
+`FluentLanguages` module that loads each language's files after the mod's own (Fluent lets a later file override a
+message), `Fallbacks` on a font with `IFont.HasGlyph`, and `WidgetUtils.CanBreakBetween`. The mod translates only
+its interface: upstream's common files, the RA2 interface and our own, into `mods/yr/fluent/zh/`; the game's own
+text (unit names, briefings) comes from his string table and stays as his copy has it. The Chinese characters come
+from the system's Hiragino Sans GB, mounted read-only from `/System/Library/Fonts`, so no font is downloaded or
+committed; a machine without it leaves the fallback out. The choice takes effect when the game starts again, which
+the settings offer at once. Rejected: switching every font to a CJK font when Chinese is chosen, which would change
+the look of the English interface's Latin letters and digits; downloading Noto Sans CJK, which would put tens of
+megabytes of font into the repository where macOS has its own; a live language switch, which would have to
+rebuild every open widget's text.

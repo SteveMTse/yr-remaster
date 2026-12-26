@@ -1,0 +1,15 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, chinese-menu.lua
+	MissionData:
+		Briefing: Main menu 2 and the settings in Chinese (D-423), drawn on the Mac: tools/testmaps/run_test_map.py chinese-menu. The map's launch.settings starts the game with Player.Language=zh; the pictures show the Chinese characters that the system's font draws and the lines that wrap between them.
+	# As in preview-menu: the main menu over the map in place of the HUD, without the touch controls, whose gestures
+	# would take the menu's taps.
+	LoadWidgetAtGameStart:
+		IngameRoot: MAINMENU
+	-TouchControls:
+	# The menu, Skirmish's preview, whose text is long enough to wrap, then the settings' display panel with the language
+	# list, which Extras' first entry opens.
+	InterfaceSteps:
+		StartTick: 25
+		Steps: wait 1000, hidden CONTINUE, picture chinese-menu, tap SKIRMISH, wait 300, picture chinese-menu-skirmish, tap EXTRAS, wait 300, key UP, wait 300, key RETURN, wait 500, hidden PREVIEW_MENU, picture chinese-menu-settings, click BACK_BUTTON, wait 300

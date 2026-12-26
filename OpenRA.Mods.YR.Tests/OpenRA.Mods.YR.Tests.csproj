@@ -50,6 +50,10 @@
 		<None Include="$(EngineRootPath)/mods/common/chrome/*.yaml" Link="fixtures/common/%(Filename)%(Extension)">
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 		</None>
+		<!-- The interface's translations, which TranslationsTest parses as the game does (D-423). -->
+		<None Include="../mods/yr/fluent/zh/*.ftl" Link="fixtures/zh/%(Filename)%(Extension)">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+		</None>
 	</ItemGroup>
 
 </Project>

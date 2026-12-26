@@ -26,11 +26,11 @@ Background@SETTINGS_PANEL:
 		Stack: SETTINGS_TAB_CONTAINER
 		StackGap: 10
 		Panels:
-			DISPLAY_PANEL: Display
-			AUDIO_PANEL: Audio
-			INPUT_PANEL: Input
-			HOTKEYS_PANEL: Hotkeys
-			ADVANCED_PANEL: Advanced
+			DISPLAY_PANEL: button-settings-tab-display
+			AUDIO_PANEL: button-settings-tab-audio
+			INPUT_PANEL: button-settings-tab-input
+			HOTKEYS_PANEL: button-settings-tab-hotkeys
+			ADVANCED_PANEL: button-settings-tab-advanced
 	X: (WINDOW_WIDTH - WIDTH) / 2
 	Y: (WINDOW_HEIGHT -  HEIGHT) / 2
 	Width: 900 * (WINDOW_HEIGHT >= 600) + WINDOW_WIDTH * (WINDOW_HEIGHT < 600)

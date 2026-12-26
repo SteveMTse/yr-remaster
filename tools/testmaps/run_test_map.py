@@ -194,9 +194,33 @@ def game_args(support: pathlib.Path) -> list[str]:
     ]
 
 
+# A test map's own settings, such as the interface's language, which a game takes only when it starts.
+MAP_SETTINGS_NAME = "launch.settings"
+MAP_SETTING_PATTERN = re.compile(r"[A-Z][A-Za-z]*\.[A-Z][A-Za-z]*=[A-Za-z0-9_.,-]*")
+
+
+def map_settings(map_name: str, maps: pathlib.Path = TEST_MAPS) -> list[str]:
+    """The settings that map_name's folder names in its launch.settings, one `Section.Field=value` a line.
+
+    A map without the file has none. A line of another form is refused, so the file can never pass the game a
+    launcher argument other than a setting.
+    """
+    path = maps / map_name / MAP_SETTINGS_NAME
+    if not path.is_file():
+        return []
+
+    settings = [line.strip() for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    for setting in settings:
+        if MAP_SETTING_PATTERN.fullmatch(setting) is None:
+            raise ValueError(f"{path} has {setting!r}, which is no Section.Field=value setting")
+
+    return settings
+
+
 def launch_args(map_name: str, support: pathlib.Path, extra: Sequence[str] = ()) -> list[str]:
-    """The launcher arguments of one run of map_name; the `extra` ones override the usual."""
-    return [*game_args(support), *extra, f"Launch.Map={map_name}"]
+    """The launcher arguments of one run of map_name; the `extra` ones override the usual, and the map's own
+    settings override both."""
+    return [*game_args(support), *extra, *map_settings(map_name), f"Launch.Map={map_name}"]
 
 
 def app_args(map_name: str) -> list[str]:
@@ -209,6 +233,7 @@ def app_args(map_name: str) -> list[str]:
         "Graphics.Mode=Windowed",
         "Game.ViewportEdgeScroll=False",
         "Debug.PerfText=False",
+        *map_settings(map_name),
         f"Launch.Map={map_name}",
     ]
 

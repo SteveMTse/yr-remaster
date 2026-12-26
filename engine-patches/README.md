@@ -52,6 +52,7 @@ alternatives didn't work.
 | `0141-elevated-bridge-destruction.patch` | Lets an elevated bridge's deck be destroyed and repaired, and a mod's segments join the bridge hut | D-415 |
 | `0142-local-game-pace.patch` | Lets a single-player game run at a pace its player changes while playing, where only a replay could | D-417 |
 | `0143-shadow-surface.patch` | Lets a world say where shadows fall, so a shadow may fall on something above the ground such as a high bridge's deck | D-422 |
+| `0144-interface-languages.patch` | Lets a player pick the interface's language among a mod's translations, draws the characters its fonts lack with fallback fonts, and wraps lines of CJK text | D-423 |
 
 `fetch-engine.sh` applies every `*.patch` here, in name order, right after it extracts
 the engine. It then writes their names and checksums to `engine/PATCHES`. When a patch

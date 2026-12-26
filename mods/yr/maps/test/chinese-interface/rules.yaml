@@ -1,0 +1,5 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, chinese-interface.lua
+	MissionData:
+		Briefing: The game starts with the interface in Chinese (Player.Language=zh, from the map's launch.settings); this checks that messages of the mod's interface and of upstream's come from the Chinese files, with their values filled in. Runs by itself and writes its results to lua.log.

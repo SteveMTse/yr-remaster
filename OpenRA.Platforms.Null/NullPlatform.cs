@@ -47,6 +47,9 @@ namespace OpenRA.Platforms.Null
 			return default;
 		}
 
+		// A font without glyphs has none for any character, so a fallback never takes its place.
+		public bool HasGlyph(char c) { return false; }
+
 		public void Dispose() { }
 	}
 }

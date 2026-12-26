@@ -23,6 +23,10 @@ FileSystem: ContentInstallerFileSystem
 		~^SupportDir|Content/yr: content
 		# Larger artwork, which tools/art makes from the game's own files (docs/design/hd-art.md).
 		~^SupportDir|Content/yr-hd: hd
+		# The system's own fonts, for the characters of languages such as Chinese that the interface fonts lack
+		# (docs/design/chinese-interface.md). Read only; the leading ~ marks the mount optional, so a machine without the
+		# folder goes without them.
+		~/System/Library/Fonts: systemfonts
 	ContentInstallerMod: yr-content
 	ContentPackages:
 		ra2.mix
@@ -336,6 +340,13 @@ Music:
 	ra2|audio/music.yaml
 	yr|audio/imported/music.yaml
 
+# The interface in other languages (docs/design/chinese-interface.md): each file takes the place of the messages it
+# translates, and the rest stay as above. The game's own text comes from the imported string table and isn't here.
+FluentLanguages:
+	zh:
+		Name: 简体中文
+		Files: yr|fluent/zh/common.ftl, yr|fluent/zh/common-chrome.ftl, yr|fluent/zh/ra2-chrome.ftl, yr|fluent/zh/chrome.ftl, yr|fluent/zh/mod.ftl
+
 FluentMessages:
 	common|fluent/common.ftl
 	common|fluent/chrome.ftl
@@ -388,34 +399,42 @@ Missions:
 Fonts:
 	Regular:
 		Font: common|FreeSans.ttf
+		Fallbacks: systemfonts|Hiragino Sans GB.ttc
 		Size: 14
 		Ascender: 11
 	Bold:
 		Font: common|FreeSansBold.ttf
+		Fallbacks: systemfonts|Hiragino Sans GB.ttc
 		Size: 14
 		Ascender: 11
 	Title:
 		Font: common|FreeSansBold.ttf
+		Fallbacks: systemfonts|Hiragino Sans GB.ttc
 		Size: 32
 		Ascender: 24
 	BigBold:
 		Font: common|FreeSansBold.ttf
+		Fallbacks: systemfonts|Hiragino Sans GB.ttc
 		Size: 24
 		Ascender: 18
 	MediumBold:
 		Font: common|FreeSansBold.ttf
+		Fallbacks: systemfonts|Hiragino Sans GB.ttc
 		Size: 18
 		Ascender: 14
 	Small:
 		Font: common|FreeSans.ttf
+		Fallbacks: systemfonts|Hiragino Sans GB.ttc
 		Size: 12
 		Ascender: 9
 	Tiny:
 		Font: common|FreeSans.ttf
+		Fallbacks: systemfonts|Hiragino Sans GB.ttc
 		Size: 10
 		Ascender: 8
 	TinyBold:
 		Font: common|FreeSansBold.ttf
+		Fallbacks: systemfonts|Hiragino Sans GB.ttc
 		Size: 10
 		Ascender: 8
 
