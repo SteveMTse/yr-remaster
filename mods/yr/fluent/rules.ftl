@@ -247,3 +247,7 @@ actor-lunr =
 checkbox-cheats =
     .label = Cheats
     .description = Enables cheats and developer commands
+
+checkbox-superweapons =
+    .label = Superweapons
+    .description = Superweapon buildings can be built

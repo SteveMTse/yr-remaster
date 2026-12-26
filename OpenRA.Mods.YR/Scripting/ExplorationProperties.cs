@@ -24,5 +24,11 @@ namespace OpenRA.Mods.YR.Scripting
 		{
 			return Player.Shroud.IsExplored(cell);
 		}
+
+		[Desc("True when the player sees the cell now. With the fog of war off, it sees every cell it has explored.")]
+		public bool Sees(CPos cell)
+		{
+			return Player.Shroud.IsVisible(cell);
+		}
 	}
 }

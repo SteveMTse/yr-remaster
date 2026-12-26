@@ -112,3 +112,20 @@ dtruck:
 ttnk:
 	Buildable:
 		Prerequisites: naradr, ~naweap, ~player.russia
+
+# The lobby's superweapons checkbox (D-409).
+gaweat:
+	Buildable:
+		Prerequisites: gatech, ~structures.allies, ~techlevel.unrestricted, ~global-superweapons
+
+gacsph:
+	Buildable:
+		Prerequisites: gatech, ~structures.allies, ~techlevel.unrestricted, ~global-superweapons
+
+nairon:
+	Buildable:
+		Prerequisites: natech, ~structures.soviets, ~techlevel.unrestricted, ~global-superweapons
+
+namisl:
+	Buildable:
+		Prerequisites: natech, ~structures.soviets, ~techlevel.unrestricted, ~global-superweapons

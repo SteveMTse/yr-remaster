@@ -1,6 +1,8 @@
-# The Yuri side's one country (docs/design/yuri-side.md). The lobby offers it, but Random leaves it out until the
-# side can play a whole game (D-081). Its name comes from the imported string table.
+# The Yuri side's one country (docs/design/yuri-side.md). Its name comes from the imported string table. Random deals
+# one of the countries, the Yuri side's among them, as the original's lobby does (D-409).
 ^BaseWorld:
+	Faction@random:
+		RandomFactionMembers: america, germany, england, france, korea, cuba, libya, iraq, russia, yuri
 	Faction@yuri:
 		Name: csf-name-yuricountry
 		InternalName: yuri

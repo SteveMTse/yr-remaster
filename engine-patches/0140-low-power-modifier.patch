@@ -1,0 +1,91 @@
+Lets a player trait set how much low power slows production, in place of
+each queue's flat LowPowerModifier: the original slows building by how
+short of power the player is, within bounds, where the engine knows only
+whether power is low (D-411).
+
+The queue and the production tooltip read the modifier through the queue,
+which asks the owner's IProductionLowPowerModifier if it has one.
+
+--- a/OpenRA.Mods.Common/TraitsInterfaces.cs
++++ b/OpenRA.Mods.Common/TraitsInterfaces.cs
+@@ -55,6 +55,14 @@
+ 
+ 	[RequireExplicitImplementation]
+ 	public interface IBlocksProjectilesInfo : ITraitInfoInterface { }
++
++	/// <summary>A player trait that sets how much low power slows its production queues, in place of their own modifier.</summary>
++	[RequireExplicitImplementation]
++	public interface IProductionLowPowerModifier
++	{
++		/// <summary>The percentage the queue's build time is multiplied with while the player's power is low.</summary>
++		int LowPowerModifier(ProductionQueueInfo queue);
++	}
+ 
+ 	[RequireExplicitImplementation]
+ 	public interface INotifyOrderIssued
+--- a/OpenRA.Mods.Common/Traits/Player/ProductionQueue.cs
++++ b/OpenRA.Mods.Common/Traits/Player/ProductionQueue.cs
+@@ -144,8 +144,12 @@
+ 
+ 		protected Production[] productionTraits;
+ 
++		/// <summary>The percentage the build time is multiplied with while the owner's power is low.</summary>
++		public int LowPowerModifier => lowPowerModifier?.LowPowerModifier(Info) ?? Info.LowPowerModifier;
++
+ 		// Will change if the owner changes
+ 		PowerManager playerPower;
++		IProductionLowPowerModifier lowPowerModifier;
+ 		protected PlayerResources playerResources;
+ 		protected DeveloperMode developerMode;
+ 		protected TechTree techTree;
+@@ -176,6 +180,7 @@
+ 		void INotifyCreated.Created(Actor self)
+ 		{
+ 			playerPower = self.Owner.PlayerActor.TraitOrDefault<PowerManager>();
++			lowPowerModifier = self.Owner.PlayerActor.TraitOrDefault<IProductionLowPowerModifier>();
+ 			playerResources = self.Owner.PlayerActor.Trait<PlayerResources>();
+ 			developerMode = self.Owner.PlayerActor.Trait<DeveloperMode>();
+ 			techTree = self.Owner.PlayerActor.Trait<TechTree>();
+@@ -206,6 +211,7 @@
+ 			ClearQueue();
+ 
+ 			playerPower = newOwner.PlayerActor.TraitOrDefault<PowerManager>();
++			lowPowerModifier = newOwner.PlayerActor.TraitOrDefault<IProductionLowPowerModifier>();
+ 			playerResources = newOwner.PlayerActor.Trait<PlayerResources>();
+ 			developerMode = newOwner.PlayerActor.Trait<DeveloperMode>();
+ 			techTree = newOwner.PlayerActor.Trait<TechTree>();
+@@ -712,7 +718,7 @@
+ 		public int ResourcesPaid { get; set; }
+ 		public int RemainingTimeActual =>
+ 			(pm == null || pm.PowerState == PowerState.Normal) ? RemainingTime :
+-				RemainingTime * Queue.Info.LowPowerModifier / 100;
++				RemainingTime * Queue.LowPowerModifier / 100;
+ 
+ 		public bool Paused { get; private set; }
+ 		public bool Done { get; private set; }
+@@ -764,7 +770,7 @@
+ 			{
+ 				Slowdown -= 100;
+ 				if (Slowdown < 0)
+-					Slowdown = Queue.Info.LowPowerModifier + Slowdown;
++					Slowdown = Queue.LowPowerModifier + Slowdown;
+ 				else
+ 					return;
+ 			}
+--- a/OpenRA.Mods.Common/Widgets/Logic/Ingame/ProductionTooltipLogic.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/Ingame/ProductionTooltipLogic.cs
+@@ -131,12 +131,12 @@
+ 				}
+ 
+ 				var buildTime = tooltipIcon.ProductionQueue?.GetBuildTime(actor, buildable) ?? 0;
+-				var timeModifier = pm != null && pm.PowerState != PowerState.Normal ? tooltipIcon.ProductionQueue.Info.LowPowerModifier : 100;
++				var timeModifier = pm != null && pm.PowerState != PowerState.Normal ? tooltipIcon.ProductionQueue.LowPowerModifier : 100;
+ 
+ 				var timeText = formatBuildTime.Update(buildTime * timeModifier / 100);
+ 				timeLabel.GetText = () => timeText;
+ 				timeLabel.TextColor =
+-					(pm != null && pm.PowerState != PowerState.Normal && tooltipIcon.ProductionQueue.Info.LowPowerModifier > 100)
++					(pm != null && pm.PowerState != PowerState.Normal && tooltipIcon.ProductionQueue.LowPowerModifier > 100)
+ 						? Color.Red
+ 						: Color.White;
+ 				var timeSize = font.Measure(timeText);

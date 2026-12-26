@@ -4738,6 +4738,40 @@ Consequences: the narrow lobby's team and spawn dropdowns stay 40 points wide (D
 five panels and the lobby's music tab, in common's files, keep common's sizes until a later part; one more of common's
 files to carry across engine updates.
 
+## D-304 — On a device the import's test chooses a folder of the test runner's (2026-12-25, M13)
+Context: M13d's `ImportTests` (D-289) set the game's content aside and put its two folders in the simulator's own
+storage, so it played on a simulator only. The simulators have been stuck since 24 December until a restart of the
+Mac, which Wenbo has put off. `devicectl` removes no single file on a device: its removal empties the app's whole
+container (D-281). It can't reach the Files app's own storage either, which it refuses as no container it knows.
+Decision: the installer asks for the game's files when a file that a required package tests for is missing. So
+`device-test.sh` keeps the game's `Documents` aside, all but those archives, as `yr-content`'s `mod.yaml` names them,
+and copies them back as the game's whole `Documents` with the removal. First it checks that the game's folder holds
+each archive at the device's size, as the archives come back from there alone. It compares each copy with the
+device's listing, and the listing again just before the copy that empties `Documents`, in case a game left running
+has saved since (`tools/ios/import_stage.py`, with its tests). The optional packages stay, so the import installs the
+required ones, which the installer ticks. The test's folders, one with those archives and an empty one, go into the
+`Documents` of the app that runs the tests. The Files app shows them once that app's `Info.plist` has
+`UIFileSharingEnabled` and `LSSupportsOpeningDocumentsInPlace`, which Xcode's template for the app doesn't take from
+the project: the script adds them to the built app and signs it again with the identity and the entitlements that
+Xcode signed it with. It installs that app before Xcode does, which keeps its data, and empties it after the test.
+Then the installed archives come back to the Mac and are compared byte for byte with the game's folder; any that
+isn't the game's own is copied over from there. Last, the game starts once: the copy with the removal brought
+`Content` back without the mark that keeps it out of the device's backups, which the game sets as it starts, and its
+console says that it loads `yr` with all of its files. A run that stops in between leaves the kept `Documents` and
+prints the copies that put them back, and the next run refuses to start until then; one that stops before the copy that
+empties `Documents` has changed nothing of the game's and puts nothing back, as the device's files may be the newer.
+A simulator takes the same steps with plain copies and starts nothing.
+Rejected: the game's `Documents` shown in the Files app (D-289), or shown in a build for the test alone, which players
+don't have; a launch argument for a second support folder, which would leave a second copy of the archives on the
+device for good; uninstalling the game, which on 23 December took iOS's trust in the developer away with the
+developer's last app on the device, a trust that only Wenbo can give back; an app of our own for the folders, as a
+free team registers few app IDs a week; iCloud Drive, which would upload the game's files; the whole game folder as
+the test's, 1.8 GB a run where the import reads 629 MB of it.
+Consequences: each run copies the rest of the game's `Documents` to the Mac and back, about 150 MB on Wenbo's devices
+with the optional packages' archives, and the five archives, 629 MB, to the device and back; `devicectl` keeps the
+files' dates, so the saves keep theirs. The emptied container loses the game's caches in `Library`, which it makes
+again. Files only in iCloud Drive stay tested by the unit tests alone.
+
 ## D-401 — The deploy button deploys a mixed selection's undeployed units first (2026-12-25, M11g)
 Context: a friend of Wenbo's who played the Mac version found that a group of infantry of which some had deployed
 swapped on the deploy key: those deployed stood up, the others deployed, and the group could never stand deployed
@@ -4840,36 +4874,47 @@ Context: the audit of 25 December listed a building's power switch among the ori
 one; Red Alert 2 took it out, and only the Ares extension brought it back, as its documentation says. Decision: the
 plan's item goes, and nothing is built. Consequences: the engine's power-down order and button stay unused in yr.
 
-## D-304 — On a device the import's test chooses a folder of the test runner's (2026-12-25, M13)
-Context: M13d's `ImportTests` (D-289) set the game's content aside and put its two folders in the simulator's own
-storage, so it played on a simulator only. The simulators have been stuck since 24 December until a restart of the
-Mac, which Wenbo has put off. `devicectl` removes no single file on a device: its removal empties the app's whole
-container (D-281). It can't reach the Files app's own storage either, which it refuses as no container it knows.
-Decision: the installer asks for the game's files when a file that a required package tests for is missing. So
-`device-test.sh` keeps the game's `Documents` aside, all but those archives, as `yr-content`'s `mod.yaml` names them,
-and copies them back as the game's whole `Documents` with the removal. First it checks that the game's folder holds
-each archive at the device's size, as the archives come back from there alone. It compares each copy with the
-device's listing, and the listing again just before the copy that empties `Documents`, in case a game left running
-has saved since (`tools/ios/import_stage.py`, with its tests). The optional packages stay, so the import installs the
-required ones, which the installer ticks. The test's folders, one with those archives and an empty one, go into the
-`Documents` of the app that runs the tests. The Files app shows them once that app's `Info.plist` has
-`UIFileSharingEnabled` and `LSSupportsOpeningDocumentsInPlace`, which Xcode's template for the app doesn't take from
-the project: the script adds them to the built app and signs it again with the identity and the entitlements that
-Xcode signed it with. It installs that app before Xcode does, which keeps its data, and empties it after the test.
-Then the installed archives come back to the Mac and are compared byte for byte with the game's folder; any that
-isn't the game's own is copied over from there. Last, the game starts once: the copy with the removal brought
-`Content` back without the mark that keeps it out of the device's backups, which the game sets as it starts, and its
-console says that it loads `yr` with all of its files. A run that stops in between leaves the kept `Documents` and
-prints the copies that put them back, and the next run refuses to start until then; one that stops before the copy that
-empties `Documents` has changed nothing of the game's and puts nothing back, as the device's files may be the newer.
-A simulator takes the same steps with plain copies and starts nothing.
-Rejected: the game's `Documents` shown in the Files app (D-289), or shown in a build for the test alone, which players
-don't have; a launch argument for a second support folder, which would leave a second copy of the archives on the
-device for good; uninstalling the game, which on 23 December took iOS's trust in the developer away with the
-developer's last app on the device, a trust that only Wenbo can give back; an app of our own for the folders, as a
-free team registers few app IDs a week; iCloud Drive, which would upload the game's files; the whole game folder as
-the test's, 1.8 GB a run where the import reads 629 MB of it.
-Consequences: each run copies the rest of the game's `Documents` to the Mac and back, about 150 MB on Wenbo's devices
-with the optional packages' archives, and the five archives, 629 MB, to the device and back; `devicectl` keeps the
-files' dates, so the saves keep theirs. The emptied container loses the game's caches in `Library`, which it makes
-again. Files only in iCloud Drive stay tested by the unit tests alone.
+## D-409 — The original's skirmish lobby: Random deals every country, no fog, superweapons (2026-12-25, M11i)
+Context: the original's Random can deal the Yuri side, its skirmish has the shroud but no fog of war, and its lobby can
+forbid superweapons; upstream's Random picks between two sides, its fog is on and it has no such option. Decision:
+`Faction@random` lists every country, so each is equally likely; the lint pass `CheckRandomFactions` fails rules where
+a country the lobby offers can't be dealt; the fog checkbox is off by default and stays free; a
+`LobbyPrerequisiteCheckbox@SUPERWEAPONS`, ticked by default, grants `global-superweapons`, which every superweapon
+building requires. The test maps' shared rules no longer force the fog off, so a test map can keep the skirmish
+default. Rejected: a random that picks a side and then a country (the original weighs countries). Consequences: Random
+deals the Yuri side about one game in ten. Design: `docs/design/original-mechanics.md`.
+
+## D-410 — A sound for each promotion, heard by the owner (2026-12-25, M11i)
+Context: the original plays one sound for a veteran and another for elite, from `[AudioVisual]`; upstream plays one
+level-up notification. Decision: the conditional trait `RankSound` on `^GainsExperience` plays its rank's sounds to the
+owner when the rank's condition is granted, the importer writes each rank's sound, and `GainsExperience`'s
+`LevelUpNotification` is cleared. A unit made with a rank is silent, since the condition is granted before it first
+comes into the world; a unit promoted in a garrison or a transport is heard at the transport. Rejected: a second
+notification on `GainsExperience` (it has one field, played for any level). Consequences: dogs, which have no
+experience, take the traits out; a unit that gains two ranks at once plays both sounds.
+
+## D-411 — Low power slows building by the original's sliding rule; engine patch 0140 (2026-12-25, M11i)
+Context: the original slows building by the shortage of power times a penalty, between a least and a most pace
+(ModEnc); the engine slows each queue by one flat modifier whatever the shortage, and the import set that modifier
+from the least pace. Decision: engine patch 0140 adds `IProductionLowPowerModifier`, a player trait that answers the
+modifier for every queue; the queues, their items and the production tooltip ask the queue, which asks the trait when
+there is one. The player trait `LowPowerProduction` applies the rule in integers with the three numbers the import
+writes. Why the mod-side alternative failed: the engine reads `ProductionQueueInfo.LowPowerModifier` directly in three
+places, a queue's info is shared and read-only, and no modifier interface reaches it. Our mission houses' unlisted
+buildings read it through the queue too. Rejected: a fixed modifier from the import (can't follow the shortage).
+Consequences: without the trait the engine behaves as before, which keeps the patch upstream-able.
+
+## D-412 — Spies: the Yuri refinery, and veterans for every side (2026-12-25, M11i)
+Context: the original lets a spy into every building its rules mark spyable, with an effect that follows from what the
+building is. A check of Wenbo's rules found the Yuri refinery spyable but without an effect here, and upstream gives a
+spied barracks' or war factory's veterans only to a list of Allied and Soviet units. Decision: the Yuri refinery steals
+as the other refineries do; `ProducibleWithLevel` moves to the infantry and vehicle templates, and to the aircraft the
+war factory builds, and an import row takes it from a soldier or vehicle whose `Trainable` is off, since the engine
+gives the levels directly; the war factory's aircraft are all trainable in Wenbo's rules, and a row over every aircraft
+would flag the airfield's, which no spy's bonus reaches. Ships keep none: the shipyard takes no spy. A mission team's
+rank counts from what its member already has. Rejected: making buildings spyable from `Spyable` at the import (every
+spyable building already has its effect) and lists per side. Consequences: civilians and other unbuilt units carry the
+trait unused, and the engine's trait goes by the owner's prerequisites rather than the factory, so a unit that its owner
+gets another way after the spy, by a deploy, a crate or a script, also comes as a veteran, or a rank higher where a
+deploy carries its experience over; the original's comes so only from a factory. Gating it on production would take an
+engine change for a rare case, so it stays a known gap. Design: `docs/design/original-mechanics.md`.

@@ -11,8 +11,8 @@ Player:
 	# ticks in a window, hundreds without one. With any wait a script could finish in one of the two runs alone.
 	MissionObjectives:
 		GameOverDelay: 0
+	# The fog keeps the skirmish default, which is off (D-409), locked against a lobby's last choice.
 	Shroud:
-		FogCheckboxEnabled: False
 		FogCheckboxLocked: True
 		ExploredMapCheckboxEnabled: True
 		ExploredMapCheckboxLocked: True

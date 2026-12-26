@@ -6,6 +6,9 @@ dog:
 	-GainsExperienceMultiplier@trainable:
 	-RevealsShroudMultiplier@VETERAN:
 	-RevealsShroudMultiplier@ELITE:
+	-RankSound@veteran:
+	-RankSound@elite:
+	-ProducibleWithLevel:
 	Armament:
 		Weapon: BadTeeth
 	RenderSprites:
@@ -99,8 +102,6 @@ boris:
 		Voice: Build
 	Voiced:
 		VoiceSet: BorisVoice
-	ProducibleWithLevel:
-		Prerequisites: barracks.infiltrated
 	QuantizeFacingsFromSequence:
 		Sequence: stand
 	WithInfantryBody:

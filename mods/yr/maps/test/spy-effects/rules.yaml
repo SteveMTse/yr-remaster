@@ -1,0 +1,27 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, spy-effects.lua
+	MissionData:
+		Briefing: Regression test for spies in the Yuri side's buildings and for the veterans a spied barracks or war factory gives the Yuri side. Runs by itself and writes its results to lua.log.
+
+# Tester's factories and battle lab, which the disc needs, draw no power, so that it trains at the normal speed with
+# no power plant.
+yabrck:
+	Power:
+		Amount: 0
+
+yaweap:
+	Power:
+		Amount: 0
+
+yatech:
+	Power:
+		Amount: 0
+
+# The refinery's gun holds its fire, so that it leaves the spy be, and the refinery stays where it is on this map
+# without ore instead of packing up to seek some.
+yarefn:
+	AutoTarget:
+		InitialStance: HoldFire
+	SlaveMinerParent:
+		KickDelay: 0
