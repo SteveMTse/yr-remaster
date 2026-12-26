@@ -1,0 +1,55 @@
+MapFormat: 11
+
+RequiresMod: yr
+
+Title: Test: China bot
+
+Author: YR Remaster (the Chrono Miner test map's ground: upstream ra2's Blank map by Matthias Mailänder, with two ore fields)
+
+Tileset: TEMPERATE
+
+MapSize: 130,146
+
+Bounds: 1,1,128,144
+
+Visibility: MissionSelector
+
+Categories: Test
+
+Players:
+	PlayerReference@Neutral:
+		Name: Neutral
+		OwnsWorld: True
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Creeps:
+		Name: Creeps
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Observer:
+		Name: Observer
+		AllowBots: False
+		Playable: True
+		Required: True
+		LockFaction: True
+		Faction: america
+		LockColor: True
+		Color: 4A7DFF
+		LockSpawn: True
+		LockTeam: True
+	PlayerReference@China:
+		Name: China
+		Bot: test
+		Faction: china
+		Color: FFD200
+		Enemies: Russia
+	PlayerReference@Russia:
+		Name: Russia
+		Bot: test
+		Faction: russia
+		Color: FE1100
+		Enemies: China
+
+Actors:
+
+Rules: yr|rules/test-map.yaml, rules.yaml
