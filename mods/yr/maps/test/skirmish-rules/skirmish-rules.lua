@@ -10,11 +10,12 @@
    the skirmish lobby's default. The cases:
    - no-fog: a cell a soldier saw stays seen once the soldier is gone, as the original has no fog of war;
    - superweapons: the lobby's superweapons checkbox is ticked, so superweapon buildings can be built;
+   - normal-time: Tester, with power to spare, trains a soldier, and its time is the normal one;
    - low-power-scaled: a player with three quarters of the power it drains builds at three quarters of the speed;
    - low-power-floor: a player with a fifth of it builds no slower than the rule's least speed;
    - low-power-ceiling: a player a little short builds no faster than the rule's greatest speed on low power.
-   Every player trains a soldier at the same tick from a barracks that draws no power; Tester has power to spare, and
-   its time is the normal one. Random dealing the Yuri side is the lint CheckRandomFactions's to check.
+   Every player trains a soldier at the same tick from a barracks that draws no power. Random dealing the Yuri side is
+   the lint CheckRandomFactions's to check.
 ]]
 
 Tester = Player.GetPlayer("Tester")
@@ -24,13 +25,21 @@ PenaltyModifier = 100
 MinimumSpeed = 50
 MaximumSpeed = 90
 
--- Each player's barracks, and what drains its power, beside the source every player has.
+-- Each player's barracks, what drains its power beside the source every player has, and the speed that power is to
+-- give; Tester's time is the normal one the others are judged by.
 Builders = {
-	{ Player = Tester, Cell = CPos.New(30, 20) },
-	{ Player = Player.GetPlayer("Short75"), Cell = CPos.New(40, 20), Drain = "power.drain133", Case = "low-power-scaled" },
-	{ Player = Player.GetPlayer("Short20"), Cell = CPos.New(50, 20), Drain = "power.drain500", Case = "low-power-floor" },
+	{ Player = Tester, Cell = CPos.New(30, 20), Case = "normal-time" },
 	{
-		Player = Player.GetPlayer("Short97"), Cell = CPos.New(60, 20), Drain = "power.drain103", Case = "low-power-ceiling"
+		Player = Player.GetPlayer("Short75"), Cell = CPos.New(40, 20), Drain = "power.drain133", Speed = 75,
+		Case = "low-power-scaled"
+	},
+	{
+		Player = Player.GetPlayer("Short20"), Cell = CPos.New(50, 20), Drain = "power.drain500", Speed = MinimumSpeed,
+		Case = "low-power-floor"
+	},
+	{
+		Player = Player.GetPlayer("Short97"), Cell = CPos.New(60, 20), Drain = "power.drain103", Speed = MaximumSpeed,
+		Case = "low-power-ceiling"
 	},
 }
 
@@ -76,6 +85,12 @@ end
 Judge = function(builder, normalTicks)
 	local p = builder.Player
 	local speed = Speed(p.PowerProvided, p.PowerDrained)
+	if speed ~= builder.Speed then
+		TestMap.Report(builder.Case, false, "the player's power gives speed " .. speed .. "% where the case means "
+			.. builder.Speed .. "%")
+		return
+	end
+
 	local expected = math.floor(normalTicks * math.floor(10000 / speed) / 100)
 	local slack = 2 + math.floor(expected / 50)
 	local passed = math.abs(builder.Ticks - expected) <= slack
@@ -87,8 +102,12 @@ TrainAll = function()
 	local ordered = DateTime.GameTime
 	local left = #Builders
 	for _, builder in ipairs(Builders) do
-		TestMap.Train(builder.Player, "e1", builder.Case or "low-power-scaled", function()
+		TestMap.Train(builder.Player, "e1", builder.Case, function()
 			builder.Ticks = DateTime.GameTime - ordered
+			if builder.Player == Tester then
+				TestMap.Report(builder.Case, true, "Tester, with power to spare, trained in " .. builder.Ticks .. " ticks")
+			end
+
 			left = left - 1
 			if left == 0 then
 				for i = 2, #Builders do
@@ -113,7 +132,7 @@ end
 
 WorldLoaded = function()
 	TestMap.Start("skirmish-rules",
-		{ "no-fog", "superweapons", "low-power-scaled", "low-power-floor", "low-power-ceiling" })
+		{ "no-fog", "superweapons", "normal-time", "low-power-scaled", "low-power-floor", "low-power-ceiling" })
 	CheckSuperweapons()
 	CheckFog()
 	SetPower()

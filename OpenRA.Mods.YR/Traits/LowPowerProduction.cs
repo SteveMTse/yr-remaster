@@ -65,10 +65,15 @@ namespace OpenRA.Mods.YR.Traits
 			return speed.Clamp(minimumSpeed, maximumSpeed);
 		}
 
+		/// <summary>The percentage a build time is multiplied with at <paramref name="speed"/> percent of the normal speed.</summary>
+		public static int BuildTimeModifier(int speed)
+		{
+			return 100 * 100 / speed;
+		}
+
 		int IProductionLowPowerModifier.LowPowerModifier(ProductionQueueInfo queue)
 		{
-			var speed = Speed(power.PowerProvided, power.PowerDrained, info.PenaltyModifier, info.MinimumSpeed, info.MaximumSpeed);
-			return 100 * 100 / speed;
+			return BuildTimeModifier(Speed(power.PowerProvided, power.PowerDrained, info.PenaltyModifier, info.MinimumSpeed, info.MaximumSpeed));
 		}
 	}
 }

@@ -60,5 +60,38 @@ namespace OpenRA.Mods.YR.Tests
 		{
 			Assert.That(LowPowerProduction.Speed(2, 3, 100, 10, 100), Is.EqualTo(66));
 		}
+
+		[Test]
+		public void TheBuildTimeGrowsAsTheSpeedFalls()
+		{
+			Assert.That(LowPowerProduction.BuildTimeModifier(100), Is.EqualTo(100));
+			Assert.That(LowPowerProduction.BuildTimeModifier(50), Is.EqualTo(200));
+			Assert.That(LowPowerProduction.BuildTimeModifier(75), Is.EqualTo(133), "rounded down");
+			Assert.That(LowPowerProduction.BuildTimeModifier(1), Is.EqualTo(10000), "the slowest speed the rules allow");
+		}
+
+		static LowPowerProductionInfo Info(string yaml)
+		{
+			var info = new LowPowerProductionInfo();
+			FieldLoader.Load(info, new MiniYaml("", MiniYaml.FromString(yaml, "test.yaml")));
+			return info;
+		}
+
+		[TestCase("PenaltyModifier: 0\nMinimumSpeed: 1\nMaximumSpeed: 100")]
+		[TestCase("MinimumSpeed: 40\nMaximumSpeed: 40")]
+		public void RulesWithinTheBoundsLoad(string yaml)
+		{
+			Assert.DoesNotThrow(() => Info(yaml).RulesetLoaded(null, null));
+		}
+
+		[TestCase("PenaltyModifier: -1", "PenaltyModifier")]
+		[TestCase("MinimumSpeed: 0", "MinimumSpeed")]
+		[TestCase("MinimumSpeed: 60\nMaximumSpeed: 50", "MinimumSpeed")]
+		[TestCase("MaximumSpeed: 101", "MaximumSpeed")]
+		public void RulesOutsideTheBoundsAreRefused(string yaml, string field)
+		{
+			var error = Assert.Throws<YamlException>(() => Info(yaml).RulesetLoaded(null, null));
+			Assert.That(error.Message, Does.Contain(field));
+		}
 	}
 }
