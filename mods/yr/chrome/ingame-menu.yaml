@@ -33,6 +33,27 @@ Container@INGAME_MENU:
 			Align: Center
 			Font: Regular
 			Contrast: True
+		# The original's speed slider, for a single player only (D-417): centred below the menu where common's menu stands,
+		# and at the right edge where the menu stands at the left one, as its buttons and the logo leave that free.
+		Background@GAME_SPEED:
+			Logic: GameSpeedLogic
+			X: (WINDOW_WIDTH - WIDTH) / 2 * (WINDOW_WIDTH >= 1100) + (WINDOW_WIDTH - WIDTH - 10) * (WINDOW_WIDTH < 1100)
+			Y: WINDOW_HEIGHT - HEIGHT - 20
+			Width: 300 - 60 * (WINDOW_WIDTH < 1100)
+			Height: 75 * (WINDOW_HEIGHT >= 600) + 95 * (WINDOW_HEIGHT < 600)
+			Children:
+				Label@GAME_SPEED_LABEL:
+					X: 20
+					Y: 10
+					Width: PARENT_WIDTH - 40
+					Height: 25
+					Align: Center
+					Font: Bold
+				Slider@GAME_SPEED_SLIDER:
+					X: 20
+					Y: 40
+					Width: PARENT_WIDTH - 40
+					Height: 20 * (WINDOW_HEIGHT >= 600) + 44 * (WINDOW_HEIGHT < 600)
 		Container@PANEL_ROOT:
 		Background@MENU_BUTTONS:
 			X: (13 + (WINDOW_WIDTH - 522) / 4 - WIDTH / 2) * (WINDOW_WIDTH >= 1100) + 10 * (WINDOW_WIDTH < 1100)

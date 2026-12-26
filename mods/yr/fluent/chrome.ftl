@@ -112,6 +112,9 @@ options-key-layout =
     .openra = OpenRA
     .custom = Custom
 
+## ingame-menu.yaml: the game menu's speed slider (D-417).
+label-game-speed = Game speed: { $speed }
+
 ## GameSpeeds in mod.yaml: the two fastest say how much faster than Normal they are.
 game-speed =
     .double = 2× speed

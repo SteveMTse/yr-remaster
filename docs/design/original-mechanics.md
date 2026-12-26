@@ -204,6 +204,23 @@ wanted); a checkpoint at each mission objective (the original has none, and a ti
 Known gaps: the Command-S key can't be pressed in a headless run, so only its code's review covers it; saves belong to
 the build's version, as upstream's do, so a new build's Load menu doesn't list the last build's saves.
 
+## Game speed while playing (D-417)
+
+The original's options let a single player move the game speed on a slider while playing. Ours set the speed only in
+the lobby and the mission browser (D-400 put off a change in play, which needs an engine patch). The game menu now has
+the slider, for a single player only: its steps are the mod's speeds, slowest first, and the game opens at its lobby
+speed. Moving it changes only the pace, the milliseconds between ticks: engine patch 0142 gives the world a local
+timestep that the order manager ticks a game by in place of its speed's. Game time, by which the simulation and Lua
+reckon seconds, stays the lobby's, so missions' timers, saves and replays are as they would be at that speed. A loaded
+game starts again at its lobby's speed. Other players' games keep the lobby's pace for all, so the slider isn't shown
+there.
+
+Rejected: changing the world's speed itself (it is the simulation's measure of time, shared by every player and
+recorded in saves); buttons as a replay's bar has (the original's is a slider).
+
+Known gaps: headless runs tick as fast as they can, so no test map can tell the pace; the slider's look on each screen
+size waits for a drawn run.
+
 ## Interfaces
 
 - `IProductionLowPowerModifier.LowPowerModifier(ProductionQueueInfo)` (engine patch 0140), implemented by
@@ -222,6 +239,8 @@ the build's version, as upstream's do, so a new build's Load menu doesn't list t
 - Lua: `Player.Sees(cell)`, beside `Player.HasExplored(cell)`, for test maps that tell fog from shroud.
 - `Checkpoints` (world trait: `Interval`, `Keep`, `Prefix`), `QuickSaveHotkeyLogic` (`QuickSaveKey`), and
   `GameSaveFiles` (the saves' folder, timestamped names, and which old saves go).
+- `World.LocalTimestep` (engine patch 0142), set by `GameSpeedLogic` through `GameSpeedSteps` (the speeds as a
+  slider's steps: `Steps`, `StepOf(timestep)`, `StepAt(value)`).
 - Lua: `GameSaves.Save(name)`, `Exists(name)`, `Count(prefix)`, `Load(name)`, `ResumeWhenLoaded()`, `FromSave`,
   `Loading` and `GameOver`, for test maps that save and load.
 
@@ -273,3 +292,5 @@ the build's version, as upstream's do, so a new build's Load menu doesn't list t
 - Test map `game-saves`: a save is written, loads, keeps in step, goes on, and never more checkpoints stay than kept.
   Planted mistakes: a change only the loaded game makes ends it out of step, and the cases left never report; keeping
   a hundred checkpoints fails `checkpoints`.
+- NUnit: `GameSpeedStepsTest` (slowest first, ties by name, a pace's step and the nearest, a slider's value within the
+  steps, no speeds refused). The `game-saves` map's loaded game opens the game menu, which builds the slider headless.

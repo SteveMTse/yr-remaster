@@ -144,6 +144,9 @@ WorldLoaded = function()
 	local tanks = SetScene()
 
 	if GameSaves.FromSave then
+		-- The first game's verdict is the one that counts; the loaded game's script starts afresh, and needs every
+		-- case's verdict of its own to finish.
+		TestMap.Report("saved", GameSaves.Exists(SaveName), "the loaded game's save is on disk")
 		GameSaves.ResumeWhenLoaded()
 		CheckLoadedGame(tanks)
 	else

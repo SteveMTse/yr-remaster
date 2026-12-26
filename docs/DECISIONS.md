@@ -4971,3 +4971,13 @@ time and unsynced, since a save's orders never reach the simulation. Rejected: a
 AutoSave with its settings page, and checkpoints at mission objectives, which the original doesn't have either.
 Consequences: no setting for the interval; quick saves pile up until the player deletes them in the Load menu.
 Design: `docs/design/original-mechanics.md`.
+
+## D-417 — The game menu's speed slider changes a single player's pace (2026-12-26, M11j)
+
+A playtester missed the original's speed slider during play. The game menu now shows one in a single-player game, its
+steps the mod's speeds. It changes only the pace: engine patch 0142 lets a world set a local timestep that the order
+manager ticks by, while the simulation keeps reckoning game time by the lobby's speed, so timers, saves and replays
+don't change. This revisits D-400's rejection: the patch is two lines, and the pace touches no simulated state, so no
+order is needed for a single player. Rejected: changing the speed itself, which every player's simulation and the
+saves share. Consequences: a loaded game opens at its lobby speed; multiplayer games keep no slider.
+Design: `docs/design/original-mechanics.md`.
