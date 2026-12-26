@@ -118,6 +118,20 @@ namespace OpenRA.Mods.YR.Traits
 			return unsupportedArmaments;
 		}
 
+		// The original's tower has one weapon and one rate of fire: a shot from either armament holds back both.
+		bool AnyShotReloading()
+		{
+			foreach (var a in unsupportedArmaments)
+				if (a.IsReloading)
+					return true;
+
+			foreach (var a in supportedArmaments)
+				if (a.IsReloading)
+					return true;
+
+			return false;
+		}
+
 		/// <summary>Whether this tower may beam support now: it is working, reloaded, at rest, and not recovering.</summary>
 		bool CanSupport(Actor self)
 		{
@@ -180,7 +194,7 @@ namespace OpenRA.Mods.YR.Traits
 
 		protected override bool CanAttack(Actor self, in Target target)
 		{
-			if (supportCooldown > 0 || !IsReachableTarget(target, true))
+			if (supportCooldown > 0 || !IsReachableTarget(target, true) || AnyShotReloading())
 				return false;
 
 			return base.CanAttack(self, target);

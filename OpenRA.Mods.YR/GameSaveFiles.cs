@@ -28,6 +28,9 @@ namespace OpenRA.Mods.YR
 
 		const string MomentFormat = "yyyy-MM-dd-HHmmss-fff";
 
+		// Enough to tell maps apart in the Load menu, and far within a file name's limit with the moment after it.
+		const int MaxTitleLength = 40;
+
 		/// <summary>The folder of the mod's saves, where the server writes them and the Load menu finds them.</summary>
 		public static string Folder(ModData modData)
 		{
@@ -45,7 +48,7 @@ namespace OpenRA.Mods.YR
 		}
 
 		/// <summary>
-		/// The prefix of one map's saves: the letters and digits of its title, each run of other characters made one dash,
+		/// The prefix of one map's saves: the ASCII letters and digits of its title, each run of other characters made one dash,
 		/// after <paramref name="prefix"/>, so that a game prunes only its own map's checkpoints.
 		/// </summary>
 		public static string MapPrefix(string prefix, string mapTitle)
@@ -54,7 +57,7 @@ namespace OpenRA.Mods.YR
 			var word = new StringBuilder();
 			foreach (var c in mapTitle)
 			{
-				if (char.IsLetterOrDigit(c))
+				if (c < 128 && char.IsLetterOrDigit(c))
 					word.Append(c);
 				else if (word.Length > 0)
 				{
@@ -66,7 +69,11 @@ namespace OpenRA.Mods.YR
 			if (word.Length > 0)
 				words.Add(word.ToString());
 
-			return words.Count == 0 ? prefix : prefix + string.Join("-", words) + "-";
+			var title = string.Join("-", words);
+			if (title.Length > MaxTitleLength)
+				title = title[..MaxTitleLength].TrimEnd('-');
+
+			return title.Length == 0 ? prefix : prefix + title + "-";
 		}
 
 		/// <summary>
@@ -84,7 +91,8 @@ namespace OpenRA.Mods.YR
 
 		static bool IsTimestamped(string name, string prefix)
 		{
-			if (!name.StartsWith(prefix, StringComparison.Ordinal) || !name.EndsWith(Extension, StringComparison.Ordinal))
+			if (name.Length < prefix.Length + Extension.Length || !name.StartsWith(prefix, StringComparison.Ordinal)
+				|| !name.EndsWith(Extension, StringComparison.Ordinal))
 				return false;
 
 			var moment = name.Substring(prefix.Length, name.Length - prefix.Length - Extension.Length);
@@ -97,18 +105,31 @@ namespace OpenRA.Mods.YR
 		/// </summary>
 		public static void KeepTheNewest(string folder, string prefix, int keep)
 		{
+			List<string> old;
 			try
 			{
 				if (!Directory.Exists(folder))
 					return;
 
 				var names = Directory.EnumerateFiles(folder, prefix + "*" + Extension).Select(Path.GetFileName);
-				foreach (var name in BeyondTheNewest(names, prefix, keep).ToList())
-					File.Delete(Path.Combine(folder, name));
+				old = BeyondTheNewest(names, prefix, keep).ToList();
 			}
 			catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
 			{
-				Log.Write("debug", $"Old saves in {folder} were left: {e.Message}");
+				Log.Write("debug", $"The saves in {folder} couldn't be listed: {e.Message}");
+				return;
+			}
+
+			foreach (var name in old)
+			{
+				try
+				{
+					File.Delete(Path.Combine(folder, name));
+				}
+				catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+				{
+					Log.Write("debug", $"The old save {name} was left: {e.Message}");
+				}
 			}
 		}
 	}

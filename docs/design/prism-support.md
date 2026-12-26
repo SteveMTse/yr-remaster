@@ -56,10 +56,14 @@ The support armament is left out of the attack's `Armaments`, so the tower never
 ## Tests
 
 Test map `prism-support`, with its own numbers: lone shot; one supporter (150 %); three supporters with a cap of two
-(200 %); a tower beyond the reach, an ally's tower and a busy tower (100 % each); and a supporter's rest. Planted fault:
-ignoring the cap fails `cap`.
+(200 %); a tower beyond the reach, an ally's tower and a busy tower (100 % each); a supporter's rest; and a second
+supported shot of the same tower (150 %). Planted faults: ignoring the cap fails `cap`; the earlier swap of armaments
+by a condition fails `again`. A shot from either armament holds back both, as the original's one weapon does.
 
 ## Known gaps
 
 - `PrismSupportDuration` (how long a support beam is drawn) isn't imported; the beam takes its weapon's duration.
 - How the beams look waits for a drawn run.
+- No scenario yet for these edge cases above: a supporter destroyed after its beam, one destroyed or under
+  construction before it is taken on, a target lost mid-charge, and an owner change. Low power can't be tested on its
+  own with same-owner towers, since it falls on all of a player's buildings at once.

@@ -90,13 +90,26 @@ namespace OpenRA.Mods.YR.Tests
 		public void AMapsPrefixKeepsLettersAndDigitsOfItsTitle()
 		{
 			Assert.That(GameSaveFiles.MapPrefix(Prefix, "Ice Storm (2 players)"), Is.EqualTo("checkpoint-Ice-Storm-2-players-"));
-			Assert.That(GameSaveFiles.MapPrefix(Prefix, "Über  Map"), Is.EqualTo("checkpoint-Über-Map-"));
+			Assert.That(GameSaveFiles.MapPrefix(Prefix, "Über  Map"), Is.EqualTo("checkpoint-ber-Map-"));
+		}
+
+		[Test]
+		public void AMapsPrefixKeepsAtMostFortyCharactersOfItsTitle()
+		{
+			var prefix = GameSaveFiles.MapPrefix(Prefix, new string('a', 39) + " bcd");
+			Assert.That(prefix, Is.EqualTo(Prefix + new string('a', 39) + "-"));
 		}
 
 		[Test]
 		public void AMapWithoutLettersOrDigitsInItsTitleTakesThePrefixAlone()
 		{
 			Assert.That(GameSaveFiles.MapPrefix(Prefix, " ?! "), Is.EqualTo(Prefix));
+		}
+
+		[Test]
+		public void ANameNoLongerThanThePrefixAndTheExtensionNeverGoes()
+		{
+			Assert.That(GameSaveFiles.BeyondTheNewest(new[] { "save.orasav" }, "save.", 0), Is.Empty);
 		}
 
 		[Test]

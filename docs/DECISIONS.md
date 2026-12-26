@@ -5026,6 +5026,8 @@ A playtester saw units on a high bridge cast their shadows on the water below. E
 engine measures down to the ground with `Map.DistanceAboveTerrain`, and a mod can't reach into it: the sprite
 animation, the voxel renderable, the projectiles and the shadow traits each call it directly. Engine patch 0143 adds
 an optional world trait interface, `IShadowSurface`, and `World.DistanceAboveShadowSurface`, which falls back to the
-ground; the shadow sites call that. `ShadowsOnDecks` answers with the nearest surface below, the deck or the ground.
-Rejected: changing `DistanceAboveTerrain` itself, which the simulation uses for flight and landings; replacing every
-shadow trait with ours, which can't reach the sprite animation's built-in shadow frames.
+ground; the shadow sites call that. `ShadowsOnDecks` answers with the deck where it stands below the thing, else the
+ground. The patch also gives the deck's layer `IsDestroyed`, since its terrain index can't tell a destroyed part
+from one impassable by its art, which should still take shadows. Rejected: changing `DistanceAboveTerrain` itself,
+which the simulation uses for flight and landings; replacing every shadow trait with ours, which can't reach the
+sprite animation's built-in shadow frames.

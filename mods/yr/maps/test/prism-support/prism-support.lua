@@ -146,7 +146,7 @@ Scenes = {
 
 	-- After the first supported shot the target goes, and a new one comes once the supporter has rested.
 	function(onDone)
-		FirstHit("again", function() Place("atesla", tester, Near[1]) end, function(first, shotAt)
+		FirstHit("again", function() Place("atesla", tester, Near[1]) end, function(first)
 			if math.abs(math.floor(first * 100 / lone + 0.5) - 100 - SupportModifier) > 1 then
 				Expect("again", 1, first, "the first supported shot")
 				onDone()
@@ -154,7 +154,7 @@ Scenes = {
 			end
 
 			scene[1].Destroy()
-			Trigger.AfterDelay(SupportDelay + 40 - (DateTime.GameTime - shotAt), function()
+			Trigger.AfterDelay(SupportDelay + 40, function()
 				local target = Place("amcv", enemy, TargetCell)
 				local hit = false
 				Trigger.OnDamaged(target, function(_, _, damage)

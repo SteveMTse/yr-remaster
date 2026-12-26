@@ -25,7 +25,7 @@ namespace OpenRA.Mods.YR.Traits
 	{
 		readonly World world;
 
-		// A map whose high bridges all lead nowhere has no decks.
+		// A world without the deck layer has no high bridges to stand on.
 		ElevatedBridgeLayer decks;
 
 		public ShadowsOnDecks(World world)
@@ -40,16 +40,25 @@ namespace OpenRA.Mods.YR.Traits
 
 		WDist IShadowSurface.DistanceAboveShadowSurface(WPos pos)
 		{
-			var aboveGround = world.Map.DistanceAboveTerrain(pos);
+			var aboveGround = world.Map.DistanceAboveTerrain(pos).Length;
 			var cell = world.Map.CellContaining(pos);
-			if (decks == null || !world.Map.Contains(cell) || decks.IsDestroyed(cell))
+			if (decks == null || !world.Map.Contains(cell))
+				return new WDist(aboveGround);
+
+			return new WDist(ShadowDepth(pos.Z, aboveGround, Surface.DeckHeight(world, cell), decks.IsDestroyed(cell)));
+		}
+
+		/// <summary>
+		/// How far below a thing at <paramref name="height"/> its shadow falls: on a deck below it that stands, or else on
+		/// the ground. A deck above the thing, over a boat or a shell beneath it, takes no shadow of it.
+		/// </summary>
+		public static int ShadowDepth(int height, int aboveGround, int? deck, bool deckDestroyed)
+		{
+			if (deck == null || deckDestroyed)
 				return aboveGround;
 
-			// The layer leaves the centre of a cell without a deck at zero, the map's corner, where no cell has its centre.
-			// A deck above the thing, over a boat or a shell beneath it, takes no shadow of it.
-			var deck = ((ICustomMovementLayer)decks).CenterOfCell(new CPos(cell.X, cell.Y, CustomMovementLayerType.ElevatedBridge));
-			var aboveDeck = pos.Z - deck.Z;
-			return deck != WPos.Zero && aboveDeck >= 0 && aboveDeck < aboveGround.Length ? new WDist(aboveDeck) : aboveGround;
+			var aboveDeck = height - deck.Value;
+			return aboveDeck >= 0 && aboveDeck < aboveGround ? aboveDeck : aboveGround;
 		}
 	}
 }
