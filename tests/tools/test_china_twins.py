@@ -21,7 +21,7 @@ CHINA_FILES = ("china-structures.yaml", "china-infantry.yaml", "china-vehicles.y
 # What the Soviet side's own types ask for; a type that asks for one of these, and for no other side's or
 # single country's, is one the whole Soviet side builds.
 SOVIET_SIDE = {"structures.soviets", "player.soviets"}
-OTHER_SIDES = re.compile(r"^(structures|player)\.(allies|yuri|china|[a-z]+)$")
+OTHER_SIDES = re.compile(r"^(structures|player)\.[a-z]+$")
 
 
 def _parse(path: pathlib.Path) -> list[YamlNode]:
@@ -40,22 +40,29 @@ def _rule_files() -> list[pathlib.Path]:
     return files
 
 
+def _folded(earlier: YamlNode | None, later: YamlNode) -> YamlNode:
+    """A later node folded over an earlier one of the same key, as MiniYaml merges them: the later value wins
+    where it has one, and the children merge key by key, a `-` key taking its child away."""
+    value = later.value if later.value is not None else (earlier.value if earlier else None)
+    children = {child.key: child for child in (earlier.children if earlier else [])}
+    for child in later.children:
+        if child.key.startswith("-"):
+            children.pop(child.key[1:], None)
+        else:
+            children[child.key] = _folded(children.get(child.key), child)
+    return YamlNode(later.key, value, later.line, list(children.values()))
+
+
 def _merge(target: dict[str, YamlNode], node: YamlNode) -> None:
-    """Fold a later definition of an actor's traits over the earlier ones, field by field, as MiniYaml does. A
-    removed trait stays as its `-` key, which stops the search for it in what the actor inherits."""
+    """Fold a later definition of an actor's traits over the earlier ones. A removed trait stays as its `-`
+    key, which stops the search for it in what the actor inherits."""
     for trait in node.children:
         if trait.key.startswith("-"):
             target.pop(trait.key[1:], None)
             target[trait.key] = trait
             continue
         target.pop("-" + trait.key, None)
-        merged = target.setdefault(trait.key, YamlNode(trait.key, trait.value, trait.line, []))
-        if trait.value is not None:
-            target[trait.key] = merged = YamlNode(trait.key, trait.value, trait.line, list(merged.children))
-        fields = {child.key: child for child in merged.children}
-        for child in trait.children:
-            fields[child.key] = child
-        merged.children[:] = list(fields.values())
+        target[trait.key] = _folded(target.get(trait.key), trait)
 
 
 def _actors() -> dict[str, dict[str, YamlNode]]:
@@ -176,35 +183,108 @@ def _trait_keys(actor: str) -> set[str]:
 
 @pytest.mark.parametrize("twin", sorted(TWINS))
 def test_a_twin_creates_and_names_chinas_types_never_soviet_ones(twin: str) -> None:
-    """A twin's free harvester, its other form and what opens its roof are China's, not the Soviet types."""
+    """A twin's free harvester, its other form and what opens its roof are China's, not the Soviet types. A
+    list may name a Soviet type beside its twin: the factory roof opens for either side's airship."""
     named = []
     for key in sorted(_trait_keys(twin)):
         field = NAMING_TRAITS.get(key.split("@")[0])
         value = _field(twin, key, field) if field else None
-        named += [part.strip() for part in (value or "").split(",") if part.strip() in TWIN_OF]
+        parts = {part.strip() for part in (value or "").split(",")}
+        named += sorted(part for part in parts if part in TWIN_OF and TWIN_OF[part] not in parts)
     assert named == []
 
 
-def _repair_lists() -> list[tuple[str, str, list[str]]]:
-    """Every actor's own lists of the buildings that repair it, by the actor and the trait, after every file."""
-    lists = []
+SOVIET_COUNTRIES = {"cuba", "libya", "iraq", "russia"}
+FACTION_FIELDS = {"Factions", "ValidFactions", "RandomFactionMembers"}
+
+# Fields whose names are no list of actors to act on: what an actor needs, inherits or looks like.
+NOT_ACTOR_LISTS = {"Prerequisites", "Inherits", "Image"}
+
+# The one list of the Soviet countries that rightly leaves China out: the lobby's random Soviet country.
+SOVIET_ONLY = {("^BaseWorld", "Faction@soviets")}
+
+
+def _switched_off(actor: str, trait: str) -> bool:
+    """Whether the trait is switched off for good, as yr switches off upstream's fixed crews (D-155)."""
+    return _field(actor, trait, "RequiresCondition") == "false"
+
+
+def _has_china_sibling(actor: str, trait: str) -> bool:
+    """Whether the actor has another trait of the same kind for China alone: China's own starting units,
+    crate, prerequisite or paradrop beside the Soviet side's."""
+    kind = trait.split("@", maxsplit=1)[0]
+    for key in _trait_keys(actor):
+        if key != trait and key.split("@")[0] == kind:
+            countries = {
+                part.strip()
+                for field in FACTION_FIELDS
+                for part in (_field(actor, key, field) or "").split(",")
+            }
+            if "china" in countries:
+                return True
+    return False
+
+
+def _lists(node: YamlNode, path: str) -> list[tuple[str, str, list[str]]]:
+    """Every list of names under a trait: each field's comma list and each node's keys, by where it is."""
+    found = []
+    if node.value and node.key not in NOT_ACTOR_LISTS:
+        found.append((path, node.key, [part.strip() for part in node.value.split(",")]))
+    if node.children:
+        found.append((path + "/*", node.key, [child.key for child in node.children]))
+    for child in node.children:
+        found += _lists(child, path + "/" + child.key)
+    return found
+
+
+def _rule_lists() -> list[tuple[str, str, str, list[str]]]:
+    """Every list of names in every actor's own traits outside the China files, after every file, with the
+    actor and the trait it is in. Switched-off traits are left out."""
+    found = []
     for actor, traits in sorted(ACTORS.items()):
+        if actor in TWINS:
+            continue
         for key, trait in sorted(traits.items()):
-            for child in trait.children:
-                if child.key == "RepairActors" and child.value:
-                    lists.append((actor, key, [part.strip() for part in child.value.split(",")]))
-    return lists
+            if key.startswith(("-", "Inherits")) or _switched_off(actor, key):
+                continue
+            found += [(actor, key, path, names) for path, _, names in _lists(trait, key)]
+    return found
 
 
-def test_a_repair_list_that_names_a_soviet_building_names_its_twin() -> None:
-    """China's service depot and naval yard repair whatever the Soviet ones repair."""
-    lists = _repair_lists()
-    assert any("cndept" in names for _, _, names in lists)
+RULE_LISTS = _rule_lists()
+
+
+def test_the_scans_reach_the_lists_that_twins_must_join() -> None:
+    """The scans below see the repair lists and the IFV's passengers, so they are not vacuous."""
+    paths = {path for _, _, path, _ in RULE_LISTS}
+    assert "Repairable/RepairActors" in paths
+    assert "Cargo/PassengerConditions/*" in paths
+
+
+def test_a_list_that_names_a_soviet_type_names_its_twin() -> None:
+    """Whatever repairs, carries, arms or spawns a Soviet type does the same for its China twin, unless the
+    list belongs to a Soviet-side trait beside which China has its own (its starting units). A field that
+    names one type alone is a twin's own business (the test above)."""
+    missing = []
+    for actor, trait, path, names in RULE_LISTS:
+        if len(set(names)) < 2 or _has_china_sibling(actor, trait):
+            continue
+        if absent := {TWIN_OF[name] for name in names if name in TWIN_OF} - set(names):
+            missing.append(f"{actor} {path}: {', '.join(sorted(absent))}")
+    assert missing == []
+
+
+def test_a_list_of_the_soviet_countries_names_china_or_has_a_china_sibling() -> None:
+    """China plays where the Soviet countries play: a list of all four names China too, or China has its own
+    trait of the kind beside it."""
     missing = [
-        f"{actor} {key}: {TWIN_OF[name]}"
-        for actor, key, names in lists
-        for name in names
-        if name in TWIN_OF and TWIN_OF[name] not in names
+        f"{actor} {path}"
+        for actor, trait, path, names in RULE_LISTS
+        if path.rsplit("/", 1)[-1] in FACTION_FIELDS
+        and set(names) >= SOVIET_COUNTRIES
+        and "china" not in names
+        and (actor, trait) not in SOVIET_ONLY
+        and not _has_china_sibling(actor, trait)
     ]
     assert missing == []
 
@@ -276,3 +356,27 @@ def test_an_ai_share_of_a_soviet_type_is_its_twins_too(module: str, field: str) 
         if soviet in TWIN_OF and merged.get(TWIN_OF[soviet]) != share
     }
     assert wrong == {}
+
+
+TEST_MAPS = REPO_ROOT / "mods" / "yr" / "maps" / "test"
+
+
+def _lua_table(script: str, name: str) -> str:
+    """The text between the braces of a top-level table of a test map's script."""
+    match = re.search(rf"^{name} = \{{(.*?)^\}}", script, re.MULTILINE | re.DOTALL)
+    assert match is not None, f"no table {name}"
+    return match.group(1)
+
+
+def test_the_base_maps_twins_are_the_rules_own() -> None:
+    """china-base checks each pair it lists, so its list must be every pair of the rules."""
+    table = _lua_table((TEST_MAPS / "china-base" / "china-base.lua").read_text(encoding="utf-8"), "Twins")
+    pairs = dict(re.findall(r'(\w+) = "(\w+)"', table))
+    assert pairs == TWIN_OF
+
+
+def test_the_bot_maps_soviet_types_are_the_rules_own() -> None:
+    """china-bot fails a China army that holds one of the types it lists, so it must list every Soviet type
+    with a twin."""
+    table = _lua_table((TEST_MAPS / "china-bot" / "china-bot.lua").read_text(encoding="utf-8"), "SovietTypes")
+    assert sorted(re.findall(r'"(\w+)"', table)) == sorted(TWIN_OF)
