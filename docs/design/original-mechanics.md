@@ -56,8 +56,9 @@ level-up sound for every rank. `RankSound`, a conditional trait on `^GainsExperi
 when its rank's condition is granted; the importer writes each rank's sound. The engine's `LevelUpNotification` is
 cleared so that a promotion isn't heard twice. A unit that is made with a rank already (a veteran factory's) stays
 silent: its condition is granted before it first comes into the world, and nothing was promoted. A soldier promoted in
-a garrison or a transport is heard at the transport, since a passenger's own position stays where it boarded. A unit
-that gains two ranks at once plays both sounds, as upstream's notification played twice.
+a garrison or a transport is heard at the transport, since a passenger's own position stays where it boarded; so is one
+that a mission makes straight into its transport. A unit that gains two ranks at once plays both sounds, as upstream's
+notification played twice.
 
 ## Spies (D-412)
 
@@ -71,8 +72,11 @@ Wenbo's rules (private) found two gaps:
 - **The Yuri refinery** stores ore and is spyable, but had no spy effect. It now has the other refineries' theft.
 - **The Yuri side's veterans.** Upstream gives the spied barracks' and war factory's veterancy
   (`ProducibleWithLevel`) to a list of Allied and Soviet units only. It now sits on the infantry and vehicle templates,
-  so every soldier and vehicle has it, and an import row takes it from a unit whose `Trainable` is off, as the engine
-  would otherwise give such a unit its levels directly.
+  so every soldier and vehicle has it, and the two aircraft the war factory builds, and an import row takes it from a
+  unit whose `Trainable` is off, as the engine would otherwise give such a unit its levels directly. Ships keep none,
+  as no spy enters a shipyard. A mission team's rank counts from what its member already has, so a spy doesn't add one
+  to it. The engine's trait goes by the owner's prerequisites, not the factory, so a unit got by a deploy, a crate or a
+  script after the spy is a veteran too: a known gap (D-412).
 
 Shipyards, construction yards, the grinder and the cloning vats aren't spyable in the original either, so they stay as
 they are.
@@ -91,8 +95,8 @@ would only repeat the hand-written list) and a veterancy list per side (it would
 ## Tests
 
 - NUnit: `LowPowerProductionTest` (the rule's shortage, penalty, bounds, rounding, no power at all, the build time
-  and the refused rules) and
-  `CheckRandomFactionsTest` (nested randoms, cycles, unselectable factions).
+  and the refused rules, each by the values it reports), `RankSoundInfoTest` (a sound without its rank is refused)
+  and `CheckRandomFactionsTest` (nested randoms, cycles, unselectable factions).
 - pytest: the importer's rows for low power and the two rank sounds.
 - pytest: the import row that takes the spied factories' veterancy from an untrainable unit.
 - Test map `spy-effects`: a spy in the Yuri refinery takes half of its owner's money; a Yuri soldier and a Yuri vehicle
