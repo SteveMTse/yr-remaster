@@ -4950,7 +4950,7 @@ piece of a deck is a section with health from the imported bridges' strength aga
 its cells of the layer impassable, kills what stands there and leaves a dead section, and both join the engine's
 bridge layer so that the engine's bridge hut repairs and demolishes them, every hut, low bridges' too, looking a step
 farther round itself than upstream's to reach a high bridge beyond its ramp: the missions' maps put every hut near a
-high bridge within that reach, and no hut's reach over two bridges. Engine patch 0141 is needed because nothing can
+high bridge within that reach, and no hut's reach spans two bridges. Engine patch 0141 is needed because nothing can
 tell a locomotor that a custom layer's cell has changed, and a mod can't implement the bridge segment interface or
 reach the bridge layer, both internal to the engine; the engine's own comment on the layer awaited bridge destruction.
 Rejected: a layer of our own (a copy of the engine's, which still couldn't reach the locomotors), and the engine's low

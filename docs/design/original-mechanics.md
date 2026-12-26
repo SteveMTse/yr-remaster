@@ -169,12 +169,12 @@ closes the deck but leaves nothing for the hut, which, like upstream's for a low
 
 A map whose decks all lead nowhere keeps their pieces without the layer for them: its sections still fall and come
 back, with no deck to close. A section's cells outside the map's cell layers are left out; those outside only its
-playable area are kept. A section and its dead actor must lie
-the same way and be of the same type, or the rules refuse them; and a dead section that two repairs reach in one tick,
-from two huts or two engineers, comes back once. A mission's hut stands a step farther from a high bridge's first
-section, beyond its ramp, than upstream's hut looks round itself for a low bridge's, so ours looks a step farther,
-for low bridges too: the missions' maps put every hut near a high bridge within that reach, and no hut's reach spans
-two bridges, which the engine's hut would take on together.
+playable area are kept. A section and its dead actor must lie the same way and be of the same type, or the rules
+refuse them; and a dead section that two repairs reach in one tick, from two huts or two engineers, comes back once. A
+mission's hut stands a step farther from a high bridge's first section, beyond its ramp, than upstream's hut looks
+round itself for a low bridge's, so ours looks a step farther, for low bridges too: the missions' maps put every hut
+near a high bridge within that reach, and no hut's reach spans two bridges, which the engine's hut would take on
+together.
 
 Rejected: a layer of our own beside the engine's (it would copy the engine's layer and its placeholder, and the
 locomotors still couldn't be told of a changed cell); the engine's low bridge segments (they are buildings whose cells
@@ -237,7 +237,7 @@ are those of the ground, which a high bridge must leave free beneath it).
   doesn't know high bridges fails `once`, and so do a hut that looks only as far round itself as upstream's and a
   repair that asks whether the dead section is gone rather than going. `high-bridge` still passes.
 - Test map `high-bridge-no-deck`: a map with pieces but no deck layer loads, and a piece destroyed there leaves its
-  dead actor; a piece at the map's edge, outside its playable area but for the cell by which a hut beside it finds
-  it, falls, and the hut carries on. Planted mistakes: a section that needs the layer fails the map's load; cells
-  kept only inside the playable area crash the hut in `border`.
+  dead actor; a piece at the map's edge, outside its playable area but for the cell by which a hut beside it finds it,
+  falls, and an engineer in that hut brings it back. Planted mistakes: a section that needs the layer fails the map's
+  load; cells kept only inside the playable area crash the hut in `border`.
 - pytest: the bridges' strength on every section, and a strength of none kept hand-written.

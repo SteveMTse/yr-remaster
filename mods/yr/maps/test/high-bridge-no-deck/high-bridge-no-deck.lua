@@ -11,7 +11,7 @@
      loads     the map loads, and its pieces stand;
      falls     a piece that is destroyed leaves its dead actor in its place;
      border    a piece on the map's edge, outside the playable area but for one of its cells, beside a hut, falls,
-               and the hut, which found it by that cell, carries on.
+               and an engineer whom a click sends into the hut, which found the piece by that cell, brings it back.
 ]]
 
 -- luacheck: read globals Deck62
@@ -57,14 +57,21 @@ CheckBorder = function()
 	local case = "border"
 	local piece = Actor.Create("bridge2", true, { Owner = Neutral, Location = EdgeCell })
 	Trigger.AfterDelay(DateTime.Seconds(1), function()
-		Actor.Create("cabhut", true, { Owner = Neutral, Location = EdgeHutCell })
+		local hut = Actor.Create("cabhut", true, { Owner = Neutral, Location = EdgeHutCell })
 		Trigger.AfterDelay(DateTime.Seconds(1), function()
 			piece.Kill()
 			TestMap.WaitFor(case, function() return DeadAt("bridge2.dead", EdgeCell) end, DateTime.Seconds(5), function()
-				-- The hut looks again at what it found each tick, and would fail at a piece it had lost.
-				Trigger.AfterDelay(DateTime.Seconds(2), function()
-					TestMap.Report(case, true, "the piece fell, and the hut carries on")
-				end)
+				local engineer = Actor.Create("engineer", true, { Owner = Player.GetPlayer("Tester"),
+					Location = EdgeHutCell + CVec.New(1, 1) })
+				local order = engineer.ClickOn(hut)
+				if order ~= "RepairBridge" then
+					TestMap.Report(case, false, "a click on the hut gives the engineer " .. tostring(order))
+					return
+				end
+
+				TestMap.WaitFor(case, function() return DeadAt("bridge2", EdgeCell) end, DateTime.Seconds(60), function()
+					TestMap.Report(case, true, "the piece fell, and the hut brought it back")
+				end, "the hut never brought the piece back")
 			end, "no dead piece lies in its place")
 		end)
 	end)
