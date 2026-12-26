@@ -216,6 +216,38 @@ def count(text: str) -> str:
     return str(value)
 
 
+# A crate's powerup has a share, an animation and whether it comes on water, and some an amount after them.
+POWERUP_FIELDS = 3
+POWERUP_FIELDS_WITH_AMOUNT = 4
+
+
+def _powerup_fields(text: str) -> list[str]:
+    """Split a crate's powerup into its fields."""
+    fields = [field.strip() for field in text.split(",")]
+    if not POWERUP_FIELDS <= len(fields) <= POWERUP_FIELDS_WITH_AMOUNT:
+        raise ConversionError(f"not a powerup's share, animation, water and amount: {text!r}")
+    return fields
+
+
+def powerup_share(text: str) -> str:
+    """Read how often a crate gives a powerup: its share against the other powerups', none or more."""
+    share = integer(_powerup_fields(text)[0])
+    if share < 0:
+        raise ConversionError(f"not a share of none or more: {text!r}")
+    return str(share)
+
+
+def powerup_amount(text: str) -> str:
+    """Read the amount a powerup gives, its fourth field, as a whole number of none or more."""
+    fields = _powerup_fields(text)
+    if len(fields) < POWERUP_FIELDS_WITH_AMOUNT:
+        raise ConversionError(f"a powerup without an amount: {text!r}")
+    amount = integer(fields[3])
+    if amount < 0:
+        raise ConversionError(f"not an amount of none or more: {text!r}")
+    return str(amount)
+
+
 def prone_type(text: str) -> str:
     """Read the share of a hit that a soldier takes lying down as the damage type that ours knows it by.
 
@@ -741,6 +773,8 @@ def _jumpjet_height_yaml(text: str) -> str:
 
 CONVERSIONS: dict[str, Callable[[str], str]] = {
     "integer": _integer_yaml,
+    "powerup_share": powerup_share,
+    "powerup_amount": powerup_amount,
     "cells": cells_to_wdist,
     "sight": sight,
     "frames": _frames_yaml,
