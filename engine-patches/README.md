@@ -47,6 +47,7 @@ alternatives didn't work.
 | `0136-placement-hooks.patch` | Lets a subclass of the building placement's order generator decide where the footprint stands and what a mouse input does, and a production palette make its placement's order generator itself | D-293 |
 | `0137-isometric-mouseover-cell.patch` | Finds the cell under a point of an isometric map that lies in the middle of the cell's lower half, which the viewport's search left out | D-296 |
 | `0138-undeploying-state.patch` | Has a deploy toggle that is undeploying say so, where its state said Deploying on the way out as on the way in | D-404 |
+| `0139-low-power-modifier.patch` | Lets a player trait set how much low power slows production, where each queue had one flat modifier | D-411 |
 
 `fetch-engine.sh` applies every `*.patch` here, in name order, right after it extracts
 the engine. It then writes their names and checksums to `engine/PATCHES`. When a patch

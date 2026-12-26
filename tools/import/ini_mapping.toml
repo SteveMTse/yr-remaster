@@ -576,12 +576,27 @@ trait = "ClassicProductionQueue@*"
 field = "BuildTimeSpeedReduction"
 conversion = "factory_paces"
 
+# How much low power slows building (D-411).
+[[general]]
+ini = "LowPowerPenaltyModifier"
+actor = "Player"
+trait = "LowPowerProduction"
+field = "PenaltyModifier"
+conversion = "percent"
+
 [[general]]
 ini = "MinLowPowerProductionSpeed"
 actor = "Player"
-trait = "ClassicProductionQueue@*"
-field = "LowPowerModifier"
-conversion = "reciprocal_percent"
+trait = "LowPowerProduction"
+field = "MinimumSpeed"
+conversion = "percent"
+
+[[general]]
+ini = "MaxLowPowerProductionSpeed"
+actor = "Player"
+trait = "LowPowerProduction"
+field = "MaximumSpeed"
+conversion = "percent"
 
 # The share of its worth a human player is paid for a unit ground without a value of its own (D-067).
 [[general]]

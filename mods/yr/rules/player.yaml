@@ -54,6 +54,9 @@ Player:
 	ProvidesPrerequisite@russia:
 		Prerequisite: player.russia
 		Factions: russia
+	# Low power slows building by how short of power the player is, within bounds, as in the original (D-411). The
+	# import gives the rule's three numbers; these stand in.
+	LowPowerProduction:
 	# The engine's developer mode is the game menu's Cheats tab, with god mode of ours (D-246). Every game has the
 	# cheats: the lobby's checkbox is ticked and hidden, and locked, since a skirmish lobby brings back each unlocked
 	# option as the account's last lobby left it.
