@@ -29,8 +29,11 @@ logic, ported (that trait is sealed in `OpenRA.Mods.Cnc`), with support added:
   add instead of compounding. The count goes back to none once the shot is fired or the charge is given up.
 - A supporter rests `SupportDelay` ticks, in which it neither attacks nor supports. It may support only while idle,
   fully reloaded, not charging, working (not paused by low power or a chronosphere, nor being built) and resting not.
-- While the shot is supported the tower has `prism-supported`, which swaps its armament for `PrismShotSupported`,
-  the same shot drawn thicker.
+- A supported shot goes out from the `SupportedArmament`, `PrismShotSupported`, the same shot drawn thicker, in the
+  place of the primary; the tower picks its armaments by its count of supporters. Both stay enabled, since a disabled
+  armament's reload never counts down: an earlier swap by a condition left the supported armament reloading for ever
+  after its first shot, so that a tower was supported once in its life (found by the review; `again` covers it). A
+  supported shot whose armament still reloads goes out from the primary, with the bonus all the same.
 - The import sets `SupportModifier`, `MaxSupporters` and `SupportDelay` from the `[General]` keys, and
   `PrismSupport`'s numbers, whose range is the reach, from the tower's secondary weapon.
 

@@ -43,16 +43,13 @@ atesla:
 		ReloadDelay: 60
 		ChargeAudio: bpripow.wav
 		Armaments: primary, supported
-		SupportedCondition: prism-supported
+		SupportedArmament: supported
 		PauseOnCondition: lowpower
 		RequiresCondition: !build-incomplete
-	Armament:
-		RequiresCondition: !prism-supported
 	Armament@supported:
 		Name: supported
 		Weapon: PrismShotSupported
 		LocalOffset: 0,0,2500
-		RequiresCondition: prism-supported
 	Armament@support:
 		Name: support
 		Weapon: PrismSupport

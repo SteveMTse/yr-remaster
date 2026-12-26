@@ -9,7 +9,9 @@
  */
 #endregion
 
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using OpenRA.Activities;
 using OpenRA.Mods.Cnc.Traits;
 using OpenRA.Mods.Common.Activities;
@@ -52,9 +54,9 @@ namespace OpenRA.Mods.YR.Traits
 		[Desc("Ticks after beaming support in which a tower can neither attack nor support again.")]
 		public readonly int SupportDelay = 0;
 
-		[GrantedConditionReference]
-		[Desc("The condition granted while a supported shot is fired, for an armament that draws it.")]
-		public readonly string SupportedCondition = null;
+		[Desc("The armament of Armaments that fires a supported shot, which may draw it differently, in the place of the",
+			"others. A tower with none fires its other armaments, with the support's bonus.")]
+		public readonly string SupportedArmament = null;
 
 		public override object Create(ActorInitializer init) { return new AttackPrismTower(init.Self, this); }
 	}
@@ -64,6 +66,10 @@ namespace OpenRA.Mods.YR.Traits
 		readonly AttackPrismTowerInfo info;
 
 		Armament supportArmament;
+
+		// Both stay enabled, so that each reloads while the other fires: a disabled armament's reload never counts down.
+		Armament[] unsupportedArmaments;
+		Armament[] supportedArmaments;
 
 		[Sync]
 		int charges;
@@ -80,8 +86,6 @@ namespace OpenRA.Mods.YR.Traits
 		[Sync]
 		int supportCooldown;
 
-		int supportedToken = Actor.InvalidConditionToken;
-
 		public AttackPrismTower(Actor self, AttackPrismTowerInfo info)
 			: base(self, info)
 		{
@@ -95,6 +99,23 @@ namespace OpenRA.Mods.YR.Traits
 			foreach (var armament in self.TraitsImplementing<Armament>())
 				if (armament.Info.Name == info.SupportArmament)
 					supportArmament = armament;
+		}
+
+		protected override Func<IEnumerable<Armament>> InitializeGetArmaments(Actor self)
+		{
+			var all = base.InitializeGetArmaments(self)();
+			unsupportedArmaments = all.Where(a => a.Info.Name != info.SupportedArmament).ToArray();
+			supportedArmaments = all.Where(a => a.Info.Name == info.SupportedArmament).ToArray();
+			return ArmamentsForShot;
+		}
+
+		// A supported shot whose armament still reloads goes out from the others, with the bonus all the same.
+		IEnumerable<Armament> ArmamentsForShot()
+		{
+			if (supporters > 0 && supportedArmaments.Length > 0 && !supportedArmaments[0].IsReloading)
+				return supportedArmaments;
+
+			return unsupportedArmaments;
 		}
 
 		/// <summary>Whether this tower may beam support now: it is working, reloaded, at rest, and not recovering.</summary>
@@ -117,6 +138,7 @@ namespace OpenRA.Mods.YR.Traits
 		}
 
 		// One supporter a tick: the nearest that may, the earlier made of two as near, so that every machine takes the same.
+		// The search reaches as far as this tower's own support range, which is every tower's of one kind.
 		void TakeOnSupporter(Actor self)
 		{
 			AttackPrismTower best = null;
@@ -124,7 +146,7 @@ namespace OpenRA.Mods.YR.Traits
 			var bestDistance = 0L;
 			foreach (var other in self.World.FindActorsInCircle(self.CenterPosition, supportArmament?.MaxRange() ?? WDist.Zero))
 			{
-				if (other == self || other.Owner != self.Owner)
+				if (other == self || other.Owner != self.Owner || !other.Info.HasTraitInfo<AttackPrismTowerInfo>())
 					continue;
 
 				var tower = other.TraitOrDefault<AttackPrismTower>();
@@ -189,14 +211,7 @@ namespace OpenRA.Mods.YR.Traits
 
 		void Fire(Actor self, in Target target)
 		{
-			if (supporters > 0 && !string.IsNullOrEmpty(info.SupportedCondition))
-				supportedToken = self.GrantCondition(info.SupportedCondition);
-
 			DoAttack(self, target);
-
-			if (supportedToken != Actor.InvalidConditionToken)
-				supportedToken = self.RevokeCondition(supportedToken);
-
 			EndCharge();
 		}
 

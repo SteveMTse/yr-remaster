@@ -9,6 +9,7 @@
      ally    an ally's tower adds nothing
      busy    a tower attacking a target of its own adds nothing
      rest    a tower that has just supported holds its fire for the rest it takes
+     again   a tower supported once is supported again on a later shot, once its supporter has rested
 ]]
 
 local Firing = CPos.New(100, -82)
@@ -143,6 +144,36 @@ Scenes = {
 		end)
 	end,
 
+	-- After the first supported shot the target goes, and a new one comes once the supporter has rested.
+	function(onDone)
+		FirstHit("again", function() Place("atesla", tester, Near[1]) end, function(first, shotAt)
+			if math.abs(math.floor(first * 100 / lone + 0.5) - 100 - SupportModifier) > 1 then
+				Expect("again", 1, first, "the first supported shot")
+				onDone()
+				return
+			end
+
+			scene[1].Destroy()
+			Trigger.AfterDelay(SupportDelay + 40 - (DateTime.GameTime - shotAt), function()
+				local target = Place("amcv", enemy, TargetCell)
+				local hit = false
+				Trigger.OnDamaged(target, function(_, _, damage)
+					if not hit and damage > 0 then
+						hit = true
+						Expect("again", 1, damage, "the second supported shot")
+						onDone()
+					end
+				end)
+				Trigger.AfterDelay(Timeout, function()
+					if not hit then
+						TestMap.Report("again", false, "the firing tower never hit the second target")
+						onDone()
+					end
+				end)
+			end)
+		end)
+	end,
+
 	-- The supporter's own target stands within its reach and out of the firing tower's, so that it keeps attacking it.
 	function(onDone)
 		FirstHit("busy", function()
@@ -159,7 +190,7 @@ WorldLoaded = function()
 	tester = Player.GetPlayer("Tester")
 	friend = Player.GetPlayer("Friend")
 	enemy = Player.GetPlayer("Enemy")
-	TestMap.Start("prism-support", { "lone", "one", "rest", "cap", "far", "ally", "busy" })
+	TestMap.Start("prism-support", { "lone", "one", "rest", "cap", "far", "ally", "again", "busy" })
 	TestMap.Look(Firing)
 	Next(1)
 end
