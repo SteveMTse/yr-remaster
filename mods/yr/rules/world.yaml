@@ -11,6 +11,10 @@
 	RendersWorldArtwork:
 
 World:
+	# Ore grows denser and spreads as in the original (D-414); the imported rules set how fast and whether it does.
+	# Gems don't, as the original's don't.
+	OreGrowth:
+		ResourceType: Ore
 	# Each side starts with its own dog and engineer.
 	StartingUnits@lightallies:
 		SupportActors: adog,e1,e1

@@ -110,12 +110,45 @@ Rejected: one crate actor per powerup, drawn by the spawner (the spawner draws a
 the missions' crates expect one skirmish crate); the engine's unit crate with one vehicle (it would always give the
 same one).
 
+## Ore growth (D-414)
+
+The original's ore grows denser and spreads; upstream's lies as the map laid it, but for the seeding trees. The facts
+come from the released Red Alert source (`CELL.CPP`, `MAP.CPP`; read for facts only), whose rule the later games kept,
+and the switches and the rate from Wenbo's `[General]`.
+
+A world trait, `OreGrowth`, scans the map a few cells a tick in a fixed order, so that one scan takes `ScanTicks` (the
+imported growth rate). Of the cells it sees, it keeps two samples, each half a map row long: ore not yet as dense as it
+gets, to grow, and ore at least `SpreadDensity` dense, to spread. Each cell offered is kept with the same chance
+wherever it lies in the scan, by the original's rule: kept while the sample has room, and then with a chance that falls
+as more are offered, in place of one picked at random. At the scan's end each kept cell still of ore grows a step, and
+each still dense enough seeds the first neighbour, from one picked at random, that ore may lie on and that has none,
+with ore of `SeedDensity`. Whether a neighbour can take ore is the resource layer's own rule: allowed terrain, no
+building, no ramp. The two switches turn growing and spreading off. Gems neither grow nor spread, as the original's
+don't. All randomness is the world's shared random, and the samples' order follows the scan's.
+
+The original's densities run from 0 to 11, ours from 1 to 12, so its "above 6" to spread is our 8; ore starts a new
+patch at its least. Its neighbour search starts at a random facing but stops at the last one rather than going round;
+ours goes round, so every neighbour is tried, which only lets ore spread where the original's would have waited for
+another scan.
+
+Known gaps: the per-ore `Growth`, `GrowthPercentage`, `Spread` and `SpreadPercentage` keys of `[Tiberiums]` aren't
+read, as what the later games do with them isn't documented well enough to follow; and a map of the original that
+turns growth off keeps it on here.
+
+Rejected: the engine's `SeedsResource` on every ore cell (an actor per cell, and it seeds without growing); growing
+every ore cell every scan (the original's samples bound the work and the growth on a large field, which a player notices
+as ore that comes back slowly).
+
 ## Interfaces
 
 - `IProductionLowPowerModifier.LowPowerModifier(ProductionQueueInfo)` (engine patch 0140), implemented by
   `LowPowerProduction`, whose static `Speed` is the rule above and `BuildTimeModifier` its build time.
 - `RankSound` (conditional trait, `Sounds`).
 - `GiveRandomUnitCrateAction` (crate action, `Units`).
+- `OreGrowth` (world trait: `ResourceType`, `ScanTicks`, `Grows`, `Spreads`, `SpreadDensity`, `SeedDensity`), with
+  its rules apart in `OreGrowthRules` and its sample in `OreSample` for the unit tests.
+- Lua: `Resources.TypeAt(cell)`, `Resources.DensityAt(cell)` and `Resources.Lay(type, cell, density)`, for test maps
+  that lay ore and watch it.
 - `CheckRandomFactions` (lint pass, static `Check` for its unit tests).
 - Lua: `Player.Sees(cell)`, beside `Player.HasExplored(cell)`, for test maps that tell fog from shroud.
 
@@ -140,3 +173,10 @@ same one).
   case.
 - The promotion sound has no map check: a test map can't hear. The lint checks that every actor with the trait
   has the rank conditions it waits for.
+- NUnit: `OreGrowthTest` (a scan's cells a tick, what grows and what spreads, the sample: keeps all until full, no
+  more than it holds, no favour to a scan's first cells, the same cells for the same seed, a fresh start; refused
+  rules).
+- Test map `ore-growth`: thin ore grows a step at a time until it is full; full ore stays full and seeds one neighbour
+  with ore of the least density; thin ore seeds none while it grows; gems neither grow nor spread. Planted mistakes:
+  growing two steps fails `grows`, spreading at any density fails `thin`.
+- pytest: the yes-or-no conversion, and the growth rows on made-up rules.

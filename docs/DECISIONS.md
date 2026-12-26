@@ -4895,3 +4895,14 @@ kind, `[[flagged_types]]`, lists our actors for the types of a list whose flag i
 `GiveRandomUnitCrateAction`, gives one unit picked among those with room, since the engine's gives every unit of its
 list. Rejected: one crate actor per powerup drawn by the spawner, and the engine's unit crate with one vehicle.
 Consequences: upstream's MCV for a player without a base stays. Design: `docs/design/original-mechanics.md`.
+
+## D-414 — Ore grows and spreads as in the original (2026-12-26, M11i)
+Context: the original's ore grows denser and spreads to its neighbours at a rate and under switches that Wenbo's rules
+set, while upstream's lies as the map laid it. Decision: a world trait, `OreGrowth`, follows the released Red Alert
+source's rule: a scan of the map a few cells a tick, two samples of the cells it sees, each half a map row long and
+kept by the original's even-chance rule, and at the scan's end a step of growth for one and a seed in a neighbour for
+the other. The import writes the scan's length and both switches; a new `boolean` conversion reads a yes or no as the
+original does. A test-only Lua global, `Resources`, lets a map lay ore and read it. Rejected: the engine's
+`SeedsResource` on every ore cell, and growing every cell every scan. Consequences: the per-ore growth keys and a map's
+own switch aren't read (known gaps); the neighbour search goes round where the original's stops at the last facing.
+Design: `docs/design/original-mechanics.md`.
