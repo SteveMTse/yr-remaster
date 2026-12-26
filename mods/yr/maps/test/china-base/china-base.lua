@@ -16,9 +16,11 @@
      yard-offers  with only that yard, Tester's queues offer China's power plant, and no side's other power plant;
      whole-list   with China's base created about the yard, Tester's queues offer every China twin and none of the
                   Soviet types they twin;
-     captured     Rival, given a Soviet yard and China's barracks and war factory, is offered China's tank and
-                  conscript, which ask for those buildings alone, but not China's dog or engineer, which ask for the
-                  China country, nor China's power plant, which asks for China's yard.
+     sold         China's power plant, sold, lets out China's conscripts and no Soviet one (the map's rules give
+                  China's crew a divisor of their own, so the case doesn't hang on the import);
+     captured     Rival, given a Soviet yard and handed Tester's second barracks and war factory, is offered China's
+                  tank and conscript, which ask for those buildings alone, but not China's dog or engineer, which
+                  ask for the China country, nor China's power plant, which asks for China's yard.
    The cases run one after another, and a failed case ends the run; every case without a verdict then fails as not
    run. The camera looks at each case's place, so a run can also be watched, and comes back to China's base at the
    end, where the map's rules take the picture china-base, which a drawn run keeps:
@@ -43,8 +45,8 @@ BaseCells = {
 	cntech = CPos.New(70, 30),
 	cnyard = CPos.New(96, 20),
 }
-RivalCells = {
-	nacnst = CPos.New(50, 40),
+RivalYardCell = CPos.New(50, 40)
+HandedCells = {
 	cnhand = CPos.New(56, 40),
 	cnweap = CPos.New(50, 45),
 }
@@ -72,6 +74,7 @@ SettleDelay = DateTime.Seconds(1)
 PictureDone = DateTime.Seconds(30)
 PictureTimeout = DateTime.Seconds(50)
 TransformTimeout = DateTime.Seconds(30)
+SoldTimeout = DateTime.Seconds(20)
 GrantTimeout = DateTime.Seconds(10)
 
 -- The first of the player's actors of the type within two cells of cell in both x and y, or nil.
@@ -189,11 +192,14 @@ local function RunYardOffers(onDone)
 	onDone()
 end
 
+-- Tester's base, by type, once the whole-list case has created it.
+Base = { }
+
 local function RunWholeList(onDone)
 	local case = "whole-list"
 
 	for type, cell in pairs(BaseCells) do
-		Actor.Create(type, true, { Owner = Tester, Location = cell })
+		Base[type] = Actor.Create(type, true, { Owner = Tester, Location = cell })
 	end
 
 	-- A created building gives its prerequisites as it joins the world, after the script's tick.
@@ -216,12 +222,52 @@ local function RunWholeList(onDone)
 	end)
 end
 
+local function RunSold(onDone)
+	local case = "sold"
+	local plant = Base.cnpowr
+
+	TestMap.Look(BaseCells.cnpowr)
+	local before = #Tester.GetActorsByType("cne2")
+
+	-- Sells it again each second while its build-up keeps it from selling.
+	local function Sell()
+		plant.Sell()
+		Trigger.AfterDelay(SettleDelay, function()
+			if not plant.IsDead then
+				Sell()
+			end
+		end)
+	end
+
+	Sell()
+	TestMap.WaitFor(case, function() return plant.IsDead end, SoldTimeout, function()
+		Trigger.AfterDelay(SettleDelay, function()
+			local crew = #Tester.GetActorsByType("cne2") - before
+			if crew < 1 then
+				TestMap.Report(case, false, "the sold power plant let out no China conscript")
+				return
+			end
+
+			if #Tester.GetActorsByType("e2") > 0 then
+				TestMap.Report(case, false, "the sold power plant let out a Soviet conscript")
+				return
+			end
+
+			TestMap.Report(case, true, "the sold power plant let out " .. crew .. " China conscripts and no Soviet one")
+			onDone()
+		end)
+	end, "the power plant was never sold")
+end
+
+-- The handed buildings are born Tester's, of the China country, and change hands as a capture changes them.
 local function RunCaptured(onDone)
 	local case = "captured"
 
-	TestMap.Look(RivalCells.nacnst)
-	for type, cell in pairs(RivalCells) do
-		Actor.Create(type, true, { Owner = Rival, Location = cell })
+	TestMap.Look(RivalYardCell)
+	Actor.Create("nacnst", true, { Owner = Rival, Location = RivalYardCell })
+	for type, cell in pairs(HandedCells) do
+		local building = Actor.Create(type, true, { Owner = Tester, Location = cell })
+		building.Owner = Rival
 	end
 
 	Trigger.AfterDelay(SettleDelay, function()
@@ -250,7 +296,7 @@ local function RunPicture()
 end
 
 WorldLoaded = function()
-	TestMap.Start("china-base", { "country", "deploy", "yard-offers", "whole-list", "captured", "picture" })
+	TestMap.Start("china-base", { "country", "deploy", "yard-offers", "whole-list", "sold", "captured", "picture" })
 
 	Tester.Cash = StartingCash
 	Rival.Cash = StartingCash
@@ -262,6 +308,7 @@ WorldLoaded = function()
 			RunDeploy,
 			RunYardOffers,
 			RunWholeList,
+			RunSold,
 			RunCaptured,
 			RunPicture
 		})

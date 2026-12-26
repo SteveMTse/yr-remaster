@@ -8,3 +8,14 @@ World:
 	InterfaceSteps:
 		StartTick: 25
 		Steps: wait 20000, picture china-base
+
+# China's crew counted by a divisor of the test's own, whatever the import gives (D-155), and a power plant that lets
+# out soldiers only, so the sold case sees China's conscripts.
+Player:
+	SideCrew@china:
+		SurvivorDivisor: 1
+
+cnpowr:
+	BuildingCrew:
+		EngineerChance: 0
+		ArmedTechnicianChance: 0
