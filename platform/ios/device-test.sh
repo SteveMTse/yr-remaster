@@ -329,7 +329,7 @@ else
 		read_listing "$project/rechecked.json" || return 1
 		same_files "$project/rechecked.json" "$1" "${import_files[@]}" >"$project/changed.txt" && return
 		echo "These files of the game's on $device changed after they were kept aside, as if the game ran there:" \
-			"$(tr '\n' ' ' <"$project/changed.txt")" >&2
+			"$(tr '\n' ' ' <"$project/changed.txt")- end the game there and run the test again" >&2
 		return 1
 	}
 	# devicectl's removal empties the game's whole container (D-281); a listing then shows what came back.
@@ -409,6 +409,10 @@ unstage_runner() {
 	mkdir -p "$project/import-unstage"
 	put_runner_documents "$project/import-unstage" && return
 	echo "The test's folders stay in $runner_id on $device" >&2
+	[[ $platform == simulator ]] ||
+		echo "The device's backups would take them: empty that app with xcrun devicectl device copy to --device" \
+			"'$device' --domain-type appDataContainer --domain-identifier $runner_id --source" \
+			"'$PWD/$project/import-unstage' --destination Documents --remove-existing-content true" >&2
 	return 1
 }
 
@@ -482,6 +486,7 @@ print_import_restore() {
 			echo "  xcrun devicectl device copy to --device '$device' --domain-type appDataContainer" \
 				"--domain-identifier $bundle_id --source '$original/${file##*/}' --destination 'Documents/$file'" >&2
 		done
+		echo "Then start the game once there: as it starts, it keeps its files out of the device's backups again." >&2
 	else
 		echo "  into the folder that \`xcrun simctl get_app_container '$simulator' $bundle_id data\` gives" >&2
 	fi
@@ -515,7 +520,7 @@ finish_import() {
 		print_import_restore
 		verdict=1
 	fi
-	[[ $platform == simulator || $import_state == kept ]] || game_to_start=true
+	[[ $platform == simulator || $import_state == kept || $archives_back == false ]] || game_to_start=true
 	return "$verdict"
 }
 
@@ -537,7 +542,7 @@ start_game_once() {
 	kill -KILL "$launcher" 2>/dev/null && echo "The game may still be running on $device" >&2
 	wait "$launcher" 2>/dev/null
 	console=$(tr -d '\r' <"$project/started.log")
-	if ! grep -q ' Loading mod: yr$' <<<"$console" || grep -q ' Loading mod: yr-content$' <<<"$console"; then
+	if ! grep -Eq '(^| )Loading mod: yr$' <<<"$console" || grep -Eq '(^| )Loading mod: yr-content$' <<<"$console"; then
 		echo "The game on $device didn't start with all of its files; its console is in $project/started.log" >&2
 		return 1
 	fi
@@ -756,14 +761,24 @@ finish_test() {
 	if [[ -n $import_state ]]; then
 		finish_import || status=1
 		unstage_runner || status=1
+		rm -rf "$project/import-stage" "$project/installed"
 	fi
-	for file in "${kept_files[@]}"; do
-		if [[ $file == "$lobby" ]]; then
-			put_back "$file" "$empty" || status=1
-		else
-			put_back "$file" || status=1
-		fi
-	done
+	if [[ $import_state == kept ]]; then
+		# Until ImportTests replaces the game's Documents, the run changes none of the game's files, which are newer
+		# than the kept ones if a game left running there saved after they were kept.
+		for file in "${kept_files[@]}"; do
+			rm -f "$kept/$file"
+		done
+		echo "Nothing of the game's on $device was changed" >&2
+	else
+		for file in "${kept_files[@]}"; do
+			if [[ $file == "$lobby" ]]; then
+				put_back "$file" "$empty" || status=1
+			else
+				put_back "$file" || status=1
+			fi
+		done
+	fi
 	[[ $game_to_start == false ]] || start_game_once || status=1
 	[[ ! -d $kept ]] || find "$kept" -depth -type d -empty -delete
 	[[ -n $map_name ]] || end_run "$status"
