@@ -54,6 +54,13 @@ namespace OpenRA.Mods.YR.Tests
 		}
 
 		[Test]
+		public void AUnitThatIsNoActorIsRefused()
+		{
+			var error = Assert.Throws<YamlException>(() => Check("tank, tnak"));
+			Assert.That(error.Message, Does.Contain("crate").And.Contain("tnak"));
+		}
+
+		[Test]
 		public void AUnitWithoutAPlaceIsRefused()
 		{
 			var error = Assert.Throws<YamlException>(() => Check("tank, sign"));

@@ -35,8 +35,13 @@ namespace OpenRA.Mods.YR.Traits
 				throw new YamlException($"{ai.Name}: {nameof(GiveRandomUnitCrateAction)} names no {nameof(Units)} to give.");
 
 			foreach (var unit in Units)
-				if (rules.Actors[unit].TraitInfoOrDefault<IPositionableInfo>() == null)
+			{
+				if (!rules.Actors.TryGetValue(unit, out var unitInfo))
+					throw new YamlException($"{ai.Name}: {nameof(GiveRandomUnitCrateAction)} names {unit}, which is no actor.");
+
+				if (unitInfo.TraitInfoOrDefault<IPositionableInfo>() == null)
 					throw new YamlException($"{ai.Name}: {nameof(GiveRandomUnitCrateAction)} can't place {unit}, which has no position.");
+			}
 		}
 
 		public override object Create(ActorInitializer init) { return new GiveRandomUnitCrateAction(init.Self, this); }
