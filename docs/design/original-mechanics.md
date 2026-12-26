@@ -139,6 +139,36 @@ Rejected: the engine's `SeedsResource` on every ore cell (an actor per cell, and
 every ore cell every scan (the original's samples bound the work and the growth on a large field, which a player notices
 as ore that comes back slowly).
 
+## High bridges (D-415)
+
+The original's high bridge falls a section at a time and comes back when an engineer enters the repairers' hut beside
+it; upstream's deck is a fixed layer of cells that nothing can bring down. Each step of a deck is a piece actor that the
+mission import already places for the overlay there. A piece becomes a section, `HighBridgeSection`, with health and
+heavy armor, aimed at and hit four steps of height above the ground beneath, where the deck lies, and only by force
+fire, like a low bridge. Destroyed, it makes the three cells across the deck at its step impassable on the elevated
+bridge layer, kills what stands on them, and leaves a dead section, `DeadHighBridgeSection`, in its place. Both join
+the engine's bridge layer over those cells, so that the engine's bridge hut finds them from its neighbours and then
+along the deck: an engineer's repair brings back every dead section and heals every damaged one, and C4 on the hut
+brings the sections down, as the original's does.
+
+The original weighs a hit on a bridge against heavy armor and its bridges' strength: each hit brings a section down
+with a chance of the damage over the strength. Ours gives a section the imported strength as health, which brings it
+down after the same damage on average, without a roll in the middle of a damage query, and shows on its health bar.
+
+Engine patch 0141 lets the elevated bridge layer make part of its deck impassable and passable again, and tells each
+locomotor of every cell it changes; it opens the bridge layer and its segment interface to the mod, with a way to add
+a segment that isn't a building.
+
+Known gaps: the original lets only the warheads that harm walls hurt a bridge, which our import doesn't read, so any
+weapon that can force fire at the ground does, as at a low bridge; whether a fallen section takes its neighbours with
+it isn't documented, so each falls alone; the deck's broken ends and the explosions as it falls aren't drawn; a map's
+switch that makes its bridges indestructible, the repair's sound and the units too tall to pass beneath aren't read;
+the deck is taken to lie four steps above the ground beneath, as the original's do; and the bots don't repair bridges.
+
+Rejected: a layer of our own beside the engine's (it would copy the engine's layer and its placeholder, and the
+locomotors still couldn't be told of a changed cell); the engine's low bridge segments (they are buildings whose cells
+are those of the ground, which a high bridge must leave free beneath it).
+
 ## Interfaces
 
 - `IProductionLowPowerModifier.LowPowerModifier(ProductionQueueInfo)` (engine patch 0140), implemented by
@@ -150,6 +180,10 @@ as ore that comes back slowly).
 - Lua: `Resources.TypeAt(cell)`, `Resources.DensityAt(cell)`, `Resources.Lay(type, cell, density)` and
   `Resources.Clear(cell)`, for test maps that lay ore and watch it.
 - `CheckRandomFactions` (lint pass, static `Check` for its unit tests).
+- `HighBridgeSection` (`Way`, `DeadActor`, `Type`, `DamageTypes`) and `DeadHighBridgeSection` (`Way`,
+  `RepairedActor`, `Type`), with where a section lies in `HighBridgeSections`; engine patch 0141's
+  `ElevatedBridgeLayer.SetDestroyed(cells, destroyed)` and `IsPassable(cell)`, `BridgeLayer.Add(actor, cells)` and
+  `Remove(actor, cells)`, and a public `Locomotor.UpdateCellCost(cell)`.
 - Lua: `Player.Sees(cell)`, beside `Player.HasExplored(cell)`, for test maps that tell fog from shroud.
 
 ## Tests
@@ -182,3 +216,10 @@ as ore that comes back slowly).
   mistakes: growing two steps fails `grows`; spreading at any density, or a step too thin, fails `thin`; growing a
   sampled cell without looking at it again fails `gone`.
 - pytest: the yes-or-no and period conversions, and the growth rows on made-up rules, a rate under a tick among them.
+- NUnit: `HighBridgeSectionsTest` (the cells a section lies across, and its neighbours along either way).
+- Test map `high-bridge-repair`: a tank's fire brings a section down and its dead actor takes its place; a falling
+  section takes the soldier and tank on its cells, not one on another section nor one beneath; a tank can't cross
+  where a section fell; an engineer that a click sends into the hut brings every fallen section back, and the tank
+  crosses. Planted mistakes: a deck left passable fails `blocked`, units left standing fail `falls`, a hut that doesn't
+  know high bridges fails `repaired`. `high-bridge` still passes.
+- pytest: the bridges' strength on every section, and a strength of none kept hand-written.
