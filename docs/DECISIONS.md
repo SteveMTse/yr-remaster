@@ -4981,3 +4981,13 @@ don't change. This revisits D-400's rejection: the patch is two lines, and the p
 order is needed for a single player. Rejected: changing the speed itself, which every player's simulation and the
 saves share. Consequences: a loaded game opens at its lobby speed; multiplayer games keep no slider.
 Design: `docs/design/original-mechanics.md`.
+
+## D-418 — The game info window shows a score table once a game is over (2026-12-26, M11j)
+
+A playtester found no statistics after a game, where the original shows each side's score. Once a game is over, the
+info window's skirmish and mission panels show a table in place of their lists: the game's length, and for each side
+the units and buildings it destroyed and lost and the credits it earned. It is mod-side chrome and logic over the
+engine's statistics, with no engine patch. Rejected: opening the observers' statistics at the end, which needs a patch
+and shows only once the menu is closed. Consequences: a mission's objectives are no longer listed at its end (its status
+line still says whether it was accomplished); test maps gain two Lua helpers for what the screen shows, as the world
+pauses at a game's end. Design: `docs/design/original-mechanics.md`.

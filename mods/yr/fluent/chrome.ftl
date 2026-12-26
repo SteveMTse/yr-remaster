@@ -112,6 +112,15 @@ options-key-layout =
     .openra = OpenRA
     .custom = Custom
 
+## ingame-score.yaml: the score table at a game's end (D-418).
+label-game-score-time = Game time: { $time }
+label-game-score-units = Units
+label-game-score-buildings = Buildings
+label-game-score-credits = Credits
+label-game-score-destroyed = Destroyed
+label-game-score-lost = Lost
+label-game-score-earned = Earned
+
 ## ingame-menu.yaml: the game menu's speed slider (D-417).
 label-game-speed = Game speed: { $speed }
 

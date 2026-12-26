@@ -221,6 +221,24 @@ recorded in saves); buttons as a replay's bar has (the original's is a slider).
 Known gaps: headless runs tick as fast as they can, so no test map can tell the pace; the slider's look on each screen
 size waits for a drawn run.
 
+## The score table at a game's end (D-418)
+
+The original shows each side's score when a game ends. Ours ended on the game menu with the info window's usual
+panel: in a skirmish the players' names, factions and experience, in a mission its objectives. Once the game is over,
+that panel now shows a score table instead of its lists: the game's length, then a row for each side with the units and
+buildings it destroyed and lost and the credits it earned, from the engine's PlayerStatistics and PlayerResources.
+The local player's row comes first, then its allies', then the rest. Every side that could be played has a row, and a
+mission's other sides have one once they fought or earned, which leaves out onlookers. Until the game is over the
+panels stay as they were, since the table would show what the other sides have. `GameScoreLogic` sits on a container at
+the end of each panel, so that the lists it hides, which its logic argument `Replaces` names, already exist.
+
+Rejected: opening the observers' statistics panel at the end (an engine patch, and it shows only once the menu is
+closed); a panel of its own in the info window (the engine fixes its tabs).
+
+The world pauses as a game ends, and a script's triggers with it, so the test map reads the table through
+`Controls.OnGameOver`, which calls back once the end's screens are up, and `Controls.VisibleTexts`, which reads the
+labels on screen.
+
 ## Interfaces
 
 - `IProductionLowPowerModifier.LowPowerModifier(ProductionQueueInfo)` (engine patch 0140), implemented by
@@ -241,6 +259,8 @@ size waits for a drawn run.
   `GameSaveFiles` (the saves' folder, timestamped names, and which old saves go).
 - `World.LocalTimestep` (engine patch 0142), set by `GameSpeedLogic` through `GameSpeedSteps` (the speeds as a
   slider's steps: `Steps`, `StepOf(timestep)`, `StepAt(value)`).
+- `GameScoreLogic` (logic argument `Replaces`), `GameScoreOrder` (`IsListed`, `GroupOf`); Lua for test maps:
+  `Controls.VisibleTexts(id)`, `Controls.OnGameOver(func)`.
 - Lua: `GameSaves.Save(name)`, `Exists(name)`, `Count(prefix)`, `Load(name)`, `ResumeWhenLoaded()`, `FromSave`,
   `Loading` and `GameOver`, for test maps that save and load.
 
@@ -294,3 +314,6 @@ size waits for a drawn run.
   a hundred checkpoints fails `checkpoints`.
 - NUnit: `GameSpeedStepsTest` (slowest first, ties by name, a pace's step and the nearest, a slider's value within the
   steps, no speeds refused). The `game-saves` map's loaded game opens the game menu, which builds the slider headless.
+- NUnit: `GameScoreOrderTest`. Test map `game-score`: tanks win the game; the table's rows, columns and time line are
+  checked against the players' statistics, and the panel's own list is out of sight. Planted fault: a column showing
+  losses as kills fails `counts`.
