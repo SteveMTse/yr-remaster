@@ -128,7 +128,8 @@ nacnst:
 		RepairActors: nadept, gadept, caoutp, cndept
 
 # The Soviet barracks and China's twin of it, which inherits this, are of one kind: a Yuri player who holds either
-# trains the Soviet kind of dog (docs/design/yuri-infantry.md, docs/design/china-side.md).
+# trains the Soviet kind of dog (docs/design/yuri-infantry.md, docs/design/china-side.md). The Yuri barracks, which
+# inherits it too, takes the grant away.
 nahand:
 	ProvidesPrerequisite@soviet-kind:
 		Prerequisite: barracks.soviet-kind

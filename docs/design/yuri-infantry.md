@@ -119,9 +119,9 @@ for each soldier with his rules.
 
 The two dogs inherit `dog` and `adog`. Only a Yuri player who has captured a Soviet or
 Allied barracks trains them, at any of the player's barracks, as the infantry queue serves
-them all; their prerequisites are written by hand, as D-080 has every Yuri type's. China's
-barracks is of the Soviet kind: both grant `barracks.soviet-kind`, which the Soviet kind of
-dog asks for ([China](china-side.md)). Their
+them all; their prerequisites are written by hand, as D-080 has every Yuri type's. The Soviet
+barracks and China's grant `barracks.soviet-kind`, which the Soviet kind of dog asks for
+([China](china-side.md)); the Yuri barracks, which inherits the Soviet one, takes it away. Their
 voices come from the sound import (`announcements.md`).
 
 ### Crews (D-086)

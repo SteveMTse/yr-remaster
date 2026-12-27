@@ -44,11 +44,13 @@ yapowr:
 # its own name. Its name, cost, health, armor, sight, power and size are the Soviet barracks' until the importer
 # replaces them with the original's. Its soldiers leave by the Soviet barracks' exits that lie before its first row or
 # column, which no foundation covers, whatever size the importer gives it: the engine would let a soldier out onto a
-# cell under the building itself. Its animation plays over its body whether or not it has power.
+# cell under the building itself. Its animation plays over its body whether or not it has power. It is no barracks of
+# the Soviet kind, which would train the Soviet kind of dog without a captured barracks (docs/design/yuri-infantry.md).
 yabrck:
 	Inherits: nahand
 	Buildable:
 		Prerequisites: power, ~structures.yuri
+	-ProvidesPrerequisite@soviet-kind:
 	-Exit@2_0:
 	-Exit@2_1:
 	-Exit@0_2:
