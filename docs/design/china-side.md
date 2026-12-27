@@ -35,8 +35,9 @@ art (`RenderSprites: Image:` the Soviet type's), keeps its name, and asks for Ch
 type asks for Soviet ones. The twins are named `cn` and the Soviet type's name, a building's without its `na`
 (`nacnst` → `cncnst`, `tesla` → `cntesla`, `htnk` → `cnhtnk`), so a reader finds the pair at once. Each China
 building grants its own name and every generic name its Soviet type grants (`barracks`, `refinery`, `power`,
-`radar`, `repairpad`), so that neutral and tech types work for China as for any side; it never grants a Soviet
-building's own name, so the Soviet units stay out of China's sidebar and China's out of the Soviet side's.
+`radar`, `repairpad`, and the barracks' `barracks.soviet-kind`), so that neutral and tech types work for China as
+for any side; it never grants a Soviet building's own name, so the Soviet units stay out of China's sidebar and
+China's out of the Soviet side's.
 
 - A captured China building builds what asks for nothing more than it, as captured Soviet ones do (D-219); China's
   infantry that ask for `~player.china` stay China's.
@@ -89,6 +90,8 @@ plays the Soviet side.
   every China twin and no Soviet type; a sold building lets out China's soldiers; a Soviet player handed China's
   barracks and war factory builds what they alone allow and nothing of China's country.
 - Test map `china-bot`: an AI playing China against a Soviet AI builds a base and an army of China's types alone.
+- Test map `yuri-infantry`, case `dog-from-china-barracks`: a Yuri player who takes China's barracks trains the
+  Soviet kind of dog, which the Yuri barracks alone never trains.
 - M11m: `china-units` (each of China's own differs from its Soviet type as the table says) and `china-vs-russia`.
 
 ## Known limits

@@ -682,9 +682,9 @@ field = "ErasePerTick"
 conversion = "integer"
 
 # A support power's charge time lives in its own section, which the building that holds it names with
-# SuperWeapon. One section sets one time for every trait of its type, so a tech airport's two
-# ParatroopersPower traits take the same one; a building with two powers can't be told apart and keeps
-# its hand-written times.
+# SuperWeapon. One section sets one time for every trait of its type, so a tech airport's ParatroopersPower
+# traits, one for each side, take the same one; a building with two powers can't be told apart and keeps its
+# hand-written times.
 [[support_power]]
 ini = "RechargeTime"
 field = "ChargeInterval"

@@ -170,12 +170,15 @@ NAMING_TRAITS = {"FreeActor": "Actor", "Transforms": "IntoActor", "GrantConditio
 
 
 def _trait_keys(actor: str) -> set[str]:
-    """The keys of every trait an actor has, its own and those it inherits."""
+    """The keys of every trait an actor has, its own and those it inherits, less those it or a nearer parent
+    takes away."""
     keys: set[str] = set()
+    removed: set[str] = set()
     name: str | None = actor
     while name is not None:
         traits = ACTORS.get(name, {})
-        keys.update(key for key in traits if not key.startswith("-"))
+        keys.update(key for key in traits if not key.startswith("-") and key not in removed)
+        removed.update(key[1:] for key in traits if key.startswith("-"))
         inherits = traits.get("Inherits")
         name = inherits.value if inherits is not None else None
     return keys
@@ -386,3 +389,10 @@ def test_the_bot_maps_soviet_types_are_the_rules_own() -> None:
     with a twin."""
     table = _lua_table((TEST_MAPS / "china-bot" / "china-bot.lua").read_text(encoding="utf-8"), "SovietTypes")
     assert sorted(re.findall(r'"(\w+)"', table)) == sorted(TWIN_OF)
+
+
+def test_only_the_soviet_and_china_barracks_are_of_the_soviet_kind() -> None:
+    """The Soviet kind of dog asks for this grant; a Yuri barracks, which inherits the Soviet one, would
+    otherwise train it with no captured barracks (docs/design/yuri-infantry.md)."""
+    granting = {actor for actor in ACTORS if "ProvidesPrerequisite@soviet-kind" in _trait_keys(actor)}
+    assert granting == {"nahand", "cnhand"}
