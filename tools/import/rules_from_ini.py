@@ -99,7 +99,7 @@ _FLAG_INHERIT_ROW_KEYS = frozenset({"ini", "list", "inherits_if", "default", "ke
 _GENERAL_ROW_KEYS = frozenset({"ini", "trait", "field", "conversion"})
 _GENERAL_ROW_OPTIONAL = frozenset({"with_trait", "without_trait", "section", "actor"})
 _GENERAL_TYPES_ROW_KEYS = frozenset({"keys", "trait", "field"})
-_GENERAL_TYPES_ROW_OPTIONAL = frozenset({"counts", "having", "section", "actor"})
+_GENERAL_TYPES_ROW_OPTIONAL = frozenset({"counts", "having", "section", "actor", "twin_prefix"})
 _FLAGGED_TYPES_ROW_KEYS = frozenset({"ini", "list", "actor", "trait", "field"})
 # How a `[[general]]` row that names an actor asks for every instance of a trait.
 _EVERY_INSTANCE = "@*"
@@ -449,7 +449,9 @@ class GeneralTypesRow:
     Every mapped actor with exactly `trait`, or `actor` alone, takes our actors for the types that `keys`
     list, one key after another, as `field`: whom a paradrop drops, what a secret lab may hold. `counts`
     names a key that gives a number for each type in turn, how many times the field names it. A type we have
-    no actor for, or whose actor lacks the trait `having`, is left out and reported.
+    no actor for, or whose actor lacks the trait `having`, is left out and reported. With `twin_prefix`, each
+    type stands for its twin, the actor named by the prefix and our actor's name: the China side's paradrop
+    drops China's twins of the Soviet drop's soldiers (docs/design/china-side.md).
     """
 
     keys: tuple[str, ...]
@@ -459,6 +461,7 @@ class GeneralTypesRow:
     having: str | None = None
     section: str = "General"
     actor: str | None = None
+    twin_prefix: str | None = None
 
 
 @dataclass(frozen=True)
@@ -1134,6 +1137,7 @@ def _general_types_rows(data: dict[str, object]) -> tuple[GeneralTypesRow, ...]:
                 having=_text(entry, "having", where) if "having" in entry else None,
                 section=_text(entry, "section", where) if "section" in entry else "General",
                 actor=_text(entry, "actor", where) if "actor" in entry else None,
+                twin_prefix=_text(entry, "twin_prefix", where) if "twin_prefix" in entry else None,
             )
         )
     return tuple(rows)
@@ -2961,6 +2965,13 @@ def _general_types(
             )
         for place, type_name in enumerate(types):
             actor_key = folded.get(type_name.casefold())
+            if actor_key is not None and row.twin_prefix is not None:
+                twin = row.twin_prefix + actor_key
+                if twin not in actors:
+                    left_out = f"{type_name} left out of {row.trait}, no {twin}"
+                    summary.kept.append(f"[{row.section}] {key}: {left_out}")
+                    continue
+                actor_key = twin
             if actor_key is None or (row.having is not None and row.having not in actors[actor_key].nodes):
                 lacks = "no actor of ours" if actor_key is None else f"its actor has no {row.having}"
                 summary.kept.append(f"[{row.section}] {key}: {type_name} left out of {row.trait}, {lacks}")

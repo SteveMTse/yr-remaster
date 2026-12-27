@@ -9,6 +9,7 @@ EngineerVoice:
 		iraq: iena
 		russia: iena
 		yuri: iena
+		china: iena
 
 SEngineerVoice:
 	Inherits: EngineerVoice
@@ -23,6 +24,7 @@ SEngineerVoice:
 		iraq: iens
 		russia: iens
 		yuri: iens
+		china: iens
 
 # The Guardian GI's own voice; it falls, burns and melts as the GI does.
 GGIVoice:

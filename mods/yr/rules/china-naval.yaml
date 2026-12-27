@@ -1,0 +1,48 @@
+# The China side's ships (docs/design/china-side.md): each a twin of the Soviet ship whose name follows `cn`, taking
+# its numbers, name, art and sounds from the game's files through it, and asking for China's buildings where its
+# Soviet kind asks for Soviet ones.
+
+cnsub:
+	Inherits: sub
+	RenderSprites:
+		Image: sub
+	RenderVoxels:
+		Image: sub
+	Buildable:
+		Prerequisites: ~cnyard
+
+cnhyd:
+	Inherits: hyd
+	RenderSprites:
+		Image: hyd
+	RenderVoxels:
+		Image: hyd
+	Buildable:
+		Prerequisites: cnradr, ~cnyard
+
+cndred:
+	Inherits: dred
+	RenderSprites:
+		Image: dred
+	RenderVoxels:
+		Image: dred
+	Buildable:
+		Prerequisites: ~cnyard, cntech
+
+cnsapc:
+	Inherits: sapc
+	RenderSprites:
+		Image: sapc
+	RenderVoxels:
+		Image: sapc
+	Buildable:
+		Prerequisites: ~cnyard
+
+cnsqd:
+	Inherits: sqd
+	RenderSprites:
+		Image: sqd
+	RenderVoxels:
+		Image: sqd
+	Buildable:
+		Prerequisites: cntech, ~cnyard

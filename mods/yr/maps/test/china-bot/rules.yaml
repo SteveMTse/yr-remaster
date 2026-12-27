@@ -1,0 +1,5 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, china-bot.lua
+	MissionData:
+		Briefing: Regression test for a bot of the China side. Runs by itself and writes its results to lua.log.

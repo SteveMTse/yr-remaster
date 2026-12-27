@@ -1,0 +1,86 @@
+# The China side's vehicles and aircraft (docs/design/china-side.md): each a twin of the Soviet type whose name
+# follows `cn`, taking its numbers, name, art and sounds from the game's files through it, and asking for China's
+# buildings where its Soviet kind asks for Soviet ones.
+
+cnharv:
+	Inherits: harv
+	RenderSprites:
+		Image: harv
+	RenderVoxels:
+		Image: harv
+	Buildable:
+		Prerequisites: ~cnweap, refinery
+
+cnsmcv:
+	Inherits: smcv
+	RenderSprites:
+		Image: smcv
+	RenderVoxels:
+		Image: smcv
+	Buildable:
+		Prerequisites: ~cnweap, repairpad
+	Transforms:
+		IntoActor: cncnst
+
+cnhtnk:
+	Inherits: htnk
+	RenderSprites:
+		Image: htnk
+	RenderVoxels:
+		Image: htnk
+	Buildable:
+		Prerequisites: ~cnweap
+
+cnapoc:
+	Inherits: apoc
+	RenderSprites:
+		Image: apoc
+	RenderVoxels:
+		Image: apoc
+	Buildable:
+		Prerequisites: ~cnweap, cntech
+
+cnv3:
+	Inherits: v3
+	RenderSprites:
+		Image: v3
+	RenderVoxels:
+		Image: v3
+	Buildable:
+		Prerequisites: ~cnweap, cnradr
+
+cnhtk:
+	Inherits: htk
+	RenderSprites:
+		Image: htk
+	RenderVoxels:
+		Image: htk
+	Buildable:
+		Prerequisites: ~cnweap
+
+cndron:
+	Inherits: dron
+	RenderSprites:
+		Image: dron
+	RenderVoxels:
+		Image: dron
+	Buildable:
+		Prerequisites: ~cnweap
+
+cnzep:
+	Inherits: zep
+	RenderSprites:
+		Image: zep
+	RenderVoxels:
+		Image: zep
+	Buildable:
+		Prerequisites: ~cnweap, cntech
+
+cnschp:
+	Inherits: schp
+	RenderSprites:
+		Image: schp
+	RenderVoxels:
+		Image: schp
+	Buildable:
+		Prerequisites: ~cnweap, cntech

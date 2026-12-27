@@ -1,0 +1,21 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, china-base.lua
+	MissionData:
+		Briefing: Regression test for the China side's country, MCV and build list. Runs by itself and writes its results to lua.log.
+	# A drawn run's picture of China's base, its twins in Soviet art and the player's colour, once the cases have
+	# passed, which take seconds.
+	InterfaceSteps:
+		StartTick: 25
+		Steps: wait 20000, picture china-base
+
+# China's crew counted by a divisor of the test's own, whatever the import gives (D-155), and a power plant that lets
+# out soldiers only, so the sold case sees China's conscripts.
+Player:
+	SideCrew@china:
+		SurvivorDivisor: 1
+
+cnpowr:
+	BuildingCrew:
+		EngineerChance: 0
+		ArmedTechnicianChance: 0

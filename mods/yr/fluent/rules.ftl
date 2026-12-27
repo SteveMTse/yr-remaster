@@ -1,11 +1,17 @@
-## Rules: descriptions of the Yuri country and of the actors upstream lacks; their names come from the imported string
-## table
+## Rules: descriptions of the Yuri country and of the actors upstream lacks, whose names come from the imported string
+## table; and the China country's name and description, which no file of the game has (docs/design/china-side.md)
 
 faction-yuri =
     .description =
     Yuri
     Takes enemies under mind control, mines ore
     with slaves and grinds units into money.
+
+faction-china =
+    .name = China
+    .description =
+    China
+    A fourth side, armed as the Soviets are.
 
 bot-easy =
     .name = Easy AI

@@ -134,7 +134,7 @@ jumpjet:
 caoutp:
 	Inherits@AUTOTARGET: ^AutoTargetAll
 
-# Upstream's tech airport drops soldiers for an Allied and a Soviet holder; this is the Yuri side's drop.
+# Upstream's tech airport drops soldiers for an Allied and a Soviet holder; these are the Yuri side's and China's.
 caairp:
 	ProvidesPrerequisite@Yuri:
 		Prerequisite: techparadrops.yuri
@@ -151,6 +151,24 @@ caairp:
 		UnitType: pdplane
 		CameraActor: camera
 		Prerequisites: ~techparadrops.yuri
+		ArrowSequence: arrow
+	# China's drop: the Soviet one in China's twins, which the import gives with the Soviet drop's count
+	# (docs/design/china-side.md). These soldiers stand in where it hasn't run.
+	ProvidesPrerequisite@China:
+		Prerequisite: techparadrops.china
+		Factions: china
+		ResetOnOwnerChange: true
+	ParatroopersPower@China:
+		OrderName: ChinaParatroopers
+		Icon: paradrop
+		ChargeInterval: 9000
+		Name: actor-caairp.paratrooperspower-soviets-name
+		Description: actor-caairp.paratrooperspower-soviets-description
+		DropItems: cne2,cne2,cne2,cne2,cne2,cne2,cne2,cne2,cne2
+		QuantizedFacings: 8
+		UnitType: pdplane
+		CameraActor: camera
+		Prerequisites: ~techparadrops.china
 		ArrowSequence: arrow
 
 # The oil derrick pays only a holder who plays, so its time starts anew when an engineer takes it from a neutral

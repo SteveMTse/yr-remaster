@@ -3,9 +3,11 @@
 
 Upstream's chrome cuts every side's sidebar from images of its own. The Yuri side's sidebar is the
 Soviet side's but for its radar insignia, and its country needs a flag beside upstream's; both come
-from the player's files (docs/design/yuri-side.md). The engine utility extracts the files and turns
-a sprite into PNG frames. This tool reads the flags' PCX files and the frames' PNG files, fits them
-to the sizes of upstream's chrome, and writes, into ``mods/yr/uibits/imported/`` (git-ignored):
+from the player's files (docs/design/yuri-side.md). The China side's country is no country of the
+original, and its flag is drawn from its geometry by ``flag_drawings`` (docs/design/china-side.md).
+The engine utility extracts the files and turns a sprite into PNG frames. This tool reads the flags'
+PCX files and the frames' PNG files, draws the drawn flags, fits them to the sizes of upstream's
+chrome, and writes, into ``mods/yr/uibits/imported/`` (git-ignored):
 
 - ``flags.png``: upstream's ``buttons.png`` with the listed flags in a row below it, in list order;
 - ``radar-<suffix>.png``: each listed insignia, cut to the radar's shape and scaled to its size.
@@ -41,8 +43,10 @@ from dataclasses import dataclass
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 import extract_game_files
+import flag_drawings
 from content_spec import ContentSpecError, parse_miniyaml
 from extract_game_files import ExtractError
+from flag_drawings import FlagDrawingError
 from output_paths import OutputPathError, check_output_path, write_bytes_atomically
 from text_files import TextFileError, read_utf8
 
@@ -104,10 +108,12 @@ class Image:
 
 @dataclass(frozen=True)
 class Flag:
-    """A faction's flag: the faction's internal name and the PCX file that holds the flag."""
+    """A faction's flag: the faction's internal name and either the PCX file that holds the flag or
+    the name of its drawing in flag_drawings."""
 
     faction: str
-    file: str
+    file: str | None = None
+    drawing: str | None = None
 
 
 @dataclass(frozen=True)
@@ -151,13 +157,17 @@ def load_list(text: str) -> ArtList:
 
     flags: list[Flag] = []
     for index, table in enumerate(_tables(document, "flag"), start=1):
-        _only_keys("flag", index, table, ("faction", "file"))
-        flags.append(
-            Flag(
-                _string_field(table, "flag", index, "faction"),
-                _string_field(table, "flag", index, "file"),
-            )
-        )
+        _only_keys("flag", index, table, ("faction", "file", "drawing"))
+        faction = _string_field(table, "flag", index, "faction")
+        if ("file" in table) == ("drawing" in table):
+            raise UiArtError(f"flag {index} needs either a 'file' or a 'drawing'")
+        if "file" in table:
+            flags.append(Flag(faction, file=_string_field(table, "flag", index, "file")))
+        else:
+            drawing = _string_field(table, "flag", index, "drawing")
+            if drawing not in flag_drawings.DRAWINGS:
+                raise UiArtError(f"flag {index}'s drawing '{drawing}' is not one of flag_drawings'")
+            flags.append(Flag(faction, drawing=drawing))
 
     insignias: list[Insignia] = []
     for index, table in enumerate(_tables(document, "insignia"), start=1):
@@ -703,6 +713,17 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def flag_image(flag: Flag, folder: pathlib.Path, size: tuple[int, int]) -> Image:
+    """The flag's image: its PCX file read from `folder`, where it was extracted, or its drawing at
+    `size`, the flag size of upstream's chrome."""
+    if flag.drawing is not None:
+        width, height = size
+        return Image(width, height, flag_drawings.draw(flag.drawing, width, height))
+    if flag.file is None:
+        raise UiArtError(f"the flag of {flag.faction} has neither a file nor a drawing")
+    return read_pcx((folder / flag.file).read_bytes())
+
+
 def _frame(folder: pathlib.Path, insignia: Insignia, mod: str, dotnet: str) -> Image:
     """The insignia's frame of its sprite, extracted into `folder`, as the engine utility converts it."""
     try:
@@ -724,7 +745,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         art = load_list(read_utf8(args.list))
         upstream = load_upstream(read_utf8(UPSTREAM_CHROME), UPSTREAM_BUTTONS.read_bytes())
-        names = [flag.file for flag in art.flags]
+        names = [flag.file for flag in art.flags if flag.file is not None]
         names += [name for insignia in art.insignias for name in (insignia.sprite, insignia.palette)]
 
         STAGING.mkdir(parents=True, exist_ok=True)
@@ -733,7 +754,7 @@ def main(argv: list[str] | None = None) -> int:
             extract_game_files.extract(
                 REPO_ROOT, args.mod, list(dict.fromkeys(names)), folder, dotnet=args.dotnet
             )
-            flags = [read_pcx((folder / flag.file).read_bytes()) for flag in art.flags]
+            flags = [flag_image(flag, folder, upstream.flag_size) for flag in art.flags]
             frames = [_frame(folder, insignia, args.mod, args.dotnet) for insignia in art.insignias]
             images, corners = compose(art, upstream, args.output, flags, frames)
 
@@ -746,7 +767,7 @@ def main(argv: list[str] | None = None) -> int:
         for flag, (x, y) in zip(art.flags, corners, strict=True):
             print(f"ui_art: flag {flag.faction} at {x},{y}")
         return 0
-    except (UiArtError, OSError, ExtractError, OutputPathError, TextFileError) as error:
+    except (UiArtError, FlagDrawingError, OSError, ExtractError, OutputPathError, TextFileError) as error:
         print(f"ui_art: {error}", file=sys.stderr)
         return 1
 

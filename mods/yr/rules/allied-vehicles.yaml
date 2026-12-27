@@ -13,6 +13,13 @@ fv:
 			ggi: ifv-guardian
 			init: ifv-initiate
 			virus: ifv-virus
+			# China's soldiers arm it as their Soviet kinds do (docs/design/china-side.md).
+			cne2: ifv-mg
+			cnflakt: ifv-flak
+			cnshk: ifv-tesla
+			cnivan: ifv-demo
+			cnboris: ifv-hero
+			cnsengineer: ifv-repair
 	GrantCondition@launcher:
 		Condition: ifv-launcher
 		RequiresCondition: !(ifv-mg || ifv-repair || ifv-sniper || ifv-flak || ifv-tesla || ifv-deso || ifv-demo || ifv-hero || ifv-chrono || ifv-guardian || ifv-initiate || ifv-virus)

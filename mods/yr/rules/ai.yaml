@@ -62,6 +62,26 @@ Player:
 			sengineer: 2
 			yengineer: 2
 			ghost: 3
+			# China's twins, as often as their Soviet kinds (docs/design/china-side.md).
+			cne2: 90
+			cndog: 1
+			cnflakt: 10
+			cnshk: 10
+			cnivan: 3
+			cnharv: 10
+			cnhtnk: 50
+			cnhtk: 20
+			cnapoc: 10
+			cnsub: 20
+			cnhyd: 20
+			cnsqd: 5
+			cnschp: 10
+			cnv3: 10
+			cnboris: 1
+			cndred: 10
+			cndron: 10
+			cnzep: 5
+			cnsengineer: 2
 		UnitLimits:
 			adog: 4
 			ydog: 4
@@ -71,6 +91,10 @@ Player:
 			engineer: 2
 			sengineer: 2
 			yengineer: 2
+			# China's twins, as often as their Soviet kinds (docs/design/china-side.md).
+			cndog: 4
+			cnharv: 8
+			cnsengineer: 2
 	SlaveMinerBotModule:
 		RequiresCondition: enable-test-ai
 		MinerTypes: smin, yarefn
@@ -86,15 +110,16 @@ Player:
 	# industrial plant, robot control center, slave miner and the Yuri side's. The Yuri side's buildings come as often as
 	# their Soviet kinds', the grinder as the service depot. The slave miner has no share: the builder makes one
 	# when the bot has fewer refineries than the engine asks for, and counts it in both its forms.
+	# China's twins of Soviet types follow in each list, as often as their Soviet kinds (docs/design/china-side.md).
 	BaseBuilderBotModule@test:
-		ConstructionYardTypes: gacnst, nacnst, yacnst
-		RefineryTypes: garefn, narefn, smin, yarefn
-		PowerTypes: gapowr, napowr, nanrct, yapowr
-		BarracksTypes: gapile, nahand, yabrck
-		VehiclesFactoryTypes: gaweap, naweap, yaweap
-		ProductionTypes: gapile, nahand, gaweap, naweap, gaairc, amradr, yabrck, yaweap
-		NavalProductionTypes: nayard, gayard, yayard
-		DefenseTypes: gapill, nasam, gtgcan, atesla, naflak, tesla, nalasr, yapsyt, yaggun
+		ConstructionYardTypes: gacnst, nacnst, yacnst, cncnst
+		RefineryTypes: garefn, narefn, smin, yarefn, cnrefn
+		PowerTypes: gapowr, napowr, nanrct, yapowr, cnpowr, cnnrct
+		BarracksTypes: gapile, nahand, yabrck, cnhand
+		VehiclesFactoryTypes: gaweap, naweap, yaweap, cnweap
+		ProductionTypes: gapile, nahand, gaweap, naweap, gaairc, amradr, yabrck, yaweap, cnhand, cnweap
+		NavalProductionTypes: nayard, gayard, yayard, cnyard
+		DefenseTypes: gapill, nasam, gtgcan, atesla, naflak, tesla, nalasr, yapsyt, yaggun, cnflak, cntesla, cnlasr
 		BuildingLimits:
 			naindp: 1
 			garobo: 1
@@ -107,6 +132,17 @@ Player:
 			yagrnd: 1
 			# M4e: one psychic sensor, the Yuri side's radar, as upstream keeps one Soviet radar tower.
 			napsis: 1
+			# China's twins, as often as their Soviet kinds (docs/design/china-side.md).
+			cnrefn: 4
+			cnpowr: 8
+			cnnrct: 1
+			cnhand: 2
+			cnweap: 2
+			cnyard: 1
+			cndept: 1
+			cnradr: 1
+			cntech: 1
+			cnindp: 1
 		BuildingFractions:
 			naindp: 1
 			garobo: 1
@@ -127,6 +163,22 @@ Player:
 			nairon: 1
 			yappet: 1
 			yagntc: 1
+			# China's twins, as often as their Soviet kinds (docs/design/china-side.md).
+			cnrefn: 30
+			cnpowr: 25
+			cnnrct: 10
+			cnhand: 1
+			cnweap: 1
+			cnyard: 1
+			cnradr: 1
+			cntech: 1
+			cndept: 1
+			cnlasr: 10
+			cnflak: 4
+			cntesla: 4
+			cnmisl: 1
+			cnindp: 1
+			cniron: 1
 	SquadManagerBotModule@test:
 		# Upstream's bot sends any five units to attack, at once and as often as it likes, and rushes every half minute or
 		# so, which leaves its base empty; the original's Normal AI gathers a wave, gives it time, and keeps a base to
@@ -135,19 +187,19 @@ Player:
 		MinimumAttackForceDelay: 1500
 		RushInterval: 3000
 		ProtectUnitScanRadius: 20
-		ConstructionYardTypes: gacnst, nacnst, yacnst
-		NavalProductionTypes: nayard, gayard, yayard
-		AirUnitsTypes: jumpjet, shad, zep, orca, beag, schp, disk
-		NavalUnitsTypes: dest, aegis, dlph, carrier, sub, hyd, sqd, dred, bsub
+		ConstructionYardTypes: gacnst, nacnst, yacnst, cncnst
+		NavalProductionTypes: nayard, gayard, yayard, cnyard
+		AirUnitsTypes: jumpjet, shad, zep, orca, beag, schp, disk, cnzep, cnschp
+		NavalUnitsTypes: dest, aegis, dlph, carrier, sub, hyd, sqd, dred, bsub, cnsub, cnhyd, cnsqd, cndred
 		# A squad would walk the engineers into fire. Missiles and strike planes are the AI's own actors too, but they act
 		# on their own and take no orders, and the slave miner and its slaves gather ore on their own, as the harvesters do.
-		ExcludeFromSquadsTypes: cmin, harv, amcv, smcv, v3rocket, dmisl, bpln, pcv, smin, slav, cmisl, engineer, sengineer, yengineer
-		ProtectionTypes: gacnst, gapowr, gapile, garefn, gaairc, amradr, gaweap, gayard, gadept, gatech, gapill, nasam, gtgcan, gaorep, gaspysat, gagap, gaweat, gacsph, atesla, nacnst, napowr, nahand, narefn, naradr, naweap, nayard, nadept, nanrct, natech, naclon, napsis, nairon, namisl, naflak, tesla, nalasr, amcv, cmin, smcv, harv, nabnkr, naindp, garobo, smin, yarefn, yacnst, yapowr, yabrck, yaweap, yayard, yatech, yagrnd, yapsyt, yappet, yagntc, pcv, yaggun, natbnk
+		ExcludeFromSquadsTypes: cmin, harv, amcv, smcv, v3rocket, dmisl, bpln, pcv, smin, slav, cmisl, engineer, sengineer, yengineer, cnharv, cnsmcv, cnsengineer
+		ProtectionTypes: gacnst, gapowr, gapile, garefn, gaairc, amradr, gaweap, gayard, gadept, gatech, gapill, nasam, gtgcan, gaorep, gaspysat, gagap, gaweat, gacsph, atesla, nacnst, napowr, nahand, narefn, naradr, naweap, nayard, nadept, nanrct, natech, naclon, napsis, nairon, namisl, naflak, tesla, nalasr, amcv, cmin, smcv, harv, nabnkr, naindp, garobo, smin, yarefn, yacnst, yapowr, yabrck, yaweap, yayard, yatech, yagrnd, yapsyt, yappet, yagntc, pcv, yaggun, natbnk, cncnst, cnpowr, cnhand, cnrefn, cnradr, cnweap, cnyard, cndept, cnnrct, cntech, cniron, cnmisl, cnflak, cntesla, cnlasr, cnsmcv, cnharv, cnbnkr, cnindp
 	# The tech buildings lie under the shroud at first, and a bot that asked only about what it sees would never send for
 	# one. It asks about neutral buildings alone, so it learns nothing of an enemy.
 	CaptureManagerBotModule@test:
 		RequiresCondition: enable-test-ai
-		CapturingActorTypes: engineer, sengineer, yengineer
+		CapturingActorTypes: engineer, sengineer, yengineer, cnsengineer
 		CapturableActorTypes: caoild, cahosp, cathosp, caairp, caoutp, camach, capowr, caslab
 		CapturableRelationships: Neutral
 		CheckCaptureTargetsForVisibility: false
@@ -237,6 +289,21 @@ Player:
 					Attractiveness: -5
 					TargetMetric: None
 					CheckRadius: 8c0
+			chinaairport:
+				OrderName: ChinaParatroopers
+				MinimumAttractiveness: 5
+				Consideration@1:
+					Against: Enemy
+					Types: Structure
+					Attractiveness: 1
+					TargetMetric: None
+					CheckRadius: 8c0
+				Consideration@2:
+					Against: Enemy
+					Types: Water
+					Attractiveness: -5
+					TargetMetric: None
+					CheckRadius: 8c0
 			yuriairport:
 				OrderName: YuriParatroopers
 				MinimumAttractiveness: 5
@@ -272,6 +339,6 @@ Player:
 					CheckRadius: 5c0
 		# The force shield stays out: it blacks out its owner's base, and a decision can't tell when the base is attacked.
 	McvManagerBotModule@test:
-		McvTypes: amcv, smcv, pcv
-		ConstructionYardTypes: gacnst, nacnst, yacnst
-		McvFactoryTypes: gaweap, naweap, yaweap
+		McvTypes: amcv, smcv, pcv, cnsmcv
+		ConstructionYardTypes: gacnst, nacnst, yacnst, cncnst
+		McvFactoryTypes: gaweap, naweap, yaweap, cnweap

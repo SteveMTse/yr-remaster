@@ -1,15 +1,21 @@
-# The Yuri side's one country (docs/design/yuri-side.md). Its name comes from the imported string table. Random deals
-# one of the countries, the Yuri side's among them, as the original's lobby does (D-409).
+# The Yuri side's one country (docs/design/yuri-side.md), whose name comes from the imported string table, and the China
+# side's (docs/design/china-side.md), whose name is ours. Random deals one of the countries, theirs among them, as the
+# original's lobby does (D-409).
 ^BaseWorld:
 	# A shadow falls on the deck of a high bridge under a thing over it, not on the water below (D-422).
 	ShadowsOnDecks:
 	Faction@random:
-		RandomFactionMembers: america, germany, england, france, korea, cuba, libya, iraq, russia, yuri
+		RandomFactionMembers: america, germany, england, france, korea, cuba, libya, iraq, russia, yuri, china
 	Faction@yuri:
 		Name: csf-name-yuricountry
 		InternalName: yuri
 		Side: Yuri
 		Description: faction-yuri.description
+	Faction@china:
+		Name: faction-china.name
+		InternalName: china
+		Side: China
+		Description: faction-china.description
 	RendersWorldArtwork:
 
 World:
@@ -64,6 +70,43 @@ World:
 		BaseActor: pcv
 		BaseActorFacing: 896
 		SupportActors: init,init,init,init,init,ltnk,ltnk,yengineer
+		SupportActorsFacing: 896
+		InnerSupportRadius: 3
+		OuterSupportRadius: 5
+	# China starts as the Soviet side does, with its own twins of the Soviet units.
+	StartingUnits@cnsmcv:
+		Class: none
+		ClassName: options-starting-units.mcv-only
+		Factions: china
+		BaseActor: cnsmcv
+		BaseActorFacing: 896
+	StartingUnits@lightchina:
+		Class: light
+		ClassName: options-starting-units.light
+		Factions: china
+		BaseActor: cnsmcv
+		BaseActorFacing: 896
+		SupportActors: cndog,cne2,cne2,cne2
+		SupportActorsFacing: 896
+		InnerSupportRadius: 3
+		OuterSupportRadius: 5
+	StartingUnits@mediumchina:
+		Class: medium
+		ClassName: options-starting-units.medium
+		Factions: china
+		BaseActor: cnsmcv
+		BaseActorFacing: 896
+		SupportActors: cndog,cne2,cne2,cne2,cne2,cnhtnk,cnsengineer
+		SupportActorsFacing: 896
+		InnerSupportRadius: 3
+		OuterSupportRadius: 5
+	StartingUnits@heavychina:
+		Class: heavy
+		ClassName: options-starting-units.heavy
+		Factions: china
+		BaseActor: cnsmcv
+		BaseActorFacing: 896
+		SupportActors: cndog,cne2,cne2,cne2,cne2,cne2,cnhtnk,cnhtnk,cnhtk,cnsengineer
 		SupportActorsFacing: 896
 		InnerSupportRadius: 3
 		OuterSupportRadius: 5

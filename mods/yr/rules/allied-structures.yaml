@@ -73,3 +73,14 @@ gacsph:
 
 gaweat:
 	Inherits@revealed: ^RevealedToAll
+
+# The yard, packing up for a depot to repair, takes China's service depot as the Soviet one (docs/design/china-side.md).
+gacnst:
+	TransformsIntoRepairable:
+		RepairActors: gadept, nadept, caoutp, cndept
+
+# Its roof opens for either Soviet-kind airship: a player who holds it and a captured Soviet or China factory may have
+# one leave it (D-219, docs/design/china-side.md).
+gaweap:
+	GrantConditionOnProduction@zeppelins:
+		Actors: zep, cnzep

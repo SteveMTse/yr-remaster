@@ -12,7 +12,9 @@
      initiate-fires-from-fortress   an initiate aboard a battle fortress shoots an Enemy conscript beside it;
      elite-initiate-fires-...       the same three, each with an elite initiate, which fires its elite weapons;
      dogs-from-captured-barracks    both dogs are refused until Tester takes a barracks, and then only the dog of
-                                    the side whose barracks it took is trained.
+                                    the side whose barracks it took is trained;
+     dog-from-china-barracks        once the Soviet barracks is gone the Soviet kind of dog is refused again, and
+                                    China's barracks, of the Soviet kind, trains it once Tester takes it.
    The map's weapons make the conscript's carbine harmless, and each conscript the initiates shoot wears an armor
    that only the weapon its case checks harms, so a case passes only if the initiate fires that weapon. The cases
    run one after another, and each clears the soldiers it made before passing, so no soldier of one case fights in
@@ -52,6 +54,9 @@ EnemyBarracks = nil
 
 -- Allied's barracks, taken by the dogs case for the allied dog.
 AlliedBarracks = nil
+
+-- China's barracks, which Enemy holds and the China case takes.
+ChinaBarracks = nil
 
 -- Returns true when the actor is dead or its health is below the given health.
 Hurt = function(actor, health)
@@ -228,6 +233,24 @@ RunDogsFromCapturedBarracks = function(onDone)
 	end)
 end
 
+-- China's barracks is of the Soviet kind (docs/design/china-side.md): taking one trains the Soviet kind of dog, which
+-- the Yuri barracks alone never does.
+RunDogFromChinaBarracks = function(onDone)
+	local case = "dog-from-china-barracks"
+
+	EnemyBarracks.Destroy()
+	Trigger.AfterDelay(SettleDelay, function()
+		TestMap.CheckRefused(Tester, "ydog", case, function()
+			Capture(CPos.New(68, 30), ChinaBarracks, case, function()
+				TestMap.Train(Tester, "ydog", case, function()
+					TestMap.Report(case, true, "the Soviet kind of dog came only from China's captured barracks")
+					ClearSoldiers(onDone)
+				end)
+			end)
+		end)
+	end)
+end
+
 WorldLoaded = function()
 	Tester.Cash = StartingCash
 
@@ -236,6 +259,7 @@ WorldLoaded = function()
 
 	EnemyBarracks = Actor.Create("nahand", true, { Owner = Enemy, Location = CPos.New(60, 34) })
 	AlliedBarracks = Actor.Create("gapile", true, { Owner = Allied, Location = CPos.New(72, 34) })
+	ChinaBarracks = Actor.Create("cnhand", true, { Owner = Enemy, Location = CPos.New(66, 34) })
 
 	TestMap.Start("yuri-infantry", {
 		"initiate-fires-in-open",
@@ -244,7 +268,8 @@ WorldLoaded = function()
 		"elite-initiate-fires-from-garrison",
 		"initiate-fires-from-fortress",
 		"elite-initiate-fires-from-fortress",
-		"dogs-from-captured-barracks"
+		"dogs-from-captured-barracks",
+		"dog-from-china-barracks"
 	})
 
 	TestMap.Look(CPos.New(70, 24))
@@ -258,7 +283,8 @@ WorldLoaded = function()
 			Ranked(RunInitiateFiresFromGarrison, "elite-initiate-fires-from-garrison", "elite"),
 			Ranked(RunInitiateFiresFromFortress, "initiate-fires-from-fortress", "rookie"),
 			Ranked(RunInitiateFiresFromFortress, "elite-initiate-fires-from-fortress", "elite"),
-			RunDogsFromCapturedBarracks
+			RunDogsFromCapturedBarracks,
+			RunDogFromChinaBarracks
 		})
 	end)
 end
