@@ -5073,10 +5073,11 @@ The friend asked for a China stronger than Russia. Five of China's twins become 
 unit does from the day it is built, a conscript at 80 % of the price, a rocket launcher that reaches 120 % as far,
 and a wall that takes half the damage; and every China type takes 90 % of the damage, from a template `^ChinaSide`
 that each twin inherits. Each is an engine multiplier on the Soviet number, or for the mending a mechanic of the
-original's whose pace the importer reads from the elite mending's own key, so no number of the game's is typed and
-the import's values still reach China. The names and descriptions are ours, in English and Chinese. Rejected: a
-bonus on the China player (a condition granted by faction), which would follow captures both ways and put China's
-armour on a China player's captured Allied units; a pace of ours for the Fortress tank's mending; and new weapons,
-which would need art the remaster doesn't draw. A test map compares each type with its Soviet one, and a balance
-test has a China bot play a Russian bot to the end five times, each from a corner its seed draws; China must win
-most.
+original's whose pace the importer reads from the elite mending's own key (the tank drops the elite mending itself,
+which would otherwise add a second one on promotion), so no number of the game's is typed and the import's values
+still reach China. The names and descriptions are ours, in English and Chinese. Rejected: a bonus on the China
+player (a condition granted by faction), which would follow captures both ways and put China's armour on a China
+player's captured Allied units; a pace of ours for the Fortress tank's mending; and new weapons, which would need
+art the remaster doesn't draw. A test map compares each type with its Soviet one, and a balance test has a China
+bot play a Russian bot to the end five times, each from a corner its seed draws; China must win at least four (the
+runner's new `--min-passed`), since a control with China's differences taken away won three of five.

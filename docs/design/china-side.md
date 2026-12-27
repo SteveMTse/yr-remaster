@@ -55,7 +55,7 @@ Each is a multiplier on the Soviet number it twins, or a mechanic of the origina
 | China's | Twin of | What differs | How |
 | --- | --- | --- | --- |
 | Qilin tank (麒麟坦克) | the Soviet heavy tank | its shots do 115 % | `FirepowerMultiplier@qilin` |
-| Fortress tank (堡垒坦克) | the Soviet super-heavy tank | mends itself as an elite unit does, from the day it is built | `ChangesHealth@fortress`, whose pace the importer reads from the elite mending's key |
+| Fortress tank (堡垒坦克) | the Soviet super-heavy tank | mends itself as an elite unit does, from the day it is built | `ChangesHealth@fortress`, whose pace the importer reads from the elite mending's key; the tank drops the elite mending itself, so promotion adds no second one |
 | Militia (民兵) | the conscript | costs 80 % | `ProductionCostMultiplier@militia` |
 | Thunder launcher (雷霆火箭车) | the Soviet rocket launcher | reaches 120 % as far | `RangeMultiplier@thunder` |
 | Great Wall (长城) | the Soviet wall | takes half the damage | `DamageMultiplier@greatwall` |
@@ -66,11 +66,14 @@ captured Allied units don't get it, as a unit's armour goes with the unit. A sal
 militia's full price, as the industrial plant's discount leaves them.
 
 The test map `china-units` sets each of China's types against its Soviet type, in the same place and tick, and
-compares what the multiplier changes: the cash a militia costs, the first hit of each tank, what each power plant and
-wall takes, what each super-heavy tank mends in a minute, and how far each launcher reaches (a Lua property of ours,
-`MaxRange`, since the engine's scripting has none). The balance test `china-vs-russia` has a China bot and a Russian
-bot play to the end on the map `china-bot` uses, five times, each from a corner drawn from the run's seed; China must
-win most. The numbers above are where it starts; the test decides whether they stand.
+compares what the multiplier changes: the cash a militia costs, the first hit of each tank, what each power plant
+and wall takes, what each super-heavy tank mends in a minute (a new Fortress tank as much as an elite Soviet one,
+an elite Fortress tank no more than a new one), and how far each launcher reaches (a Lua property of ours,
+`MaxRange`, since the engine's scripting has none). The balance test `china-vs-russia` has a China bot and a
+Russian bot play to the end on the map `china-bot` uses, five times, each from a corner drawn from the run's seed;
+China must win at least four (`run_test_map.py --runs 5 --min-passed 4`; the full suite leaves it out). A control
+with China's differences taken away won three of five, which a bar of "most" would have passed. The numbers above
+are where it starts; the test decides whether they stand.
 
 ## The AI
 

@@ -3,14 +3,16 @@
    the stronger side, as the play-testing friend asked.
 
    It plays itself. Run
-     tools/testmaps/run_test_map.py china-vs-russia --runs 5 --timeout 3600
+     tools/testmaps/run_test_map.py china-vs-russia --runs 5 --min-passed 4 --timeout 3600
    which plays the game on this map five times, each with a seed of its own, and prints the "TEST china-vs-russia"
    lines of the lua log. China, a bot of the China country, and Russia, a bot of the Russian country, are each
    other's enemies, and Observer, the local player, watches the whole map. Each starts from a construction yard of its
    side, with ore mines toward the middle; which corner each gets is drawn from the game's seed, so the corners even
    out over the runs:
-     china-wins   Russia is beaten (no building or unit that counts is left to it) before China, within an hour.
-   China must win most runs; one run lost is the luck of the seed, as between two bots of one side.
+     china-wins   Russia is beaten (no building or unit that counts is left to it) before China, within an hour;
+                  both beaten in one look counts for neither.
+   China must win at least four runs of five. Two bots of one side split such runs by the luck of the seed: with
+   China's own units and bonus taken away, China won three of five, so "most" would not tell the two apart.
 ]]
 
 China = Player.GetPlayer("China")
@@ -37,9 +39,12 @@ local function When()
 end
 
 local function Look()
-	if Russia.HasNoRequiredUnits() then
+	local russiaBeaten, chinaBeaten = Russia.HasNoRequiredUnits(), China.HasNoRequiredUnits()
+	if russiaBeaten and chinaBeaten then
+		TestMap.Report("china-wins", false, "both sides were beaten at once " .. When())
+	elseif russiaBeaten then
 		TestMap.Report("china-wins", true, "China beat Russia " .. When())
-	elseif China.HasNoRequiredUnits() then
+	elseif chinaBeaten then
 		TestMap.Report("china-wins", false, "Russia beat China " .. When())
 	elseif DateTime.GameTime >= GameTimeout then
 		TestMap.Report("china-wins", false, "neither side was beaten within an hour, China from corner " .. ChinaCorner)
