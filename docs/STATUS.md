@@ -39,10 +39,10 @@ _Claude Code updates this file at the end of every session and every milestone._
   archive installed is the game's own byte for byte, and the game started afterwards loads `yr`. It passed on both
   devices on 25 and 26 December; the review approves on its third round. M13 is complete with it, and with it every
   milestone of `docs/PLAN.md`.
-- **Next:** M11l, China as a fourth side (part 1), is done ([report](reports/M11l.md)): every type the Soviet side
-  builds has a China twin that inherits it, China's own flag, crew, paradrop and AI, and the two sides kept apart even
-  with captured buildings. Next is M11m: China's own units and its edge over Russia. The simulators' run of the
-  import's test waits for a restart of the Mac.
+- **Next:** China, a full fourth side, is done: M11l ([report](reports/M11l.md)) gave every Soviet type a China twin,
+  with China's own flag, crew, paradrop and AI; M11m ([report](reports/M11m.md)) gives China five units of its own and
+  a side's bonus, and a China bot beats a Russian bot in five of five balance runs. Next is the DMG 1.6 with China.
+  The simulators' run of the import's test waits for a restart of the Mac.
 - **Played again after the true speeds:** on `main`, every mission of both campaigns of Yuri's Revenge is still won
   and lost on hard, now that units move at the original's speeds (task 112).
 - **Left for the Mac version:** nothing. What Wenbo notes when he plays becomes an issue (D-248); the known gaps
@@ -91,7 +91,7 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M11j | A playtester's third round: saves, speed slider, score table, prism support, anti-air missiles, the AI's base defence, bridge shadows | ✅ done ([report](reports/M11j.md)) |
 | M11k | The interface in Chinese: a language setting, fallback fonts, CJK line breaks, translations | ✅ done ([report](reports/M11k.md)) |
 | M11l | China, a fourth side (part 1): Soviet twins, flag, crew, paradrop, AI | ✅ done ([report](reports/M11l.md)) |
-| M11m | China's own units and its edge over Russia (part 2) | next |
+| M11m | China's own units and its edge over Russia (part 2) | ✅ done ([report](reports/M11m.md)) |
 | M12 | iOS feasibility spike | ✅ merged (#105): passes on the iPad and iPhone simulators and on Wenbo's iPhone, the menu, a map, units ordered by touch; a Go for M13 | [M12](reports/M12.md) |
 | M13 | iOS full port | ✅ complete with M13h: M13a (#107), M13b (#108), M13c1 (#109), M13c2 (#117), M13d (#119), M13e (#121), M13f1, the touch HUD (#124), and M13f2, placing by drag and main menu 2 (#126), merged; M13g1, the flat panels and sheets (#129), merged; M13g2, the lively menu, the Duo's group pad, the flat touch HUD and touch targets (#131), merged; M13h, the import's test on the iPhone and the iPad (#136) | [M13a](reports/M13a.md), [M13b](reports/M13b.md), [M13c1](reports/M13c1.md), [M13c2](reports/M13c2.md), [M13d](reports/M13d.md), [M13e](reports/M13e.md), [M13f1](reports/M13f1.md), [M13f2](reports/M13f2.md), [M13g1](reports/M13g1.md), [M13g2](reports/M13g2.md), [M13h](reports/M13h.md) |
 | M14 | Cutscenes (stretch) | ✅ merged (#122, #123), in two stacked parts: part 1, the Bink decoder in C# (D-230), `m14a-bink-decoder`; part 2, the films' playing, `m14b-film-playback`: every film of both games passes the films' check, and a mission's films played in a drawn run | [M14](reports/M14.md) |

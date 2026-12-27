@@ -220,3 +220,14 @@ def test_counts_need_one_key_alone() -> None:
     mapping = COMMITTED.replace('keys = ["AllyParaDropInf"]', 'keys = ["AllyParaDropInf", "AmerParaDropInf"]')
     with pytest.raises(r.RulesImportError, match="counts needs exactly one key"):
         r.load_mapping(mapping)
+
+
+def test_chinas_fortress_tank_mends_at_the_elite_units_rate(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The Fortress tank, no unit of the original, takes the elite mending's pace from the same key
+    (docs/design/china-side.md)."""
+    monkeypatch.setitem(ACTORS, "ttruck", _node(**{"ChangesHealth@ELITE": _node(Delay=_node("1"))}))
+    monkeypatch.setitem(ACTORS, "cnapoc", _node(**{"ChangesHealth@fortress": _node(Delay=_node("1"))}))
+    actors, _ = _import(RULES.replace("[General]\n", "[General]\nRepairRate=0.5\n"))
+    elite = actors["ttruck"]["ChangesHealth@ELITE"]["Delay"]
+    assert elite != "1"
+    assert actors["cnapoc"]["ChangesHealth@fortress"] == {"Delay": elite}

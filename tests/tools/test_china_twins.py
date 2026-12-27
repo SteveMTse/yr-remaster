@@ -100,10 +100,13 @@ def _prerequisites(actor: str) -> list[str]:
 
 
 def _china_twins() -> dict[str, str]:
-    """Each China twin's Soviet type, by the twin's name, from the China files."""
+    """Each China twin's Soviet type, by the twin's name, from the China files. The side's template is no
+    twin."""
     twins = {}
     for name in CHINA_FILES:
         for node in _parse(REPO_ROOT / "mods" / "yr" / "rules" / name):
+            if node.key.startswith("^"):
+                continue
             (inherits,) = [child for child in node.children if child.key == "Inherits"]
             assert inherits.value, node.key
             twins[node.key] = inherits.value
@@ -396,3 +399,45 @@ def test_only_the_soviet_and_china_barracks_are_of_the_soviet_kind() -> None:
     otherwise train it with no captured barracks (docs/design/yuri-infantry.md)."""
     granting = {actor for actor in ACTORS if "ProvidesPrerequisite@soviet-kind" in _trait_keys(actor)}
     assert granting == {"nahand", "cnhand"}
+
+
+def test_every_china_type_shares_the_sides_bonus() -> None:
+    """Every twin inherits the side's template, so the side's bonus reaches each China type
+    (docs/design/china-side.md)."""
+    lacking = sorted(
+        twin
+        for twin in TWINS
+        if (inherits := ACTORS[twin].get("Inherits@china")) is None or inherits.value != "^ChinaSide"
+    )
+    assert lacking == []
+    assert _field("^ChinaSide", "DamageMultiplier@china", "Modifier") is not None
+
+
+def _ancestors(actor: str) -> list[str]:
+    """The actor and every template it inherits, through each of its `Inherits` keys, nearest first."""
+    found: list[str] = []
+    waiting = [actor]
+    while waiting:
+        name = waiting.pop(0)
+        if name in found:
+            continue
+        found.append(name)
+        waiting.extend(
+            node.value
+            for key, node in ACTORS.get(name, {}).items()
+            if key.startswith("Inherits") and node.value
+        )
+    return found
+
+
+def test_the_fortress_tanks_mending_is_the_elite_one_and_only_once() -> None:
+    """The Fortress tank mends as an elite unit does, so every field but the pace, which the importer writes,
+    is the elite mending's; and it drops that mending, so that promotion adds no second one."""
+    assert "^GainsExperience" in _ancestors("cnapoc")
+    assert "-ChangesHealth@ELITE" in ACTORS["cnapoc"]
+    elite = {child.key: child.value for child in ACTORS["^GainsExperience"]["ChangesHealth@ELITE"].children}
+    fortress = {child.key: child.value for child in ACTORS["cnapoc"]["ChangesHealth@fortress"].children}
+    own = {"Delay", "RequiresCondition"}
+    assert {key: value for key, value in fortress.items() if key not in own} == {
+        key: value for key, value in elite.items() if key not in own
+    }

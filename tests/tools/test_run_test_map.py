@@ -1294,6 +1294,18 @@ def test_main_rejects_zero_runs(tmp_path: pathlib.Path, monkeypatch: pytest.Monk
     assert raised.value.code == 2
 
 
+@pytest.mark.parametrize("quorum", ["0", "3"])
+def test_main_rejects_a_quorum_outside_the_runs(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch, quorum: str
+) -> None:
+    monkeypatch.setattr(rt, "LAUNCHER", launcher_in(tmp_path))
+
+    with pytest.raises(SystemExit) as raised:
+        rt.main([MAP, "--runs", "2", "--min-passed", quorum])
+
+    assert raised.value.code == 2
+
+
 def test_main_without_a_launcher(
     tmp_path: pathlib.Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -1441,10 +1453,12 @@ def test_main_while_the_game_is_running(
 
 
 @pytest.mark.parametrize(
-    ("results", "expected_code", "expected_line"),
+    ("results", "quorum", "expected_code", "expected_line"),
     [
-        ((passing_result(), passing_result()), 0, "2/2 runs passed"),
-        ((passing_result(), failing_result()), 1, "1/2 runs passed"),
+        ((passing_result(), passing_result()), [], 0, "2/2 runs passed"),
+        ((passing_result(), failing_result()), [], 1, "1/2 runs passed"),
+        ((passing_result(), failing_result()), ["--min-passed", "1"], 0, "1/2 runs passed"),
+        ((failing_result(), failing_result()), ["--min-passed", "1"], 1, "0/2 runs passed"),
     ],
 )
 def test_main_counts_the_runs(
@@ -1453,6 +1467,7 @@ def test_main_counts_the_runs(
     capsys: pytest.CaptureFixture[str],
     *,
     results: tuple[rt.RunResult, ...],
+    quorum: list[str],
     expected_code: int,
     expected_line: str,
 ) -> None:
@@ -1476,7 +1491,7 @@ def test_main_counts_the_runs(
     monkeypatch.setattr(rt, "prepare_support_dir", fake_prepare)
     monkeypatch.setattr(rt, "run_once", fake_run_once)
 
-    code = rt.main([MAP, "--runs", "2"])
+    code = rt.main([MAP, "--runs", "2", *quorum])
 
     assert code == expected_code
     assert calls == ["prepare", "run 1", "prepare", "run 2"]

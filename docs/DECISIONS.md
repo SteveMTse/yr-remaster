@@ -5065,3 +5065,20 @@ M11m, as multipliers on the Soviet numbers, never as numbers of ours. Rejected: 
 own names as prerequisites, which would let a China player build Soviet units and the Soviet side China's;
 generating the twins, which would put a generator between the reader and the rules; a committed flag picture, which
 would be the only picture in git.
+
+## D-425 — China's own units and its side's bonus, as multipliers (2026-12-26, M11m)
+
+The friend asked for a China stronger than Russia. Five of China's twins become units of its own
+(`docs/design/china-side.md`): a heavy tank whose shots do 115 %, a super-heavy tank that mends itself as an elite
+unit does from the day it is built, a conscript at 80 % of the price, a rocket launcher that reaches 120 % as far,
+and a wall that takes half the damage; and every China type takes 90 % of the damage, from a template `^ChinaSide`
+that each twin inherits. Each is an engine multiplier on the Soviet number, or for the mending a mechanic of the
+original's whose pace the importer reads from the elite mending's own key (the tank drops the elite mending itself,
+which would otherwise add a second one on promotion), so no number of the game's is typed and the import's values
+still reach China. The names and descriptions are ours, in English and Chinese. Rejected: a bonus on the China
+player (a condition granted by faction), which would follow captures both ways and put China's armour on a China
+player's captured Allied units; a pace of ours for the Fortress tank's mending; and new weapons, which would need
+art the remaster doesn't draw. A test map compares each type with its Soviet one, and a balance test has a China
+bot play a Russian bot to the end five times, each from a corner its seed draws; China must win at least four (the
+runner's new `--min-passed`), since a control with China's differences taken away won three of five; five runs
+measure only roughly, so a doubtful verdict means playing it again.

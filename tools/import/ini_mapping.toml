@@ -1806,6 +1806,14 @@ trait = "ChangesHealth@ELITE"
 field = "Delay"
 conversion = "minutes"
 
+# China's Fortress tank mends itself as an elite unit does, from the day it is built (docs/design/china-side.md).
+[[general]]
+ini = "RepairRate"
+trait = "ChangesHealth@fortress"
+field = "Delay"
+conversion = "minutes"
+actor = "cnapoc"
+
 # M11j: prism towers' support (D-419): what each supporter adds to the shot, how many one shot takes on, and how long
 # a supporter can neither fire nor support again.
 [[general]]

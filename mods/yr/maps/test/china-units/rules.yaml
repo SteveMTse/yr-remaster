@@ -1,0 +1,9 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, china-units.lua
+	MissionData:
+		Briefing: Regression test for China's own units and the side's bonus. Runs by itself and writes its results to lua.log.
+	# A drawn run's picture of China's own units, which the first case shows for the first seconds.
+	InterfaceSteps:
+		StartTick: 25
+		Steps: wait 15000, picture china-units

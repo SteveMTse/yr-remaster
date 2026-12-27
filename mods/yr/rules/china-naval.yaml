@@ -1,9 +1,11 @@
 # The China side's ships (docs/design/china-side.md): each a twin of the Soviet ship whose name follows `cn`, taking
 # its numbers, name, art and sounds from the game's files through it, and asking for China's buildings where its
 # Soviet kind asks for Soviet ones.
+# Each also inherits the side's bonus, `^ChinaSide` in china-structures.yaml.
 
 cnsub:
 	Inherits: sub
+	Inherits@china: ^ChinaSide
 	RenderSprites:
 		Image: sub
 	RenderVoxels:
@@ -13,6 +15,7 @@ cnsub:
 
 cnhyd:
 	Inherits: hyd
+	Inherits@china: ^ChinaSide
 	RenderSprites:
 		Image: hyd
 	RenderVoxels:
@@ -22,6 +25,7 @@ cnhyd:
 
 cndred:
 	Inherits: dred
+	Inherits@china: ^ChinaSide
 	RenderSprites:
 		Image: dred
 	RenderVoxels:
@@ -31,6 +35,7 @@ cndred:
 
 cnsapc:
 	Inherits: sapc
+	Inherits@china: ^ChinaSide
 	RenderSprites:
 		Image: sapc
 	RenderVoxels:
@@ -40,6 +45,7 @@ cnsapc:
 
 cnsqd:
 	Inherits: sqd
+	Inherits@china: ^ChinaSide
 	RenderSprites:
 		Image: sqd
 	RenderVoxels:

@@ -14,7 +14,8 @@ first map with a script loads::
 ``Fatal Lua Error: ``, and a crash writes an ``exception-<time>.log`` next to ``lua.log`` without
 ever printing ``done``. Every run's ``lua.log``, any exception log written by it and the launcher's
 own output are copied to ``build/logs/`` so that a report can point at them, and ``--runs N`` plays
-the map N times in a row to check that a test is not flaky.
+the map N times in a row to check that a test is not flaky. Every run must pass, unless ``--min-passed K``
+sets a quorum: a balance test between two bots wins most runs, not each, as the seed draws each run's luck.
 
 Each run plays in a fresh support folder of its own, ``build/testmaps/support/``, which links to the
 content installed in the player's OpenRA folder and starts from a copy of the player's settings, so
@@ -698,6 +699,13 @@ def main(argv: list[str] | None = None) -> int:
         help="play the map N times in a row (default: %(default)s)",
     )
     parser.add_argument(
+        "--min-passed",
+        type=int,
+        metavar="K",
+        help="pass when at least K of the runs pass, for a balance test whose runs each draw their luck "
+        "(default: every run)",
+    )
+    parser.add_argument(
         "--timeout",
         type=float,
         default=DEFAULT_TIMEOUT,
@@ -739,6 +747,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.runs < MIN_RUNS:
         parser.error(f"--runs must be at least {MIN_RUNS}, got {args.runs}")
+    min_passed = args.runs if args.min_passed is None else args.min_passed
+    if not 1 <= min_passed <= args.runs:
+        parser.error(f"--min-passed must be from 1 to --runs ({args.runs}), got {min_passed}")
 
     if args.app is not None and args.headless:
         parser.error("--app plays in a window: a packaged app has no headless platform")
@@ -754,7 +765,13 @@ def main(argv: list[str] | None = None) -> int:
         # Absolute, as the app starts from the root folder rather than from here.
         app = AppRun(args.app.resolve(), APP_HOME, content)
         return run_in_app(
-            args.map, app, runs=args.runs, keep=args.keep, timeout=args.timeout, dry_run=args.dry_run
+            args.map,
+            app,
+            runs=args.runs,
+            min_passed=min_passed,
+            keep=args.keep,
+            timeout=args.timeout,
+            dry_run=args.dry_run,
         )
 
     if args.dry_run:
@@ -787,7 +804,7 @@ def main(argv: list[str] | None = None) -> int:
             touch_window=args.touch_window,
         )
 
-    return play(args.runs, one)
+    return play(args.runs, min_passed, one)
 
 
 def refused(*, headless_run: bool, app: AppRun | None = None) -> bool:
@@ -803,19 +820,28 @@ def refused(*, headless_run: bool, app: AppRun | None = None) -> bool:
     return False
 
 
-def play(runs: int, one: Callable[[int, str], RunResult]) -> int:
-    """Play `runs` runs, each by one(run, stamp), and print how many passed; returns main's exit code."""
+def play(runs: int, min_passed: int, one: Callable[[int, str], RunResult]) -> int:
+    """Play `runs` runs, each by one(run, stamp), and print how many passed; returns main's exit code, a pass
+    when at least `min_passed` runs passed."""
     stamp = time.strftime("%Y%m%dT%H%M%S")
     # Each run prepares its folder afresh, so that no run starts from what an earlier one wrote.
     passed = sum(1 for run in range(1, runs + 1) if one(run, stamp).passed)
     print(f"{passed}/{runs} runs passed")
-    return EXIT_PASSED if passed == runs else EXIT_FAILED
+    return EXIT_PASSED if passed >= min_passed else EXIT_FAILED
 
 
 def run_in_app(
-    map_name: str, app: AppRun, *, runs: int, keep: pathlib.Path, timeout: float, dry_run: bool
+    map_name: str,
+    app: AppRun,
+    *,
+    runs: int,
+    min_passed: int,
+    keep: pathlib.Path,
+    timeout: float,
+    dry_run: bool,
 ) -> int:
-    """Play the test map map_name `runs` times in the packaged app of `app`; returns main's exit code."""
+    """Play the test map map_name `runs` times in the packaged app of `app`, passing when at least
+    `min_passed` runs pass; returns main's exit code."""
     map_folder = TEST_MAPS / map_name
     if dry_run:
         print(" ".join([str(app.bundle / APP_LAUNCHER), *app_args(map_name)]))
@@ -840,7 +866,7 @@ def run_in_app(
         support = prepare_app_home(app.home, USER_SUPPORT, map_folder, user_maps, app.content)
         return run_once(map_name, run, support=support, keep=keep, timeout=timeout, stamp=stamp, app=app)
 
-    return play(runs, one)
+    return play(runs, min_passed, one)
 
 
 def _signal_groups(groups: Sequence[int], sig: signal.Signals) -> None:
