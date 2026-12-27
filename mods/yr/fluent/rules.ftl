@@ -13,14 +13,14 @@ faction-china =
     .description =
     China
     A fourth side, armed as the Soviets are, with units of its own
-    and armour that takes a tenth less damage.
+    and armor that takes a tenth less damage.
 
 actor-cnhtnk =
     .name = Qilin Tank
     .description =
     Main battle tank whose shots hit harder
     than the heavy tank's.
-      Strong vs Vehicles, Structures
+      Strong vs Vehicles
       Weak vs Infantry, Aircraft
 
 actor-cnapoc =
@@ -28,8 +28,8 @@ actor-cnapoc =
     .description =
     Super-heavy tank that slowly repairs itself
     from the day it is built.
-      Strong vs Vehicles, Infantry, Aircraft
-      Weak vs Structures
+      Strong vs Vehicles, Aircraft
+      Weak vs Infantry
 
 actor-cne2 =
     .name = Militia

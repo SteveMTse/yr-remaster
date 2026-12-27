@@ -11,15 +11,15 @@ actor-cnhtnk =
     .name = 麒麟坦克
     .description =
     主战坦克，炮弹威力胜过重型坦克。
-      克制：车辆、建筑
+      克制：车辆
       弱点：步兵、飞行器
 
 actor-cnapoc =
     .name = 堡垒坦克
     .description =
     超重型坦克，出厂起便能缓慢自我修复。
-      克制：车辆、步兵、飞行器
-      弱点：建筑
+      克制：车辆、飞行器
+      弱点：步兵
 
 actor-cne2 =
     .name = 民兵
