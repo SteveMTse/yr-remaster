@@ -1,6 +1,7 @@
 # The China side's vehicles and aircraft (docs/design/china-side.md): each a twin of the Soviet type whose name
 # follows `cn`, taking its numbers, name, art and sounds from the game's files through it, and asking for China's
 # buildings where its Soviet kind asks for Soviet ones.
+# Each also inherits the side's bonus, `^ChinaSide` in china-structures.yaml.
 
 cnharv:
 	Inherits: harv
@@ -41,7 +42,8 @@ cnhtnk:
 		Modifier: 115
 
 # The Fortress tank: China's own super-heavy tank, which mends itself as an elite unit does from the day it is built.
-# The importer gives the mending the original's repair rate; Step is the elite mending's (yr's defaults.yaml).
+# The importer gives the mending the original's repair rate; the other fields are the elite mending's (a test ties
+# them), which the tank drops so that promotion doesn't add a second mending.
 cnapoc:
 	Inherits: apoc
 	Inherits@china: ^ChinaSide
@@ -54,6 +56,7 @@ cnapoc:
 		Description: actor-cnapoc.description
 	Tooltip:
 		Name: actor-cnapoc.name
+	-ChangesHealth@ELITE:
 	ChangesHealth@fortress:
 		Step: 1
 		Delay: 100

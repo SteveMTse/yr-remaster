@@ -411,3 +411,31 @@ def test_every_china_type_shares_the_sides_bonus() -> None:
     )
     assert lacking == []
     assert _field("^ChinaSide", "DamageMultiplier@china", "Modifier") is not None
+
+
+def _ancestors(actor: str) -> list[str]:
+    """The actor and every template it inherits, through each of its `Inherits` keys, nearest first."""
+    found: list[str] = []
+    waiting = [actor]
+    while waiting:
+        name = waiting.pop(0)
+        if name in found:
+            continue
+        found.append(name)
+        waiting.extend(
+            node.value
+            for key, node in ACTORS.get(name, {}).items()
+            if key.startswith("Inherits") and node.value
+        )
+    return found
+
+
+def test_the_fortress_tanks_mending_is_the_elite_one_and_only_once() -> None:
+    """The Fortress tank mends as an elite unit does, so every field but the pace, which the importer writes,
+    is the elite mending's; and it drops that mending, so that promotion adds no second one."""
+    assert "^GainsExperience" in _ancestors("cnapoc")
+    assert "-ChangesHealth@ELITE" in ACTORS["cnapoc"]
+    elite = {child.key: child.value for child in ACTORS["^GainsExperience"]["ChangesHealth@ELITE"].children}
+    fortress = {child.key: child.value for child in ACTORS["cnapoc"]["ChangesHealth@fortress"].children}
+    shared = ("Step", "StartIfBelow", "DamageCooldown")
+    assert {key: fortress.get(key) for key in shared} == {key: elite.get(key) for key in shared}

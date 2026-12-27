@@ -11,11 +11,13 @@
      side-bonus   China's power plant takes 90 % of what a Soviet one takes from the same tank;
      great-wall   China's wall takes 45 % of what a Soviet wall takes, half and the side's bonus, from a
                   rocket's blast on a tank beside it: no weapon here may aim at a wall itself;
-     fortress     a Fortress tank mends more in a minute than the Soviet super-heavy tank, both at half health;
-     thunder      a Thunder launcher reaches 120 % as far as the Soviet rocket launcher;
-     picture      China's own units stand in a row for a drawn run's picture.
-   A hit's damage rounds down at each multiplier, so a comparison allows a slack of one point in a hundred and two
-   points of health; a wall loses little to one blast, so its share shows that rounding most.
+     fortress     a new Fortress tank mends in a minute what an elite Soviet super-heavy tank mends, more than a new
+                  one, all at half health;
+     fortress-elite  an elite Fortress tank mends no faster than a new one: promotion adds no second mending;
+     thunder      a Thunder launcher reaches 120 % as far as the Soviet rocket launcher.
+   First of all, picture: China's own units stand in a row for a drawn run's picture, and then go.
+   A hit's damage and a price round down, so a comparison allows a slack of one point in a hundred and two points of
+   health; a wall loses little to one blast, so its share shows that rounding most.
 ]]
 
 Tester = Player.GetPlayer("Tester")
@@ -32,6 +34,9 @@ StartingCash = 10000
 CellA = CPos.New(50, 50)
 CellB = CPos.New(64, 50)
 ShooterOffset = CVec.New(0, -4)
+-- Where a case's elite unit stands, beside its new one; and more levels than any unit has.
+RankOffset = CVec.New(4, 0)
+MaxLevels = 10
 WallCellA = CPos.New(70, 40)
 WallCellB = CPos.New(90, 40)
 BarracksCell = CPos.New(56, 30)
@@ -199,24 +204,41 @@ RunMilitia = function(onDone)
 	end)
 end
 
+-- Four super-heavy tanks at half health, a Soviet and a China one of each rank, and what each mends in a minute.
 RunFortress = function(onDone)
-	local case = "fortress"
-	local soviet = Actor.Create("apoc", true, { Owner = Tester, Location = CellA })
-	local china = Actor.Create("cnapoc", true, { Owner = Tester, Location = CellB })
+	local tanks = {
+		soviet = Actor.Create("apoc", true, { Owner = Tester, Location = CellA }),
+		sovietElite = Actor.Create("apoc", true, { Owner = Tester, Location = CellA + RankOffset }),
+		china = Actor.Create("cnapoc", true, { Owner = Tester, Location = CellB }),
+		chinaElite = Actor.Create("cnapoc", true, { Owner = Tester, Location = CellB + RankOffset }),
+	}
+	tanks.sovietElite.GiveLevels(MaxLevels, true)
+	tanks.chinaElite.GiveLevels(MaxLevels, true)
 
 	Trigger.AfterDelay(SettleDelay, function()
-		soviet.Health = math.floor(soviet.MaxHealth / 2)
-		china.Health = math.floor(china.MaxHealth / 2)
-		local sovietStart, chinaStart = soviet.Health, china.Health
+		local start = { }
+		for name, tank in pairs(tanks) do
+			tank.Health = math.floor(tank.MaxHealth / 2)
+			start[name] = tank.Health
+		end
 
 		Trigger.AfterDelay(MendTime, function()
-			local sovietGain, chinaGain = soviet.Health - sovietStart, china.Health - chinaStart
-			local passed = chinaGain > sovietGain
-			local detail = passed and "the Fortress tank mended more in a minute than the Soviet super-heavy tank"
-				or "the Fortress tank mended no more in a minute than the Soviet super-heavy tank"
-			TestMap.Report(case, passed, detail)
-			DestroyAll({ soviet, china })
-			if passed then
+			local gain = { }
+			for name, tank in pairs(tanks) do
+				gain[name] = tank.Health - start[name]
+			end
+
+			local asElite = gain.china > gain.soviet and IsPercentOf(gain.china, gain.sovietElite, 100)
+			TestMap.Report("fortress", asElite, "a new Fortress tank mended "
+				.. PercentText(gain.china, gain.sovietElite)
+				.. " of what an elite Soviet super-heavy tank mended in a minute, expected 100 %, and "
+				.. (gain.china > gain.soviet and "more" or "no more") .. " than a new one")
+			local once = IsPercentOf(gain.chinaElite, gain.china, 100)
+			TestMap.Report("fortress-elite", once, "an elite Fortress tank mended "
+				.. PercentText(gain.chinaElite, gain.china)
+				.. " of what a new one mended in a minute, expected 100 %: its mending is the elite one")
+			DestroyAll({ tanks.soviet, tanks.sovietElite, tanks.china, tanks.chinaElite })
+			if asElite and once then
 				Trigger.AfterDelay(SettleDelay, onDone)
 			end
 		end)
@@ -228,7 +250,7 @@ RunThunder = function(onDone)
 	local soviet = Actor.Create("v3", true, { Owner = Tester, Location = CellA })
 	local china = Actor.Create("cnv3", true, { Owner = Tester, Location = CellB })
 
-	local passed = IsPercentOf(china.MaxRange, soviet.MaxRange, 120)
+	local passed = soviet.MaxRange > 0 and IsPercentOf(china.MaxRange, soviet.MaxRange, 120)
 	TestMap.Report(case, passed, "the Thunder launcher reaches " .. PercentText(china.MaxRange, soviet.MaxRange)
 		.. " as far as the Soviet rocket launcher, expected 120 %")
 	DestroyAll({ soviet, china })
@@ -237,35 +259,41 @@ RunThunder = function(onDone)
 	end
 end
 
-RunPicture = function()
+-- First, while nothing else stands on the map: China's own units in a row for a drawn run's picture, taken before
+-- PictureDone. They go before the other cases, whose targets the launcher would otherwise shoot at.
+RunPicture = function(onDone)
 	TestMap.Look(PictureCells.cnapoc)
+	local shown = { }
 	for type, cell in pairs(PictureCells) do
-		Actor.Create(type, true, { Owner = Tester, Location = cell, Facing = Angle.South })
+		shown[#shown + 1] = Actor.Create(type, true, { Owner = Tester, Location = cell, Facing = Angle.South })
 	end
 	for _, cell in ipairs(WallCells) do
-		Actor.Create("cnwall", true, { Owner = Tester, Location = cell })
+		shown[#shown + 1] = Actor.Create("cnwall", true, { Owner = Tester, Location = cell })
 	end
 
 	TestMap.WaitFor("picture", function() return DateTime.GameTime > PictureDone end, PictureTimeout, function()
 		TestMap.Report("picture", true, "the game went on past the picture's time")
+		DestroyAll(shown)
+		TestMap.Look(CellA)
+		Trigger.AfterDelay(SettleDelay, onDone)
 	end, "the game didn't go on past the picture's time")
 end
 
 WorldLoaded = function()
-	TestMap.Start("china-units", { "militia", "qilin", "side-bonus", "great-wall", "fortress", "thunder", "picture" })
+	TestMap.Start("china-units",
+		{ "picture", "militia", "qilin", "side-bonus", "great-wall", "fortress", "fortress-elite", "thunder" })
 	Tester.Cash = StartingCash
-	TestMap.Look(CellA)
 
 	-- Build doesn't work in the first tick.
 	Trigger.AfterDelay(1, function()
 		TestMap.RunInTurn({
+			RunPicture,
 			RunMilitia,
 			HitCase("qilin", { "htnk", "cnhtnk" }, { "napowr", "napowr" }, 115, "the Qilin tank's hit did"),
 			HitCase("side-bonus", { "htnk", "htnk" }, { "napowr", "cnpowr" }, 90, "China's power plant took"),
 			RunGreatWall,
 			RunFortress,
-			RunThunder,
-			RunPicture
+			RunThunder
 		})
 	end)
 end

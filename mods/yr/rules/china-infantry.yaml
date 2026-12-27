@@ -1,6 +1,7 @@
 # The China side's infantry (docs/design/china-side.md): each a twin of the Soviet infantry type whose name follows
 # `cn`, taking its numbers, name, art and sounds from the game's files through it, and asking for China's buildings
 # where its Soviet kind asks for Soviet ones.
+# Each also inherits the side's bonus, `^ChinaSide` in china-structures.yaml.
 
 # The militia: China's own soldier, the conscript at four fifths of its cost.
 cne2:
