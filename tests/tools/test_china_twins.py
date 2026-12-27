@@ -253,6 +253,9 @@ def _rule_lists() -> list[tuple[str, str, str, list[str]]]:
 
 RULE_LISTS = _rule_lists()
 
+# Traits that react to a type any player may make, whatever side the actor is.
+REACTION_TRAITS = {"GrantConditionOnProduction"}
+
 
 def test_the_scans_reach_the_lists_that_twins_must_join() -> None:
     """The scans below see the repair lists and the IFV's passengers, so they are not vacuous."""
@@ -264,10 +267,13 @@ def test_the_scans_reach_the_lists_that_twins_must_join() -> None:
 def test_a_list_that_names_a_soviet_type_names_its_twin() -> None:
     """Whatever repairs, carries, arms or spawns a Soviet type does the same for its China twin, unless the
     list belongs to a Soviet-side trait beside which China has its own (its starting units). A field that
-    names one type alone is a twin's own business (the test above)."""
+    names one type alone is that type's own business (a Soviet refinery's free harvester; a twin's, the test
+    above), except a reaction to what any player's factory makes: another side's roof opens for China's
+    airship."""
     missing = []
     for actor, trait, path, names in RULE_LISTS:
-        if len(set(names)) < 2 or _has_china_sibling(actor, trait):
+        reaction = trait.split("@")[0] in REACTION_TRAITS
+        if (len(set(names)) < 2 and not reaction) or _has_china_sibling(actor, trait):
             continue
         if absent := {TWIN_OF[name] for name in names if name in TWIN_OF} - set(names):
             missing.append(f"{actor} {path}: {', '.join(sorted(absent))}")
