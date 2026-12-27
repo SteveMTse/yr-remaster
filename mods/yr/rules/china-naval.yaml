@@ -4,6 +4,7 @@
 
 cnsub:
 	Inherits: sub
+	Inherits@china: ^ChinaSide
 	RenderSprites:
 		Image: sub
 	RenderVoxels:
@@ -13,6 +14,7 @@ cnsub:
 
 cnhyd:
 	Inherits: hyd
+	Inherits@china: ^ChinaSide
 	RenderSprites:
 		Image: hyd
 	RenderVoxels:
@@ -22,6 +24,7 @@ cnhyd:
 
 cndred:
 	Inherits: dred
+	Inherits@china: ^ChinaSide
 	RenderSprites:
 		Image: dred
 	RenderVoxels:
@@ -31,6 +34,7 @@ cndred:
 
 cnsapc:
 	Inherits: sapc
+	Inherits@china: ^ChinaSide
 	RenderSprites:
 		Image: sapc
 	RenderVoxels:
@@ -40,6 +44,7 @@ cnsapc:
 
 cnsqd:
 	Inherits: sqd
+	Inherits@china: ^ChinaSide
 	RenderSprites:
 		Image: sqd
 	RenderVoxels:

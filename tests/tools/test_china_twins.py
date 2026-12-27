@@ -100,10 +100,13 @@ def _prerequisites(actor: str) -> list[str]:
 
 
 def _china_twins() -> dict[str, str]:
-    """Each China twin's Soviet type, by the twin's name, from the China files."""
+    """Each China twin's Soviet type, by the twin's name, from the China files. The side's template is no
+    twin."""
     twins = {}
     for name in CHINA_FILES:
         for node in _parse(REPO_ROOT / "mods" / "yr" / "rules" / name):
+            if node.key.startswith("^"):
+                continue
             (inherits,) = [child for child in node.children if child.key == "Inherits"]
             assert inherits.value, node.key
             twins[node.key] = inherits.value
@@ -396,3 +399,15 @@ def test_only_the_soviet_and_china_barracks_are_of_the_soviet_kind() -> None:
     otherwise train it with no captured barracks (docs/design/yuri-infantry.md)."""
     granting = {actor for actor in ACTORS if "ProvidesPrerequisite@soviet-kind" in _trait_keys(actor)}
     assert granting == {"nahand", "cnhand"}
+
+
+def test_every_china_type_shares_the_sides_bonus() -> None:
+    """Every twin inherits the side's template, so the side's bonus reaches each China type
+    (docs/design/china-side.md)."""
+    lacking = sorted(
+        twin
+        for twin in TWINS
+        if (inherits := ACTORS[twin].get("Inherits@china")) is None or inherits.value != "^ChinaSide"
+    )
+    assert lacking == []
+    assert _field("^ChinaSide", "DamageMultiplier@china", "Modifier") is not None

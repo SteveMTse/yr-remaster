@@ -4,6 +4,7 @@
 
 cnharv:
 	Inherits: harv
+	Inherits@china: ^ChinaSide
 	RenderSprites:
 		Image: harv
 	RenderVoxels:
@@ -13,6 +14,7 @@ cnharv:
 
 cnsmcv:
 	Inherits: smcv
+	Inherits@china: ^ChinaSide
 	RenderSprites:
 		Image: smcv
 	RenderVoxels:
@@ -22,35 +24,61 @@ cnsmcv:
 	Transforms:
 		IntoActor: cncnst
 
+# The Qilin tank: China's own main tank, the Soviet heavy tank whose shots hit harder.
 cnhtnk:
 	Inherits: htnk
+	Inherits@china: ^ChinaSide
 	RenderSprites:
 		Image: htnk
 	RenderVoxels:
 		Image: htnk
 	Buildable:
 		Prerequisites: ~cnweap
+		Description: actor-cnhtnk.description
+	Tooltip:
+		Name: actor-cnhtnk.name
+	FirepowerMultiplier@qilin:
+		Modifier: 115
 
+# The Fortress tank: China's own super-heavy tank, which mends itself as an elite unit does from the day it is built.
+# The importer gives the mending the original's repair rate; Step is the elite mending's (yr's defaults.yaml).
 cnapoc:
 	Inherits: apoc
+	Inherits@china: ^ChinaSide
 	RenderSprites:
 		Image: apoc
 	RenderVoxels:
 		Image: apoc
 	Buildable:
 		Prerequisites: ~cnweap, cntech
+		Description: actor-cnapoc.description
+	Tooltip:
+		Name: actor-cnapoc.name
+	ChangesHealth@fortress:
+		Step: 1
+		Delay: 100
+		StartIfBelow: 100
+		DamageCooldown: 0
 
+# The Thunder launcher: China's own rocket launcher, the Soviet one with a longer reach.
 cnv3:
 	Inherits: v3
+	Inherits@china: ^ChinaSide
 	RenderSprites:
 		Image: v3
 	RenderVoxels:
 		Image: v3
 	Buildable:
 		Prerequisites: ~cnweap, cnradr
+		Description: actor-cnv3.description
+	Tooltip:
+		Name: actor-cnv3.name
+	RangeMultiplier@thunder:
+		Modifier: 120
 
 cnhtk:
 	Inherits: htk
+	Inherits@china: ^ChinaSide
 	RenderSprites:
 		Image: htk
 	RenderVoxels:
@@ -60,6 +88,7 @@ cnhtk:
 
 cndron:
 	Inherits: dron
+	Inherits@china: ^ChinaSide
 	RenderSprites:
 		Image: dron
 	RenderVoxels:
@@ -69,6 +98,7 @@ cndron:
 
 cnzep:
 	Inherits: zep
+	Inherits@china: ^ChinaSide
 	RenderSprites:
 		Image: zep
 	RenderVoxels:
@@ -78,6 +108,7 @@ cnzep:
 
 cnschp:
 	Inherits: schp
+	Inherits@china: ^ChinaSide
 	RenderSprites:
 		Image: schp
 	RenderVoxels:

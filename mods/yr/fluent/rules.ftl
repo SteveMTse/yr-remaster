@@ -1,5 +1,6 @@
 ## Rules: descriptions of the Yuri country and of the actors upstream lacks, whose names come from the imported string
-## table; and the China country's name and description, which no file of the game has (docs/design/china-side.md)
+## table; and the China country's name and description, and its own units', which no file of the game has
+## (docs/design/china-side.md)
 
 faction-yuri =
     .description =
@@ -11,7 +12,44 @@ faction-china =
     .name = China
     .description =
     China
-    A fourth side, armed as the Soviets are.
+    A fourth side, armed as the Soviets are, with units of its own
+    and armour that takes a tenth less damage.
+
+actor-cnhtnk =
+    .name = Qilin Tank
+    .description =
+    Main battle tank whose shots hit harder
+    than the heavy tank's.
+      Strong vs Vehicles, Structures
+      Weak vs Infantry, Aircraft
+
+actor-cnapoc =
+    .name = Fortress Tank
+    .description =
+    Super-heavy tank that slowly repairs itself
+    from the day it is built.
+      Strong vs Vehicles, Infantry, Aircraft
+      Weak vs Structures
+
+actor-cne2 =
+    .name = Militia
+    .description =
+    Cheap rifle infantry, raised in numbers.
+      Strong vs Infantry
+      Weak vs Vehicles, Aircraft
+
+actor-cnv3 =
+    .name = Thunder Launcher
+    .description =
+    Truck that launches a long-range rocket from
+    farther away; anti-aircraft fire can shoot it down.
+      Strong vs Structures, Infantry
+      Weak vs Aircraft
+
+actor-cnwall =
+    .name = Great Wall
+    .description =
+    Wall that takes half the damage of others.
 
 bot-easy =
     .name = Easy AI

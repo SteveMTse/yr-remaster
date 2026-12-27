@@ -49,20 +49,28 @@ China's out of the Soviet side's.
 
 ## China's own (M11m)
 
-Four units replace their Soviet types in China's sidebar, with names of ours in both languages, and one bonus covers
-the side. Each is a multiplier on the Soviet number:
+Five of China's twins are units of its own, with names of ours in both languages, and one bonus covers the side.
+Each is a multiplier on the Soviet number it twins, or a mechanic of the original's, never a number typed here:
 
-| China's | Twin of | What differs |
-| --- | --- | --- |
-| Qilin tank (麒麟坦克) | the Soviet heavy tank | firepower +15 % |
-| Fortress tank (堡垒坦克) | the Soviet super-heavy tank | repairs itself slowly out of combat |
-| Militia (民兵) | the conscript | costs 80 % |
-| Thunder launcher (雷霆火箭车) | the Soviet rocket launcher | range +20 % |
-| Great Wall (长城) | the Soviet wall | takes half the damage |
-| The side's bonus (铜墙铁壁) | every China unit and building | takes 90 % of the damage |
+| China's | Twin of | What differs | How |
+| --- | --- | --- | --- |
+| Qilin tank (麒麟坦克) | the Soviet heavy tank | its shots do 115 % | `FirepowerMultiplier@qilin` |
+| Fortress tank (堡垒坦克) | the Soviet super-heavy tank | mends itself as an elite unit does, from the day it is built | `ChangesHealth@fortress`, whose pace the importer reads from the elite mending's key |
+| Militia (民兵) | the conscript | costs 80 % | `ProductionCostMultiplier@militia` |
+| Thunder launcher (雷霆火箭车) | the Soviet rocket launcher | reaches 120 % as far | `RangeMultiplier@thunder` |
+| Great Wall (长城) | the Soviet wall | takes half the damage | `DamageMultiplier@greatwall` |
+| The side's bonus (铜墙铁壁) | every China building and unit | takes 90 % of the damage | `DamageMultiplier@china` in the template `^ChinaSide`, which every twin inherits beside its Soviet type |
 
-M11m's balance test plays the AI as China against the AI as Russia, headless, on a few seeds of one map; China must
-win most of them. The numbers above are where it starts; the test decides whether they stand.
+The bonus goes with China's types, not with a China player: a captured China building keeps it and a China player's
+captured Allied units don't get it, as a unit's armour goes with the unit. A sale's refund and a crew still count the
+militia's full price, as the industrial plant's discount leaves them.
+
+The test map `china-units` sets each of China's types against its Soviet type, in the same place and tick, and
+compares what the multiplier changes: the cash a militia costs, the first hit of each tank, what each power plant and
+wall takes, what each super-heavy tank mends in a minute, and how far each launcher reaches (a Lua property of ours,
+`MaxRange`, since the engine's scripting has none). The balance test `china-vs-russia` has a China bot and a Russian
+bot play to the end on the map `china-bot` uses, five times, each from a corner drawn from the run's seed; China must
+win most. The numbers above are where it starts; the test decides whether they stand.
 
 ## The AI
 
