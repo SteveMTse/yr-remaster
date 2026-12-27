@@ -5051,17 +5051,17 @@ rebuild every open widget's text.
 
 ## D-424 — China, a fourth side of Soviet twins (2026-12-26, M11l)
 
-A play-testing friend asked for China, stronger than Russia, and
-Wenbo chose a full side of its own over a Soviet country with a bonus. No file of the game has a China side, and no
-art is drawn for the remaster, so every China type is a twin of a Soviet type (`docs/design/china-side.md`): it
-inherits the Soviet type, names its art, and asks for China's buildings where the Soviet type asks for Soviet ones,
-so its numbers, sounds and art come from his files through the Soviet type and the importer's values follow it. The
-twins are named `cn` and the Soviet name (a building's without its `na`) and written by hand, each beside its Soviet file, and a pytest
-checks that every type the whole Soviet side builds has one, with the Soviet prerequisites mapped exactly. The
-sidebar is the Soviet side's (a `FactionSuffix` metric), the announcer and engineers speak as the Soviet side's, and
-the lobby flag is drawn from the national flag's published geometry at import time, since it is in no file of his.
-China's name and description are ours, in English and Chinese. What makes China stronger (its own units and a side
-bonus) comes in M11m, as multipliers on the Soviet numbers, never as numbers of ours. Rejected: inheriting the Soviet
-buildings' own names as prerequisites, which would let a China player build Soviet units and the Soviet side China's;
+A play-testing friend asked for China, stronger than Russia, and Wenbo chose a full side of its own over a Soviet
+country with a bonus. No file of the game has a China side, and no art is drawn for the remaster, so every China
+type is a twin of a Soviet type (`docs/design/china-side.md`): it inherits the Soviet type, names its art, and asks
+for China's buildings where the Soviet type asks for Soviet ones, so its numbers, sounds and art come from his
+files through the Soviet type and the importer's values follow it. The twins are named `cn` and the Soviet name (a
+building's without its `na`) and written by hand, each beside its Soviet file, and a pytest checks that every type
+the whole Soviet side builds has one, with the Soviet prerequisites mapped exactly. The sidebar is the Soviet
+side's (a `FactionSuffix` metric), the announcer and engineers speak as the Soviet side's, and the lobby flag is
+drawn from the national flag's published geometry at import time, since it is in no file of his. China's name and
+description are ours, in English and Chinese. What makes China stronger (its own units and a side bonus) comes in
+M11m, as multipliers on the Soviet numbers, never as numbers of ours. Rejected: inheriting the Soviet buildings'
+own names as prerequisites, which would let a China player build Soviet units and the Soviet side China's;
 generating the twins, which would put a generator between the reader and the rules; a committed flag picture, which
 would be the only picture in git.

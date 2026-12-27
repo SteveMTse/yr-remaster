@@ -31,12 +31,12 @@ Soviet number (multiplier traits), never by a number typed here.
 ## Buildings and units: twins
 
 Each Soviet building and unit that the Soviet side builds gets a China twin: an actor that `Inherits` it, shows its
-art (`RenderSprites: Image:` the Soviet type's), keeps its name, and asks for China's buildings where the Soviet type
-asks for Soviet ones. The twins are named `cn` and the Soviet type's name, a building's without its `na`
-(`nacnst` → `cncnst`, `tesla` → `cntesla`, `htnk` → `cnhtnk`), so a reader finds the pair at once. Each China building grants its own
-name and every generic name its Soviet type grants (`barracks`, `refinery`, `power`, `radar`, `repairpad`), so that
-neutral and tech types work for China as for any side; it never grants a Soviet building's own name, so the Soviet
-units stay out of China's sidebar and China's out of the Soviet side's.
+art (`RenderSprites: Image:` the Soviet type's), keeps its name, and asks for China's buildings where the Soviet
+type asks for Soviet ones. The twins are named `cn` and the Soviet type's name, a building's without its `na`
+(`nacnst` → `cncnst`, `tesla` → `cntesla`, `htnk` → `cnhtnk`), so a reader finds the pair at once. Each China
+building grants its own name and every generic name its Soviet type grants (`barracks`, `refinery`, `power`,
+`radar`, `repairpad`), so that neutral and tech types work for China as for any side; it never grants a Soviet
+building's own name, so the Soviet units stay out of China's sidebar and China's out of the Soviet side's.
 
 - A captured China building builds what asks for nothing more than it, as captured Soviet ones do (D-219); China's
   infantry that ask for `~player.china` stay China's.
@@ -97,4 +97,6 @@ plays the Soviet side.
 - No campaign has China; it plays skirmish and multiplayer.
 - A build limit counts by name: a player who holds a captured Soviet building of a limited kind and China's twin of it
   may have one of each, as the engine counts each type by itself.
+- A mission's map that names another Soviet crew gives China that Soviet type, not a twin of it; no campaign has
+  China.
 - An install made before China needs the import run again (`make import`) for China's flag in the lobby.
