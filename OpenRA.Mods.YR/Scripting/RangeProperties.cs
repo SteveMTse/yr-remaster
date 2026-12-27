@@ -30,7 +30,7 @@ namespace OpenRA.Mods.YR.Scripting
 		}
 
 		[Desc("How far the actor's farthest-reaching weapon reaches now, in world units, with its range multipliers;",
-			"zero while every attack of its own is disabled.")]
+			"zero while every attack and armament of its own is disabled or paused.")]
 		public int MaxRange
 		{
 			get

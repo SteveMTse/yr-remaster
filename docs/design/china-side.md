@@ -71,9 +71,11 @@ and wall takes, what each super-heavy tank mends in a minute (a new Fortress tan
 an elite Fortress tank no more than a new one), and how far each launcher reaches (a Lua property of ours,
 `MaxRange`, since the engine's scripting has none). The balance test `china-vs-russia` has a China bot and a
 Russian bot play to the end on the map `china-bot` uses, five times, each from a corner drawn from the run's seed;
-China must win at least four (`run_test_map.py --runs 5 --min-passed 4`; the full suite leaves it out). A control
-with China's differences taken away won three of five, which a bar of "most" would have passed. The numbers above
-are where it starts; the test decides whether they stand.
+China must win at least four (`run_test_map.py --runs 5 --min-passed 4 --timeout 3900`; the full suite leaves it
+out). A control with China's differences taken away won three of five, which a bar of "most" would have passed.
+Five runs measure only roughly: the bar fails a China no stronger than Russia most of the time, not always, and can
+fail a stronger one on bad luck, so a doubtful verdict means playing it again. The numbers above are where it
+starts; the test decides whether they stand.
 
 ## The AI
 

@@ -437,5 +437,7 @@ def test_the_fortress_tanks_mending_is_the_elite_one_and_only_once() -> None:
     assert "-ChangesHealth@ELITE" in ACTORS["cnapoc"]
     elite = {child.key: child.value for child in ACTORS["^GainsExperience"]["ChangesHealth@ELITE"].children}
     fortress = {child.key: child.value for child in ACTORS["cnapoc"]["ChangesHealth@fortress"].children}
-    shared = ("Step", "StartIfBelow", "DamageCooldown")
-    assert {key: fortress.get(key) for key in shared} == {key: elite.get(key) for key in shared}
+    own = {"Delay", "RequiresCondition"}
+    assert {key: value for key, value in fortress.items() if key not in own} == {
+        key: value for key, value in elite.items() if key not in own
+    }

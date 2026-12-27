@@ -5080,4 +5080,5 @@ player (a condition granted by faction), which would follow captures both ways a
 player's captured Allied units; a pace of ours for the Fortress tank's mending; and new weapons, which would need
 art the remaster doesn't draw. A test map compares each type with its Soviet one, and a balance test has a China
 bot play a Russian bot to the end five times, each from a corner its seed draws; China must win at least four (the
-runner's new `--min-passed`), since a control with China's differences taken away won three of five.
+runner's new `--min-passed`), since a control with China's differences taken away won three of five; five runs
+measure only roughly, so a doubtful verdict means playing it again.

@@ -3,16 +3,19 @@
    the stronger side, as the play-testing friend asked.
 
    It plays itself. Run
-     tools/testmaps/run_test_map.py china-vs-russia --runs 5 --min-passed 4 --timeout 3600
-   which plays the game on this map five times, each with a seed of its own, and prints the "TEST china-vs-russia"
+     tools/testmaps/run_test_map.py china-vs-russia --runs 5 --min-passed 4 --timeout 3900
+   (a timeout past the script's own hour, so that a run without a winner says so) which plays the game on this
+   map five times, each with a seed of its own, and prints the "TEST china-vs-russia"
    lines of the lua log. China, a bot of the China country, and Russia, a bot of the Russian country, are each
    other's enemies, and Observer, the local player, watches the whole map. Each starts from a construction yard of its
    side, with ore mines toward the middle; which corner each gets is drawn from the game's seed, so the corners even
-   out over the runs:
+   out over many runs, though five can fall in one corner, which each verdict names:
      china-wins   Russia is beaten (no building or unit that counts is left to it) before China, within an hour;
                   both beaten in one look counts for neither.
-   China must win at least four runs of five. Two bots of one side split such runs by the luck of the seed: with
-   China's own units and bonus taken away, China won three of five, so "most" would not tell the two apart.
+   China must win at least four runs of five. With China's own units and bonus taken away, China won three of five,
+   which a bar of "most" would pass. Five runs measure a side's chances only roughly: the bar fails a China that is
+   no stronger than Russia most of the time, not always, and can fail a stronger one on bad luck; a doubtful
+   verdict is a reason to play it again.
 ]]
 
 China = Player.GetPlayer("China")

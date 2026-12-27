@@ -187,7 +187,7 @@ end
 RunMilitia = function(onDone)
 	local case = "militia"
 
-	Actor.Create("cnhand", true, { Owner = Tester, Location = BarracksCell })
+	local barracks = Actor.Create("cnhand", true, { Owner = Tester, Location = BarracksCell })
 	Trigger.AfterDelay(SettleDelay, function()
 		local before = Tester.Cash + Tester.Resources
 		TestMap.Train(Tester, "cne2", case, function(militia)
@@ -196,9 +196,9 @@ RunMilitia = function(onDone)
 			local passed = math.abs(spent * 100 - price * 80) <= 100
 			TestMap.Report(case, passed,
 				"a militia cost " .. PercentText(spent, price) .. " of a conscript's price, expected 80 %")
-			militia.Destroy()
+			DestroyAll({ militia, barracks })
 			if passed then
-				onDone()
+				Trigger.AfterDelay(SettleDelay, onDone)
 			end
 		end)
 	end)
