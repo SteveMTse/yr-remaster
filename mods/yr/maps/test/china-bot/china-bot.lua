@@ -89,7 +89,8 @@ local function Look()
 		return
 	end
 
-	if not TestMap.HasResult("army") then
+	-- Its army can be ready before its base, its soldiers being cheap: it looks on until both are.
+	if not TestMap.HasResult("army") or not TestMap.HasResult("base") then
 		Trigger.AfterDelay(LookStep, Look)
 	elseif not TestMap.HasResult("own") then
 		TestMap.Report("own", true, "China had built none of the Soviet types by minute " .. Minute())
